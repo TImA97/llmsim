@@ -26,11 +26,11 @@
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
   checkmate::assertList(factors, min.len = 0, names = "named")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
-  checkmate::assertCharacterScalar(provider)
-  checkmate::assertCharacterScalar(host_url)
+  checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(n_iter, lower = 1)
-  checkmate::assertNumericScalar(temperature, lower = 0, upper = 2)
+  checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
 
   # Reserved keys that are automatically provided by the simulation framework
   reserved <- c("item", "model", "system_prompt", "temperature")

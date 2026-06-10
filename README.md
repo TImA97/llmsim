@@ -12,8 +12,6 @@ llm_simulation(
   items  = c("happy day", "dark cloud", "bright smile"),
   factors = list(example = c("", "Examples of a 100 are vacation and laugh.")),
   models  = c("llama3.1", "gemma3:12b"),
-  provider = "ollama",
-  host_url = "http://localhost:11434",
   system_prompt = "You are a helpful assistant.",
   n_iter = 3
 )

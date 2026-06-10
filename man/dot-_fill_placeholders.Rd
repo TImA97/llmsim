@@ -19,6 +19,7 @@ A single character string with all placeholders replaced.
 }
 \description{
 Replaces \code{{{item}}} with the stimulus text and all other placeholders
-with values from a condition row.
+with values from a condition row. Uses \code{ellmer::interpolate()} for
+safe, glue-based substitution.
 }
 \keyword{internal}

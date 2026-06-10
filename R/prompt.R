@@ -7,7 +7,7 @@
 #'
 #' @keywords internal
 ._resolve_prompt <- function(prompt) {
-  if (is.character(prompt) && length(prompt) >= 1 && file.exists(prompt)) {
+  if (is.character(prompt) && length(prompt) == 1 && file.exists(prompt)) {
     ext <- tools::file_ext(prompt)
     if (ext %in% c("md", "txt")) {
       return(paste(readLines(prompt, warn = FALSE), collapse = "\n"))
@@ -50,5 +50,5 @@
 ._fill_placeholders <- function(template, item, condition_row) {
   envir <- list(item = item)
   envir[names(condition_row)] <- lapply(condition_row, as.character)
-  ellmer::interpolate(template, .envir = envir)
+  ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
 }

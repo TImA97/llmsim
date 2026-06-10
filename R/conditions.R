@@ -1,0 +1,20 @@
+#' Build a condition grid from experimental factors and models
+#'
+#' Crosses all factor levels together with the model names, system
+#' prompts, and temperature levels into a data frame where each row
+#' is one unique condition.
+#'
+#' @param models A character vector of model names.
+#' @param system_prompt A character vector of one or more system prompts.
+#' @param factors A named list where each name is a placeholder and each
+#'   value is a character vector of levels.
+#' @param temperature A numeric vector of temperature levels to test.
+#'
+#' @return A data frame with one row per condition, including `model`,
+#'   `system_prompt`, and `temperature` columns.
+#'
+#' @keywords internal
+._build_condition_grid <- function(models, system_prompt, factors, temperature) {
+  all_factors <- c(list(model = models, system_prompt = system_prompt, temperature = temperature), factors)
+  expand.grid(all_factors, stringsAsFactors = FALSE)
+}

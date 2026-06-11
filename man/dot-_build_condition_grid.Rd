@@ -4,7 +4,14 @@
 \alias{._build_condition_grid}
 \title{Build a condition grid from experimental factors and models}
 \usage{
-._build_condition_grid(models, system_prompt, factors, temperature)
+._build_condition_grid(
+  items,
+  models,
+  system_prompt,
+  factors,
+  temperature,
+  n_iter
+)
 }
 \arguments{
 \item{models}{A character vector of model names.}

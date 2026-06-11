@@ -65,7 +65,7 @@ return a single integer rating. If \code{NULL}, defaults to
 combination. Increasing \code{n_iter} allows estimating convergence and
 reducing variance across runs.}
 
-\item{temperature}{Numeric scalar in \verb{[0, 2]}. Controls the
+\item{temperature}{Numeric vector in \verb{[0, 2]}. Controls the
 randomness of model outputs. Default \code{1}.}
 
 \item{seeds}{Optional numeric vector of pre-generated seeds, one per

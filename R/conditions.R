@@ -14,40 +14,17 @@
 #'   `system_prompt`, and `temperature` columns.
 #'
 #' @keywords internal
-._build_condition_grid <- function(models, system_prompt, factors, temperature) {
-  all_factors <- c(list(model = models, system_prompt = system_prompt, temperature = temperature), factors)
+._build_condition_grid <- function(items, models, system_prompt, factors, temperature, n_iter) {
+  all_factors <- c(
+    list(
+      iteration = seq_len(n_iter),
+      item_id = seq_along(items),
+      system_prompt = system_prompt,
+      temperature = temperature
+    ),
+    factors,
+    list(model = models) # models should be the last factor in the resulting grid
+  )
   expand.grid(all_factors, stringsAsFactors = FALSE)
 }
 
-#' Build a flat task list for simulation
-#'
-#' Extends the condition grid by crossing with items and iterations,
-#' producing one row per LLM call. Each row carries condition metadata
-#' and an `item_id` (integer) — not the full item text, which may be
-#' long. The items vector is stored in `call_args` for validation.
-#'
-#' @param conditions A data frame from `._build_condition_grid()`.
-#' @param items Character vector of stimuli.
-#' @param n_iter Integer >= 1.
-#'
-#' @return A data frame with one row per LLM call, including columns
-#'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
-#'   plus any factor columns from `conditions`.
-#'
-#' @keywords internal
-._build_task_list <- function(conditions, items, n_iter) {
-  conditions$.cond_idx <- seq_len(nrow(conditions))
-
-  task_grid <- expand.grid(
-    iteration = seq_len(n_iter),
-    item_id   = seq_along(items),
-    .cond_idx = seq_len(nrow(conditions)),
-    stringsAsFactors = FALSE
-  )
-
-  tasks <- merge(task_grid, conditions, by = ".cond_idx")
-  tasks$.cond_idx <- NULL
-  rownames(tasks) <- NULL
-
-  tasks
-}

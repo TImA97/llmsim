@@ -38,7 +38,7 @@
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to
 #'   return a single integer rating. If `NULL`, defaults to
 #'   `type_object(rating = type_integer("Rating"))`.
-#' @param temperature Numeric scalar in `[0, 2]`. Controls the
+#' @param temperature Numeric vector in `[0, 2]`. Controls the
 #'   randomness of model outputs. Default `1`.
 #' @param seeds Optional numeric vector of pre-generated seeds, one per
 #'   LLM call. The required length is
@@ -138,8 +138,7 @@ llm_simulation <- function(prompt,
   call_args_hash <- digest::digest(call_args)
 
   # Generate design grid
-  conditions <- ._build_condition_grid(models, system_prompt, factors, temperature)
-  tasks <- ._build_task_list(conditions, items, n_iter)
+  tasks <- ._build_condition_grid(items, models, system_prompt, factors, temperature, n_iter)
   total_calls <- nrow(tasks)
 
   # Check for existing checkpoint
@@ -275,7 +274,6 @@ llm_simulation <- function(prompt,
     system_prompt = condition$system_prompt,
     item_id       = item_id,
     iteration     = condition$iteration,
-    raw_response  = llm_result$raw,
     duration_ms   = llm_result$metadata$duration_ms,
     tokens_in     = llm_result$metadata$tokens_in,
     tokens_out    = llm_result$metadata$tokens_out,

@@ -11,6 +11,7 @@ test_that("returns parsed result on success", {
   expect_equal(result$metadata$tokens_out, 5L)
   expect_type(result$metadata$tokens_in, "integer")
   expect_type(result$metadata$tokens_out, "integer")
+  expect_null(result$metadata$failure_reason)
 })
 
 test_that("returns NULL parsed and NA metadata on error", {
@@ -23,6 +24,7 @@ test_that("returns NULL parsed and NA metadata on error", {
   expect_true(is.na(result$metadata$tokens_in))
   expect_true(is.na(result$metadata$tokens_out))
   expect_true(is.na(result$metadata$cost_usd))
+  expect_true(grepl("mock LLM error", result$metadata$failure_reason))
 })
 
 test_that("returns a list with the expected structure", {
@@ -32,5 +34,5 @@ test_that("returns a list with the expected structure", {
   expect_type(result, "list")
   expect_named(result, c("parsed", "raw", "metadata"))
   expect_type(result$metadata, "list")
-  expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd"))
+  expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason"))
 })

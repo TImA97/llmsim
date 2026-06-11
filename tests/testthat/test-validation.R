@@ -216,3 +216,57 @@ test_that("rejects empty system_prompt", {
     "length >= 1"
   )
 })
+
+test_that("rejects non-numeric seeds", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
+      template = "Rate {{item}}.",
+      items = c("A"),
+      factors = list(),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      system_prompt = "p",
+      n_iter = 1L,
+      temperature = 1,
+      seeds = c("a", "b")
+    ),
+    "Must be of type"
+  )
+})
+
+test_that("rejects seeds with NA values", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
+      template = "Rate {{item}}.",
+      items = c("A"),
+      factors = list(),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      system_prompt = "p",
+      n_iter = 1L,
+      temperature = 1,
+      seeds = c(1, NA)
+    ),
+    "missing values"
+  )
+})
+
+test_that("accepts NULL seeds and response_schema", {
+  expect_silent(
+    llmsim:::._validate_simulation_inputs(
+      template = "Rate {{item}}.",
+      items = c("A"),
+      factors = list(),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      system_prompt = "p",
+      n_iter = 1L,
+      temperature = 1,
+      response_schema = NULL,
+      seeds = NULL
+    )
+  )
+})

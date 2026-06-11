@@ -8,7 +8,8 @@ mock_dispatch_success <- function() {
       duration_ms = 100,
       tokens_in = 10L,
       tokens_out = 5L,
-      cost_usd = 0.001
+      cost_usd = 0.001,
+      failure_reason = NULL
     )
   )
 }
@@ -21,7 +22,8 @@ mock_dispatch_error <- function() {
       duration_ms = NA,
       tokens_in = NA,
       tokens_out = NA,
-      cost_usd = NA
+      cost_usd = NA,
+      failure_reason = "mock error"
     )
   )
 }

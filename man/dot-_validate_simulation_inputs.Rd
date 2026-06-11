@@ -13,7 +13,9 @@
   host_url,
   system_prompt,
   n_iter,
-  temperature
+  temperature,
+  response_schema = NULL,
+  seeds = NULL
 )
 }
 \arguments{

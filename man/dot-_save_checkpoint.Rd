@@ -2,34 +2,35 @@
 % Please edit documentation in R/checkpoint.R
 \name{._save_checkpoint}
 \alias{._save_checkpoint}
-\title{Save a checkpoint during simulation}
+\title{Save a checkpoint of partial simulation results}
 \usage{
 ._save_checkpoint(
   result_df,
   last_saved_idx,
   seed_array,
   seed_idx,
-  call_args,
+  call_args_hash,
   checkpoint_dir
 )
 }
 \arguments{
-\item{result_df}{A data frame containing all completed LLM call results.}
+\item{result_df}{The current results data frame.}
 
-\item{last_saved_idx}{Index of the last row written to disk. Used for
-the progress message to show calls saved since last checkpoint.}
+\item{last_saved_idx}{The index of the last saved checkpoint position.}
 
 \item{seed_array}{The full seed array generated at the start of the simulation.}
 
-\item{seed_idx}{The index of the next seed to use (i.e., one past the last completed call).}
+\item{seed_idx}{The index of the next seed to use (one past the last completed call).}
 
-\item{call_args}{A named list of the original call arguments for consistency checking on resume.}
+\item{call_args_hash}{A character string hash of the original call arguments
+for consistency checking on resume.}
 
-\item{checkpoint_dir}{Directory path for the checkpoint file.}
+\item{checkpoint_dir}{Directory path for the checkpoint file.  If \code{NULL},
+this function returns immediately without doing anything.}
 }
 \description{
-Writes the current partial results, seed array, progress index, and
-original call arguments to disk so an interrupted run can be resumed.
-Uses atomic write (temp file + rename) to avoid corruption on crash.
+Writes results, seed array, current position, and a hash of the call
+arguments to disk. Atomic write via temp file + rename to avoid
+corruption on crash.
 }
 \keyword{internal}

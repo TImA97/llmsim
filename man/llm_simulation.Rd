@@ -9,9 +9,9 @@ llm_simulation(
   items,
   factors,
   models,
+  system_prompt,
   provider = "ollama",
   host_url = "http://localhost:11434",
-  system_prompt,
   response_schema = NULL,
   n_iter = 1,
   temperature = 1,
@@ -26,12 +26,12 @@ llm_simulation(
 \item{prompt}{A character string specifying the prompt structure, a
 character vector (concatenated into one string), or a path to a
 \code{.md} / \code{.txt} file containing the prompt. Placeholders use double
-braces, e.g. \code{{{item}}}, \code{{{scale}}}, \code{{{example}}}. The \code{{{item}}}
+braces, e.g. \code{item}, \code{scale}, \code{example}. The \code{item}
 placeholder is reserved and is automatically filled from the
 \code{items} argument.}
 
 \item{items}{Character vector of stimuli to rate. Each item is
-substituted for \code{{{item}}} in the prompt during the simulation loop.}
+substituted for \code{item} in the prompt during the simulation loop.}
 
 \item{factors}{Named list where each name becomes a placeholder and each
 value is a character vector of levels. The package crosses all factor
@@ -43,6 +43,10 @@ is looked up against the provider backend. If a model name contains
 a \code{/}, it is treated as a complete \code{"provider/model"} string and the
 \code{provider} argument is ignored for that model.}
 
+\item{system_prompt}{Character vector of one or more system prompts to
+send to the LLM backend. Each system prompt is crossed with the other
+factors in the design matrix.}
+
 \item{provider}{Character scalar identifying the LLM backend, e.g.
 \code{"ollama"}, \code{"openai"}, \code{"anthropic"}, or \code{"lmstudio"}.}
 
@@ -50,10 +54,6 @@ a \code{/}, it is treated as a complete \code{"provider/model"} string and the
 provider. For \code{"ollama"} this is typically \code{"http://localhost:11434"};
 for \code{"lmstudio"} the local server URL; for cloud providers the base
 API URL (usually the default).}
-
-\item{system_prompt}{Character vector of one or more system prompts to
-send to the LLM backend. Each system prompt is crossed with the other
-factors in the design matrix.}
 
 \item{response_schema}{An ellmer \code{type_object} that defines the expected
 structure of the LLM response. For example,
@@ -93,14 +93,10 @@ mismatches. Useful when minor changes (e.g. response_schema attributes)
 should not block resumption. Default \code{FALSE}.}
 }
 \value{
-A \code{sim_result} S3 object containing:
-\describe{
-\item{data}{A data frame with one row per LLM rating, including
-columns for model, condition, item, iteration, rating, seed,
-and metadata (raw response, timing, token usage).}
-\item{metadata}{A list with the full call arguments, condition grid,
-seeds, timing, and environment info.}
-}
+A data frame with one row per LLM call, including columns:
+\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{raw_response},
+\code{duration_ms}, \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{seed},
+plus dynamic columns from \code{response_schema}.
 }
 \description{
 Accept a prompt template, a vector of items to rate, and a list of experimental
@@ -110,13 +106,13 @@ calling the LLM backend and collecting structured ratings.
 }
 \section{Prompt Templates}{
 
-Prompt templates use \code{{{placeholder}}} syntax. The reserved placeholder
-\code{{{item}}} is filled from the \code{items} argument. All other placeholders
+Prompt templates use \code{placeholder} syntax. The reserved placeholder
+\code{item} is filled from the \code{items} argument. All other placeholders
 must have a matching entry in \code{factors}.
 }
 
 \examples{
-\dontrun{
+
   # Minimal example with two models, one factor, three items
   llm_simulation(
     prompt = "Rate the following on a 0-100 scale: {{item}}",
@@ -128,6 +124,6 @@ must have a matching entry in \code{factors}.
     system_prompt = "You are a helpful assistant.",
     n_iter   = 3
   )
-}
+
 
 }

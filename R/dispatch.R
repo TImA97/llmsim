@@ -53,8 +53,8 @@
 #'   \describe{
 #'     \item{parsed}{The parsed LLM response. Structure depends on
 #'       `response_schema` - could be a scalar, named vector, or list.}
-#'     \item{raw}{The raw response from the LLM.}
 #'     \item{metadata}{A list with `duration_ms`, `tokens_in`,
+#'       `tokens_out`, `cost_usd`, and `failure_reason`. Token/cost values are `NA`
 #'       `tokens_out`, and `cost_usd`. Token/cost values are `NA`
 #'       for local providers that do not report usage.}
 #'   }
@@ -75,7 +75,6 @@
 
     list(
       parsed = output,
-      raw    = output,
       metadata = list(
         duration_ms   = as.numeric(difftime(end_time, start_time, units = "secs")) * 1000,
         tokens_in     = as.integer(last_row$input),
@@ -87,7 +86,6 @@
   }, error = function(e) {
     list(
       parsed   = NULL,
-      raw      = conditionMessage(e),
       metadata = list(
         duration_ms   = NA,
         tokens_in     = NA,

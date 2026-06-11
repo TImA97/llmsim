@@ -8,11 +8,11 @@
 #' @param prompt A character string specifying the prompt structure, a
 #'   character vector (concatenated into one string), or a path to a
 #'   `.md` / `.txt` file containing the prompt. Placeholders use double
-#'   braces, e.g. `{{item}}`, `{{scale}}`, `{{example}}`. The `{{item}}`
+#'   braces, e.g. `item`, `scale`, `example`. The `item`
 #'   placeholder is reserved and is automatically filled from the
 #'   `items` argument.
 #' @param items Character vector of stimuli to rate. Each item is
-#'   substituted for `{{item}}` in the prompt during the simulation loop.
+#'   substituted for `item` in the prompt during the simulation loop.
 #' @param factors Named list where each name becomes a placeholder and each
 #'   value is a character vector of levels. The package crosses all factor
 #'   levels to produce the condition grid. Example:
@@ -45,26 +45,37 @@
 #'   `nrow(conditions) * length(items) * n_iter`.
 #'   If `NULL`, seeds are drawn uniformly from `1:1e9` without replacement.
 #'   The full seed array is stored in the results metadata for reproducibility.
+#' @param checkpoint_dir Optional directory path for saving intermediate
+#'   results during the simulation. When set, the function periodically
+#'   writes partial results to disk so that an interrupted or crashed run
+#'   can be resumed without re-running completed calls. If `NULL` (default),
+#'   no checkpointing occurs — suitable for short runs.
+#' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
+#'   between checkpoint saves. Default `50`.
+#' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
+#'   directory is removed after a successful simulation completion. When
+#'   `FALSE`, the checkpoint is retained for audit purposes.
+#' @param force_resume Logical. When `TRUE`, skip call-argument comparison
+#'   on resume and continue from the checkpoint regardless of parameter
+#'   mismatches. Useful when minor changes (e.g. response_schema attributes)
+#'   should not block resumption. Default `FALSE`.
 #'
-#' @return A `sim_result` S3 object containing:
-#'   \describe{
-#'     \item{data}{A data frame with one row per LLM rating, including
-#'       columns for model, condition, item, iteration, rating, seed,
-#'       and metadata (raw response, timing, token usage).}
-#'     \item{metadata}{A list with the full call arguments, condition grid,
-#'       seeds, timing, and environment info.}
-#'   }
+#' @return A data frame with one row per LLM call, including columns:
+#'   `model`, `system_prompt`, `item_id`, `iteration`, `raw_response`,
+#'   `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `seed`,
+#'   plus dynamic columns from `response_schema`.
+#'
 #'
 #' @section Prompt Templates:
-#' Prompt templates use `{{placeholder}}` syntax. The reserved placeholder
-#' `{{item}}` is filled from the `items` argument. All other placeholders
+#' Prompt templates use `placeholder` syntax. The reserved placeholder
+#' `item` is filled from the `items` argument. All other placeholders
 #' must have a matching entry in `factors`.
 #'
 #' @examples
-#' \dontrun{
+#'
 #'   # Minimal example with two models, one factor, three items
 #'   llm_simulation(
-#'     prompt = "Rate the following on a 0-100 scale: {{item}}",
+#'     prompt = "Rate the following on a 0-100 scale: item",
 #'     items  = c("happy day", "dark cloud", "bright smile"),
 #'     factors = list(example = c("x1,x2", "")),
 #'     models  = c("llama3", "mistral"),
@@ -73,7 +84,7 @@
 #'     system_prompt = "You are a helpful assistant.",
 #'     n_iter   = 3
 #'   )
-#' }
+#'
 #'
 #' @export
 llm_simulation <- function(prompt,
@@ -86,78 +97,193 @@ llm_simulation <- function(prompt,
                            response_schema = NULL,
                            n_iter = 1,
                            temperature = 1,
-                           seeds = NULL)
-{
+                           seeds = NULL,
+                           checkpoint_dir = NULL,
+                           checkpoint_interval = 50,
+                           cleanup_on_success = TRUE,
+                           force_resume = FALSE) {
+
   # Resolve prompt template (file path or inline string) — single call
   template <- ._resolve_prompt(prompt)
 
-  # --- input validation ---
+  # Input validation
   ._validate_simulation_inputs(template, items, factors, models, provider,
                                host_url, system_prompt, n_iter, temperature)
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
+    warning("No response schema specified — defaulting to a single integer rating")
     response_schema <- ellmer::type_object(
       rating = ellmer::type_integer("Rating")
     )
   }
 
-  # Generate design grid of simulation
+  # Capture call arguments for checkpoint validation on resume
+  call_args <- list(
+    prompt          = prompt,
+    items           = items,
+    factors         = factors,
+    models          = models,
+    provider        = provider,
+    host_url        = host_url,
+    system_prompt   = system_prompt,
+    n_iter          = n_iter,
+    temperature     = temperature,
+    response_schema = response_schema,
+    seeds           = seeds
+  )
+
+  # Hash of call args — stored in checkpoint for resume validation
+  call_args_hash <- digest::digest(call_args)
+
+  # Generate design grid
   conditions <- ._build_condition_grid(models, system_prompt, factors, temperature)
+  tasks <- ._build_task_list(conditions, items, n_iter)
+  total_calls <- nrow(tasks)
 
-  # Calculate total calls and generate seeds
-  total_calls <- nrow(conditions) * length(items) * n_iter
-  all_seeds <- ._generate_seeds(total_calls, seeds)
-  seed_idx <- 1
-
-  # Initialize results storage
-  results <- vector("list", total_calls)
-
-  # Iterate over conditions, items, and iterations
-  for (i in seq_len(nrow(conditions))) {
-    condition <- conditions[i, ]
-
-    for (j in seq_along(items)) {
-      filled_prompt <- ._fill_placeholders(template, items[j], condition)
-
-      for (k in seq_len(n_iter)) {
-        chat_handle <- ._create_chat_handle(
-          provider = provider,
-          model    = condition$model,
-          host_url = host_url,
-          system_prompt = condition$system_prompt,
-          seed = all_seeds[seed_idx],
-          temperature = condition$temperature
-        )
-
-        llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)
-
-        # Base metadata row
-        base_row <- data.frame(
-          model         = condition$model,
-          system_prompt = condition$system_prompt,
-          item          = items[j],
-          iteration     = k,
-          raw_response  = llm_result$raw,
-          duration_ms   = llm_result$metadata$duration_ms,
-          tokens_in     = llm_result$metadata$tokens_in,
-          tokens_out    = llm_result$metadata$tokens_out,
-          cost_usd      = llm_result$metadata$cost_usd,
-          seed          = all_seeds[seed_idx],
-          stringsAsFactors = FALSE
-        )
-
-        # Extract all schema-defined fields and cbind
-        schema_fields <- ._extract_schema_fields(llm_result$parsed)
-        results[[seed_idx]] <- cbind(base_row, schema_fields)
-
-        seed_idx <- seed_idx + 1
-      }
+  # Check for existing checkpoint
+  resuming <- FALSE
+  if (!is.null(checkpoint_dir)) {
+    checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash, force_resume)
+    if (!is.null(checkpoint)) {
+      resuming <- TRUE
+      message("Resuming from checkpoint at call ", checkpoint$seed_idx,
+              " (", nrow(checkpoint$results), " completed calls)")
     }
   }
 
-  # Assemble results data frame
-  result_df <- dplyr::bind_rows(results)
+  # Seeds + result buffer
+  if (resuming) {
+    all_seeds <- checkpoint$seed_array
+    seed_idx <- checkpoint$seed_idx
+    result_df <- checkpoint$results
+    last_saved_idx <- nrow(result_df)
+  } else {
+    all_seeds <- ._generate_seeds(total_calls, seeds)
+    seed_idx <- 1
+    result_df <- data.frame()
+    last_saved_idx <- 0
+  }
+
+  checkpoint_counter <- 0
+
+  # Run simulation loop (wrapped for error-time checkpoint save)
+  ._run_simulation_loop(
+    tasks = tasks,
+    items = items,
+    template = template,
+    provider = provider,
+    host_url = host_url,
+    response_schema = response_schema,
+    all_seeds = all_seeds,
+    seed_idx = seed_idx,
+    result_df = result_df,
+    last_saved_idx = last_saved_idx,
+    checkpoint_counter = checkpoint_counter,
+    checkpoint_dir = checkpoint_dir,
+    checkpoint_interval = checkpoint_interval,
+    cleanup_on_success = cleanup_on_success,
+    call_args_hash = call_args_hash
+  )
+}
+
+# ------------------------------------------------------------------
+# Inner simulation loop — wrapped for error-time checkpoint save
+# ------------------------------------------------------------------
+
+._run_simulation_loop <- function(tasks, items, template, provider, host_url,
+                                  response_schema, all_seeds, seed_idx,
+                                  result_df, last_saved_idx,
+                                  checkpoint_counter,
+                                  checkpoint_dir, checkpoint_interval,
+                                  cleanup_on_success, call_args_hash) {
+
+  withCallingHandlers(
+    {
+      for (t in seed_idx:nrow(tasks)) {
+        task <- tasks[t, ]
+        item <- items[task$item_id]
+
+        filled_prompt <- ._fill_placeholders(template, item, task)
+
+        row_df <- ._run_single_call(
+          condition = task,
+          item_id   = task$item_id,
+          filled_prompt = filled_prompt,
+          response_schema = response_schema,
+          seed = all_seeds[t],
+          provider = provider,
+          host_url = host_url
+        )
+
+        result_df <- dplyr::bind_rows(result_df, row_df)
+
+        # Periodic checkpoint save — no-op when checkpoint_dir is NULL
+        checkpoint_counter <- checkpoint_counter + 1
+        if (checkpoint_counter >= checkpoint_interval) {
+          ._save_checkpoint(result_df, last_saved_idx, all_seeds,
+                           t + 1, call_args_hash, checkpoint_dir)
+          last_saved_idx <- t
+          checkpoint_counter <- 0
+        }
+      }
+    },
+    error = function(e) {
+      # t is the loop variable — dynamically scoped in the calling handler
+      ._save_checkpoint(result_df, last_saved_idx, all_seeds,
+                       t, call_args_hash, checkpoint_dir)
+      message("Checkpoint saved before error: ", conditionMessage(e))
+      # withCallingHandlers continues after handler; error propagates naturally
+    }
+  )
+
+  # Final save only when checkpoint is being retained
+  if (!cleanup_on_success && !is.null(checkpoint_dir)) {
+    ._save_checkpoint(result_df, last_saved_idx, all_seeds,
+                     nrow(tasks) + 1, call_args_hash, checkpoint_dir)
+  }
+
+  # Clean up checkpoint on success
+  if (cleanup_on_success && !is.null(checkpoint_dir) && dir.exists(checkpoint_dir)) {
+    unlink(checkpoint_dir, recursive = TRUE)
+  }
 
   return(result_df)
+}
+
+# ------------------------------------------------------------------
+# Single LLM call — returns a one-row data frame
+# ------------------------------------------------------------------
+
+._run_single_call <- function(condition, item_id, filled_prompt,
+                              response_schema, seed, provider, host_url) {
+
+  chat_handle <- ._create_chat_handle(
+    provider = provider,
+    model    = condition$model,
+    host_url = host_url,
+    system_prompt = condition$system_prompt,
+    seed = seed,
+    temperature = condition$temperature
+  )
+
+  llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)
+
+  base_row <- data.frame(
+    model         = condition$model,
+    system_prompt = condition$system_prompt,
+    item_id       = item_id,
+    iteration     = condition$iteration,
+    raw_response  = llm_result$raw,
+    duration_ms   = llm_result$metadata$duration_ms,
+    tokens_in     = llm_result$metadata$tokens_in,
+    tokens_out    = llm_result$metadata$tokens_out,
+    cost_usd      = llm_result$metadata$cost_usd,
+    failure_reason = llm_result$metadata$failure_reason,
+    seed          = seed,
+    stringsAsFactors = FALSE
+  )
+
+  schema_fields <- ._extract_schema_fields(llm_result$parsed)
+  cbind(base_row, schema_fields)
 }

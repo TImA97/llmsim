@@ -77,10 +77,11 @@
       parsed = output,
       raw    = output,
       metadata = list(
-        duration_ms = as.numeric(difftime(end_time, start_time, units = "secs")) * 1000,
-        tokens_in   = as.integer(last_row$input),
-        tokens_out  = as.integer(last_row$output),
-        cost_usd    = as.numeric(last_row$cost)
+        duration_ms   = as.numeric(difftime(end_time, start_time, units = "secs")) * 1000,
+        tokens_in     = as.integer(last_row$input),
+        tokens_out    = as.integer(last_row$output),
+        cost_usd      = as.numeric(last_row$cost),
+        failure_reason = NULL
       )
     )
   }, error = function(e) {
@@ -88,10 +89,11 @@
       parsed   = NULL,
       raw      = conditionMessage(e),
       metadata = list(
-        duration_ms = NA,
-        tokens_in   = NA,
-        tokens_out  = NA,
-        cost_usd    = NA
+        duration_ms   = NA,
+        tokens_in     = NA,
+        tokens_out    = NA,
+        cost_usd      = NA,
+        failure_reason = conditionMessage(e)
       )
     )
   })

@@ -15,7 +15,11 @@ llm_simulation(
   response_schema = NULL,
   n_iter = 1,
   temperature = 1,
-  seeds = NULL
+  seeds = NULL,
+  checkpoint_dir = NULL,
+  checkpoint_interval = 50,
+  cleanup_on_success = TRUE,
+  force_resume = FALSE
 )
 }
 \arguments{
@@ -69,6 +73,24 @@ LLM call. The required length is
 \code{nrow(conditions) * length(items) * n_iter}.
 If \code{NULL}, seeds are drawn uniformly from \code{1:1e9} without replacement.
 The full seed array is stored in the results metadata for reproducibility.}
+
+\item{checkpoint_dir}{Optional directory path for saving intermediate
+results during the simulation. When set, the function periodically
+writes partial results to disk so that an interrupted or crashed run
+can be resumed without re-running completed calls. If \code{NULL} (default),
+no checkpointing occurs — suitable for short runs.}
+
+\item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
+between checkpoint saves. Default \code{50}.}
+
+\item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
+directory is removed after a successful simulation completion. When
+\code{FALSE}, the checkpoint is retained for audit purposes.}
+
+\item{force_resume}{Logical. When \code{TRUE}, skip call-argument comparison
+on resume and continue from the checkpoint regardless of parameter
+mismatches. Useful when minor changes (e.g. response_schema attributes)
+should not block resumption. Default \code{FALSE}.}
 }
 \value{
 A \code{sim_result} S3 object containing:

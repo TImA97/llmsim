@@ -20,7 +20,9 @@
                                          host_url,
                                          system_prompt,
                                          n_iter,
-                                         temperature) {
+                                         temperature,
+                                         response_schema = NULL,
+                                         seeds = NULL) {
   # --- type / value checks ---
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
@@ -31,6 +33,16 @@
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(n_iter, lower = 1)
   checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
+
+  # response_schema: NULL or ellmer type_object
+  if (!is.null(response_schema) && !inherits(response_schema, "type_object")) {
+    stop("response_schema must be NULL or an ellmer type_object.", call. = FALSE)
+  }
+
+  # seeds: NULL or numeric vector
+  if (!is.null(seeds)) {
+    checkmate::assertNumeric(seeds, any.missing = FALSE)
+  }
 
   # Reserved keys that are automatically provided by the simulation framework
   reserved <- c("item", "model", "system_prompt", "temperature")

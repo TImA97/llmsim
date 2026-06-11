@@ -39,9 +39,9 @@
   conditions$.cond_idx <- seq_len(nrow(conditions))
 
   task_grid <- expand.grid(
-    .cond_idx = seq_len(nrow(conditions)),
-    item_id   = seq_along(items),
     iteration = seq_len(n_iter),
+    item_id   = seq_along(items),
+    .cond_idx = seq_len(nrow(conditions)),
     stringsAsFactors = FALSE
   )
 

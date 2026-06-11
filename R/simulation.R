@@ -21,15 +21,15 @@
 #'   is looked up against the provider backend. If a model name contains
 #'   a `/`, it is treated as a complete `"provider/model"` string and the
 #'   `provider` argument is ignored for that model.
+#' @param system_prompt Character vector of one or more system prompts to
+#'   send to the LLM backend. Each system prompt is crossed with the other
+#'   factors in the design matrix.
 #' @param provider Character scalar identifying the LLM backend, e.g.
 #'   `"ollama"`, `"openai"`, `"anthropic"`, or `"lmstudio"`.
 #' @param host_url Character scalar specifying the endpoint URL for the
 #'   provider. For `"ollama"` this is typically `"http://localhost:11434"`;
 #'   for `"lmstudio"` the local server URL; for cloud providers the base
 #'   API URL (usually the default).
-#' @param system_prompt Character vector of one or more system prompts to
-#'   send to the LLM backend. Each system prompt is crossed with the other
-#'   factors in the design matrix.
 #' @param n_iter Integer >= 1. Number of iterations per condition x item
 #'   combination. Increasing `n_iter` allows estimating convergence and
 #'   reducing variance across runs.
@@ -75,7 +75,7 @@
 #'
 #'   # Minimal example with two models, one factor, three items
 #'   llm_simulation(
-#'     prompt = "Rate the following on a 0-100 scale: item",
+#'     prompt = "Rate the following on a 0-100 scale: {{item}}",
 #'     items  = c("happy day", "dark cloud", "bright smile"),
 #'     factors = list(example = c("x1,x2", "")),
 #'     models  = c("llama3", "mistral"),
@@ -91,9 +91,9 @@ llm_simulation <- function(prompt,
                            items,
                            factors,
                            models,
+                           system_prompt,
                            provider = "ollama",
                            host_url = "http://localhost:11434",
-                           system_prompt,
                            response_schema = NULL,
                            n_iter = 1,
                            temperature = 1,
@@ -108,7 +108,8 @@ llm_simulation <- function(prompt,
 
   # Input validation
   ._validate_simulation_inputs(template, items, factors, models, provider,
-                               host_url, system_prompt, n_iter, temperature)
+                               host_url, system_prompt, n_iter, temperature,
+                               response_schema, seeds)
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {

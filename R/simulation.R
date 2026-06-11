@@ -121,7 +121,7 @@ llm_simulation <- function(prompt,
 
   # Capture call arguments for checkpoint validation on resume
   call_args <- list(
-    prompt          = prompt,
+    template        = template,
     items           = items,
     factors         = factors,
     models          = models,
@@ -218,7 +218,7 @@ llm_simulation <- function(prompt,
 
         result_df <- dplyr::bind_rows(result_df, row_df)
 
-        # Periodic checkpoint save — no-op when checkpoint_dir is NULL
+        # Periodic checkpoint save — no action done when checkpoint_dir is NULL
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,

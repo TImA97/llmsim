@@ -3,7 +3,6 @@
 mock_dispatch_success <- function() {
   list(
     parsed = list(rating = 5L),
-    raw = "mock response",
     metadata = list(
       duration_ms = 100,
       tokens_in = 10L,
@@ -17,7 +16,6 @@ mock_dispatch_success <- function() {
 mock_dispatch_error <- function() {
   list(
     parsed = NULL,
-    raw = "mock error",
     metadata = list(
       duration_ms = NA,
       tokens_in = NA,

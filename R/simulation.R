@@ -194,10 +194,7 @@ llm_simulation <- function(prompt,
   )
 
   # Slim long factor levels to short IDs
-  slimmed <- ._slim_factor_levels(result_df, factors, max_text_length)
-  attr(slimmed$results, "factor_mappings") <- slimmed$factor_mappings
-
-  slimmed$results
+  ._slim_factor_levels(result_df, factors, max_text_length)
 }
 
 # ------------------------------------------------------------------

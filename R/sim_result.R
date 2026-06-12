@@ -11,6 +11,7 @@
 #'
 #' @return A sim_result S3 object
 #'
+#' @importFrom utils sessionInfo
 #' @keywords internal
 ._build_sim_result <- function(data, call_args, call_args_hash, full_call,
                                condition_grid, seeds, factor_mappings,
@@ -29,6 +30,7 @@
         total_seconds     = as.numeric(difftime(end_time, start_time, units = "secs")),
         package_version   = as.character(utils::packageVersion("llmsim")),
         r_version         = R.version.string,
+        session_info      = as.list(sessionInfo()),
         factor_mappings   = factor_mappings
       )
     ),

@@ -10,7 +10,8 @@
   seed_array,
   seed_idx,
   call_args_hash,
-  checkpoint_dir
+  checkpoint_dir,
+  call_args = NULL
 )
 }
 \arguments{
@@ -27,10 +28,13 @@ for consistency checking on resume.}
 
 \item{checkpoint_dir}{Directory path for the checkpoint file.  If \code{NULL},
 this function returns immediately without doing anything.}
+
+\item{call_args}{Named list of the original call arguments for resume
+reconstruction.}
 }
 \description{
-Writes results, seed array, current position, and a hash of the call
-arguments to disk. Atomic write via temp file + rename to avoid
-corruption on crash.
+Writes results, seed array, current position, a hash of the call
+arguments, and the full call arguments to disk. Atomic write via
+temp file + rename to avoid corruption on crash.
 }
 \keyword{internal}

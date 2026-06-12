@@ -30,14 +30,16 @@ repro_pack <- function(sim_result, path) {
 
   # 2. Write a JSON config with call arguments
   config <- list(
-    prompt   = meta$call_args$template,
-    items    = meta$call_args$items,
-    factors  = meta$call_args$factors,
-    models   = meta$call_args$models,
-    provider = meta$call_args$provider,
-    host_url = meta$call_args$host_url,
-    n_iter   = meta$call_args$n_iter,
-    seed     = meta$call_args$seed
+    prompt        = meta$call_args$template,
+    items         = meta$call_args$items,
+    factors       = meta$call_args$factors,
+    models        = meta$call_args$models,
+    provider      = meta$call_args$provider,
+    host_url      = meta$call_args$host_url,
+    system_prompt = meta$call_args$system_prompt,
+    temperature   = meta$call_args$temperature,
+    n_iter        = meta$call_args$n_iter,
+    seed            = meta$call_args$seeds
   )
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)

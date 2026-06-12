@@ -1,8 +1,8 @@
 #' Save a checkpoint of partial simulation results
 #'
-#' Writes results, seed array, current position, and a hash of the call
-#' arguments to disk. Atomic write via temp file + rename to avoid
-#' corruption on crash.
+#' Writes results, seed array, current position, a hash of the call
+#' arguments, and the full call arguments to disk. Atomic write via
+#' temp file + rename to avoid corruption on crash.
 #'
 #' @param result_df The current results data frame.
 #' @param last_saved_idx The index of the last saved checkpoint position.
@@ -12,6 +12,8 @@
 #'   for consistency checking on resume.
 #' @param checkpoint_dir Directory path for the checkpoint file.  If `NULL`,
 #'   this function returns immediately without doing anything.
+#' @param call_args Named list of the original call arguments for resume
+#'   reconstruction.
 #'
 #' @keywords internal
 ._save_checkpoint <- function(result_df,
@@ -19,7 +21,8 @@
                               seed_array,
                               seed_idx,
                               call_args_hash,
-                              checkpoint_dir) {
+                              checkpoint_dir,
+                              call_args = NULL) {
 
   if (is.null(checkpoint_dir)) {
     return(invisible(NULL))
@@ -30,10 +33,11 @@
   }
 
   checkpoint <- list(
-    results         = result_df,
-    seed_array      = seed_array,
-    seed_idx        = seed_idx,
-    call_args_hash  = call_args_hash
+    results        = result_df,
+    seed_array     = seed_array,
+    seed_idx       = seed_idx,
+    call_args_hash = call_args_hash,
+    call_args      = call_args
   )
 
   # Atomic write: save to temp file, then rename
@@ -61,8 +65,8 @@
 #'   regardless of mismatches. Useful when minor parameter changes are
 #'   acceptable (e.g. adjusted response_schema attributes).
 #'
-#' @return A list with `results`, `seed_array`, `seed_idx`, and `call_args_hash`,
-#'   or `NULL` if no checkpoint file exists.
+#' @return A list with `results`, `seed_array`, `seed_idx`, `call_args_hash`,
+#'   and `call_args`, or `NULL` if no checkpoint file exists.
 #'
 #' @keywords internal
 ._load_checkpoint <- function(checkpoint_dir, call_args_hash, force_resume = FALSE) {

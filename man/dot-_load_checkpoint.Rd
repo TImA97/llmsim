@@ -16,8 +16,8 @@ regardless of mismatches. Useful when minor parameter changes are
 acceptable (e.g. adjusted response_schema attributes).}
 }
 \value{
-A list with \code{results}, \code{seed_array}, \code{seed_idx}, and \code{call_args_hash},
-or \code{NULL} if no checkpoint file exists.
+A list with \code{results}, \code{seed_array}, \code{seed_idx}, \code{call_args_hash},
+and \code{call_args}, or \code{NULL} if no checkpoint file exists.
 }
 \description{
 Reads a checkpoint file and compares the stored call-argument hash

@@ -186,6 +186,7 @@ llm_simulation <- function(prompt,
     checkpoint_interval = checkpoint_interval,
     cleanup_on_success = cleanup_on_success,
     call_args_hash = call_args_hash,
+    call_args = call_args,
     ...
   )
 
@@ -217,6 +218,7 @@ llm_simulation <- function(prompt,
                                   checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
                                   cleanup_on_success, call_args_hash,
+                                  call_args,
                                   ...) {
 
   withCallingHandlers(
@@ -244,7 +246,7 @@ llm_simulation <- function(prompt,
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                           t + 1, call_args_hash, checkpoint_dir)
+                           t + 1, call_args_hash, checkpoint_dir, call_args)
           last_saved_idx <- t
           checkpoint_counter <- 0
         }
@@ -253,7 +255,7 @@ llm_simulation <- function(prompt,
     error = function(e) {
       # t is the loop variable -- dynamically scoped in the calling handler
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                       t, call_args_hash, checkpoint_dir)
+                       t, call_args_hash, checkpoint_dir, call_args)
       message("Checkpoint saved before error: ", conditionMessage(e))
       # withCallingHandlers continues after handler; error propagates naturally
     }
@@ -262,7 +264,7 @@ llm_simulation <- function(prompt,
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                     nrow(tasks) + 1, call_args_hash, checkpoint_dir)
+                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args)
   }
 
   # Clean up checkpoint on success

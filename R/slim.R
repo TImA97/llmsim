@@ -13,7 +13,6 @@
 #'   \code{factor_mappings} (named list of text -> ID lookup vectors,
 #'   only for factors that were slimmed; empty list if nothing was slimmed).
 #'
-#' @importFrom stats setNames
 #' @keywords internal
 ._slim_factor_levels <- function(result_df, factors, max_text_length = 20) {
   if (max_text_length <= 0 || nrow(result_df) == 0) {
@@ -27,7 +26,7 @@
 
     if (all(nchar(levels, type = "chars") <= max_text_length)) next
 
-    id_lookup <- setNames(
+    id_lookup <- stats::setNames(
       paste0("fa_", fac_name, "_", seq_along(levels)),
       levels
     )

@@ -2,7 +2,6 @@
 #'
 #' For each factor whose levels contain text longer than \code{max_text_length},
 #' replaces the level text with a short ID (e.g. \code{fa_example_1}).
-#' The text <-> ID mapping is attached as \code{attr(result_df, "factor_mappings")}.
 #'
 #' @param result_df The results data frame from the simulation loop.
 #' @param factors The named list of experimental factors passed to
@@ -10,13 +9,14 @@
 #' @param max_text_length Integer. Factor levels whose unique values exceed
 #'   this character count will be ID'd. Set to \code{0} to disable.
 #'
-#' @return The slimmed data frame with \code{"factor_mappings"} attribute set
-#'   (named list of text -> ID lookup vectors, only for factors that were slimmed).
+#' @return A list with \code{result_df} (the slimmed data frame) and
+#'   \code{factor_mappings} (named list of text -> ID lookup vectors,
+#'   only for factors that were slimmed; empty list if nothing was slimmed).
 #'
 #' @keywords internal
 ._slim_factor_levels <- function(result_df, factors, max_text_length = 20) {
   if (max_text_length <= 0 || nrow(result_df) == 0) {
-    return(result_df)
+    return(list(result_df = result_df, factor_mappings = list()))
   }
 
   mappings <- list()
@@ -34,9 +34,5 @@
     mappings[[fac_name]] <- id_lookup
   }
 
-  if (length(mappings) > 0) {
-    attr(result_df, "factor_mappings") <- mappings
-  }
-
-  result_df
+  list(result_df = result_df, factor_mappings = mappings)
 }

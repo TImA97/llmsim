@@ -62,13 +62,16 @@
 #' @param max_text_length Integer. Factor levels whose text exceeds this
 #'   character count will be replaced with short IDs (e.g. `fa_example_1`)
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
-#'   mapping is stored as an attribute on the result. Set to `0` to disable.
+#'   mapping is stored in the result metadata. Set to `0` to disable.
 #'   Default `20`.
 #'
-#' @return A data frame with one row per LLM call, including columns:
-#'   `model`, `system_prompt`, `item_id`, `iteration`, `raw_response`,
+#' @return A \code{sim_result} S3 object containing a \code{data} element
+#'   (data frame with one row per LLM call including columns:
+#'   `model`, `system_prompt`, `item_id`, `iteration`,
 #'   `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `seed`,
-#'   plus dynamic columns from `response_schema`.
+#'   plus dynamic columns from `response_schema`) and a \code{metadata}
+#'   element with call arguments, condition grid, seeds, timing,
+#'   environment, and factor slimming mappings.
 #'
 #'
 #' @section Prompt Templates:
@@ -174,6 +177,8 @@ llm_simulation <- function(prompt,
 
   checkpoint_counter <- 0
 
+  sim_start_time <- Sys.time()
+
   # Run simulation loop (wrapped for error-time checkpoint save)
   result_df <- ._run_simulation_loop(
     tasks = tasks,
@@ -194,7 +199,20 @@ llm_simulation <- function(prompt,
   )
 
   # Slim long factor levels to short IDs
-  ._slim_factor_levels(result_df, factors, max_text_length)
+  slim_out <- ._slim_factor_levels(result_df, factors, max_text_length)
+
+  sim_end_time <- Sys.time()
+
+  ._build_sim_result(
+    data            = slim_out$result_df,
+    call_args       = call_args,
+    full_call       = sys.call(),
+    condition_grid  = tasks,
+    seeds           = all_seeds,
+    factor_mappings = slim_out$factor_mappings,
+    start_time      = sim_start_time,
+    end_time        = sim_end_time
+  )
 }
 
 # ------------------------------------------------------------------

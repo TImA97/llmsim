@@ -96,14 +96,17 @@ should not block resumption. Default \code{FALSE}.}
 \item{max_text_length}{Integer. Factor levels whose text exceeds this
 character count will be replaced with short IDs (e.g. \code{fa_example_1})
 in the result data frame to keep checkpoints lean. The text <-> ID
-mapping is stored as an attribute on the result. Set to \code{0} to disable.
+mapping is stored in the result metadata. Set to \code{0} to disable.
 Default \code{20}.}
 }
 \value{
-A data frame with one row per LLM call, including columns:
-\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{raw_response},
+A \code{sim_result} S3 object containing a \code{data} element
+(data frame with one row per LLM call including columns:
+\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration},
 \code{duration_ms}, \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{seed},
-plus dynamic columns from \code{response_schema}.
+plus dynamic columns from \code{response_schema}) and a \code{metadata}
+element with call arguments, condition grid, seeds, timing,
+environment, and factor slimming mappings.
 }
 \description{
 Accept a prompt template, a vector of items to rate, and a list of experimental

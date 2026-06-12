@@ -10,7 +10,8 @@
   host_url,
   system_prompt,
   seed,
-  temperature = 1
+  temperature = 1,
+  ...
 )
 }
 \arguments{

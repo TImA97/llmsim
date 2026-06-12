@@ -64,6 +64,9 @@
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
 #'   mapping is stored in the result metadata. Set to `0` to disable.
 #'   Default `20`.
+#' @param ... Additional arguments passed to `ellmer::chat()`.
+#'   Use these to supply provider-specific options like API keys,
+#'   headers, or extra request body parameters.
 #'
 #' @return A \code{sim_result} S3 object containing a \code{data} element
 #'   (data frame with one row per LLM call including columns:
@@ -95,7 +98,8 @@ llm_simulation <- function(prompt,
                            checkpoint_interval = 50,
                            cleanup_on_success = TRUE,
                            force_resume = FALSE,
-                           max_text_length = 20) {
+                           max_text_length = 20,
+                           ...) {
 
   # Resolve prompt template (file path or inline string) -- single call
   template <- ._resolve_prompt(prompt)
@@ -180,7 +184,8 @@ llm_simulation <- function(prompt,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
     cleanup_on_success = cleanup_on_success,
-    call_args_hash = call_args_hash
+    call_args_hash = call_args_hash,
+    ...
   )
 
   # Slim long factor levels to short IDs
@@ -210,7 +215,8 @@ llm_simulation <- function(prompt,
                                   result_df, last_saved_idx,
                                   checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
-                                  cleanup_on_success, call_args_hash) {
+                                  cleanup_on_success, call_args_hash,
+                                  ...) {
 
   withCallingHandlers(
     {
@@ -227,7 +233,8 @@ llm_simulation <- function(prompt,
           response_schema = response_schema,
           seed = all_seeds[t],
           provider = provider,
-          host_url = host_url
+          host_url = host_url,
+          ...
         )
 
         result_df <- dplyr::bind_rows(result_df, row_df)
@@ -270,7 +277,8 @@ llm_simulation <- function(prompt,
 # ------------------------------------------------------------------
 
 ._run_single_call <- function(condition, item_id, filled_prompt,
-                              response_schema, seed, provider, host_url) {
+                              response_schema, seed, provider, host_url,
+                              ...) {
 
   chat_handle <- ._create_chat_handle(
     provider = provider,
@@ -278,7 +286,8 @@ llm_simulation <- function(prompt,
     host_url = host_url,
     system_prompt = condition$system_prompt,
     seed = seed,
-    temperature = condition$temperature
+    temperature = condition$temperature,
+    ...
   )
 
   llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)

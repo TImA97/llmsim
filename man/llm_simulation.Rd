@@ -20,7 +20,8 @@ llm_simulation(
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
   force_resume = FALSE,
-  max_text_length = 20
+  max_text_length = 20,
+  ...
 )
 }
 \arguments{
@@ -98,6 +99,10 @@ character count will be replaced with short IDs (e.g. \code{fa_example_1})
 in the result data frame to keep checkpoints lean. The text <-> ID
 mapping is stored in the result metadata. Set to \code{0} to disable.
 Default \code{20}.}
+
+\item{...}{Additional arguments passed to \code{ellmer::chat()}.
+Use these to supply provider-specific options like API keys,
+headers, or extra request body parameters.}
 }
 \value{
 A \code{sim_result} S3 object containing a \code{data} element

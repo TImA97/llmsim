@@ -19,7 +19,7 @@
 #'
 #' @keywords internal
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
-                                 temperature = 1) {
+                                 temperature = 1, ...) {
   # If model already contains "/", treat it as a full "provider/model" name
   if (grepl("/", model, fixed = TRUE)) {
     chat_name <- model
@@ -31,7 +31,8 @@
     chat_name,
     system_prompt = system_prompt,
     params = ellmer::params(seed = seed, temperature = temperature),
-    base_url = host_url
+    base_url = host_url,
+    ...
   )
 }
 

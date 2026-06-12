@@ -2,6 +2,7 @@
 #'
 #' @param data A data.frame with simulation results
 #' @param call_args List of call arguments
+#' @param call_args_hash hash of call arguments
 #' @param condition_grid The condition grid data frame
 #' @param seeds The seed array
 #' @param factor_mappings Named list of factor text-to-ID mappings
@@ -11,14 +12,16 @@
 #' @return A sim_result S3 object
 #'
 #' @keywords internal
-._build_sim_result <- function(data, call_args, full_call, condition_grid, seeds,
-                               factor_mappings, start_time, end_time) {
+._build_sim_result <- function(data, call_args, call_args_hash, full_call,
+                               condition_grid, seeds, factor_mappings,
+                               start_time, end_time) {
   structure(
     list(
       data = data,
       metadata = list(
         call              = full_call,
         call_args         = call_args,
+        call_args_hash    = call_args_hash,
         condition_grid    = condition_grid,
         seeds             = seeds,
         start_time        = start_time,

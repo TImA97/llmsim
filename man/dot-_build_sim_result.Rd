@@ -7,6 +7,7 @@
 ._build_sim_result(
   data,
   call_args,
+  call_args_hash,
   full_call,
   condition_grid,
   seeds,
@@ -19,6 +20,8 @@
 \item{data}{A data.frame with simulation results}
 
 \item{call_args}{List of call arguments}
+
+\item{call_args_hash}{hash of call arguments}
 
 \item{condition_grid}{The condition grid data frame}
 

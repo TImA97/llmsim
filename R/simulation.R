@@ -206,6 +206,7 @@ llm_simulation <- function(prompt,
   ._build_sim_result(
     data            = slim_out$result_df,
     call_args       = call_args,
+    call_args_hash = call_args_hash,
     full_call       = sys.call(),
     condition_grid  = tasks,
     seeds           = all_seeds,

@@ -102,11 +102,11 @@ Default \code{20}.}
 \value{
 A \code{sim_result} S3 object containing a \code{data} element
 (data frame with one row per LLM call including columns:
-\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration},
-\code{duration_ms}, \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{seed},
-plus dynamic columns from \code{response_schema}) and a \code{metadata}
-element with call arguments, condition grid, seeds, timing,
-environment, and factor slimming mappings.
+\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{temperature},
+\code{duration_ms}, \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason},
+\code{seed}, plus dynamic columns from \code{response_schema}) and a \code{metadata}
+element with the original call, call arguments, call argument hash,
+condition grid, seeds, timing, environment, and factor slimming mappings.
 }
 \description{
 Accept a prompt template, a vector of items to rate, and a list of experimental

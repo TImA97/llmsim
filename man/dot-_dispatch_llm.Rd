@@ -21,7 +21,6 @@ A list with elements:
 \code{response_schema} - could be a scalar, named vector, or list.}
 \item{metadata}{A list with \code{duration_ms}, \code{tokens_in},
 \code{tokens_out}, \code{cost_usd}, and \code{failure_reason}. Token/cost values are \code{NA}
-\code{tokens_out}, and \code{cost_usd}. Token/cost values are \code{NA}
 for local providers that do not report usage.}
 }
 }

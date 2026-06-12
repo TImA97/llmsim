@@ -55,7 +55,6 @@
 #'       `response_schema` - could be a scalar, named vector, or list.}
 #'     \item{metadata}{A list with `duration_ms`, `tokens_in`,
 #'       `tokens_out`, `cost_usd`, and `failure_reason`. Token/cost values are `NA`
-#'       `tokens_out`, and `cost_usd`. Token/cost values are `NA`
 #'       for local providers that do not report usage.}
 #'   }
 #'

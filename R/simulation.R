@@ -67,11 +67,11 @@
 #'
 #' @return A \code{sim_result} S3 object containing a \code{data} element
 #'   (data frame with one row per LLM call including columns:
-#'   `model`, `system_prompt`, `item_id`, `iteration`,
-#'   `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `seed`,
-#'   plus dynamic columns from `response_schema`) and a \code{metadata}
-#'   element with call arguments, condition grid, seeds, timing,
-#'   environment, and factor slimming mappings.
+#'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
+#'   `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`,
+#'   `seed`, plus dynamic columns from `response_schema`) and a \code{metadata}
+#'   element with the original call, call arguments, call argument hash,
+#'   condition grid, seeds, timing, environment, and factor slimming mappings.
 #'
 #'
 #' @section Prompt Templates:

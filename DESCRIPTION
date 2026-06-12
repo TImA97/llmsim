@@ -12,7 +12,8 @@ Imports:
     checkmate,
     digest,
     dplyr,
-    ellmer
+    ellmer,
+    jsonlite
 Suggests:
     ggplot2,
     testthat

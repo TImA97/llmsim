@@ -11,12 +11,13 @@
 #' @return A sim_result S3 object
 #'
 #' @keywords internal
-._build_sim_result <- function(data, call_args, condition_grid, seeds,
+._build_sim_result <- function(data, call_args, full_call, condition_grid, seeds,
                                factor_mappings, start_time, end_time) {
   structure(
     list(
       data = data,
       metadata = list(
+        call              = full_call,
         call_args         = call_args,
         condition_grid    = condition_grid,
         seeds             = seeds,
@@ -68,6 +69,11 @@ print.sim_result <- function(x, ...) {
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
   cat(sprintf("  Items:      %d\n", n_items))
+  cat("  Factors: \n")
+  factors <- meta$call_args$factors
+  for (i in 1:seq_along(factors)) {
+    cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+  }
   cat(sprintf("  Iterations: %d\n", n_iterations))
   cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
   cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
@@ -89,12 +95,12 @@ summary.sim_result <- function(object, ...) {
   meta <- object[["metadata"]]
 
   cat("Simulation summary\n")
-  cat(sprintf("  Package:  llmsim %s\n", meta$package_version))
-  cat(sprintf("  R:        %s\n", meta$r_version))
-  cat(sprintf("  Run:      %s to %s\n",
+  cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
+  cat(sprintf("  R:         %s\n", meta$r_version))
+  cat(sprintf("  Run:       %s to %s\n",
               format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
               format(meta$end_time, "%H:%M:%S")))
-  cat(sprintf("  Duration: %.1f seconds\n\n", meta$total_seconds))
+  cat(sprintf("  Duration:  %.1f seconds\n\n", meta$total_seconds))
 
   models <- sort(unique(data$model))
   cat("Missingness by model:\n")
@@ -102,6 +108,13 @@ summary.sim_result <- function(object, ...) {
     subset_df <- data[data$model == m, , drop = FALSE]
     na_rate <- round(mean(unlist(lapply(subset_df, is.na))) * 100, 1)
     cat(sprintf("  %-20s %d rows, %.1f%% NA\n", m, nrow(subset_df), na_rate))
+  }
+
+  if (length(meta$factor_mappings) > 0) {
+    cat("\nSlimmed factors:\n")
+    for (fn in names(meta$factor_mappings)) {
+      cat(sprintf("  %-20s %d levels\n", fn, length(meta$factor_mappings[[fn]])))
+    }
   }
 
   cat("\n")

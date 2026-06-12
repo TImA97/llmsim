@@ -121,19 +121,3 @@ Prompt templates use \code{placeholder} syntax. The reserved placeholder
 must have a matching entry in \code{factors}.
 }
 
-\examples{
-
-  # Minimal example with two models, one factor, three items
-  llm_simulation(
-    prompt = "Rate the following on a 0-100 scale: {{item}}",
-    items  = c("happy day", "dark cloud", "bright smile"),
-    factors = list(example = c("x1,x2", "")),
-    models  = c("llama3", "mistral"),
-    provider = "ollama",
-    host_url = "http://localhost:11434",
-    system_prompt = "You are a helpful assistant.",
-    n_iter   = 3
-  )
-
-
-}

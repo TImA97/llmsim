@@ -270,10 +270,6 @@ llm_simulation <- function(prompt,
   llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)
 
   base_row <- data.frame(
-    model         = condition$model,
-    system_prompt = condition$system_prompt,
-    item_id       = item_id,
-    iteration     = condition$iteration,
     duration_ms   = llm_result$metadata$duration_ms,
     tokens_in     = llm_result$metadata$tokens_in,
     tokens_out    = llm_result$metadata$tokens_out,
@@ -284,5 +280,5 @@ llm_simulation <- function(prompt,
   )
 
   schema_fields <- ._extract_schema_fields(llm_result$parsed)
-  cbind(base_row, schema_fields)
+  cbind(condition, base_row, schema_fields)
 }

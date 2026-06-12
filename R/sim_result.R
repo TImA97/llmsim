@@ -1,0 +1,139 @@
+#' Construct a sim_result object
+#'
+#' @param data A data.frame with simulation results
+#' @param call_args List of call arguments
+#' @param condition_grid The condition grid data frame
+#' @param seeds The seed array
+#' @param factor_mappings Named list of factor text-to-ID mappings
+#' @param start_time POSIXct start time
+#' @param end_time POSIXct end time
+#'
+#' @return A sim_result S3 object
+#'
+#' @keywords internal
+._build_sim_result <- function(data, call_args, condition_grid, seeds,
+                               factor_mappings, start_time, end_time) {
+  structure(
+    list(
+      data = data,
+      metadata = list(
+        call_args         = call_args,
+        condition_grid    = condition_grid,
+        seeds             = seeds,
+        start_time        = start_time,
+        end_time          = end_time,
+        total_seconds     = as.numeric(difftime(end_time, start_time, units = "secs")),
+        package_version   = as.character(utils::packageVersion("llmsim")),
+        r_version         = R.version.string,
+        factor_mappings   = factor_mappings
+      )
+    ),
+    class = "sim_result"
+  )
+}
+
+
+#' Print a sim_result object
+#'
+#' @param x A sim_result object
+#' @param ... Unused
+#'
+#' @return The object (invisibly)
+#'
+#' @export
+print.sim_result <- function(x, ...) {
+  data <- x[["data"]]
+  meta <- x[["metadata"]]
+
+  n_rows <- nrow(data)
+  n_cols <- ncol(data)
+
+  models <- sort(unique(data$model))
+  n_items <- length(meta$call_args$items)
+  n_iterations <- meta$call_args$n_iter
+
+  fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
+                  "model", "duration_ms", "tokens_in", "tokens_out",
+                  "cost_usd", "failure_reason", "seed")
+  content_cols <- setdiff(names(data), fixed_cols)
+
+  if (length(content_cols) > 0) {
+    na_rate <- mean(is.na(as.matrix(data[, content_cols, drop = FALSE])))
+  } else {
+    na_rate <- 0
+  }
+
+  cat("sim_result object\n")
+  cat(sprintf("  Rows:       %d\n", n_rows))
+  cat(sprintf("  Columns:    %d\n", n_cols))
+  cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
+  cat(sprintf("  Items:      %d\n", n_items))
+  cat(sprintf("  Iterations: %d\n", n_iterations))
+  cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
+  cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
+
+  invisible(x)
+}
+
+
+#' Summarize a sim_result object
+#'
+#' @param object A sim_result object
+#' @param ... Unused
+#'
+#' @return The object (invisibly)
+#'
+#' @export
+summary.sim_result <- function(object, ...) {
+  data <- object[["data"]]
+  meta <- object[["metadata"]]
+
+  cat("Simulation summary\n")
+  cat(sprintf("  Package:  llmsim %s\n", meta$package_version))
+  cat(sprintf("  R:        %s\n", meta$r_version))
+  cat(sprintf("  Run:      %s to %s\n",
+              format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
+              format(meta$end_time, "%H:%M:%S")))
+  cat(sprintf("  Duration: %.1f seconds\n\n", meta$total_seconds))
+
+  models <- sort(unique(data$model))
+  cat("Missingness by model:\n")
+  for (m in models) {
+    subset_df <- data[data$model == m, , drop = FALSE]
+    na_rate <- round(mean(unlist(lapply(subset_df, is.na))) * 100, 1)
+    cat(sprintf("  %-20s %d rows, %.1f%% NA\n", m, nrow(subset_df), na_rate))
+  }
+
+  cat("\n")
+  invisible(list(data = data, metadata = meta))
+}
+
+
+#' Access columns of a sim_result object
+#'
+#' @param x A sim_result object
+#' @param name A character string naming a column
+#'
+#' @return The column from the underlying data frame
+#'
+#' @export
+`$.sim_result` <- function(x, name) {
+  if (identical(name, "data")) return(x[["data"]])
+  if (identical(name, "metadata")) return(x[["metadata"]])
+
+  x[["data"]][[name]]
+}
+
+
+#' Tab completion names for sim_result
+#'
+#' @param x A sim_result object
+#' @param fields Unused
+#' @param pattern Unused
+#'
+#' @return Character vector of accessible names
+#'
+#' @export
+.DollarNames.sim_result <- function(x, fields, pattern) {
+  c("data", "metadata", names(x[["data"]]))
+}

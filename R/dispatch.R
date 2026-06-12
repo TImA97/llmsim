@@ -80,7 +80,7 @@
         tokens_in     = as.integer(last_row$input),
         tokens_out    = as.integer(last_row$output),
         cost_usd      = as.numeric(last_row$cost),
-        failure_reason = NULL
+        failure_reason = NA
       )
     )
   }, error = function(e) {

@@ -10,7 +10,7 @@ test_that("returns parsed result on success", {
   expect_equal(result$metadata$tokens_out, 5L)
   expect_type(result$metadata$tokens_in, "integer")
   expect_type(result$metadata$tokens_out, "integer")
-  expect_null(result$metadata$failure_reason)
+  expect_true(is.na(result$metadata$failure_reason))
 })
 
 test_that("returns NULL parsed and NA metadata on error", {

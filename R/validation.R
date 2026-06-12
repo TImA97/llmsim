@@ -35,7 +35,7 @@
   checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
 
   # response_schema: NULL or ellmer type_object
-  if (!is.null(response_schema) && !inherits(response_schema, "type_object")) {
+  if (!is.null(response_schema) && !inherits(response_schema, "ellmer::TypeObject")) {
     stop("response_schema must be NULL or an ellmer type_object.", call. = FALSE)
   }
 

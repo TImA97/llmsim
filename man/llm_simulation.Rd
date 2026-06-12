@@ -19,7 +19,8 @@ llm_simulation(
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
-  force_resume = FALSE
+  force_resume = FALSE,
+  max_text_length = 20
 )
 }
 \arguments{
@@ -91,6 +92,12 @@ directory is removed after a successful simulation completion. When
 on resume and continue from the checkpoint regardless of parameter
 mismatches. Useful when minor changes (e.g. response_schema attributes)
 should not block resumption. Default \code{FALSE}.}
+
+\item{max_text_length}{Integer. Factor levels whose text exceeds this
+character count will be replaced with short IDs (e.g. \code{fa_example_1})
+in the result data frame to keep checkpoints lean. The text <-> ID
+mapping is stored as an attribute on the result. Set to \code{0} to disable.
+Default \code{20}.}
 }
 \value{
 A data frame with one row per LLM call, including columns:

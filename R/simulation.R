@@ -59,6 +59,11 @@
 #'   on resume and continue from the checkpoint regardless of parameter
 #'   mismatches. Useful when minor changes (e.g. response_schema attributes)
 #'   should not block resumption. Default `FALSE`.
+#' @param max_text_length Integer. Factor levels whose text exceeds this
+#'   character count will be replaced with short IDs (e.g. `fa_example_1`)
+#'   in the result data frame to keep checkpoints lean. The text <-> ID
+#'   mapping is stored as an attribute on the result. Set to `0` to disable.
+#'   Default `20`.
 #'
 #' @return A data frame with one row per LLM call, including columns:
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `raw_response`,
@@ -101,7 +106,8 @@ llm_simulation <- function(prompt,
                            checkpoint_dir = NULL,
                            checkpoint_interval = 50,
                            cleanup_on_success = TRUE,
-                           force_resume = FALSE) {
+                           force_resume = FALSE,
+                           max_text_length = 20) {
 
   # Resolve prompt template (file path or inline string) — single call
   template <- ._resolve_prompt(prompt)
@@ -131,7 +137,8 @@ llm_simulation <- function(prompt,
     n_iter          = n_iter,
     temperature     = temperature,
     response_schema = response_schema,
-    seeds           = seeds
+    seeds           = seeds,
+    max_text_length = max_text_length
   )
 
   # Hash of call args — stored in checkpoint for resume validation
@@ -168,7 +175,7 @@ llm_simulation <- function(prompt,
   checkpoint_counter <- 0
 
   # Run simulation loop (wrapped for error-time checkpoint save)
-  ._run_simulation_loop(
+  result_df <- ._run_simulation_loop(
     tasks = tasks,
     items = items,
     template = template,
@@ -185,6 +192,12 @@ llm_simulation <- function(prompt,
     cleanup_on_success = cleanup_on_success,
     call_args_hash = call_args_hash
   )
+
+  # Slim long factor levels to short IDs
+  slimmed <- ._slim_factor_levels(result_df, factors, max_text_length)
+  attr(slimmed$results, "factor_mappings") <- slimmed$factor_mappings
+
+  slimmed$results
 }
 
 # ------------------------------------------------------------------

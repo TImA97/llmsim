@@ -12,6 +12,7 @@ Imports:
     checkmate,
     digest,
     dplyr,
-    ellmer,
+    ellmer
+Suggests:
     ggplot2,
     testthat

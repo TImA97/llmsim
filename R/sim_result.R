@@ -141,15 +141,3 @@ summary.sim_result <- function(object, ...) {
 }
 
 
-#' Tab completion names for sim_result
-#'
-#' @param x A sim_result object
-#' @param fields Unused
-#' @param pattern Unused
-#'
-#' @return Character vector of accessible names
-#'
-#' @export
-.DollarNames.sim_result <- function(x, fields, pattern) {
-  c("data", "metadata", names(x[["data"]]))
-}

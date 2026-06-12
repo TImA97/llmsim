@@ -79,7 +79,7 @@ The full seed array is stored in the results metadata for reproducibility.}
 results during the simulation. When set, the function periodically
 writes partial results to disk so that an interrupted or crashed run
 can be resumed without re-running completed calls. If \code{NULL} (default),
-no checkpointing occurs — suitable for short runs.}
+no checkpointing occurs -- suitable for short runs.}
 
 \item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
 between checkpoint saves. Default \code{50}.}

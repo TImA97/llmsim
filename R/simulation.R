@@ -49,7 +49,7 @@
 #'   results during the simulation. When set, the function periodically
 #'   writes partial results to disk so that an interrupted or crashed run
 #'   can be resumed without re-running completed calls. If `NULL` (default),
-#'   no checkpointing occurs — suitable for short runs.
+#'   no checkpointing occurs -- suitable for short runs.
 #' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
 #'   between checkpoint saves. Default `50`.
 #' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
@@ -97,7 +97,7 @@ llm_simulation <- function(prompt,
                            force_resume = FALSE,
                            max_text_length = 20) {
 
-  # Resolve prompt template (file path or inline string) — single call
+  # Resolve prompt template (file path or inline string) -- single call
   template <- ._resolve_prompt(prompt)
 
   # Input validation
@@ -107,7 +107,7 @@ llm_simulation <- function(prompt,
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
-    warning("No response schema specified — defaulting to a single integer rating")
+    warning("No response schema specified -- defaulting to a single integer rating")
     response_schema <- ellmer::type_object(
       rating = ellmer::type_integer("Rating")
     )
@@ -129,7 +129,7 @@ llm_simulation <- function(prompt,
     max_text_length = max_text_length
   )
 
-  # Hash of call args — stored in checkpoint for resume validation
+  # Hash of call args -- stored in checkpoint for resume validation
   call_args_hash <- digest::digest(call_args)
 
   # Generate design grid
@@ -202,7 +202,7 @@ llm_simulation <- function(prompt,
 }
 
 # ------------------------------------------------------------------
-# Inner simulation loop — wrapped for error-time checkpoint save
+# Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
 
 ._run_simulation_loop <- function(tasks, items, template, provider, host_url,
@@ -232,7 +232,7 @@ llm_simulation <- function(prompt,
 
         result_df <- dplyr::bind_rows(result_df, row_df)
 
-        # Periodic checkpoint save — no action done when checkpoint_dir is NULL
+        # Periodic checkpoint save -- no action done when checkpoint_dir is NULL
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,
@@ -243,7 +243,7 @@ llm_simulation <- function(prompt,
       }
     },
     error = function(e) {
-      # t is the loop variable — dynamically scoped in the calling handler
+      # t is the loop variable -- dynamically scoped in the calling handler
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
                        t, call_args_hash, checkpoint_dir)
       message("Checkpoint saved before error: ", conditionMessage(e))
@@ -266,7 +266,7 @@ llm_simulation <- function(prompt,
 }
 
 # ------------------------------------------------------------------
-# Single LLM call — returns a one-row data frame
+# Single LLM call -- returns a one-row data frame
 # ------------------------------------------------------------------
 
 ._run_single_call <- function(condition, item_id, filled_prompt,

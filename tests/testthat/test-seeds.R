@@ -17,3 +17,10 @@ test_that("seed vector has correct length for simulation sizing", {
   result <- llmsim:::._generate_seeds(n)
   expect_equal(length(result), n)
 })
+
+test_that("all seeds are unique", {
+  # 2 models x 1 condition x 3 items x 2 iter = 12
+  n <- 100
+  result <- llmsim:::._generate_seeds(n)
+  expect_equal(length(unique(result)), n)
+})

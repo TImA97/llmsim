@@ -71,7 +71,8 @@
 #' @return A \code{sim_result} S3 object containing a \code{data} element
 #'   (data frame with one row per LLM call including columns:
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
-#'   `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`,
+#'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
+#'   `cost_usd`, `failure_reason`,
 #'   `seed`, plus dynamic columns from `response_schema`) and a \code{metadata}
 #'   element with the original call, call arguments, call argument hash,
 #'   condition grid, seeds, timing, environment, and factor slimming mappings.
@@ -280,6 +281,8 @@ llm_simulation <- function(prompt,
                               response_schema, seed, provider, host_url,
                               ...) {
 
+  call_start <- Sys.time()
+
   chat_handle <- ._create_chat_handle(
     provider = provider,
     model    = condition$model,
@@ -293,12 +296,13 @@ llm_simulation <- function(prompt,
   llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)
 
   base_row <- data.frame(
-    duration_ms   = llm_result$metadata$duration_ms,
-    tokens_in     = llm_result$metadata$tokens_in,
-    tokens_out    = llm_result$metadata$tokens_out,
-    cost_usd      = llm_result$metadata$cost_usd,
-    failure_reason = llm_result$metadata$failure_reason,
-    seed          = seed,
+    iteration_start_time = call_start,
+    duration_ms          = llm_result$metadata$duration_ms,
+    tokens_in            = llm_result$metadata$tokens_in,
+    tokens_out           = llm_result$metadata$tokens_out,
+    cost_usd             = llm_result$metadata$cost_usd,
+    failure_reason       = llm_result$metadata$failure_reason,
+    seed                 = seed,
     stringsAsFactors = FALSE
   )
 

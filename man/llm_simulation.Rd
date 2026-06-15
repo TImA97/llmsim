@@ -20,6 +20,9 @@ llm_simulation(
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
   force_resume = FALSE,
+  max_retries = 3,
+  backoff_base = 1,
+  backoff_max = 60,
   max_text_length = 20,
   ...
 )
@@ -93,6 +96,17 @@ directory is removed after a successful simulation completion. When
 on resume and continue from the checkpoint regardless of parameter
 mismatches. Useful when minor changes (e.g. response_schema attributes)
 should not block resumption. Default \code{FALSE}.}
+
+\item{max_retries}{Integer. Maximum number of retry attempts per LLM call
+before giving up. Only transient errors (timeouts, rate limits, server
+errors) are retried. Non-retryable errors (auth failures, invalid model)
+fail immediately. Default \code{3}.}
+
+\item{backoff_base}{Numeric. Base delay in seconds for exponential backoff
+between retries. Subsequent delays double each attempt, capped at
+\code{backoff_max}. Default \code{1}.}
+
+\item{backoff_max}{Numeric. Maximum backoff delay in seconds. Default \code{60}.}
 
 \item{max_text_length}{Integer. Factor levels whose text exceeds this
 character count will be replaced with short IDs (e.g. \code{fa_example_1})

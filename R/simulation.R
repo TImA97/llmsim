@@ -59,6 +59,14 @@
 #'   on resume and continue from the checkpoint regardless of parameter
 #'   mismatches. Useful when minor changes (e.g. response_schema attributes)
 #'   should not block resumption. Default `FALSE`.
+#' @param max_retries Integer. Maximum number of retry attempts per LLM call
+#'   before giving up. Only transient errors (timeouts, rate limits, server
+#'   errors) are retried. Non-retryable errors (auth failures, invalid model)
+#'   fail immediately. Default `3`.
+#' @param backoff_base Numeric. Base delay in seconds for exponential backoff
+#'   between retries. Subsequent delays double each attempt, capped at
+#'   `backoff_max`. Default `1`.
+#' @param backoff_max Numeric. Maximum backoff delay in seconds. Default `60`.
 #' @param max_text_length Integer. Factor levels whose text exceeds this
 #'   character count will be replaced with short IDs (e.g. `fa_example_1`)
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
@@ -99,6 +107,9 @@ llm_simulation <- function(prompt,
                            checkpoint_interval = 50,
                            cleanup_on_success = TRUE,
                            force_resume = FALSE,
+                           max_retries = 3,
+                           backoff_base = 1,
+                           backoff_max = 60,
                            max_text_length = 20,
                            ...) {
 
@@ -131,7 +142,10 @@ llm_simulation <- function(prompt,
     temperature     = temperature,
     response_schema = response_schema,
     seeds           = seeds,
-    max_text_length = max_text_length
+    max_text_length = max_text_length,
+    max_retries     = max_retries,
+    backoff_base    = backoff_base,
+    backoff_max     = backoff_max
   )
 
   # Hash of call args -- stored in checkpoint for resume validation
@@ -187,6 +201,9 @@ llm_simulation <- function(prompt,
     cleanup_on_success = cleanup_on_success,
     call_args_hash = call_args_hash,
     call_args = call_args,
+    max_retries = max_retries,
+    backoff_base = backoff_base,
+    backoff_max = backoff_max,
     ...
   )
 
@@ -219,6 +236,7 @@ llm_simulation <- function(prompt,
                                   checkpoint_dir, checkpoint_interval,
                                   cleanup_on_success, call_args_hash,
                                   call_args,
+                                  max_retries, backoff_base, backoff_max,
                                   ...) {
 
   withCallingHandlers(
@@ -237,6 +255,9 @@ llm_simulation <- function(prompt,
           seed = all_seeds[t],
           provider = provider,
           host_url = host_url,
+          max_retries = max_retries,
+          backoff_base = backoff_base,
+          backoff_max = backoff_max,
           ...
         )
 
@@ -281,6 +302,7 @@ llm_simulation <- function(prompt,
 
 ._run_single_call <- function(condition, item_id, filled_prompt,
                               response_schema, seed, provider, host_url,
+                              max_retries, backoff_base, backoff_max,
                               ...) {
 
   call_start <- Sys.time()
@@ -295,7 +317,8 @@ llm_simulation <- function(prompt,
     ...
   )
 
-  llm_result <- ._dispatch_llm(chat_handle, filled_prompt, response_schema)
+  llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
+                                      max_retries, backoff_base, backoff_max)
 
   base_row <- data.frame(
     iteration_start_time = call_start,

@@ -63,7 +63,7 @@ print.sim_result <- function(x, ...) {
   content_cols <- setdiff(names(data), fixed_cols)
 
   if (length(content_cols) > 0) {
-    na_rate <- mean(is.na(as.matrix(data[, content_cols, drop = FALSE])))
+    na_rate <- mean(is.na(data[, content_cols, drop = FALSE]))
   } else {
     na_rate <- 0
   }

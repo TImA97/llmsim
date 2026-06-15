@@ -108,7 +108,7 @@ llm_simulation <- function(prompt,
                            cleanup_on_success = TRUE,
                            force_resume = FALSE,
                            max_retries = 3,
-                           backoff_base = 1,
+                           backoff_base = 30,
                            backoff_max = 60,
                            max_text_length = 20,
                            ...) {

@@ -18,7 +18,7 @@
     "5[0-9]{2} error", "server error", "internal server",
     "connection", "network", "refused", "unreachable",
     "etokenlimit", "content_too_long",
-    "llm_api_error"
+    "llm_api_error", "EOF", "end of file"
   )
 
   any(vapply(retryable_patterns, function(p) grepl(p, msg, ignore.case = TRUE), logical(1)))

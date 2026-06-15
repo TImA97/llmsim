@@ -34,6 +34,7 @@
 #'
 #' @keywords internal
 ._compute_backoff_delay <- function(attempt, base_delay, max_delay) {
+  checkmate::assertInt(attempt, lower = 1)
   delay <- base_delay * (2 ^ (attempt - 1))
   min(delay, max_delay)
 }

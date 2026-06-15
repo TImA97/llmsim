@@ -107,10 +107,19 @@ summary.sim_result <- function(object, ...) {
   cat(sprintf("  Duration:  %.1f seconds\n\n", meta$total_seconds))
 
   models <- sort(unique(data$model))
+  fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
+                  "model", "duration_ms", "tokens_in", "tokens_out",
+                  "cost_usd", "failure_reason", "seed")
+  content_cols <- setdiff(names(data), fixed_cols)
+
   cat("Missingness by model:\n")
   for (m in models) {
     subset_df <- data[data$model == m, , drop = FALSE]
-    na_rate <- round(mean(unlist(lapply(subset_df, is.na))) * 100, 1)
+    if (length(content_cols) > 0) {
+      na_rate <- round(mean(is.na(subset_df[, content_cols, drop = FALSE])) * 100, 1)
+    } else {
+      na_rate <- 0
+    }
     cat(sprintf("  %-20s %d rows, %.1f%% NA\n", m, nrow(subset_df), na_rate))
   }
 

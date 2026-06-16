@@ -58,7 +58,8 @@ print.sim_result <- function(x, ...) {
   n_iterations <- meta$call_args$n_iter
 
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
-                  "model", "duration_ms", "tokens_in", "tokens_out",
+                  "model", "condition_id", "number_of_retries",
+                  "duration_ms", "tokens_in", "tokens_out",
                   "cost_usd", "failure_reason", "seed")
   content_cols <- setdiff(names(data), fixed_cols)
 
@@ -69,7 +70,7 @@ print.sim_result <- function(x, ...) {
   }
 
   cat("sim_result object\n")
-  cat(sprintf("  Rows:       %d\n", n_rows))
+  cat(sprintf("  Number of conditions: %d\n", n_rows))
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
   cat(sprintf("  Items:      %d\n", n_items))
@@ -108,7 +109,8 @@ summary.sim_result <- function(object, ...) {
 
   models <- sort(unique(data$model))
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
-                  "model", "duration_ms", "tokens_in", "tokens_out",
+                  "model", "condition_id", "number_of_retries",
+                  "duration_ms", "tokens_in", "tokens_out",
                   "cost_usd", "failure_reason", "seed")
   content_cols <- setdiff(names(data), fixed_cols)
 

@@ -13,6 +13,7 @@
   if (is.null(seeds)) {
     sample(1:1e9, size = n, replace = FALSE)
   } else {
+    checkmate::assertNumeric(seeds, len = n, any.missing = FALSE)
     seeds
   }
 }

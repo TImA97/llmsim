@@ -65,7 +65,7 @@
 #'   fail immediately. Default `3`.
 #' @param backoff_base Numeric. Base delay in seconds for exponential backoff
 #'   between retries. Subsequent delays double each attempt, capped at
-#'   `backoff_max`. Default `1`.
+#'   `backoff_max`. Default `30`.
 #' @param backoff_max Numeric. Maximum backoff delay in seconds. Default `60`.
 #' @param max_text_length Integer. Factor levels whose text exceeds this
 #'   character count will be replaced with short IDs (e.g. `fa_example_1`)
@@ -79,8 +79,8 @@
 #' @return A \code{sim_result} S3 object containing a \code{data} element
 #'   (data frame with one row per LLM call including columns:
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
-#'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
-#'   `cost_usd`, `failure_reason`,
+#'   `condition_id`, `number_of_retries`, `iteration_start_time`, `duration_ms`,
+#'   `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`,
 #'   `seed`, plus dynamic columns from `response_schema`) and a \code{metadata}
 #'   element with the original call, call arguments, call argument hash,
 #'   condition grid, seeds, timing, environment, and factor slimming mappings.
@@ -327,6 +327,7 @@ llm_simulation <- function(prompt,
     tokens_out           = llm_result$metadata$tokens_out,
     cost_usd             = llm_result$metadata$cost_usd,
     failure_reason       = llm_result$metadata$failure_reason,
+    number_of_retries    = llm_result$metadata$number_of_retries,
     seed                 = seed,
     stringsAsFactors = FALSE
   )

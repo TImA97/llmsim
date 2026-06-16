@@ -10,6 +10,7 @@
                         "failure_reason", "seed")
 
 #' Standard error helper
+#' @importFrom stats sd qnorm
 #' @keywords internal
 ._se <- function(x, na.rm = TRUE) {
   sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))

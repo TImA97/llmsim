@@ -59,14 +59,17 @@
   result <- ._dispatch_llm(chat_handle, prompt, response_schema)
 
   if (!is.null(result$parsed) || is.na(result$metadata$failure_reason)) {
+    result$metadata$number_of_retries <- 0
     return(result)
   }
 
   if (max_retries <= 0) {
+    result$metadata$number_of_retries <- 0
     return(result)
   }
 
   if (!._is_retryable_error(result$metadata$failure_reason)) {
+    result$metadata$number_of_retries <- 0
     return(result)
   }
 
@@ -80,13 +83,16 @@
     result <- ._dispatch_llm(chat_handle, prompt, response_schema)
 
     if (!is.null(result$parsed) || is.na(result$metadata$failure_reason)) {
+      result$metadata$number_of_retries <- attempt
       return(result)
     }
 
     if (!._is_retryable_error(result$metadata$failure_reason)) {
+      result$metadata$number_of_retries <- attempt
       return(result)
     }
   }
 
+  result$metadata$number_of_retries <- max_retries
   return(result)
 }

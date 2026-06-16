@@ -25,6 +25,11 @@
     factors,
     list(model = models) # models should be the last factor in the resulting grid
   )
-  expand.grid(all_factors, stringsAsFactors = FALSE)
+  design_matrix <- expand.grid(all_factors, stringsAsFactors = FALSE)
+  n_conditions <- nrow(design_matrix) / n_iter
+  cbind(
+    condition_id = rep(1:n_conditions, each = n_iter),
+    design_matrix
+  )
 }
 

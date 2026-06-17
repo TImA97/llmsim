@@ -31,26 +31,6 @@
   }
 }
 
-#' Split a data frame into a list by unique grouping combinations
-#'
-#' @param data A data frame to split.
-#' @param group_by Character vector of column names to group by.
-#'
-#' @return A list of data frames, one per unique combination of the grouping
-#'   columns. Returns an empty list if `data` has zero rows.
-#' @keywords internal
-._create_split_list <- function(data, group_by) {
-  if (nrow(data) == 0) return(vector("list", 0L))
-
-  splits <- list()
-  combinations <- interaction(data[, group_by, drop = FALSE])
-  combination_levels <- levels(combinations)
-  for (i in seq_along(combination_levels)) {
-    splits[[i]] <- data[combinations == combination_levels[i], , drop = FALSE]
-  }
-  splits
-}
-
 #' Compute Pearson Correlations Between LLM and Benchmark Ratings
 #'
 #' Groups the simulation data by the specified columns and computes the
@@ -90,13 +70,24 @@ compute_correlations <- function(sim_result,
                                  group_by = c("model"),
                                  ci_level = 0.95,
                                  min_n = 3) {
+  ## Validate function input
   ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
   checkmate::assertInt(min_n, lower = 1)
 
+  ## Split data into varied factors (except items)
   data <- sim_result[["data"]]
-  split_list <- ._create_split_list(data, group_by)
+  factor_names <- sim_result$metadata$call_args$factors |> names()
+  varied_factors <- c("iteration", "model", factor_names, "system_prompt", "temperature")
+  split_list <- ._create_split_list(data, varied_factors)
 
+  split_list <- dplyr::group_split(
+    data,
+    dplyr::across(dplyr::all_of(varied_factors)),
+    .keep = TRUE
+  )
+
+  ## Compute correlations between llm_col and benchmark_col across items
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
     bench_vals <- grp[[benchmark_col]]
@@ -127,7 +118,18 @@ compute_correlations <- function(sim_result,
     row
   })
 
-  dplyr::bind_rows(results)
+  raw_correlations <- dplyr::bind_rows(results)
+
+  ## compute average correlation and confidence bounds for all combinations of grouping factors
+  raw_correlations |>
+    group_by_at(group_by) |>
+    summarize(
+      cor = mean(correlation),
+      cor_lb_mean = mean(cor_lb),
+      cor_ub_mean = mean(cor_ub),
+      cor_mcse_ci_lb = ._ci(correlation, p = ci_level)[1],
+      cor_mcse_ci_ub = ._ci(correlation, p = ci_level)[2]
+    )
 }
 
 #' Compute Error Metrics Between LLM and Benchmark Ratings

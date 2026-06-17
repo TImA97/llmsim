@@ -31,6 +31,26 @@
   }
 }
 
+#' Split a data frame into a list by unique grouping combinations
+#'
+#' @param data A data frame to split.
+#' @param group_by Character vector of column names to group by.
+#'
+#' @return A list of data frames, one per unique combination of the grouping
+#'   columns. Returns an empty list if `data` has zero rows.
+#' @keywords internal
+._create_split_list <- function(data, group_by) {
+  if (nrow(data) == 0) return(vector("list", 0L))
+
+  splits <- list()
+  combinations <- interaction(data[, group_by, drop = FALSE])
+  combination_levels <- levels(combinations)
+  for (i in seq_along(combination_levels)) {
+    splits[[i]] <- data[combinations == combination_levels[i], , drop = FALSE]
+  }
+  splits
+}
+
 #' Compute Pearson Correlations Between LLM and Benchmark Ratings
 #'
 #' Groups the simulation data by the specified columns and computes the
@@ -75,11 +95,7 @@ compute_correlations <- function(sim_result,
   checkmate::assertInt(min_n, lower = 1)
 
   data <- sim_result[["data"]]
-  split_list <- dplyr::group_split(
-    data,
-    dplyr::across(dplyr::all_of(group_by)),
-    .keep = TRUE
-  )
+  split_list <- ._create_split_list(data, group_by)
 
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
@@ -142,11 +158,7 @@ compute_errors <- function(sim_result,
   ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
 
   data <- sim_result[["data"]]
-  split_list <- dplyr::group_split(
-    data,
-    dplyr::across(dplyr::all_of(group_by)),
-    .keep = TRUE
-  )
+  split_list <- ._create_split_list(data, group_by)
 
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]

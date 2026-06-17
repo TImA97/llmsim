@@ -125,11 +125,11 @@ join_benchmark <- function(sim_result, benchmark, key_col, add_cols = NULL,
   with_text <- dplyr::left_join(data, item_lookup, by = "item_id")
 
   # Step 2: join benchmark on item_text == key_col
-  join_spec <- dplyr::join_by(item_text == !!rlang::sym(key_col))
+  join_by_vec <- setNames(key_col, "item_text")
   if (drop_unmatched) {
-    joined <- dplyr::inner_join(with_text, bench, by = join_spec)
+    joined <- dplyr::inner_join(with_text, bench, by = join_by_vec)
   } else {
-    joined <- dplyr::left_join(with_text, bench, by = join_spec)
+    joined <- dplyr::left_join(with_text, bench, by = join_by_vec)
   }
 
   # Drop the transient helper column

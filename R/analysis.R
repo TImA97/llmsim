@@ -146,9 +146,9 @@ plot_distribution <- function(sim_result,
   )
 
   if (geom == "histogram") {
-    p <- p + ggplot2::geom_histogram()
+    p <- p + ggplot2::geom_histogram(binwidth = bin_width, ...)
   } else if (geom == "density") {
-    p <- p + ggplot2::geom_density()
+    p <- p + ggplot2::geom_density(...)
   }
 
   if (!is.null(facet_by)) {

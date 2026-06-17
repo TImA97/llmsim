@@ -160,7 +160,11 @@ compute_errors <- function(sim_result,
   ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
 
   data <- sim_result[["data"]]
-  split_list <- ._create_split_list(data, group_by)
+  split_list <- dplyr::group_split(
+    data,
+    dplyr::across(dplyr::all_of(group_by)),
+    .keep = TRUE
+  )
 
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]

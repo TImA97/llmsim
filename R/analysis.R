@@ -17,11 +17,18 @@
   sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))
 }
 
-._ci <- function(x, p = .95) {
+._ci <- function(x, p = .95, which = "both") {
   m <- mean(x, na.rm = TRUE)
   s <- ._se(x)
   z <- qnorm(p + (1 - p) / 2)
-  c(lower = m - z * s, upper = m + z * s)
+  r <- c(lower = m - z * s, upper = m + z * s)
+  if (which == "both") {
+    r
+  } else if (which == "lower") {
+    r[1]
+  } else {
+    r[2]
+  }
 }
 
 

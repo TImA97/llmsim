@@ -79,7 +79,6 @@ compute_correlations <- function(sim_result,
   data <- sim_result[["data"]]
   factor_names <- sim_result$metadata$call_args$factors |> names()
   varied_factors <- c("iteration", "model", factor_names, "system_prompt", "temperature")
-  split_list <- ._create_split_list(data, varied_factors)
 
   split_list <- dplyr::group_split(
     data,

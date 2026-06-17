@@ -31,7 +31,7 @@ Default \code{NULL} (ggplot2 auto).}
 A ggplot2 object.
 }
 \description{
-Produces a histogram with a density overlay for a schema-derived column
+Produces a histogram with a frequency polygon overlay for a schema-derived column
 (default: \code{rating}). Optionally facets by model or any other column.
 }
 \examples{

@@ -5,7 +5,8 @@
 #' set difference: `setdiff(names(df), ._result_meta_cols)`.
 #' @keywords internal
 ._result_meta_cols <- c("iteration", "item_id", "system_prompt", "temperature",
-                        "model", "iteration_start_time", "duration_ms",
+                        "model", "condition_id", "number_of_retries",
+                        "iteration_start_time", "duration_ms",
                         "tokens_in", "tokens_out", "cost_usd",
                         "failure_reason", "seed")
 
@@ -84,7 +85,7 @@ missingness_report <- function(sim_result,
     dplyr::group_by(dplyr::across(dplyr::all_of(groups))) |>
     dplyr::summarise(
       n = dplyr::n(),
-      n_na = sum(na_count),
+      n_na = sum(na_count > 0),
       na_rate = n_na / n,
       .groups = "drop"
     ) |>
@@ -95,7 +96,7 @@ missingness_report <- function(sim_result,
 
 #' Plot Distribution of Ratings
 #'
-#' Produces a histogram with a density overlay for a schema-derived column
+#' Produces a histogram with a frequency polygon overlay for a schema-derived column
 #' (default: `rating`). Optionally facets by model or any other column.
 #'
 #' @param sim_result A `sim_result` object.
@@ -142,22 +143,13 @@ plot_distribution <- function(sim_result,
   p <- ggplot2::ggplot(
     data[, c(value_col, facet_by), drop = FALSE],
     ggplot2::aes(x = .data[[value_col]])
-  ) +
-    theme_sim()
+  )
 
   if (geom == "histogram") {
-    p <- p + ggplot2::geom_histogram(
-      binwidth = bin_width,
-      color = "white",
-      ...
-    ) +
-      ggplot2::labs(y = "Count")
-  } else {
-    p <- p + ggplot2::geom_density(..., alpha = 0.6) +
-      ggplot2::labs(y = "Density")
+    p <- p + ggplot2::geom_histogram()
+  } else if (geom == "density") {
+    p <- p + ggplot2::geom_density()
   }
-
-  p <- p + ggplot2::labs(x = value_col)
 
   if (!is.null(facet_by)) {
     p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[facet_by]]))

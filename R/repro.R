@@ -39,7 +39,7 @@ repro_pack <- function(sim_result, path) {
     system_prompt = meta$call_args$system_prompt,
     temperature   = meta$call_args$temperature,
     n_iter        = meta$call_args$n_iter,
-    seed            = meta$call_args$seeds
+    seeds         = meta$call_args$seeds
   )
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)
@@ -91,19 +91,66 @@ read_repro_pack <- function(path) {
   # Load the sim_result object
   obj <- readRDS(file.path(tmp, "sim_result.rds"))
   checkmate::assertClass(obj, "sim_result")
+  warn_version_mismatch(obj)
 
-  # Warn on version mismatch
-  stored_ver <- obj$metadata$package_version
+  obj
+}
+
+#' Re-run a simulation with updated iteration count
+#'
+#' Extracts the original call arguments from a \code{sim_result} object's
+#' metadata and re-runs [llm_simulation()] with a new \code{n_iter} value.
+#' Checkpoint-related arguments are cleared to avoid hitting stale files,
+#' and \code{seeds} is reset to \code{NULL} since the original seed length
+#' won't match the new design grid.
+#'
+#' @param sim_result A \code{sim_result} object from [llm_simulation()].
+#' @param n_iter Integer >= 1. Number of iterations for the re-run.
+#'
+#' @return A \code{sim_result} object from the re-run.
+#'
+#' @export
+reproduce_llmsim <- function(sim_result, n_iter) {
+  checkmate::assertClass(sim_result, "sim_result")
+  checkmate::assertInt(n_iter, lower = 1)
+  warn_version_mismatch(sim_result)
+
+  ## extract model parameters from meta-data
+  call_args <- sim_result$metadata$call_args
+
+  ## rename stored key to match function parameter name
+  names(call_args)[names(call_args) == "template"] <- "prompt"
+
+  ## override n_iter
+  call_args$n_iter <- n_iter
+
+  ## reset seeds to NULL — original user seeds won't match new grid size
+  call_args$seeds <- NULL
+
+  ## remove checkpoint-related args to avoid reusing old checkpoint
+  call_args$checkpoint_dir <- NULL
+  call_args$checkpoint_interval <- NULL
+  call_args$cleanup_on_success <- NULL
+  call_args$force_resume <- NULL
+
+  do.call(llm_simulation, call_args)
+}
+
+#' Check if a loaded sim_result object was generated under a different version of llmsim
+#'
+#' @param sim_result A \code{sim_result} object from [llm_simulation()].
+#'
+#' @keywords internal
+warn_version_mismatch <- function(sim_result) {
+  stored_ver <- sim_result$metadata$package_version
   current_ver <- as.character(utils::packageVersion("llmsim"))
   if (stored_ver != current_ver) {
     warning(
       sprintf(
-        "Bundle was created with llmsim %s, current version is %s.",
+        "Result was created with llmsim %s, current version is %s.",
         stored_ver, current_ver
       ),
       call. = FALSE
     )
   }
-
-  obj
 }

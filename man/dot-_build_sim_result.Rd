@@ -27,7 +27,8 @@
 
 \item{seeds}{The seed array}
 
-\item{factor_mappings}{Named list of factor text-to-ID mappings}
+\item{factor_mappings}{Named list of factor text-to-ID mappings (each element
+is a data frame with columns \code{id} and \code{level})}
 
 \item{start_time}{POSIXct start time}
 

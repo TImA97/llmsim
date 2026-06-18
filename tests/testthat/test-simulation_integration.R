@@ -181,11 +181,46 @@ test_that("factor slimming replaces long levels with IDs", {
 
   # Treatment levels should be short IDs, not the original long text
   expect_true(all(nchar(as.character(result$data$treatment)) <= 20))
-  expect_true(all(grepl("fa_treatment_", result$data$treatment, fixed = TRUE)))
+  expect_true(all(grepl("treatment_", result$data$treatment, fixed = TRUE)))
 
-  # Mapping should be stored in metadata
+  # Mapping should be stored in metadata as data frames
   expect_true("factor_mappings" %in% names(result$metadata))
   expect_true("treatment" %in% names(result$metadata$factor_mappings))
+  map <- result$metadata$factor_mappings$treatment
+  expect_true(is.data.frame(map))
+  expect_true("id" %in% names(map))
+  expect_true("level" %in% names(map))
+})
+
+test_that("factor slimming handles empty string factor levels without producing NAs", {
+  factors_with_empty <- list(
+    example = c("This is a very long example text that exceeds the length limit",
+                "")
+  )
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 4L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}} with {{example}}.",
+        items         = "single item",
+        factors       = factors_with_empty,
+        models        = "m1",
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        max_text_length = 20,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # No NAs should appear in the slimmed factor column
+  expect_true(!any(is.na(result$data$example)))
+  # Both rows should have ID-style values
+  expect_true(all(grepl("example_", result$data$example, fixed = TRUE)))
 })
 
 test_that("checkpoint contains call_args for resume", {

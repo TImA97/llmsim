@@ -5,7 +5,8 @@
 #' @param call_args_hash hash of call arguments
 #' @param condition_grid The condition grid data frame
 #' @param seeds The seed array
-#' @param factor_mappings Named list of factor text-to-ID mappings
+#' @param factor_mappings Named list of factor text-to-ID mappings (each element
+#'   is a data frame with columns `id` and `level`)
 #' @param start_time POSIXct start time
 #' @param end_time POSIXct end time
 #'
@@ -128,7 +129,7 @@ summary.sim_result <- function(object, ...) {
   if (length(meta$factor_mappings) > 0) {
     cat("\nSlimmed factors:\n")
     for (fn in names(meta$factor_mappings)) {
-      cat(sprintf("  %-20s %d levels\n", fn, length(meta$factor_mappings[[fn]])))
+      cat(sprintf("  %-20s %d levels\n", fn, nrow(meta$factor_mappings[[fn]])))
     }
   }
 

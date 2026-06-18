@@ -1,7 +1,7 @@
 #' Replace long factor levels with short IDs to slim result rows
 #'
 #' For each factor whose levels contain text longer than \code{max_text_length},
-#' replaces the level text with a short ID (e.g. \code{fa_example_1}).
+#' replaces the level text with a short ID (e.g. \code{example_1}).
 #'
 #' @param result_df The results data frame from the simulation loop.
 #' @param factors The named list of experimental factors passed to
@@ -10,7 +10,7 @@
 #'   this character count will be ID'd. Set to \code{0} to disable.
 #'
 #' @return A list with \code{result_df} (the slimmed data frame) and
-#'   \code{factor_mappings} (named list of text -> ID lookup vectors,
+#'   \code{factor_mappings} (named list of data frames with `id` and `level` columns,
 #'   only for factors that were slimmed; empty list if nothing was slimmed).
 #'
 #' @keywords internal
@@ -22,16 +22,14 @@
   mappings <- list()
 
   for (fac_name in intersect(names(factors), names(result_df))) {
-    levels <- unique(as.character(result_df[[fac_name]]))
+    levels <- unique(result_df[[fac_name]])
 
     if (all(nchar(levels, type = "chars") <= max_text_length)) next
 
-    id_lookup <- stats::setNames(
-      paste0("fa_", fac_name, "_", seq_along(levels)),
-      levels
-    )
-    result_df[[fac_name]] <- id_lookup[result_df[[fac_name]]]
-    mappings[[fac_name]] <- id_lookup
+    ids <- paste0(fac_name, "_", seq_along(levels))
+    result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),
+                                       stringsAsFactors = FALSE)
   }
 
   list(result_df = result_df, factor_mappings = mappings)

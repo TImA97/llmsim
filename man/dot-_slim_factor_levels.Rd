@@ -17,11 +17,11 @@ this character count will be ID'd. Set to \code{0} to disable.}
 }
 \value{
 A list with \code{result_df} (the slimmed data frame) and
-\code{factor_mappings} (named list of text -> ID lookup vectors,
+\code{factor_mappings} (named list of data frames with \code{id} and \code{level} columns,
 only for factors that were slimmed; empty list if nothing was slimmed).
 }
 \description{
 For each factor whose levels contain text longer than \code{max_text_length},
-replaces the level text with a short ID (e.g. \code{fa_example_1}).
+replaces the level text with a short ID (e.g. \code{example_1}).
 }
 \keyword{internal}

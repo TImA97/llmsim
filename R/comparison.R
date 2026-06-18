@@ -33,9 +33,9 @@
 
 #' Compute Pearson Correlations Between LLM and Benchmark Ratings
 #'
-#' Groups the simulation data by the specified columns and computes the
-#' Pearson correlation between LLM ratings and benchmark (e.g. human) ratings
-#' for each group. Confidence intervals and p-values come from `stats::cor.test()`.
+#' Groups the simulation data by experimental factors, computes per-group
+#' Pearson correlations, then aggregates those correlations by the columns
+#' in `group_by`. Confidence intervals come from `stats::cor.test()`.
 #'
 #' @param sim_result A `sim_result` object (must have benchmark columns from [join_benchmark()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
@@ -49,8 +49,10 @@
 #' @param min_n Integer. Minimum complete pairs required to compute a
 #'   correlation. Below this, returns `NA`. Default `3`.
 #'
-#' @return A data frame with columns: the grouping columns, `correlation`,
-#'   `cor_lb`, `cor_ub`, `p_value`, and `n` (number of complete pairs).
+#' @return A data frame with columns: the grouping columns, `cor` (mean correlation),
+#'   `cor_lb_mean`, `cor_ub_mean` (mean CI bounds), and
+#'   `cor_mcse_ci_lb`, `cor_mcse_ci_ub` (MCSE confidence interval for the
+#'   mean correlation).
 #'
 #' @export
 #'
@@ -98,8 +100,6 @@ compute_correlations <- function(sim_result,
       row[["correlation"]] <- NA_real_
       row[["cor_lb"]] <- NA_real_
       row[["cor_ub"]] <- NA_real_
-      row[["p_value"]] <- NA_real_
-      row[["n"]] <- n_complete
       return(row)
     }
 
@@ -112,8 +112,6 @@ compute_correlations <- function(sim_result,
     row[["correlation"]] <- as.numeric(ct$estimate)
     row[["cor_lb"]] <- ct$conf.int[1]
     row[["cor_ub"]] <- ct$conf.int[2]
-    row[["p_value"]] <- ct$p.value
-    row[["n"]] <- n_complete
     row
   })
 
@@ -121,8 +119,8 @@ compute_correlations <- function(sim_result,
 
   ## compute average correlation and confidence bounds for all combinations of grouping factors
   raw_correlations |>
-    group_by_at(group_by) |>
-    summarize(
+    dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
+    dplyr::summarize(
       cor = mean(correlation),
       cor_lb_mean = mean(cor_lb),
       cor_ub_mean = mean(cor_ub),

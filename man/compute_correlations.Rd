@@ -32,13 +32,15 @@ intervals. Default \code{0.95}.}
 correlation. Below this, returns \code{NA}. Default \code{3}.}
 }
 \value{
-A data frame with columns: the grouping columns, \code{correlation},
-\code{cor_lb}, \code{cor_ub}, \code{p_value}, and \code{n} (number of complete pairs).
+A data frame with columns: the grouping columns, \code{cor} (mean correlation),
+\code{cor_lb_mean}, \code{cor_ub_mean} (mean CI bounds), and
+\code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub} (MCSE confidence interval for the
+mean correlation).
 }
 \description{
-Groups the simulation data by the specified columns and computes the
-Pearson correlation between LLM ratings and benchmark (e.g. human) ratings
-for each group. Confidence intervals and p-values come from \code{stats::cor.test()}.
+Groups the simulation data by experimental factors, computes per-group
+Pearson correlations, then aggregates those correlations by the columns
+in \code{group_by}. Confidence intervals come from \code{stats::cor.test()}.
 }
 \examples{
 \dontrun{

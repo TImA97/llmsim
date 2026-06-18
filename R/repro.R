@@ -30,7 +30,7 @@ repro_pack <- function(sim_result, path) {
 
   # 2. Write a JSON config with call arguments
   config <- list(
-    prompt        = meta$call_args$template,
+    prompt        = meta$call_args$prompt,
     items         = meta$call_args$items,
     factors       = meta$call_args$factors,
     models        = meta$call_args$models,
@@ -52,7 +52,7 @@ repro_pack <- function(sim_result, path) {
   writeLines(sess_text, con = file.path(tmp, "session_info.txt"))
 
   # 5. Write the prompt template (if from file, include original)
-  writeLines(meta$call_args$template,
+  writeLines(meta$call_args$prompt,
              con = file.path(tmp, "prompt_template.txt"))
 
   # Create the tarball (use relative path so extraction works portably)
@@ -117,9 +117,6 @@ reproduce_llmsim <- function(sim_result, n_iter) {
 
   ## extract model parameters from meta-data
   call_args <- sim_result$metadata$call_args
-
-  ## rename stored key to match function parameter name
-  names(call_args)[names(call_args) == "template"] <- "prompt"
 
   ## override n_iter
   call_args$n_iter <- n_iter

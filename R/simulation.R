@@ -114,10 +114,10 @@ llm_simulation <- function(prompt,
                            ...) {
 
   # Resolve prompt template (file path or inline string) -- single call
-  template <- ._resolve_prompt(prompt)
+  prompt <- ._resolve_prompt(prompt)
 
   # Input validation
-  ._validate_simulation_inputs(template, items, factors, models, provider,
+  ._validate_simulation_inputs(prompt, items, factors, models, provider,
                                host_url, system_prompt, n_iter, temperature,
                                response_schema, seeds)
 
@@ -131,7 +131,7 @@ llm_simulation <- function(prompt,
 
   # Capture call arguments for checkpoint validation on resume
   call_args <- list(
-    template        = template,
+    prompt          = prompt,
     items           = items,
     factors         = factors,
     models          = models,
@@ -187,7 +187,7 @@ llm_simulation <- function(prompt,
   result_df <- ._run_simulation_loop(
     tasks = tasks,
     items = items,
-    template = template,
+    prompt = prompt,
     provider = provider,
     host_url = host_url,
     response_schema = response_schema,
@@ -229,7 +229,7 @@ llm_simulation <- function(prompt,
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
 
-._run_simulation_loop <- function(tasks, items, template, provider, host_url,
+._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
                                   result_df, last_saved_idx,
                                   checkpoint_counter,
@@ -245,7 +245,7 @@ llm_simulation <- function(prompt,
         task <- tasks[t, ]
         item <- items[task$item_id]
 
-        filled_prompt <- ._fill_placeholders(template, item, task)
+        filled_prompt <- ._fill_placeholders(prompt, item, task)
 
         row_df <- ._run_single_call(
           condition = task,

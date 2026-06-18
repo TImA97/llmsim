@@ -1,0 +1,244 @@
+# --- join_benchmark ---
+
+# Shared fixtures (mirrored from test-analysis.R)
+response_schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating"),
+  confidence = ellmer::type_integer("Confidence level")
+)
+
+run_with_mock <- function(mock_dispatch_fn, sim_call,
+                          mock_chat_fn = default_mock_chat) {
+  orig_dispatch <- llmsim:::._dispatch_llm
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._dispatch_llm", mock_dispatch_fn, ns = "llmsim")
+  assignInNamespace("._create_chat_handle", mock_chat_fn, ns = "llmsim")
+  withr::defer(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"))
+  withr::defer(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"))
+  force(sim_call)
+}
+
+default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
+                              temperature, ...) {
+  function(messages) NULL
+}
+
+mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
+  function(chat_handle, prompt, response_schema) {
+    list(
+      parsed = parsed_list,
+      metadata = meta_list %||% list(
+        duration_ms = 50,
+        tokens_in = 20L,
+        tokens_out = 8L,
+        cost_usd = 0.0005,
+        failure_reason = NA
+      )
+    )
+  }
+}
+
+mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
+  run_with_mock(dispatch_fn, {
+    llmsim::llm_simulation(
+      prompt = "Rate {{item}}",
+      items = c("A", "B"),
+      factors = list(style = c("formal", "informal")),
+      models = "llama3",
+      system_prompt = "You are a rater.",
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      n_iter = 1,
+      temperature = 0.7,
+      response_schema = response_schema
+    )
+  })
+}
+
+test_that("join_benchmark appends benchmark columns to results", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+
+  expect_s3_class(joined, "sim_result")
+  # All original result columns present
+  expect_true(all(c("model", "item_id", "rating") %in% names(joined$data)))
+  # Benchmark column added
+  expect_true("gold_rating" %in% names(joined$data))
+  # Same number of rows (left join on item_id)
+  expect_equal(nrow(joined$data), nrow(res$data))
+  # Benchmark columns tracked in metadata
+  expect_true("benchmark_cols" %in% names(joined$metadata))
+  expect_true("gold_rating" %in% joined$metadata$benchmark_cols)
+})
+
+test_that("join_benchmark adds only selected add_cols", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    category = c("fruit", "fruit"),
+    notes = c("long text here", "more text"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+                                   add_cols = "gold_rating")
+
+  expect_true("gold_rating" %in% names(joined$data))
+  expect_false("category" %in% names(joined$data))
+  expect_false("notes" %in% names(joined$data))
+})
+
+test_that("join_benchmark adds multiple add_cols", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    category = c("fruit", "fruit"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+                                   add_cols = c("gold_rating", "category"))
+
+  expect_true("gold_rating" %in% names(joined$data))
+  expect_true("category" %in% names(joined$data))
+})
+
+test_that("join_benchmark suffixes duplicate column names", {
+  res <- mock_sim_result()
+  # 'style' column exists in both results and benchmark
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    style = c("gold_formal", "gold_informal"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+
+  expect_true("style" %in% names(joined$data))         # original result column
+  expect_true("style.bench" %in% names(joined$data))   # benchmark column suffixed
+})
+
+test_that("join_benchmark preserves row count when all items match", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  expect_equal(nrow(joined$data), nrow(res$data))
+})
+
+test_that("join_benchmark drops NA rows when benchmark misses items", {
+  res <- mock_sim_result()
+  # Only item "A" in benchmark, "B" missing
+  bench <- data.frame(
+    item_text = c("A"),
+    gold_rating = c(4.2),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  # Rows for item "B" get NA gold_rating from the merge and are dropped
+  expect_true(nrow(joined$data) < nrow(res$data))
+})
+
+test_that("join_benchmark keeps unmatched rows when drop_unmatched = FALSE", {
+  res <- mock_sim_result()
+  # Only item "A" in benchmark, "B" missing
+  bench <- data.frame(
+    item_text = c("A"),
+    gold_rating = c(4.2),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+                                   drop_unmatched = FALSE)
+  # All original rows kept
+  expect_equal(nrow(joined$data), nrow(res$data))
+  # Item "B" rows have NA gold_rating
+  b_rows <- joined$data$item_id == 2
+  expect_true(any(b_rows))
+  expect_true(all(is.na(joined$data$gold_rating[b_rows])))
+  # Item "A" rows have gold_rating
+  a_rows <- joined$data$item_id == 1
+  expect_true(all(!is.na(joined$data$gold_rating[a_rows])))
+})
+
+test_that("join_benchmark errors on bad key_col", {
+  res <- mock_sim_result()
+  bench <- data.frame(x = 1, y = 2)
+  expect_error(llmsim::join_benchmark(res, bench, key_col = "nonexistent"))
+})
+
+test_that("join_benchmark errors on bad add_cols", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+  expect_error(llmsim::join_benchmark(res, bench, key_col = "item_text",
+                                      add_cols = "nonexistent"))
+})
+
+test_that("join_benchmark errors on non-sim_result input", {
+  bench <- data.frame(item_text = c("A", "B"), gold = 1:2)
+  expect_error(llmsim::join_benchmark(data.frame(x = 1), bench, key_col = "item_text"))
+})
+
+test_that("join_benchmark tracks benchmark_cols in metadata", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    category = c("fruit", "fruit"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+
+  expect_true("benchmark_cols" %in% names(joined$metadata))
+  expect_true("gold_rating" %in% joined$metadata$benchmark_cols)
+  expect_true("category" %in% joined$metadata$benchmark_cols)
+  # key_col should not be in benchmark_cols
+  expect_false("item_text" %in% joined$metadata$benchmark_cols)
+})
+
+test_that("join_benchmark benchmark_cols reflects renamed columns", {
+  res <- mock_sim_result()
+  # 'style' exists in both results and benchmark -> becomes 'style.bench'
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    style = c("gold_formal", "gold_informal"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+
+  expect_true("style.bench" %in% joined$metadata$benchmark_cols)
+  expect_false("style" %in% joined$metadata$benchmark_cols)
+})
+
+test_that("join_benchmark preserves original sim_result metadata", {
+  res <- mock_sim_result()
+  bench <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+
+  expect_equal(joined$metadata$call_args, res$metadata$call_args)
+  expect_equal(joined$metadata$start_time, res$metadata$start_time)
+  expect_equal(joined$metadata$seeds, res$metadata$seeds)
+})

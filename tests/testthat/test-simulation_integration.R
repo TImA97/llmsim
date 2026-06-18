@@ -293,3 +293,339 @@ test_that("sim_result $ accessor works for columns and internals", {
   expect_type(result$rating, "integer")
   expect_equal(length(result$rating), nrow(result$data))
 })
+
+# --- cleanup_on_success ---
+
+test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
+  ckpt_dir <- tempfile("sim_ckpt_clean")
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt             = "Rate {{item}}.",
+        items              = c("a", "b"),
+        factors            = list(),
+        models             = "m1",
+        system_prompt      = "Rate.",
+        provider           = "ollama",
+        host_url           = "http://localhost:11434",
+        n_iter             = 1,
+        temperature        = 0.5,
+        checkpoint_dir     = ckpt_dir,
+        checkpoint_interval = 1,
+        cleanup_on_success = TRUE,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_false(dir.exists(ckpt_dir))
+})
+
+# --- vector system_prompt ---
+
+test_that("vector system_prompt is crossed correctly", {
+  items <- c("x", "y")
+  models <- "m1"
+  sys_prompts <- c("You are a rater.", "You are a critic.")
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 4L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = items,
+        factors       = list(),
+        models        = models,
+        system_prompt = sys_prompts,
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # 2 items * 1 model * 1 iter * 2 system_prompts = 4
+  expect_equal(nrow(result$data), 4)
+  expect_true(all(unique(result$data$system_prompt) == sys_prompts))
+})
+
+# --- model name with / ---
+
+test_that("model name with '/' is accepted and stored as-is", {
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = "x",
+        factors       = list(),
+        models        = "vertex/gemini-1.5",
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # Model column preserves the full name with "/"
+  expect_equal(unique(result$data$model), "vertex/gemini-1.5")
+})
+
+# --- item_id type ---
+
+test_that("item_id is integer in results", {
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = c("alpha", "beta", "gamma"),
+        factors       = list(),
+        models        = "m1",
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_type(result$data$item_id, "integer")
+  expect_true(all(result$data$item_id %in% 1:3))
+})
+
+# --- temperature column ---
+
+test_that("temperature column exists and matches passed value", {
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = "x",
+        factors       = list(),
+        models        = "m1",
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 2,
+        temperature   = 0.9,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_true("temperature" %in% names(result$data))
+  expect_true(all(result$data$temperature == 0.9))
+})
+
+# --- condition_id column ---
+
+test_that("condition_id exists and maps to condition grid", {
+  items <- c("a", "b")
+  models <- c("m1", "m2")
+  factors <- list(style = c("formal", "informal"))
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = items,
+        factors       = factors,
+        models        = models,
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_true("condition_id" %in% names(result$data))
+  n_conditions <- nrow(result$metadata$condition_grid)
+  expect_true(all(result$data$condition_id %in% seq_len(n_conditions)))
+})
+
+# --- number_of_retries column ---
+
+test_that("number_of_retries reflects retry count", {
+  call_counter <- 0
+
+  mock_dispatch_with_retry <- function(chat_handle, prompt, response_schema) {
+    call_counter <<- call_counter + 1
+    # First call fails with a retryable error, second succeeds
+    if (call_counter == 1) {
+      list(
+        parsed = NULL,
+        metadata = list(
+          duration_ms = NA,
+          tokens_in = NA,
+          tokens_out = NA,
+          cost_usd = NA,
+          failure_reason = "rate limit exceeded",
+          number_of_retries = 0
+        )
+      )
+    } else {
+      list(
+        parsed = list(rating = 4L),
+        metadata = list(
+          duration_ms = 30,
+          tokens_in = 15L,
+          tokens_out = 5L,
+          cost_usd = 0.0002,
+          failure_reason = NA,
+          number_of_retries = 1
+        )
+      )
+    }
+  }
+
+  result <- run_with_mock(
+    mock_dispatch_with_retry,
+    {
+      llmsim::llm_simulation(
+        prompt        = "Rate {{item}}.",
+        items         = "x",
+        factors       = list(),
+        models        = "m1",
+        system_prompt = "Rate.",
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
+        n_iter        = 1,
+        temperature   = 0.5,
+        max_retries   = 3,
+        backoff_base  = 0.01,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_true("number_of_retries" %in% names(result$data))
+  # At least one row should have retries > 0
+  expect_true(any(result$data$number_of_retries > 0))
+})
+
+# --- checkpoint resume with force_resume ---
+
+test_that("checkpoint resume errors on mismatched call_args without force_resume", {
+  ckpt_dir <- tempfile("sim_ckpt_resume")
+
+  # First run: create checkpoint
+  run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt             = "Rate {{item}}.",
+        items              = c("a", "b"),
+        factors            = list(),
+        models             = "m1",
+        system_prompt      = "Rate.",
+        provider           = "ollama",
+        host_url           = "http://localhost:11434",
+        n_iter             = 1,
+        temperature        = 0.5,
+        checkpoint_dir     = ckpt_dir,
+        checkpoint_interval = 1,
+        cleanup_on_success = FALSE,
+        backoff_base       = 0.01,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  expect_true(file.exists(file.path(ckpt_dir, "checkpoint.rds")))
+
+  # Second run: changed items -> hash mismatch
+  expect_error(
+    run_with_mock(
+      mock_dispatch_always_ok(list(rating = 3L)),
+      {
+        llmsim::llm_simulation(
+          prompt             = "Rate {{item}}.",
+          items              = c("x", "y", "z"),  # changed
+          factors            = list(),
+          models             = "m1",
+          system_prompt      = "Rate.",
+          provider           = "ollama",
+          host_url           = "http://localhost:11434",
+          n_iter             = 1,
+          temperature        = 0.5,
+          checkpoint_dir     = ckpt_dir,
+          checkpoint_interval = 1,
+          cleanup_on_success = FALSE,
+          response_schema = response_schema
+        )
+      }
+    ),
+    "call.*argument"
+  )
+
+  on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)
+})
+
+test_that("force_resume = TRUE overrides mismatched call_args hash", {
+  ckpt_dir <- tempfile("sim_ckpt_forceresume")
+
+  # First run: create checkpoint
+  run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        prompt             = "Rate {{item}}.",
+        items              = c("a", "b"),
+        factors            = list(),
+        models             = "m1",
+        system_prompt      = "Rate.",
+        provider           = "ollama",
+        host_url           = "http://localhost:11434",
+        n_iter             = 1,
+        temperature        = 0.5,
+        checkpoint_dir     = ckpt_dir,
+        checkpoint_interval = 1,
+        cleanup_on_success = FALSE,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # Second run: changed items but force_resume
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 5L)),
+    {
+      llmsim::llm_simulation(
+        prompt             = "Rate {{item}}.",
+        items              = c("x", "y", "z"),  # changed
+        factors            = list(),
+        models             = "m1",
+        system_prompt      = "Rate.",
+        provider           = "ollama",
+        host_url           = "http://localhost:11434",
+        n_iter             = 1,
+        temperature        = 0.5,
+        checkpoint_dir     = ckpt_dir,
+        checkpoint_interval = 1,
+        cleanup_on_success = FALSE,
+        force_resume       = TRUE,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # Should succeed without error
+  expect_s3_class(result, "sim_result")
+
+  on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)
+})

@@ -124,8 +124,8 @@ compute_correlations <- function(sim_result,
       cor = mean(correlation),
       cor_lb_mean = mean(cor_lb),
       cor_ub_mean = mean(cor_ub),
-      cor_mcse_ci_lb = ._ci(correlation, p = ci_level)[1],
-      cor_mcse_ci_ub = ._ci(correlation, p = ci_level)[2]
+      cor_mcse_ci_lb = ._ci(correlation, p = ci_level, which = "lower"),
+      cor_mcse_ci_ub = ._ci(correlation, p = ci_level, which = "upper")
     )
 }
 

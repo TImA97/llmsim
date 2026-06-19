@@ -18,38 +18,46 @@
 #'   `group_by`, each facet panel will show multiple points.
 #' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
 #'   intervals. Default `0.95`.
-#' @param min_n Integer. Minimum complete pairs required to compute a
-#'   correlation. Below this, returns `NA`. Default `3`.
-#' @param sig_threshold Numeric in `(0, 1)`. When not `NA`, a significance
-#'   star is shown for correlations whose MCSE CI excludes 0. Set to `NA` to
-#'   omit significance markers. Default `0.05`.
-#' @param ref_line Numeric scalar. Y-intercept for a reference line. Default `0`.
+#' @param color_by Column name (string) to map to color.
+#' @param colors Named character vector of colors for `scale_color_manual`.
+#' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
+#' @param tile_alpha Alpha for uncertainty tiles. Default `0.4`.
+#' @param tile_width Width of uncertainty tiles. Default `0.7`.
+#' @param guide_intercepts Numeric vector of horizontal guide lines. Default `c(0.2, 0.4, 0.6, 0.8)`.
+#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
+#' @param y_breaks Numeric vector of y-axis breaks. Default `seq(0.2, 1, by = 0.2)`.
+#' @param y_label String for y-axis label.
+#' @param point_size Size of points. Default `4`.
+#' @param errorbar_width Width of error bar caps. Default `0.5`.
+#' @param errorbar_linewidth Line width of error bars. Default `0.8`.
+#' @param text_size Base text size. Default `22`.
 #'
-#' @return A ggplot2 object.
-#'
+#' @return A ggplot object.
 #' @export
-#'
-#' @examples
-#' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 10)
-#'   joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-#'   plot_correlation(joined, llm_col = "rating", benchmark_col = "gold_rating")
-#'   plot_correlation(joined, llm_col = "rating", benchmark_col = "gold_rating",
-#'                    group_by = c("model", "style"), facet_by = c("model", "style"))
-#' }
-plot_correlation <- function(sim_result,
-                             llm_col,
-                             benchmark_col,
-                             group_by = c("model"),
-                             facet_by = group_by,
-                             ci_level = 0.95,
-                             min_n = 3,
-                             sig_threshold = 0.05,
-                             ref_line = 0) {
+plot_correlations <- function(
+    sim_result,
+    llm_col,
+    benchmark_col,
+    group_by           = c("model"),
+    color_by           = "model",
+    colors             = NULL,
+    tile_fill          = "grey",
+    tile_alpha         = 0.4,
+    tile_width         = 0.7,
+    guide_intercepts   = c(0.2, 0.4, 0.6, 0.8),
+    y_limits           = c(0, 1),
+    y_breaks           = seq(0.2, 1, by = 0.2),
+    y_label            = "Correlation between human and LLM ratings",
+    point_size         = 4,
+    errorbar_width     = 0.5,
+    errorbar_linewidth = 0.8,
+    text_size          = 18,
+    legend_position    = "bottom"
+) {
+  # Check whether input is valid
   ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
   checkmate::assertCharacter(facet_by, min.len = 1, unique = TRUE, any.missing = FALSE)
+  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
   # Validate facet_by columns exist
   data <- sim_result[["data"]]
@@ -69,65 +77,84 @@ plot_correlation <- function(sim_result,
     min_n = min_n
   )
 
-  # Add significance marker — MCSE CI excluding 0 as significance proxy
-  if (is.na(sig_threshold)) {
-    cor_df$label <- ""
-  } else {
-    checkmate::assertNumeric(sig_threshold, len = 1, lower = 0, upper = 1)
-    cor_df$label <- ifelse(
-      !is.na(cor_df$cor) &
-        (cor_df$cor_mcse_ci_lb > 0 | cor_df$cor_mcse_ci_ub < 0),
-      "*", ""
+  x_var   <- group_by[1]
+  row_var <- if (length(group_by) >= 2) group_by[2] else NULL
+  col_var <- if (length(group_by) == 3) group_by[3] else NULL
+
+  # Build horizontal guide lines from a vector of intercepts
+  guide_lines <- lapply(guide_intercepts, function(yint) {
+    ggplot2::geom_hline(
+      yintercept = yint,
+      linetype   = "solid",
+      linewidth  = 0.5,
+      color      = "grey"
     )
+  })
+
+  # Facet layer
+  facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {
+    ggplot2::facet_grid(
+      rows     = ggplot2::vars(.data[[row_var]]),
+      cols     = ggplot2::vars(.data[[col_var]]),
+      labeller = ggplot2::label_both
+    )
+  } else if (!is.null(row_var)) {
+    ggplot2::facet_wrap(
+      ggplot2::vars(.data[[row_var]]),
+      labeller = ggplot2::label_both
+    )
+  } else {
+    NULL
   }
 
-  # Build facet formula string from facet_by columns
-  facet_formula_str <- paste(facet_by, collapse = " + ")
-  facet_formula <- stats::as.formula(paste("~", facet_formula_str))
-
-  p <- ggplot2::ggplot(cor_df, ggplot2::aes(
-    x = .data[[group_by[1]]],
-    y = .data[["cor"]]
-  )) +
-    # Grey tiles showing averaged per-correlation CI bounds
+  p <- ggplot2::ggplot(
+    aggregated_results,
+    ggplot2::aes(
+      x   = .data[[x_var]],
+      y   = cor,
+      col = .data[[color_by]]
+    )
+  ) +
+    theme_sim() +
+    # Uncertainty interval tiles
     ggplot2::geom_tile(
+      data = cor_df,
       ggplot2::aes(
-        x = .data[[group_by[1]]],
-        y = .data[["cor"]],
-        height = .data[["cor_ub_mean"]] - .data[["cor_lb_mean"]]
+        x      = .data[[x_var]],
+        y      = (cor_uncertainty_lower + cor_uncertainty_upper) / 2,
+        height = cor_uncertainty_upper - cor_uncertainty_lower,
+        width  = tile_width
       ),
       inherit.aes = FALSE,
-      fill = "grey",
-      alpha = 0.4,
-      width = 0.7
+      fill        = tile_fill,
+      alpha       = tile_alpha
     ) +
-    # MCSE error bars (CI around the mean correlation)
+    # Grey guide lines
+    guide_lines +
+    # Hard boundaries at 0 and 1
+    ggplot2::geom_hline(yintercept = 0, linetype = "solid") +
+    ggplot2::geom_hline(yintercept = 1, linetype = "solid") +
+    # Data layers
+    ggplot2::geom_point(size = point_size) +
     ggplot2::geom_errorbar(
-      ggplot2::aes(ymin = .data[["cor_mcse_ci_lb"]], ymax = .data[["cor_mcse_ci_ub"]]),
-      width = 0.4, linewidth = 0.8
+      ggplot2::aes(ymin = cor_mcse_ci_lb, ymax = cor_mcse_ci_ub),
+      width     = errorbar_width,
+      linewidth = errorbar_linewidth
     ) +
-    ggplot2::geom_point(size = 4) +
-    ggplot2::geom_hline(
-      yintercept = ref_line,
-      linetype = "solid", linewidth = 0.5, color = "grey50"
-    ) +
-    ggplot2::facet_wrap(facet_formula, scales = "free_x") +
     ggplot2::scale_y_continuous(
-      name = "Correlation (LLM vs benchmark)",
-      expand = ggplot2::expansion(mult = c(0.05, 0.1))
+      name   = y_label,
+      limits = y_limits,
+      breaks = y_breaks,
+      labels = scales::number_format(accuracy = 0.01),
+      expand = FALSE
     ) +
-    theme_sim() +
+    facet_layer +
+    ggplot2::scale_color_manual(values = colors) +
     ggplot2::theme(
-      axis.text.x = ggplot2::element_text(angle = 45, hjust = 1)
+      legend.position  = legend_position,
+      axis.text.x      = ggplot2::element_text(angle = 90, hjust = 1),
+      text             = ggplot2::element_text(size = text_size)
     )
-
-  # Add significance labels
-  if (!is.na(sig_threshold)) {
-    p <- p + ggplot2::geom_text(
-      ggplot2::aes(x = .data[[group_by[1]]], label = .data[["label"]], y = .data[["cor_mcse_ci_ub"]] + 0.02),
-      size = 6, inherit.aes = FALSE
-    )
-  }
 
   p
 }

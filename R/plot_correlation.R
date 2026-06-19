@@ -23,7 +23,6 @@
 #' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
 #' @param tile_alpha Alpha for uncertainty tiles. Default `0.4`.
 #' @param tile_width Width of uncertainty tiles. Default `0.7`.
-#' @param guide_intercepts Numeric vector of horizontal guide lines. Default `c(0.2, 0.4, 0.6, 0.8)`.
 #' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
 #' @param y_breaks Numeric vector of y-axis breaks. Default `seq(0.2, 1, by = 0.2)`.
 #' @param y_label String for y-axis label.
@@ -44,7 +43,6 @@ plot_correlations <- function(
     tile_fill          = "grey",
     tile_alpha         = 0.4,
     tile_width         = 0.7,
-    guide_intercepts   = c(0.2, 0.4, 0.6, 0.8),
     y_limits           = c(0, 1),
     y_breaks           = seq(0.2, 1, by = 0.2),
     y_label            = "Correlation between human and LLM ratings",
@@ -80,16 +78,6 @@ plot_correlations <- function(
   x_var   <- group_by[1]
   row_var <- if (length(group_by) >= 2) group_by[2] else NULL
   col_var <- if (length(group_by) == 3) group_by[3] else NULL
-
-  # Build horizontal guide lines from a vector of intercepts
-  guide_lines <- lapply(guide_intercepts, function(yint) {
-    ggplot2::geom_hline(
-      yintercept = yint,
-      linetype   = "solid",
-      linewidth  = 0.5,
-      color      = "grey"
-    )
-  })
 
   # Facet layer
   facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {

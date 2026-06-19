@@ -204,7 +204,7 @@ compute_errors <- function(sim_result,
 #' @param seed Integer seed for reproducibility. Default `NULL` (no seed set).
 #'
 #' @return A data frame with columns: the grouping columns, `n_samples`,
-#'   `correlation`, `cor_lb`, `cor_ub`, `p_value`, and `n` (number of items).
+#'   `correlation`, `cor_lb`, `cor_ub`, and `n` (number of items).
 #'
 #' @export
 #'
@@ -284,18 +284,12 @@ aggregate_and_compare <- function(sim_result,
       mean_cor <- mean(cors, na.rm = TRUE)
       cor_ci <- ._ci(cors, p = ci_level)
 
-      p_val <- tryCatch(
-        stats::t.test(cors, mu = 0)$p.value,
-        error = function(e) NA_real_
-      )
-
       results[[result_idx]] <- as.data.frame(c(
         as.list(grp),
         n_samples = ns,
         correlation = mean_cor,
         cor_lb = cor_ci[["lower"]],
         cor_ub = cor_ci[["upper"]],
-        p_value = p_val,
         n = n_items
       ))
       result_idx <- result_idx + 1

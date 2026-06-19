@@ -2,7 +2,7 @@
 utils::globalVariables(
   c("%>%", ".data", "across", "all_of", "cur_data", "desc",
     "n", "n_na", "na_rate", "sd",
-    "correlation", "cor_lb", "cor_ub", "p_value",
+    "correlation", "cor_lb", "cor_ub",
     "mae", "rmse", "n_samples", "item_id", "item_text")
 )
 

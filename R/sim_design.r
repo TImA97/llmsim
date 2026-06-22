@@ -1,14 +1,18 @@
 #' Construct a sim_design object
 #'
-#' @param data A data.frame with simulation results
-#' @param call_args List of call arguments
-#' @param call_args_hash hash of call arguments
-#' @param sim_design The condition grid data frame
-#' @param seeds The seed array
-#' @param factor_mappings Named list of factor text-to-ID mappings (each element
-#'   is a data frame with columns `id` and `level`)
-#' @param start_time POSIXct start time
-#' @param end_time POSIXct end time
+#' @param prompt A character string specifying the prompt structure, a
+#'   character vector (concatenated into one string), or a path to a
+#'   `.md` / `.txt` file containing the prompt. Placeholders use double
+#'   braces, e.g. `item`, `scale`, `example`. The `item`
+#'   placeholder is reserved and is automatically filled from the
+#'   `items` argument.
+#' @param items Character vector of stimuli to rate. Each item is
+#'   substituted for `item` in the prompt during the simulation loop.
+#' @param models A character vector of model names.
+#' @param system_prompt A character vector of one or more system prompts.
+#' @param factors A named list where each name is a placeholder and each
+#'   value is a character vector of levels.
+#' @param temperature A numeric vector of temperature levels to test.
 #'
 #' @return A sim_design S3 object
 #'

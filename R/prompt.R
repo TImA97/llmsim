@@ -52,3 +52,32 @@
   envir[names(condition_row)] <- lapply(condition_row, as.character)
   ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
 }
+
+
+#' Show all prompts resulting from sim_design object
+#'
+#' @param prompt A single character string containing `{{placeholder}}` markers.
+#' @param conditions A data frame of conditions whose names match the placeholder
+#'   keys in the prompt template
+#'
+#' @return The object (invisibly)
+#'
+#' @export
+._generate_all_prompts <- function(prompt, conditions) {
+  all_prompts <- NULL
+  for (i in 1:nrow(conditions)) {
+    condition <- conditions[i, ]
+    all_prompts <- c(
+      all_prompts,
+      ._fill_placeholders_new(prompt, condition)
+    )
+  }
+  all_prompts
+}
+
+#' simplified version of generating prompts
+._fill_placeholders_new <- function(template, condition_row) {
+  envir <- list()
+  envir[names(condition_row)] <- lapply(condition_row, as.character)
+  ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
+}

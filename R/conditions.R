@@ -3,7 +3,8 @@
 #' Crosses all factor levels together with the model names, system
 #' prompts, and temperature levels into a data frame where each row
 #' is one unique condition.
-#'
+#' @param items Character vector of stimuli to rate. Each item is
+#'   substituted for `item` in the prompt during the simulation loop.
 #' @param models A character vector of model names.
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
@@ -18,7 +19,7 @@
   all_factors <- c(
     list(
       iteration = seq_len(n_iter),
-      item_id = seq_along(items),
+      item = items,
       system_prompt = system_prompt,
       temperature = temperature
     ),

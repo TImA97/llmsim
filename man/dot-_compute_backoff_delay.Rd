@@ -2,7 +2,7 @@
 % Please edit documentation in R/retry.R
 \name{._compute_backoff_delay}
 \alias{._compute_backoff_delay}
-\title{Compute exponential backoff delay with jitter}
+\title{Compute exponential backoff delay}
 \usage{
 ._compute_backoff_delay(attempt, base_delay, max_delay)
 }
@@ -17,6 +17,6 @@
 Numeric scalar delay in seconds.
 }
 \description{
-Compute exponential backoff delay with jitter
+Compute exponential backoff delay
 }
 \keyword{internal}

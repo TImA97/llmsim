@@ -118,19 +118,28 @@ reproduce_llmsim <- function(sim_result, n_iter) {
   ## extract model parameters from meta-data
   call_args <- sim_result$metadata$call_args
 
-  ## override n_iter
-  call_args$n_iter <- n_iter
+  ## reconstruct sim_design from stored call arguments
+  design <- create_design(
+    prompt        = call_args$prompt,
+    items         = call_args$items,
+    models        = call_args$models,
+    system_prompt = call_args$system_prompt,
+    factors       = call_args$factors,
+    temperature   = call_args$temperature
+  )
 
-  ## reset seeds to NULL — original user seeds won't match new grid size
-  call_args$seeds <- NULL
-
-  ## remove checkpoint-related args to avoid reusing old checkpoint
-  call_args$checkpoint_dir <- NULL
-  call_args$checkpoint_interval <- NULL
-  call_args$cleanup_on_success <- NULL
-  call_args$force_resume <- NULL
-
-  do.call(llm_simulation, call_args)
+  llm_simulation(
+    design          = design,
+    n_iter          = n_iter,
+    provider        = call_args$provider,
+    host_url        = call_args$host_url,
+    response_schema = call_args$response_schema,
+    seeds           = NULL,
+    max_text_length = call_args$max_text_length,
+    max_retries     = call_args$max_retries,
+    backoff_base    = call_args$backoff_base,
+    backoff_max     = call_args$backoff_max
+  )
 }
 
 #' Check if a loaded sim_result object was generated under a different version of llmsim

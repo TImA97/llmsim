@@ -24,7 +24,7 @@
   any(vapply(retryable_patterns, function(p) grepl(p, msg, ignore.case = TRUE), logical(1)))
 }
 
-#' Compute exponential backoff delay with jitter
+#' Compute exponential backoff delay
 #'
 #' @param attempt Integer retry attempt (1-based).
 #' @param base_delay Numeric base delay in seconds.

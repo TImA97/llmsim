@@ -60,7 +60,7 @@ print.sim_result <- function(x, ...) {
 
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                   "model", "condition_id", "number_of_retries",
-                  "duration_ms", "tokens_in", "tokens_out",
+                  "iteration_start_time", "duration_ms", "tokens_in", "tokens_out",
                   "cost_usd", "failure_reason", "seed")
   content_cols <- setdiff(names(data), fixed_cols)
 
@@ -111,7 +111,7 @@ summary.sim_result <- function(object, ...) {
   models <- sort(unique(data$model))
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                   "model", "condition_id", "number_of_retries",
-                  "duration_ms", "tokens_in", "tokens_out",
+                  "iteration_start_time", "duration_ms", "tokens_in", "tokens_out",
                   "cost_usd", "failure_reason", "seed")
   content_cols <- setdiff(names(data), fixed_cols)
 

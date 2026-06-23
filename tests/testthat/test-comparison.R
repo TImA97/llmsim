@@ -62,17 +62,20 @@ mock_dispatch_varying <- function() {
 # Mock sim_result with multiple iterations and varying ratings
 # 8 items × 15 iterations × 2 styles = 240 calls → rich enough for subsampling
 mock_sim_result_varying <- function() {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B", "C", "D", "E", "F", "G", "H"),
+    factors = list(style = c("formal", "informal")),
+    models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
   run_with_mock(mock_dispatch_varying(), {
     llmsim::llm_simulation(
-      prompt = "Rate {{item}}",
-      items = c("A", "B", "C", "D", "E", "F", "G", "H"),
-      factors = list(style = c("formal", "informal")),
-      models = "llama3",
-      system_prompt = "You are a rater.",
+      design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
       n_iter = 15,
-      temperature = 0.7,
       response_schema = response_schema_comp
     )
   })
@@ -100,17 +103,20 @@ mock_dispatch_exact <- function() {
 }
 
 mock_sim_result_exact <- function() {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B", "C", "D"),
+    factors = list(style = c("formal", "informal")),
+    models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
   run_with_mock(mock_dispatch_exact(), {
     llmsim::llm_simulation(
-      prompt = "Rate {{item}}",
-      items = c("A", "B", "C", "D"),
-      factors = list(style = c("formal", "informal")),
-      models = "llama3",
-      system_prompt = "You are a rater.",
+      design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
       n_iter = 10,
-      temperature = 0.7,
       response_schema = response_schema_comp
     )
   })
@@ -159,13 +165,18 @@ test_that("correlation is 1 when ratings match benchmark exactly", {
       )
     }
   }
+  res2_design <- llmsim::create_design(
+    prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
+    factors = list(style = "formal"), models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
   res2 <- run_with_mock(mock_same(), {
     llmsim::llm_simulation(
-      prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
-      factors = list(style = "formal"), models = "llama3",
-      system_prompt = "You are a rater.", provider = "ollama",
+      design = res2_design,
+      provider = "ollama",
       host_url = "http://localhost:11434", n_iter = 5,
-      temperature = 0.7, response_schema = response_schema_comp
+      response_schema = response_schema_comp
     )
   })
   const_bench <- data.frame(
@@ -256,13 +267,18 @@ test_that("mae and rmse are 0 when ratings match exactly", {
       )
     }
   }
+  res_design <- llmsim::create_design(
+    prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
+    factors = list(style = "formal"), models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
   res <- run_with_mock(mock_same(), {
     llmsim::llm_simulation(
-      prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
-      factors = list(style = "formal"), models = "llama3",
-      system_prompt = "You are a rater.", provider = "ollama",
+      design = res_design,
+      provider = "ollama",
       host_url = "http://localhost:11434", n_iter = 5,
-      temperature = 0.7, response_schema = response_schema_comp
+      response_schema = response_schema_comp
     )
   })
   exact_bench <- data.frame(

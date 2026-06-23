@@ -5,16 +5,11 @@
 \title{Run an LLM simulation study}
 \usage{
 llm_simulation(
-  prompt,
-  items,
-  factors,
-  models,
-  system_prompt,
+  design,
+  n_iter,
   provider = "ollama",
   host_url = "http://localhost:11434",
   response_schema = NULL,
-  n_iter = 1,
-  temperature = 1,
   seeds = NULL,
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
@@ -28,29 +23,13 @@ llm_simulation(
 )
 }
 \arguments{
-\item{prompt}{A character string specifying the prompt structure, a
-character vector (concatenated into one string), or a path to a
-\code{.md} / \code{.txt} file containing the prompt. Placeholders use double
-braces, e.g. \code{item}, \code{scale}, \code{example}. The \code{item}
-placeholder is reserved and is automatically filled from the
-\code{items} argument.}
+\item{design}{A \link{sim_design} object created by \code{\link[=create_design]{create_design()}}.
+It describes the prompt template, stimuli items, models, system
+prompts, experimental factors, and temperature settings.}
 
-\item{items}{Character vector of stimuli to rate. Each item is
-substituted for \code{item} in the prompt during the simulation loop.}
-
-\item{factors}{Named list where each name becomes a placeholder and each
-value is a character vector of levels. The package crosses all factor
-levels to produce the condition grid. Example:
-\code{list(example = c("x1,x2", ""))}.}
-
-\item{models}{Character vector of model names to evaluate. Each model
-is looked up against the provider backend. If a model name contains
-a \code{/}, it is treated as a complete \code{"provider/model"} string and the
-\code{provider} argument is ignored for that model.}
-
-\item{system_prompt}{Character vector of one or more system prompts to
-send to the LLM backend. Each system prompt is crossed with the other
-factors in the design matrix.}
+\item{n_iter}{Integer >= 1. Number of iterations per condition x item
+combination. Increasing \code{n_iter} allows estimating convergence and
+reducing variance across runs.}
 
 \item{provider}{Character scalar identifying the LLM backend, e.g.
 \code{"ollama"}, \code{"openai"}, \code{"anthropic"}, or \code{"lmstudio"}.}
@@ -66,16 +45,9 @@ structure of the LLM response. For example,
 return a single integer rating. If \code{NULL}, defaults to
 \code{type_object(rating = type_integer("Rating"))}.}
 
-\item{n_iter}{Integer >= 1. Number of iterations per condition x item
-combination. Increasing \code{n_iter} allows estimating convergence and
-reducing variance across runs.}
-
-\item{temperature}{Numeric vector in \verb{[0, 2]}. Controls the
-randomness of model outputs. Default \code{1}.}
-
 \item{seeds}{Optional numeric vector of pre-generated seeds, one per
 LLM call. The required length is
-\code{nrow(conditions) * length(items) * n_iter}.
+\code{nrow(design$design) * n_iter}.
 If \code{NULL}, seeds are drawn uniformly from \code{1:1e9} without replacement.
 The full seed array is stored in the results metadata for reproducibility.}
 
@@ -129,15 +101,31 @@ element with the original call, call arguments, call argument hash,
 condition grid, seeds, timing, environment, and factor slimming mappings.
 }
 \description{
-Accept a prompt template, a vector of items to rate, and a list of experimental
-factors. The function crosses all factor levels to produce a condition grid,
-then iterates over every model x condition x item x iteration combination,
-calling the LLM backend and collecting structured ratings.
+Accept a \link{sim_design} object describing what to run, along with
+simulation parameters controlling how the run is executed. The
+function expands the design into a full condition grid (including
+iterations), then iterates over every model x condition x item x
+iteration combination, calling the LLM backend and collecting
+structured ratings.
 }
 \section{Prompt Templates}{
 
-Prompt templates use \code{placeholder} syntax. The reserved placeholder
-\code{item} is filled from the \code{items} argument. All other placeholders
-must have a matching entry in \code{factors}.
+Prompt templates use \code{{{placeholder}}} syntax. The reserved placeholder
+\code{item} is filled from the \code{items} argument in the design. All other
+placeholders must have a matching entry in \code{factors}.
 }
 
+\examples{
+\dontrun{
+design <- create_design(
+  prompt = "Rate {{item}} on a scale of 1-5.",
+  items = c("Item A", "Item B", "Item C"),
+  models = c("llama3", "mistral"),
+  system_prompt = "You are a helpful rater.",
+  factors = list(style = c("formal", "informal")),
+  temperature = 0.7
+)
+result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+}
+
+}

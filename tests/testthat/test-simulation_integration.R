@@ -20,7 +20,6 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 # Default mock chat handle: matches the real ._create_chat_handle signature
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
                               temperature, ...) {
-  # ellmer chat handles are functions that take messages and return a response
   function(messages) NULL
 }
 
@@ -46,19 +45,23 @@ test_that("full pipeline returns sim_result with correct row count", {
   prompt <- "Rate {{item}} on scale 1-5. Style: {{rating_style}}."
   factors <- list(rating_style = c("formal", "informal"))
 
+  design <- llmsim::create_design(
+    prompt = prompt,
+    items = items,
+    factors = factors,
+    models = models,
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
-        prompt       = prompt,
-        items        = items,
-        factors      = factors,
-        models       = models,
-        system_prompt = "You are a rater.",
-        provider    = "ollama",
-        host_url    = "http://localhost:11434",
-        n_iter      = 2,
-        temperature = 0.7,
+        design        = design,
+        n_iter        = 2,
+        provider      = "ollama",
+        host_url      = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -120,17 +123,21 @@ test_that("mixed success/error rows have correct NA pattern", {
     }
   }
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("x", "y"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate items.",
+    temperature = 0.7
+  )
+
   result <- run_with_mock(mock_dispatch, {
     llmsim::llm_simulation(
-      prompt        = "Rate {{item}}.",
-      items         = c("x", "y"),
-      factors       = list(),
-      models        = "m1",
-      system_prompt = "Rate items.",
-      provider      = "ollama",
-      host_url      = "http://localhost:11434",
-      n_iter        = 2,
-      temperature   = 0.7,
+      design          = design,
+      n_iter          = 2,
+      provider        = "ollama",
+      host_url        = "http://localhost:11434",
       response_schema = response_schema
     )
   })
@@ -160,19 +167,23 @@ test_that("factor slimming replaces long levels with IDs", {
                   "Another treatment description that is also quite lengthy here")
   )
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}} with {{treatment}}.",
+    items = "single item",
+    factors = long_factors,
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}} with {{treatment}}.",
-        items         = "single item",
-        factors       = long_factors,
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         max_text_length = 20,
         response_schema = response_schema
       )
@@ -198,19 +209,23 @@ test_that("factor slimming handles empty string factor levels without producing 
                 "")
   )
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}} with {{example}}.",
+    items = "single item",
+    factors = factors_with_empty,
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}} with {{example}}.",
-        items         = "single item",
-        factors       = factors_with_empty,
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         max_text_length = 20,
         response_schema = response_schema
       )
@@ -226,6 +241,15 @@ test_that("factor slimming handles empty string factor levels without producing 
 test_that("checkpoint contains call_args for resume", {
   ckpt_dir <- tempfile("sim_ckpt")
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 2L), list(
       duration_ms = 30, tokens_in = 10L, tokens_out = 3L,
@@ -233,19 +257,14 @@ test_that("checkpoint contains call_args for resume", {
     )),
     {
       llmsim::llm_simulation(
-        prompt             = "Rate {{item}}.",
-        items              = c("a", "b"),
-        factors            = list(),
-        models             = "m1",
-        system_prompt      = "Rate.",
-        provider           = "ollama",
-        host_url           = "http://localhost:11434",
-        n_iter             = 1,
-        temperature        = 0.5,
-        checkpoint_dir     = ckpt_dir,
+        design              = design,
+        n_iter              = 1,
+        provider            = "ollama",
+        host_url            = "http://localhost:11434",
+        checkpoint_dir      = ckpt_dir,
         checkpoint_interval = 1,
-        cleanup_on_success = FALSE,
-        response_schema = response_schema
+        cleanup_on_success  = FALSE,
+        response_schema     = response_schema
       )
     }
   )
@@ -275,49 +294,49 @@ test_that("checkpoint contains call_args for resume", {
 test_that("input validation errors propagate from llm_simulation", {
   # Reserved key clash
   expect_error(
-    llmsim::llm_simulation(
-      prompt        = "Rate {{item}}.",
-      items         = "x",
-      factors       = list(item = "override"),
-      models        = "m1",
+    llmsim::create_design(
+      prompt = "Rate {{item}}.",
+      items = "x",
+      factors = list(item = "override"),
+      models = "m1",
       system_prompt = "Rate.",
-      provider      = "ollama",
-      host_url      = "http://localhost:11434",
-      response_schema = response_schema
+      temperature = 1
     ),
     "conflict with reserved"
   )
 
   # Undefined placeholder
   expect_error(
-    llmsim::llm_simulation(
-      prompt        = "Rate {{item}} with {{undefined_factor}}.",
-      items         = "x",
-      factors       = list(),
-      models        = "m1",
+    llmsim::create_design(
+      prompt = "Rate {{item}} with {{undefined_factor}}.",
+      items = "x",
+      factors = list(),
+      models = "m1",
       system_prompt = "Rate.",
-      provider      = "ollama",
-      host_url      = "http://localhost:11434",
-      response_schema = response_schema
+      temperature = 1
     ),
     "not defined in factors"
   )
 })
 
 test_that("sim_result $ accessor works for columns and internals", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("p", "q"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = c("p", "q"),
-        factors       = list(),
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -334,23 +353,27 @@ test_that("sim_result $ accessor works for columns and internals", {
 test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
   ckpt_dir <- tempfile("sim_ckpt_clean")
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt             = "Rate {{item}}.",
-        items              = c("a", "b"),
-        factors            = list(),
-        models             = "m1",
-        system_prompt      = "Rate.",
-        provider           = "ollama",
-        host_url           = "http://localhost:11434",
-        n_iter             = 1,
-        temperature        = 0.5,
-        checkpoint_dir     = ckpt_dir,
+        design              = design,
+        n_iter              = 1,
+        provider            = "ollama",
+        host_url            = "http://localhost:11434",
+        checkpoint_dir      = ckpt_dir,
         checkpoint_interval = 1,
-        cleanup_on_success = TRUE,
-        response_schema = response_schema
+        cleanup_on_success  = TRUE,
+        response_schema     = response_schema
       )
     }
   )
@@ -365,19 +388,23 @@ test_that("vector system_prompt is crossed correctly", {
   models <- "m1"
   sys_prompts <- c("You are a rater.", "You are a critic.")
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = items,
+    factors = list(),
+    models = models,
+    system_prompt = sys_prompts,
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = items,
-        factors       = list(),
-        models        = models,
-        system_prompt = sys_prompts,
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -391,19 +418,23 @@ test_that("vector system_prompt is crossed correctly", {
 # --- model name with / ---
 
 test_that("model name with '/' is accepted and stored as-is", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = "x",
+    factors = list(),
+    models = "vertex/gemini-1.5",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = "x",
-        factors       = list(),
-        models        = "vertex/gemini-1.5",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -416,19 +447,23 @@ test_that("model name with '/' is accepted and stored as-is", {
 # --- item_id type ---
 
 test_that("item_id is integer in results", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("alpha", "beta", "gamma"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = c("alpha", "beta", "gamma"),
-        factors       = list(),
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -441,19 +476,23 @@ test_that("item_id is integer in results", {
 # --- temperature column ---
 
 test_that("temperature column exists and matches passed value", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = "x",
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.9
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = "x",
-        factors       = list(),
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 2,
-        temperature   = 0.9,
+        design          = design,
+        n_iter          = 2,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -470,19 +509,23 @@ test_that("condition_id exists and maps to condition grid", {
   models <- c("m1", "m2")
   factors <- list(style = c("formal", "informal"))
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = items,
+    factors = factors,
+    models = models,
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = items,
-        factors       = factors,
-        models        = models,
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
         response_schema = response_schema
       )
     }
@@ -528,21 +571,25 @@ test_that("number_of_retries reflects retry count", {
     }
   }
 
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = "x",
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_with_retry,
     {
       llmsim::llm_simulation(
-        prompt        = "Rate {{item}}.",
-        items         = "x",
-        factors       = list(),
-        models        = "m1",
-        system_prompt = "Rate.",
-        provider      = "ollama",
-        host_url      = "http://localhost:11434",
-        n_iter        = 1,
-        temperature   = 0.5,
-        max_retries   = 3,
-        backoff_base  = 0.01,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
+        max_retries     = 3,
+        backoff_base    = 0.01,
         response_schema = response_schema
       )
     }
@@ -558,25 +605,29 @@ test_that("number_of_retries reflects retry count", {
 test_that("checkpoint resume errors on mismatched call_args without force_resume", {
   ckpt_dir <- tempfile("sim_ckpt_resume")
 
+  design1 <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   # First run: create checkpoint
   run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt             = "Rate {{item}}.",
-        items              = c("a", "b"),
-        factors            = list(),
-        models             = "m1",
-        system_prompt      = "Rate.",
-        provider           = "ollama",
-        host_url           = "http://localhost:11434",
-        n_iter             = 1,
-        temperature        = 0.5,
-        checkpoint_dir     = ckpt_dir,
+        design              = design1,
+        n_iter              = 1,
+        provider            = "ollama",
+        host_url            = "http://localhost:11434",
+        checkpoint_dir      = ckpt_dir,
         checkpoint_interval = 1,
-        cleanup_on_success = FALSE,
-        backoff_base       = 0.01,
-        response_schema = response_schema
+        cleanup_on_success  = FALSE,
+        backoff_base        = 0.01,
+        response_schema     = response_schema
       )
     }
   )
@@ -584,24 +635,28 @@ test_that("checkpoint resume errors on mismatched call_args without force_resume
   expect_true(file.exists(file.path(ckpt_dir, "checkpoint.rds")))
 
   # Second run: changed items -> hash mismatch
+  design2 <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("x", "y", "z"),  # changed
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   expect_error(
     run_with_mock(
       mock_dispatch_always_ok(list(rating = 3L)),
       {
         llmsim::llm_simulation(
-          prompt             = "Rate {{item}}.",
-          items              = c("x", "y", "z"),  # changed
-          factors            = list(),
-          models             = "m1",
-          system_prompt      = "Rate.",
-          provider           = "ollama",
-          host_url           = "http://localhost:11434",
-          n_iter             = 1,
-          temperature        = 0.5,
-          checkpoint_dir     = ckpt_dir,
+          design              = design2,
+          n_iter              = 1,
+          provider            = "ollama",
+          host_url            = "http://localhost:11434",
+          checkpoint_dir      = ckpt_dir,
           checkpoint_interval = 1,
-          cleanup_on_success = FALSE,
-          response_schema = response_schema
+          cleanup_on_success  = FALSE,
+          response_schema     = response_schema
         )
       }
     ),
@@ -614,47 +669,55 @@ test_that("checkpoint resume errors on mismatched call_args without force_resume
 test_that("force_resume = TRUE overrides mismatched call_args hash", {
   ckpt_dir <- tempfile("sim_ckpt_forceresume")
 
+  design1 <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   # First run: create checkpoint
   run_with_mock(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
-        prompt             = "Rate {{item}}.",
-        items              = c("a", "b"),
-        factors            = list(),
-        models             = "m1",
-        system_prompt      = "Rate.",
-        provider           = "ollama",
-        host_url           = "http://localhost:11434",
-        n_iter             = 1,
-        temperature        = 0.5,
-        checkpoint_dir     = ckpt_dir,
+        design              = design1,
+        n_iter              = 1,
+        provider            = "ollama",
+        host_url            = "http://localhost:11434",
+        checkpoint_dir      = ckpt_dir,
         checkpoint_interval = 1,
-        cleanup_on_success = FALSE,
-        response_schema = response_schema
+        cleanup_on_success  = FALSE,
+        response_schema     = response_schema
       )
     }
   )
 
   # Second run: changed items but force_resume
+  design2 <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("x", "y", "z"),  # changed
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
   result <- run_with_mock(
     mock_dispatch_always_ok(list(rating = 5L)),
     {
       llmsim::llm_simulation(
-        prompt             = "Rate {{item}}.",
-        items              = c("x", "y", "z"),  # changed
-        factors            = list(),
-        models             = "m1",
-        system_prompt      = "Rate.",
-        provider           = "ollama",
-        host_url           = "http://localhost:11434",
-        n_iter             = 1,
-        temperature        = 0.5,
-        checkpoint_dir     = ckpt_dir,
+        design              = design2,
+        n_iter              = 1,
+        provider            = "ollama",
+        host_url            = "http://localhost:11434",
+        checkpoint_dir      = ckpt_dir,
         checkpoint_interval = 1,
-        cleanup_on_success = FALSE,
-        force_resume       = TRUE,
-        response_schema = response_schema
+        cleanup_on_success  = FALSE,
+        force_resume        = TRUE,
+        response_schema     = response_schema
       )
     }
   )
@@ -663,4 +726,48 @@ test_that("force_resume = TRUE overrides mismatched call_args hash", {
   expect_s3_class(result, "sim_result")
 
   on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)
+})
+
+# --- create_design tests ---
+
+test_that("create_design returns sim_design object", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b", "c"),
+    factors = list(style = c("formal", "informal")),
+    models = c("m1", "m2"),
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
+
+  expect_s3_class(design, "sim_design")
+  expect_named(design, c("design", "metadata"))
+  expect_equal(length(design$metadata$items), 3)
+  expect_equal(length(design$metadata$models), 2)
+  expect_equal(nrow(design$design), 12)  # 3 items * 2 styles * 2 models
+})
+
+test_that("create_design validates input", {
+  # Validation happens inside create_design via _build_sim_design
+  expect_error(
+    llmsim::create_design(
+      prompt = "Rate {{item}} {{missing}}.",
+      items = "x",
+      factors = list(),
+      models = "m1",
+      system_prompt = "Rate.",
+      temperature = 1
+    ),
+    "not defined in factors"
+  )
+})
+
+test_that("llm_simulation requires sim_design object", {
+  expect_error(
+    llmsim::llm_simulation(
+      design = "not a design",
+      n_iter = 1
+    ),
+    "sim_design"
+  )
 })

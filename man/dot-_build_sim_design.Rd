@@ -2,34 +2,27 @@
 % Please edit documentation in R/sim_design.r
 \name{._build_sim_design}
 \alias{._build_sim_design}
-\title{Construct a sim_design object}
+\title{Construct a sim_design object (internal)}
 \usage{
 ._build_sim_design(prompt, items, models, system_prompt, factors, temperature)
 }
 \arguments{
-\item{prompt}{A character string specifying the prompt structure, a
-character vector (concatenated into one string), or a path to a
-\code{.md} / \code{.txt} file containing the prompt. Placeholders use double
-braces, e.g. \code{item}, \code{scale}, \code{example}. The \code{item}
-placeholder is reserved and is automatically filled from the
-\code{items} argument.}
+\item{prompt}{A resolved prompt template string.}
 
-\item{items}{Character vector of stimuli to rate. Each item is
-substituted for \code{item} in the prompt during the simulation loop.}
+\item{items}{Character vector of stimuli to rate.}
 
 \item{models}{A character vector of model names.}
 
-\item{system_prompt}{A character vector of one or more system prompts.}
+\item{system_prompt}{A character vector of system prompts.}
 
-\item{factors}{A named list where each name is a placeholder and each
-value is a character vector of levels.}
+\item{factors}{A named list of factor levels.}
 
-\item{temperature}{A numeric vector of temperature levels to test.}
+\item{temperature}{A numeric vector of temperature levels.}
 }
 \value{
 A sim_design S3 object
 }
 \description{
-Construct a sim_design object
+Construct a sim_design object (internal)
 }
 \keyword{internal}

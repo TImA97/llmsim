@@ -1,48 +1,32 @@
 #' Run an LLM simulation study
 #'
-#' Accept a prompt template, a vector of items to rate, and a list of experimental
-#' factors. The function crosses all factor levels to produce a condition grid,
-#' then iterates over every model x condition x item x iteration combination,
-#' calling the LLM backend and collecting structured ratings.
+#' Accept a [sim_design] object describing what to run, along with
+#' simulation parameters controlling how the run is executed. The
+#' function expands the design into a full condition grid (including
+#' iterations), then iterates over every model x condition x item x
+#' iteration combination, calling the LLM backend and collecting
+#' structured ratings.
 #'
-#' @param prompt A character string specifying the prompt structure, a
-#'   character vector (concatenated into one string), or a path to a
-#'   `.md` / `.txt` file containing the prompt. Placeholders use double
-#'   braces, e.g. `item`, `scale`, `example`. The `item`
-#'   placeholder is reserved and is automatically filled from the
-#'   `items` argument.
-#' @param items Character vector of stimuli to rate. Each item is
-#'   substituted for `item` in the prompt during the simulation loop.
-#' @param factors Named list where each name becomes a placeholder and each
-#'   value is a character vector of levels. The package crosses all factor
-#'   levels to produce the condition grid. Example:
-#'   `list(example = c("x1,x2", ""))`.
-#' @param models Character vector of model names to evaluate. Each model
-#'   is looked up against the provider backend. If a model name contains
-#'   a `/`, it is treated as a complete `"provider/model"` string and the
-#'   `provider` argument is ignored for that model.
-#' @param system_prompt Character vector of one or more system prompts to
-#'   send to the LLM backend. Each system prompt is crossed with the other
-#'   factors in the design matrix.
+#' @param design A [sim_design] object created by [create_design()].
+#'   It describes the prompt template, stimuli items, models, system
+#'   prompts, experimental factors, and temperature settings.
+#' @param n_iter Integer >= 1. Number of iterations per condition x item
+#'   combination. Increasing `n_iter` allows estimating convergence and
+#'   reducing variance across runs.
 #' @param provider Character scalar identifying the LLM backend, e.g.
 #'   `"ollama"`, `"openai"`, `"anthropic"`, or `"lmstudio"`.
 #' @param host_url Character scalar specifying the endpoint URL for the
 #'   provider. For `"ollama"` this is typically `"http://localhost:11434"`;
 #'   for `"lmstudio"` the local server URL; for cloud providers the base
 #'   API URL (usually the default).
-#' @param n_iter Integer >= 1. Number of iterations per condition x item
-#'   combination. Increasing `n_iter` allows estimating convergence and
-#'   reducing variance across runs.
 #' @param response_schema An ellmer `type_object` that defines the expected
 #'   structure of the LLM response. For example,
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to
 #'   return a single integer rating. If `NULL`, defaults to
 #'   `type_object(rating = type_integer("Rating"))`.
-#' @param temperature Numeric vector in `[0, 2]`. Controls the
-#'   randomness of model outputs. Default `1`.
 #' @param seeds Optional numeric vector of pre-generated seeds, one per
 #'   LLM call. The required length is
-#'   `nrow(conditions) * length(items) * n_iter`.
+#'   `nrow(design$design) * n_iter`.
 #'   If `NULL`, seeds are drawn uniformly from `1:1e9` without replacement.
 #'   The full seed array is stored in the results metadata for reproducibility.
 #' @param checkpoint_dir Optional directory path for saving intermediate
@@ -85,23 +69,30 @@
 #'   element with the original call, call arguments, call argument hash,
 #'   condition grid, seeds, timing, environment, and factor slimming mappings.
 #'
-#'
 #' @section Prompt Templates:
-#' Prompt templates use `placeholder` syntax. The reserved placeholder
-#' `item` is filled from the `items` argument. All other placeholders
-#' must have a matching entry in `factors`.
+#' Prompt templates use `{{placeholder}}` syntax. The reserved placeholder
+#' `item` is filled from the `items` argument in the design. All other
+#' placeholders must have a matching entry in `factors`.
+#'
+#' @examples
+#' \dontrun{
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   items = c("Item A", "Item B", "Item C"),
+#'   models = c("llama3", "mistral"),
+#'   system_prompt = "You are a helpful rater.",
+#'   factors = list(style = c("formal", "informal")),
+#'   temperature = 0.7
+#' )
+#' result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+#' }
 #'
 #' @export
-llm_simulation <- function(prompt,
-                           items,
-                           factors,
-                           models,
-                           system_prompt,
+llm_simulation <- function(design,
+                           n_iter,
                            provider = "ollama",
                            host_url = "http://localhost:11434",
                            response_schema = NULL,
-                           n_iter = 1,
-                           temperature = 1,
                            seeds = NULL,
                            checkpoint_dir = NULL,
                            checkpoint_interval = 50,
@@ -113,8 +104,18 @@ llm_simulation <- function(prompt,
                            max_text_length = 20,
                            ...) {
 
-  # Resolve prompt template (file path or inline string) -- single call
-  prompt <- ._resolve_prompt(prompt)
+  # Validate design object
+  if (!inherits(design, "sim_design")) {
+    stop("design must be a sim_design object created by create_design().", call. = FALSE)
+  }
+
+  # Extract design parameters
+  prompt <- design$metadata$prompt
+  items <- design$metadata$items
+  models <- design$metadata$models
+  system_prompt <- design$metadata$system_prompt
+  factors <- design$metadata$factors
+  temperature <- design$metadata$temperature
 
   # Input validation
   ._validate_simulation_inputs(prompt, items, factors, models, provider,

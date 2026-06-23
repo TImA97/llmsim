@@ -63,10 +63,13 @@
 #' @return The object (invisibly)
 #'
 #' @keywords internal
-._generate_all_prompts <- function(prompt, conditions) {
+._generate_all_prompts <- function(prompt, conditions, items = NULL) {
   all_prompts <- NULL
   for (i in 1:nrow(conditions)) {
     condition <- conditions[i, ]
+    if (!is.null(items) && "item_id" %in% names(condition) && !("item" %in% names(condition))) {
+      condition$item <- items[condition$item_id]
+    }
     all_prompts <- c(
       all_prompts,
       ._fill_placeholders_new(prompt, condition)

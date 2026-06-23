@@ -12,14 +12,15 @@
 #' @param temperature A numeric vector of temperature levels to test.
 #'
 #' @return A data frame with one row per condition, including `model`,
-#'   `system_prompt`, and `temperature` columns.
+#'   `system_prompt`, `temperature`, and `item_id` (integer index into
+#'   the items vector) columns.
 #'
 #' @keywords internal
 ._build_condition_grid <- function(items, models, system_prompt, factors, temperature, n_iter) {
   all_factors <- c(
     list(
       iteration = seq_len(n_iter),
-      item = items,
+      item_id = seq_along(items),
       system_prompt = system_prompt,
       temperature = temperature
     ),

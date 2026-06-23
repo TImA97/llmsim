@@ -4,7 +4,7 @@
 \alias{._generate_all_prompts}
 \title{Show all prompts resulting from sim_design object}
 \usage{
-._generate_all_prompts(prompt, conditions)
+._generate_all_prompts(prompt, conditions, items = NULL)
 }
 \arguments{
 \item{prompt}{A single character string containing \code{{{placeholder}}} markers.}

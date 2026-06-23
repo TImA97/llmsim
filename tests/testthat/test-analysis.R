@@ -64,17 +64,20 @@ mock_dispatch_mixed <- function() {
 
 # Build a sim_result for testing
 mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B"),
+    factors = list(style = c("formal", "informal")),
+    models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
-      prompt = "Rate {{item}}",
-      items = c("A", "B"),
-      factors = list(style = c("formal", "informal")),
-      models = "llama3",
-      system_prompt = "You are a rater.",
+      design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
       n_iter = 1,
-      temperature = 0.7,
       response_schema = response_schema
     )
   })

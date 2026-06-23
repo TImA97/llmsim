@@ -28,7 +28,8 @@ value is a character vector of levels.}
 }
 \value{
 A data frame with one row per condition, including \code{model},
-\code{system_prompt}, and \code{temperature} columns.
+\code{system_prompt}, \code{temperature}, and \code{item_id} (integer index into
+the items vector) columns.
 }
 \description{
 Crosses all factor levels together with the model names, system

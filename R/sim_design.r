@@ -1,4 +1,9 @@
-#' Construct a sim_design object
+#' Create a simulation design object
+#'
+#' Describes WHAT to run: the prompt template, stimuli items, models,
+#' system prompts, experimental factors, and temperature settings.
+#' This object is passed to [llm_simulation()] which adds the HOW
+#' (n_iter, provider, checkpoint settings, etc.).
 #'
 #' @param prompt A character string specifying the prompt structure, a
 #'   character vector (concatenated into one string), or a path to a
@@ -12,15 +17,101 @@
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
 #'   value is a character vector of levels.
-#' @param temperature A numeric vector of temperature levels to test.
+#' @param temperature Numeric scalar in `[0, 2]` controlling output
+#'   randomness. Default `1`.
+#'
+#' @return A `sim_design` S3 object containing a `design` data frame
+#'   (one row per unique condition) and a `metadata` list with the
+#'   original arguments.
+#'
+#' @examples
+#' \dontrun{
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   items = c("Item A", "Item B", "Item C"),
+#'   models = c("llama3", "mistral"),
+#'   system_prompt = "You are a helpful rater.",
+#'   factors = list(style = c("formal", "informal")),
+#'   temperature = 0.7
+#' )
+#' print(design)
+#' show_prompts(design)
+#' }
+#'
+#' @export
+create_design <- function(prompt, items, models, system_prompt, factors = list(), temperature = 1) {
+  prompt <- ._resolve_prompt(prompt)
+
+  # Validate design-level inputs
+  ._validate_design_inputs(prompt, items, models, system_prompt, factors, temperature)
+
+  ._build_sim_design(prompt, items, models, system_prompt, factors, temperature)
+}
+
+#' Validate sim_design inputs
+#'
+#' Checks that the prompt template, items, models, system prompts, factors,
+#' and temperature are well-formed before building the design grid.
+#'
+#' @param template A resolved prompt template string.
+#' @param items Character vector of stimuli.
+#' @param models Character vector of model names.
+#' @param system_prompt Character vector of system prompts.
+#' @param factors Named list of factor levels.
+#' @param temperature Numeric vector of temperature values.
+#'
+#' @return `invisible(NULL)` on success; raises an error on invalid input.
+#'
+#' @keywords internal
+._validate_design_inputs <- function(template,
+                                     items,
+                                     models,
+                                     system_prompt,
+                                     factors,
+                                     temperature) {
+  checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
+  checkmate::assertList(factors, min.len = 0, names = "named")
+  checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
+  checkmate::assertNumeric(temperature, any.missing = FALSE)
+
+  # Reserved keys
+  reserved <- c("item", "model", "system_prompt", "temperature")
+
+  # Factor names must not clash with reserved keys
+  clashes <- intersect(names(factors), reserved)
+  if (length(clashes) > 0) {
+    stop("Factor names conflict with reserved keys: ",
+         paste(clashes, collapse = ", "), call. = FALSE)
+  }
+
+  # Every placeholder must be reserved or defined in factors
+  placeholders <- ._extract_placeholders(template)
+  unknown <- setdiff(placeholders, c(reserved, names(factors)))
+  if (length(unknown) > 0) {
+    stop("Prompt contains placeholders not defined in factors: ",
+         paste(unknown, collapse = ", "), call. = FALSE)
+  }
+
+  invisible(NULL)
+}
+
+#' Construct a sim_design object (internal)
+#'
+#' @param prompt A resolved prompt template string.
+#' @param items Character vector of stimuli to rate.
+#' @param models A character vector of model names.
+#' @param system_prompt A character vector of system prompts.
+#' @param factors A named list of factor levels.
+#' @param temperature A numeric vector of temperature levels.
 #'
 #' @return A sim_design S3 object
 #'
 #' @keywords internal
 ._build_sim_design <- function(prompt, items, models, system_prompt, factors, temperature) {
-
   design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature, 1)
-  all_prompts <- ._generate_all_prompts(prompt, design_grid)
+  all_prompts <- ._generate_all_prompts(prompt, design_grid, items)
   design_grid$filled_prompt <- all_prompts
 
   structure(
@@ -37,15 +128,6 @@
     ),
     class = "sim_design"
   )
-
-  ## ideas for improvement:
-  ##   - flatten data frame for long strings (on demand)?
-  ##   - create complete prompts already here and save as csv?
-  ##   - maybe don't use ids and only flatten during print (unless otherwise stated?)
-  ##       - max text argument replaces remainder of string with ...
-  ##       - only replace during plotting and data analysis for better comprehension?
-  ##   - fill_placeholders function does not need item -> only sim_design and prompt
-  ##   - make show_prompts function part of build_sim_design, i.e., an extra column in the design matrix?
 }
 
 
@@ -73,7 +155,7 @@ print.sim_design <- function(x, ...) {
 
   cat("  Factors: \n")
   factors <- meta$factors
-  for (i in 1:seq_along(factors)) {
+  for (i in seq_along(factors)) {
   cat(sprintf("      %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
   }
 
@@ -95,11 +177,14 @@ show_prompts <- function(x, ...) {
 show_prompts.sim_design <- function(x, ...) {
   design <- x[["design"]]
   meta <- x[["metadata"]]
+  items <- meta$items
   all_prompts <- NULL
-  for (i in seq_along(design)) {
+  for (i in seq_len(nrow(design))) {
+    row <- design[i, ]
+    row$item <- items[row$item_id]
     all_prompts <- c(
       all_prompts,
-      ._fill_placeholders_new(meta$prompt, design[i,])
+      ._fill_placeholders_new(meta$prompt, row)
     )
   }
   all_prompts

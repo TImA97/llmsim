@@ -110,16 +110,15 @@ llm_simulation <- function(design,
   }
 
   # Extract design parameters
-  prompt <- design$metadata$prompt
-  items <- design$metadata$items
-  models <- design$metadata$models
-  system_prompt <- design$metadata$system_prompt
+  prompt  <- design$metadata$prompt
+  items   <- design$metadata$items
   factors <- design$metadata$factors
-  temperature <- design$metadata$temperature
 
   # Input validation
-  ._validate_simulation_inputs(prompt, items, factors, models, provider,
-                               host_url, system_prompt, n_iter, temperature,
+  ._validate_simulation_inputs(prompt, items, factors,
+                               design$metadata$models, provider,
+                               host_url, design$metadata$system_prompt,
+                               n_iter, design$metadata$temperature,
                                response_schema, seeds)
 
   # Default to single-integer rating schema if user does not supply one
@@ -135,12 +134,12 @@ llm_simulation <- function(design,
     prompt          = prompt,
     items           = items,
     factors         = factors,
-    models          = models,
+    models          = design$metadata$models,
     provider        = provider,
     host_url        = host_url,
-    system_prompt   = system_prompt,
+    system_prompt   = design$metadata$system_prompt,
     n_iter          = n_iter,
-    temperature     = temperature,
+    temperature     = design$metadata$temperature,
     response_schema = response_schema,
     seeds           = seeds,
     max_text_length = max_text_length,
@@ -152,8 +151,8 @@ llm_simulation <- function(design,
   # Hash of call args -- stored in checkpoint for resume validation
   call_args_hash <- digest::digest(call_args)
 
-  # Generate design grid
-  tasks <- ._build_condition_grid(items, models, system_prompt, factors, temperature, n_iter)
+  # Build full task grid from design base + iterations
+  tasks <- ._extend_grid_with_iterations(design$design, n_iter)
   total_calls <- nrow(tasks)
 
   # Check for existing checkpoint
@@ -227,6 +226,18 @@ llm_simulation <- function(design,
 }
 
 # ------------------------------------------------------------------
+# Extend base condition grid with iteration dimension
+# ------------------------------------------------------------------
+
+._extend_grid_with_iterations <- function(base_grid, n_iter) {
+  reps <- rep(1:nrow(base_grid), each = n_iter)
+  out  <- base_grid[reps, , drop = FALSE]
+  # Insert iteration column after condition_id
+  cbind(out[, 1, drop = FALSE], iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
+        out[, -1, drop = FALSE])
+}
+
+# ------------------------------------------------------------------
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
 
@@ -246,7 +257,7 @@ llm_simulation <- function(design,
         task <- tasks[t, ]
         item <- items[task$item_id]
 
-        filled_prompt <- ._fill_placeholders(prompt, item, task)
+        filled_prompt <- ._fill_placeholders(prompt, task, item)
 
         row_df <- ._run_single_call(
           condition = task,

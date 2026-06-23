@@ -4,15 +4,15 @@
 \alias{._fill_placeholders}
 \title{Fill placeholders in a prompt template}
 \usage{
-._fill_placeholders(template, item, condition_row)
+._fill_placeholders(template, condition_row, item = NULL)
 }
 \arguments{
 \item{template}{A single character string containing \code{{{placeholder}}} markers.}
 
-\item{item}{A single character string for the stimulus to rate.}
-
 \item{condition_row}{A one-row data frame or list whose names match the
 placeholder keys in the template.}
+
+\item{item}{A single character string for the stimulus to rate.}
 }
 \value{
 A single character string with all placeholders replaced.

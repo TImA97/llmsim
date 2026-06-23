@@ -110,9 +110,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'
 #' @keywords internal
 ._build_sim_design <- function(prompt, items, models, system_prompt, factors, temperature) {
-  design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature, 1)
-  all_prompts <- ._generate_all_prompts(prompt, design_grid, items)
-  design_grid$filled_prompt <- all_prompts
+  design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature)
 
   structure(
     list(
@@ -184,7 +182,7 @@ show_prompts.sim_design <- function(x, ...) {
     row$item <- items[row$item_id]
     all_prompts <- c(
       all_prompts,
-      ._fill_placeholders_new(meta$prompt, row)
+      ._fill_placeholders(meta$prompt, row)
     )
   }
   all_prompts

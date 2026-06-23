@@ -11,15 +11,14 @@
 #'   value is a character vector of levels.
 #' @param temperature A numeric vector of temperature levels to test.
 #'
-#' @return A data frame with one row per condition, including `model`,
-#'   `system_prompt`, `temperature`, and `item_id` (integer index into
+#' @return A data frame with one row per condition, including `condition_id`,
+#'   `model`, `system_prompt`, `temperature`, and `item_id` (integer index into
 #'   the items vector) columns.
 #'
 #' @keywords internal
-._build_condition_grid <- function(items, models, system_prompt, factors, temperature, n_iter) {
+._build_condition_grid <- function(items, models, system_prompt, factors, temperature) {
   all_factors <- c(
     list(
-      iteration = seq_len(n_iter),
       item_id = seq_along(items),
       system_prompt = system_prompt,
       temperature = temperature
@@ -28,9 +27,8 @@
     list(model = models) # models should be the last factor in the resulting grid
   )
   design_matrix <- expand.grid(all_factors, stringsAsFactors = FALSE)
-  n_conditions <- nrow(design_matrix) / n_iter
   cbind(
-    condition_id = rep(1:n_conditions, each = n_iter),
+    condition_id = seq_len(nrow(design_matrix)),
     design_matrix
   )
 }

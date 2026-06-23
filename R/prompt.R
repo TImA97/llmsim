@@ -47,12 +47,13 @@
 #' @return A single character string with all placeholders replaced.
 #'
 #' @keywords internal
-._fill_placeholders <- function(template, item, condition_row) {
-  envir <- list(item = item)
+._fill_placeholders <- function(template, condition_row, item = NULL) {
+  envir <- list()
   envir[names(condition_row)] <- lapply(condition_row, as.character)
+  if (!is.null(item))
+    envir$item <- as.character(item)
   ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
 }
-
 
 #' Show all prompts resulting from sim_design object
 #'
@@ -72,15 +73,8 @@
     }
     all_prompts <- c(
       all_prompts,
-      ._fill_placeholders_new(prompt, condition)
+      ._fill_placeholders(prompt, condition)
     )
   }
   all_prompts
-}
-
-#' simplified version of generating prompts
-._fill_placeholders_new <- function(template, condition_row) {
-  envir <- list()
-  envir[names(condition_row)] <- lapply(condition_row, as.character)
-  ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
 }

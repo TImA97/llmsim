@@ -117,7 +117,7 @@ show_prompts.sim_design <- function(x, ...) {
   if (identical(name, "design")) return(x[["design"]])
   if (identical(name, "metadata")) return(x[["metadata"]])
 
-  x[["data"]][[name]]
+  x[["design"]][[name]]
 }
 
 

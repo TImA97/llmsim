@@ -62,7 +62,7 @@
 #'
 #' @return The object (invisibly)
 #'
-#' @export
+#' @keywords internal
 ._generate_all_prompts <- function(prompt, conditions) {
   all_prompts <- NULL
   for (i in 1:nrow(conditions)) {

@@ -14,6 +14,9 @@
 )
 }
 \arguments{
+\item{items}{Character vector of stimuli to rate. Each item is
+substituted for \code{item} in the prompt during the simulation loop.}
+
 \item{models}{A character vector of model names.}
 
 \item{system_prompt}{A character vector of one or more system prompts.}

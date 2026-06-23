@@ -29,7 +29,7 @@
 \description{
 Performs type checking, reserved-key clash detection, and placeholder
 coverage validation before the simulation loop starts. Parameters are
-extracted from the \link{sim_design} object by \code{\link[=llm_simulation]{llm_simulation()}} and passed
+extracted from the sim_design object by \code{\link[=llm_simulation]{llm_simulation()}} and passed
 individually. Note: the prompt template is already resolved by the caller;
 this function receives the plain-text template string.
 }

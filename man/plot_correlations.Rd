@@ -51,6 +51,9 @@ Default equals \code{group_by}. If you pass additional columns here beyond
 \item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
 intervals. Default \code{0.95}.}
 
+\item{min_n}{Minimum number of observations required to compute a
+correlation. Groups with fewer observations are dropped. Default \code{3}.}
+
 \item{tile_fill}{Fill color for uncertainty tiles. Default \code{"grey"}.}
 
 \item{tile_alpha}{Alpha for uncertainty tiles. Default \code{0.4}.}
@@ -69,7 +72,9 @@ intervals. Default \code{0.95}.}
 
 \item{errorbar_linewidth}{Line width of error bars. Default \code{0.8}.}
 
-\item{text_size}{Base text size. Default \code{22}.}
+\item{text_size}{Base text size. Default \code{18}.}
+
+\item{legend_position}{Position for the legend. Default \code{"bottom"}.}
 }
 \value{
 A ggplot object.

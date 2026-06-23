@@ -18,6 +18,8 @@
 #'   `group_by`, each facet panel will show multiple points.
 #' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
 #'   intervals. Default `0.95`.
+#' @param min_n Minimum number of observations required to compute a
+#'   correlation. Groups with fewer observations are dropped. Default `3`.
 #' @param color_by Column name (string) to map to color.
 #' @param colors Named character vector of colors for `scale_color_manual`.
 #' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
@@ -29,7 +31,8 @@
 #' @param point_size Size of points. Default `4`.
 #' @param errorbar_width Width of error bar caps. Default `0.5`.
 #' @param errorbar_linewidth Line width of error bars. Default `0.8`.
-#' @param text_size Base text size. Default `22`.
+#' @param text_size Base text size. Default `18`.
+#' @param legend_position Position for the legend. Default `"bottom"`.
 #'
 #' @return A ggplot object.
 #' @export

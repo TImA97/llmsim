@@ -23,7 +23,7 @@ llm_simulation(
 )
 }
 \arguments{
-\item{design}{A \link{sim_design} object created by \code{\link[=create_design]{create_design()}}.
+\item{design}{A sim_design object created by \code{\link[=create_design]{create_design()}}.
 It describes the prompt template, stimuli items, models, system
 prompts, experimental factors, and temperature settings.}
 
@@ -101,7 +101,7 @@ element with the original call, call arguments, call argument hash,
 condition grid, seeds, timing, environment, and factor slimming mappings.
 }
 \description{
-Accept a \link{sim_design} object describing what to run, along with
+Accept a \code{\link[=create_design]{create_design()}} object describing what to run, along with
 simulation parameters controlling how the run is executed. The
 function expands the design into a full condition grid (including
 iterations), then iterates over every model x condition x item x

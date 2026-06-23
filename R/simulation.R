@@ -1,13 +1,13 @@
 #' Run an LLM simulation study
 #'
-#' Accept a [sim_design] object describing what to run, along with
+#' Accept a [create_design()] object describing what to run, along with
 #' simulation parameters controlling how the run is executed. The
 #' function expands the design into a full condition grid (including
 #' iterations), then iterates over every model x condition x item x
 #' iteration combination, calling the LLM backend and collecting
 #' structured ratings.
 #'
-#' @param design A [sim_design] object created by [create_design()].
+#' @param design A sim_design object created by [create_design()].
 #'   It describes the prompt template, stimuli items, models, system
 #'   prompts, experimental factors, and temperature settings.
 #' @param n_iter Integer >= 1. Number of iterations per condition x item

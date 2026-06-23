@@ -7,4 +7,5 @@ utils::globalVariables(
 )
 
 #' @importFrom stats complete.cases setNames
+#' @importFrom scales number_format
 NULL

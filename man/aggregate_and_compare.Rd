@@ -40,7 +40,7 @@ intervals. Default \code{0.95}.}
 }
 \value{
 A data frame with columns: the grouping columns, \code{n_samples},
-\code{correlation}, \code{cor_lb}, \code{cor_ub}, \code{p_value}, and \code{n} (number of items).
+\code{correlation}, \code{cor_lb}, \code{cor_ub}, and \code{n} (number of items).
 }
 \description{
 For each \code{n_samples} value, repeatedly draws \code{n_samples} ratings

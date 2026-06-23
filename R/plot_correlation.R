@@ -38,8 +38,11 @@ plot_correlations <- function(
     llm_col,
     benchmark_col,
     group_by           = c("model"),
+    facet_by           = NULL,
     color_by           = "model",
     colors             = NULL,
+    ci_level           = 0.95,
+    min_n              = 3,
     tile_fill          = "grey",
     tile_alpha         = 0.4,
     tile_width         = 0.7,
@@ -54,8 +57,12 @@ plot_correlations <- function(
 ) {
   # Check whether input is valid
   ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
-  checkmate::assertCharacter(facet_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
+
+  # Default facet_by to group_by if not specified
+  if (is.null(facet_by)) facet_by <- group_by
+
+  checkmate::assertCharacter(facet_by, min.len = 1, unique = TRUE, any.missing = FALSE)
 
   # Validate facet_by columns exist
   data <- sim_result[["data"]]
@@ -96,7 +103,7 @@ plot_correlations <- function(
   }
 
   p <- ggplot2::ggplot(
-    aggregated_results,
+    cor_df,
     ggplot2::aes(
       x   = .data[[x_var]],
       y   = cor,
@@ -109,16 +116,14 @@ plot_correlations <- function(
       data = cor_df,
       ggplot2::aes(
         x      = .data[[x_var]],
-        y      = (cor_uncertainty_lower + cor_uncertainty_upper) / 2,
-        height = cor_uncertainty_upper - cor_uncertainty_lower,
+        y      = (cor_lb_mean + cor_ub_mean) / 2,
+        height = cor_ub_mean - cor_lb_mean,
         width  = tile_width
       ),
       inherit.aes = FALSE,
       fill        = tile_fill,
       alpha       = tile_alpha
     ) +
-    # Grey guide lines
-    guide_lines +
     # Hard boundaries at 0 and 1
     ggplot2::geom_hline(yintercept = 0, linetype = "solid") +
     ggplot2::geom_hline(yintercept = 1, linetype = "solid") +

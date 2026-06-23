@@ -14,7 +14,8 @@ Imports:
     dplyr,
     ellmer,
     ggplot2,
-    jsonlite
+    jsonlite,
+    scales
 Suggests:
     testthat,
     withr

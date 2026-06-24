@@ -1,28 +1,28 @@
 #' Validate inputs for comparison functions
 #' @keywords internal
-._validate_comparison_inputs <- function(sim_result, llm_col, benchmark_col, group_by) {
+._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
-  checkmate::assertCharacter(benchmark_col, len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
 
   data <- sim_result[["data"]]
 
-  if (is.null(sim_result$metadata$benchmark_cols)) {
-    stop("No benchmark columns found. Have you run join_benchmark() yet?")
+  if (is.null(sim_result$metadata$criterion_cols)) {
+    stop("No criterion columns found. Have you run join_criterion() yet?")
   }
 
   if (!llm_col %in% names(data)) {
     stop("llm_col '", llm_col, "' not found in result data.")
   }
 
-  if (!benchmark_col %in% names(data)) {
-    stop("benchmark_col '", benchmark_col, "' not found in result data.")
+  if (!criterion_col %in% names(data)) {
+    stop("criterion_col '", criterion_col, "' not found in result data.")
   }
 
-  if (!benchmark_col %in% sim_result$metadata$benchmark_cols) {
-    stop("benchmark_col '", benchmark_col, "' is not a benchmark column. ",
-         "Benchmark columns are: ", paste(sim_result$metadata$benchmark_cols, collapse = ", "))
+  if (!criterion_col %in% sim_result$metadata$criterion_cols) {
+    stop("criterion_col '", criterion_col, "' is not a criterion column. ",
+         "Criterion columns are: ", paste(sim_result$metadata$criterion_cols, collapse = ", "))
   }
 
   missing_grp <- setdiff(group_by, names(data))
@@ -31,16 +31,16 @@
   }
 }
 
-#' Compute Pearson Correlations Between LLM and Benchmark Ratings
+#' Compute Pearson Correlations Between LLM and Criterion Ratings
 #'
 #' Groups the simulation data by experimental factors, computes per-group
 #' Pearson correlations, then aggregates those correlations by the columns
 #' in `group_by`. Confidence intervals come from `stats::cor.test()`.
 #'
-#' @param sim_result A `sim_result` object (must have benchmark columns from [join_benchmark()]).
+#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
 #'   ratings (e.g. `"rating"`).
-#' @param benchmark_col Character scalar naming the benchmark column to
+#' @param criterion_col Character scalar naming the criterion column to
 #'   correlate against (e.g. `"gold_rating"`).
 #' @param group_by Character vector of column names to group by.
 #'   Default `c("model")`.
@@ -61,19 +61,19 @@
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
 #'                         models = "llama3", provider = "ollama", n_iter = 10)
-#'   joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-#'   compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating")
-#'   compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating",
+#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                        group_by = c("model", "style"))
 #' }
 compute_correlations <- function(sim_result,
                                  llm_col,
-                                 benchmark_col,
+                                 criterion_col,
                                  group_by = c("model"),
                                  ci_level = 0.95,
                                  min_n = 3) {
   ## Validate function input
-  ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
   checkmate::assertInt(min_n, lower = 1)
 
@@ -88,11 +88,11 @@ compute_correlations <- function(sim_result,
     .keep = TRUE
   )
 
-  ## Compute correlations between llm_col and benchmark_col across items
+  ## Compute correlations between llm_col and criterion_col across items
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
-    bench_vals <- grp[[benchmark_col]]
-    complete <- complete.cases(llm_vals, bench_vals)
+    crit_vals <- grp[[criterion_col]]
+    complete <- complete.cases(llm_vals, crit_vals)
     n_complete <- sum(complete)
 
     if (n_complete < min_n) {
@@ -104,7 +104,7 @@ compute_correlations <- function(sim_result,
     }
 
     ct <- stats::cor.test(
-      llm_vals[complete], bench_vals[complete],
+      llm_vals[complete], crit_vals[complete],
       method = "pearson", conf.level = ci_level
     )
 
@@ -129,11 +129,11 @@ compute_correlations <- function(sim_result,
     )
 }
 
-#' Compute Error Metrics Between LLM and Benchmark Ratings
+#' Compute Error Metrics Between LLM and Criterion Ratings
 #'
 #' Groups the simulation data by the specified columns and computes
 #' Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) between
-#' LLM ratings and benchmark ratings for each group.
+#' LLM ratings and criterion ratings for each group.
 #'
 #' @inheritParams compute_correlations
 #'
@@ -147,14 +147,14 @@ compute_correlations <- function(sim_result,
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
 #'                         models = "llama3", provider = "ollama", n_iter = 10)
-#'   joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-#'   compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating")
+#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
 compute_errors <- function(sim_result,
                            llm_col,
-                           benchmark_col,
+                           criterion_col,
                            group_by = c("model")) {
-  ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
 
   data <- sim_result[["data"]]
   split_list <- dplyr::group_split(
@@ -165,8 +165,8 @@ compute_errors <- function(sim_result,
 
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
-    bench_vals <- grp[[benchmark_col]]
-    complete <- complete.cases(llm_vals, bench_vals)
+    crit_vals <- grp[[criterion_col]]
+    complete <- complete.cases(llm_vals, crit_vals)
     n_complete <- sum(complete)
 
     row <- grp[1, group_by, drop = FALSE]
@@ -178,7 +178,7 @@ compute_errors <- function(sim_result,
       return(row)
     }
 
-    diff <- llm_vals[complete] - bench_vals[complete]
+    diff <- llm_vals[complete] - crit_vals[complete]
     row[["mae"]] <- mean(abs(diff))
     row[["rmse"]] <- sqrt(mean(diff^2))
     row[["n"]] <- n_complete
@@ -188,11 +188,11 @@ compute_errors <- function(sim_result,
   dplyr::bind_rows(results)
 }
 
-#' Aggregate LLM Ratings and Compare with Benchmark Across Sample Sizes
+#' Aggregate LLM Ratings and Compare with Criterion Across Sample Sizes
 #'
 #' For each `n_samples` value, repeatedly draws `n_samples` ratings
 #' (with replacement) from available iterations per item-condition
-#' combination, computes the mean, then correlates with the benchmark
+#' combination, computes the mean, then correlates with the criterion
 #' mean. This produces an aggregation-to-stability curve: how correlation
 #' improves as more LLM iterations are averaged.
 #'
@@ -213,19 +213,19 @@ compute_errors <- function(sim_result,
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
 #'                         models = "llama3", provider = "ollama", n_iter = 50)
-#'   joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-#'   aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'   aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                         n_samples = c(1, 5, 10, 25, 50), seed = 42)
 #' }
 aggregate_and_compare <- function(sim_result,
                                   llm_col,
-                                  benchmark_col,
+                                  criterion_col,
                                   group_by = c("model"),
                                   n_samples = c(1, 5, 10, 25, 50, 100),
                                   repetitions = 100,
                                   ci_level = 0.95,
                                   seed = NULL) {
-  ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertIntegerish(n_samples, min.len = 1, lower = 1)
   checkmate::assertInt(repetitions, lower = 1)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
@@ -235,7 +235,7 @@ aggregate_and_compare <- function(sim_result,
   }
 
   data <- sim_result[["data"]]
-  data <- data[complete.cases(data[[llm_col]], data[[benchmark_col]]), ]
+  data <- data[complete.cases(data[[llm_col]], data[[criterion_col]]), ]
 
   # Get unique group combinations
   group_combos <- unique(data[, group_by, drop = FALSE])
@@ -251,12 +251,12 @@ aggregate_and_compare <- function(sim_result,
       grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
     }
 
-    # Per-item benchmark mean
+    # Per-item criterion mean
     item_ids <- unique(grp_data$item_id)
     n_items <- length(item_ids)
 
-    item_bench_mean <- vapply(item_ids, function(item) {
-      mean(grp_data[[benchmark_col]][grp_data$item_id == item])
+    item_crit_mean <- vapply(item_ids, function(item) {
+      mean(grp_data[[criterion_col]][grp_data$item_id == item])
     }, numeric(1))
 
     # For each n_samples value
@@ -271,7 +271,7 @@ aggregate_and_compare <- function(sim_result,
         }, numeric(1))
 
         ct <- tryCatch(
-          stats::cor.test(llm_means, item_bench_mean,
+          stats::cor.test(llm_means, item_crit_mean,
                          method = "pearson", conf.level = ci_level),
           error = function(e) NULL
         )

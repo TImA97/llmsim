@@ -1,4 +1,4 @@
-# --- join_benchmark ---
+# --- join_criterion ---
 
 # Shared fixtures (mirrored from test-analysis.R)
 response_schema <- ellmer::type_object(
@@ -57,31 +57,31 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
   })
 }
 
-test_that("join_benchmark appends benchmark columns to results", {
+test_that("join_criterion appends criterion columns to results", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
   expect_s3_class(joined, "sim_result")
   # All original result columns present
   expect_true(all(c("model", "item_id", "rating") %in% names(joined$data)))
-  # Benchmark column added
+  # Criterion column added
   expect_true("gold_rating" %in% names(joined$data))
   # Same number of rows (left join on item_id)
   expect_equal(nrow(joined$data), nrow(res$data))
-  # Benchmark columns tracked in metadata
-  expect_true("benchmark_cols" %in% names(joined$metadata))
-  expect_true("gold_rating" %in% joined$metadata$benchmark_cols)
+  # Criterion columns tracked in metadata
+  expect_true("criterion_cols" %in% names(joined$metadata))
+  expect_true("gold_rating" %in% joined$metadata$criterion_cols)
 })
 
-test_that("join_benchmark adds only selected add_cols", {
+test_that("join_criterion adds only selected add_cols", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     category = c("fruit", "fruit"),
@@ -89,7 +89,7 @@ test_that("join_benchmark adds only selected add_cols", {
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text",
                                    add_cols = "gold_rating")
 
   expect_true("gold_rating" %in% names(joined$data))
@@ -97,73 +97,73 @@ test_that("join_benchmark adds only selected add_cols", {
   expect_false("notes" %in% names(joined$data))
 })
 
-test_that("join_benchmark adds multiple add_cols", {
+test_that("join_criterion adds multiple add_cols", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     category = c("fruit", "fruit"),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text",
                                    add_cols = c("gold_rating", "category"))
 
   expect_true("gold_rating" %in% names(joined$data))
   expect_true("category" %in% names(joined$data))
 })
 
-test_that("join_benchmark suffixes duplicate column names", {
+test_that("join_criterion suffixes duplicate column names", {
   res <- mock_sim_result()
-  # 'style' column exists in both results and benchmark
-  bench <- data.frame(
+  # 'style' column exists in both results and criterion
+  crit <- data.frame(
     item_text = c("A", "B"),
     style = c("gold_formal", "gold_informal"),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
   expect_true("style" %in% names(joined$data))         # original result column
-  expect_true("style.bench" %in% names(joined$data))   # benchmark column suffixed
+  expect_true("style.criterion" %in% names(joined$data))   # criterion column suffixed
 })
 
-test_that("join_benchmark preserves row count when all items match", {
+test_that("join_criterion preserves row count when all items match", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
   expect_equal(nrow(joined$data), nrow(res$data))
 })
 
-test_that("join_benchmark drops NA rows when benchmark misses items", {
+test_that("join_criterion drops NA rows when criterion misses items", {
   res <- mock_sim_result()
-  # Only item "A" in benchmark, "B" missing
-  bench <- data.frame(
+  # Only item "A" in criterion, "B" missing
+  crit <- data.frame(
     item_text = c("A"),
     gold_rating = c(4.2),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
   # Rows for item "B" get NA gold_rating from the merge and are dropped
   expect_true(nrow(joined$data) < nrow(res$data))
 })
 
-test_that("join_benchmark keeps unmatched rows when drop_unmatched = FALSE", {
+test_that("join_criterion keeps unmatched rows when drop_unmatched = FALSE", {
   res <- mock_sim_result()
-  # Only item "A" in benchmark, "B" missing
-  bench <- data.frame(
+  # Only item "A" in criterion, "B" missing
+  crit <- data.frame(
     item_text = c("A"),
     gold_rating = c(4.2),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text",
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text",
                                    drop_unmatched = FALSE)
   # All original rows kept
   expect_equal(nrow(joined$data), nrow(res$data))
@@ -176,70 +176,70 @@ test_that("join_benchmark keeps unmatched rows when drop_unmatched = FALSE", {
   expect_true(all(!is.na(joined$data$gold_rating[a_rows])))
 })
 
-test_that("join_benchmark errors on bad key_col", {
+test_that("join_criterion errors on bad key_col", {
   res <- mock_sim_result()
-  bench <- data.frame(x = 1, y = 2)
-  expect_error(llmsim::join_benchmark(res, bench, key_col = "nonexistent"))
+  crit <- data.frame(x = 1, y = 2)
+  expect_error(llmsim::join_criterion(res, crit, key_col = "nonexistent"))
 })
 
-test_that("join_benchmark errors on bad add_cols", {
+test_that("join_criterion errors on bad add_cols", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     stringsAsFactors = FALSE
   )
-  expect_error(llmsim::join_benchmark(res, bench, key_col = "item_text",
+  expect_error(llmsim::join_criterion(res, crit, key_col = "item_text",
                                       add_cols = "nonexistent"))
 })
 
-test_that("join_benchmark errors on non-sim_result input", {
-  bench <- data.frame(item_text = c("A", "B"), gold = 1:2)
-  expect_error(llmsim::join_benchmark(data.frame(x = 1), bench, key_col = "item_text"))
+test_that("join_criterion errors on non-sim_result input", {
+  crit <- data.frame(item_text = c("A", "B"), gold = 1:2)
+  expect_error(llmsim::join_criterion(data.frame(x = 1), crit, key_col = "item_text"))
 })
 
-test_that("join_benchmark tracks benchmark_cols in metadata", {
+test_that("join_criterion tracks criterion_cols in metadata", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     category = c("fruit", "fruit"),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
-  expect_true("benchmark_cols" %in% names(joined$metadata))
-  expect_true("gold_rating" %in% joined$metadata$benchmark_cols)
-  expect_true("category" %in% joined$metadata$benchmark_cols)
-  # key_col should not be in benchmark_cols
-  expect_false("item_text" %in% joined$metadata$benchmark_cols)
+  expect_true("criterion_cols" %in% names(joined$metadata))
+  expect_true("gold_rating" %in% joined$metadata$criterion_cols)
+  expect_true("category" %in% joined$metadata$criterion_cols)
+  # key_col should not be in criterion_cols
+  expect_false("item_text" %in% joined$metadata$criterion_cols)
 })
 
-test_that("join_benchmark benchmark_cols reflects renamed columns", {
+test_that("join_criterion criterion_cols reflects renamed columns", {
   res <- mock_sim_result()
-  # 'style' exists in both results and benchmark -> becomes 'style.bench'
-  bench <- data.frame(
+  # 'style' exists in both results and criterion -> becomes 'style.criterion'
+  crit <- data.frame(
     item_text = c("A", "B"),
     style = c("gold_formal", "gold_informal"),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
-  expect_true("style.bench" %in% joined$metadata$benchmark_cols)
-  expect_false("style" %in% joined$metadata$benchmark_cols)
+  expect_true("style.criterion" %in% joined$metadata$criterion_cols)
+  expect_false("style" %in% joined$metadata$criterion_cols)
 })
 
-test_that("join_benchmark preserves original sim_result metadata", {
+test_that("join_criterion preserves original sim_result metadata", {
   res <- mock_sim_result()
-  bench <- data.frame(
+  crit <- data.frame(
     item_text = c("A", "B"),
     gold_rating = c(4.2, 3.1),
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_benchmark(res, bench, key_col = "item_text")
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
   expect_equal(joined$metadata$call_args, res$metadata$call_args)
   expect_equal(joined$metadata$start_time, res$metadata$start_time)

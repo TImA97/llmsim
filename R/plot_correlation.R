@@ -1,14 +1,14 @@
-#' Plot LLM-Benchmark Correlations
+#' Plot LLM-Criterion Correlations
 #'
-#' Computes Pearson correlations between LLM and benchmark ratings per group,
+#' Computes Pearson correlations between LLM and criterion ratings per group,
 #' then displays them as points with two layers of uncertainty:
 #' MCSE error bars (CI around the mean correlation) and grey tiles showing
 #' the averaged per-correlation confidence bounds.
 #'
-#' @param sim_result A `sim_result` object (must have benchmark columns from [join_benchmark()]).
+#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
 #'   ratings (e.g. `"rating"`).
-#' @param benchmark_col Character scalar naming the benchmark column to
+#' @param criterion_col Character scalar naming the criterion column to
 #'   correlate against (e.g. `"gold_rating"`).
 #' @param group_by Character vector of column names to group by for correlation
 #'   computation. Default `c("model")`. Must be a subset of `facet_by` or equal
@@ -39,7 +39,7 @@
 plot_correlations <- function(
     sim_result,
     llm_col,
-    benchmark_col,
+    criterion_col,
     group_by           = c("model"),
     facet_by           = NULL,
     color_by           = "model",
@@ -59,7 +59,7 @@ plot_correlations <- function(
     legend_position    = "bottom"
 ) {
   # Check whether input is valid
-  ._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
   # Default facet_by to group_by if not specified
@@ -79,7 +79,7 @@ plot_correlations <- function(
   cor_df <- compute_correlations(
     sim_result = sim_result,
     llm_col = llm_col,
-    benchmark_col = benchmark_col,
+    criterion_col = criterion_col,
     group_by = group_by,
     ci_level = ci_level,
     min_n = min_n

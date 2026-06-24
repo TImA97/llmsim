@@ -17,6 +17,6 @@ Path to the created tarball, invisibly.
 \description{
 Bundle a \code{sim_result} object into a self-contained \code{.tar.gz}
 archive that can be shared or reloaded later. The archive contains
-the results data, call arguments, seeds, session info, and the
-prompt template.
+the results data, call arguments (including a human-readable description
+of the response schema), seeds, session info, and the prompt template.
 }

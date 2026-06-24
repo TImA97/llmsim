@@ -2,12 +2,12 @@
 % Please edit documentation in R/plot_correlation.R
 \name{plot_correlations}
 \alias{plot_correlations}
-\title{Plot LLM-Benchmark Correlations}
+\title{Plot LLM-Criterion Correlations}
 \usage{
 plot_correlations(
   sim_result,
   llm_col,
-  benchmark_col,
+  criterion_col,
   group_by = c("model"),
   facet_by = NULL,
   color_by = "model",
@@ -28,12 +28,12 @@ plot_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have benchmark columns from \code{\link[=join_benchmark]{join_benchmark()}}).}
+\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
 
 \item{llm_col}{Character scalar naming the schema-derived column with LLM
 ratings (e.g. \code{"rating"}).}
 
-\item{benchmark_col}{Character scalar naming the benchmark column to
+\item{criterion_col}{Character scalar naming the criterion column to
 correlate against (e.g. \code{"gold_rating"}).}
 
 \item{group_by}{Character vector of column names to group by for correlation
@@ -80,7 +80,7 @@ correlation. Groups with fewer observations are dropped. Default \code{3}.}
 A ggplot object.
 }
 \description{
-Computes Pearson correlations between LLM and benchmark ratings per group,
+Computes Pearson correlations between LLM and criterion ratings per group,
 then displays them as points with two layers of uncertainty:
 MCSE error bars (CI around the mean correlation) and grey tiles showing
 the averaged per-correlation confidence bounds.

@@ -122,8 +122,8 @@ mock_sim_result_exact <- function() {
   })
 }
 
-# Benchmark data (must match items in mock_sim_result_varying)
-bench_data <- data.frame(
+# Criterion data (must match items in mock_sim_result_varying)
+crit_data <- data.frame(
   item_text = c("A", "B", "C", "D", "E", "F", "G", "H"),
   gold_rating = c(4.5, 3.8, 3.2, 2.5, 4.0, 3.5, 2.8, 3.0),
   stringsAsFactors = FALSE
@@ -131,7 +131,7 @@ bench_data <- data.frame(
 
 # Joined result helper
 get_joined <- function(sim_obj) {
-  llmsim::join_benchmark(sim_obj, bench_data, key_col = "item_text")
+  llmsim::join_criterion(sim_obj, crit_data, key_col = "item_text")
 }
 
 ## compute_correlations
@@ -139,21 +139,21 @@ get_joined <- function(sim_obj) {
 test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating")
+  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "cor", "cor_lb_mean", "cor_ub_mean", "cor_mcse_ci_lb", "cor_mcse_ci_ub") %in% names(rpt)))
 })
 
-test_that("correlation is 1 when ratings match benchmark exactly", {
+test_that("correlation is 1 when ratings match criterion exactly", {
   res <- mock_sim_result_exact()
-  # Benchmark copies the exact pattern
-  exact_bench <- data.frame(
+  # Criterion copies the exact pattern
+  exact_crit <- data.frame(
     item_text = c("A", "B", "C", "D"),
     gold_rating = c(3.5, 3.5, 3.5, 3.5),
     stringsAsFactors = FALSE
   )
-  # Make mock that returns same value as benchmark
+  # Make mock that returns same value as criterion
   mock_same <- function() {
     function(chat_handle, prompt, response_schema) {
       list(
@@ -179,17 +179,17 @@ test_that("correlation is 1 when ratings match benchmark exactly", {
       response_schema = response_schema_comp
     )
   })
-  const_bench <- data.frame(
+  const_crit <- data.frame(
     item_text = c("A", "B", "C", "D"),
     gold_rating = 4,
     stringsAsFactors = FALSE
   )
-  joined2 <- llmsim::join_benchmark(res2, const_bench, key_col = "item_text")
+  joined2 <- llmsim::join_criterion(res2, const_crit, key_col = "item_text")
   rpt <- suppressWarnings(
-    compute_correlations(joined2, llm_col = "rating", benchmark_col = "gold_rating")
+    compute_correlations(joined2, llm_col = "rating", criterion_col = "gold_rating")
   )
 
-  # Constant benchmark gives NA correlation (no variance) — that's fine
+  # Constant criterion gives NA correlation (no variance) — that's fine
   expect_true(is.data.frame(rpt))
   expect_true("cor" %in% names(rpt))
 })
@@ -197,7 +197,7 @@ test_that("correlation is 1 when ratings match benchmark exactly", {
 test_that("correlation is NA when fewer than min_n complete cases", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating", min_n = 1000)
+  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
 
   expect_true(is.na(rpt$cor[1]))
 })
@@ -205,39 +205,39 @@ test_that("correlation is NA when fewer than min_n complete cases", {
 test_that("respects custom group_by", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                               group_by = c("model", "style"))
 
   expect_true("style" %in% names(rpt))
   expect_true("model" %in% names(rpt))
 })
 
-test_that("errors on missing benchmark columns", {
+test_that("errors on missing criterion columns", {
   res <- mock_sim_result_varying()
-  expect_error(compute_correlations(res, llm_col = "rating", benchmark_col = "gold_rating"))
+  expect_error(compute_correlations(res, llm_col = "rating", criterion_col = "gold_rating"))
 })
 
 test_that("errors on non-existent llm_col", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  expect_error(compute_correlations(joined, llm_col = "nonexistent", benchmark_col = "gold_rating"))
+  expect_error(compute_correlations(joined, llm_col = "nonexistent", criterion_col = "gold_rating"))
 })
 
-test_that("errors on benchmark_col not in benchmark_cols", {
+test_that("errors on criterion_col not in criterion_cols", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  expect_error(compute_correlations(joined, llm_col = "rating", benchmark_col = "confidence"))
+  expect_error(compute_correlations(joined, llm_col = "rating", criterion_col = "confidence"))
 })
 
 test_that("errors on non-sim_result input", {
-  expect_error(compute_correlations(data.frame(x = 1), llm_col = "x", benchmark_col = "y"))
+  expect_error(compute_correlations(data.frame(x = 1), llm_col = "x", criterion_col = "y"))
 })
 
 test_that("ci_level affects CI width", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt90 <- compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating", ci_level = 0.90)
-  rpt99 <- compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating", ci_level = 0.99)
+  rpt90 <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.90)
+  rpt99 <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.99)
 
   width90 <- rpt90$cor_mcse_ci_ub - rpt90$cor_mcse_ci_lb
   width99 <- rpt99$cor_mcse_ci_ub - rpt99$cor_mcse_ci_lb
@@ -249,7 +249,7 @@ test_that("ci_level affects CI width", {
 test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating")
+  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "mae", "rmse", "n") %in% names(rpt)))
@@ -281,13 +281,13 @@ test_that("mae and rmse are 0 when ratings match exactly", {
       response_schema = response_schema_comp
     )
   })
-  exact_bench <- data.frame(
+  exact_crit <- data.frame(
     item_text = c("A", "B", "C", "D"),
     gold_rating = 4,
     stringsAsFactors = FALSE
   )
-  joined <- llmsim::join_benchmark(res, exact_bench, key_col = "item_text")
-  rpt <- compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating")
+  joined <- llmsim::join_criterion(res, exact_crit, key_col = "item_text")
+  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(all(rpt$mae == 0, na.rm = TRUE))
   expect_true(all(rpt$rmse == 0, na.rm = TRUE))
@@ -296,7 +296,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
 test_that("rmse >= mae always", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating")
+  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(all(rpt$rmse >= rpt$mae, na.rm = TRUE))
 })
@@ -304,15 +304,15 @@ test_that("rmse >= mae always", {
 test_that("respects custom group_by for errors", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"))
 
   expect_true("style" %in% names(rpt))
 })
 
-test_that("errors on missing benchmark for compute_errors", {
+test_that("errors on missing criterion for compute_errors", {
   res <- mock_sim_result_varying()
-  expect_error(compute_errors(res, llm_col = "rating", benchmark_col = "gold_rating"))
+  expect_error(compute_errors(res, llm_col = "rating", criterion_col = "gold_rating"))
 })
 
 ## aggregate_and_compare
@@ -320,7 +320,7 @@ test_that("errors on missing benchmark for compute_errors", {
 test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                n_samples = c(1, 5, 10), repetitions = 10, seed = 42)
 
   expect_true(is.data.frame(rpt))
@@ -330,7 +330,7 @@ test_that("returns expected columns", {
 test_that("contains all requested n_samples values", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                n_samples = c(1, 5, 10), repetitions = 10, seed = 42)
 
   expect_true(all(c(1, 5, 10) %in% rpt$n_samples))
@@ -339,7 +339,7 @@ test_that("contains all requested n_samples values", {
 test_that("ci bounds are ordered", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                n_samples = c(1, 5, 10), repetitions = 20, seed = 123)
 
   expect_true(all(rpt$cor_lb <= rpt$cor_ub, na.rm = TRUE))
@@ -348,24 +348,24 @@ test_that("ci bounds are ordered", {
 test_that("seed ensures reproducibility", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt1 <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt1 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                 n_samples = c(1, 5), repetitions = 10, seed = 42)
-  rpt2 <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt2 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                 n_samples = c(1, 5), repetitions = 10, seed = 42)
 
   expect_equal(rpt1$correlation, rpt2$correlation)
 })
 
-test_that("errors without benchmark for aggregate_and_compare", {
+test_that("errors without criterion for aggregate_and_compare", {
   res <- mock_sim_result_varying()
-  expect_error(aggregate_and_compare(res, llm_col = "rating", benchmark_col = "gold_rating",
+  expect_error(aggregate_and_compare(res, llm_col = "rating", criterion_col = "gold_rating",
                                      n_samples = c(1, 5), repetitions = 5))
 })
 
 test_that("repetitions = 1 works", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                                n_samples = c(1, 5), repetitions = 1, seed = 7)
 
   expect_true(is.data.frame(rpt))

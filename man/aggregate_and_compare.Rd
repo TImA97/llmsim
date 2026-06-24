@@ -2,12 +2,12 @@
 % Please edit documentation in R/comparison.R
 \name{aggregate_and_compare}
 \alias{aggregate_and_compare}
-\title{Aggregate LLM Ratings and Compare with Benchmark Across Sample Sizes}
+\title{Aggregate LLM Ratings and Compare with Criterion Across Sample Sizes}
 \usage{
 aggregate_and_compare(
   sim_result,
   llm_col,
-  benchmark_col,
+  criterion_col,
   group_by = c("model"),
   n_samples = c(1, 5, 10, 25, 50, 100),
   repetitions = 100,
@@ -16,12 +16,12 @@ aggregate_and_compare(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have benchmark columns from \code{\link[=join_benchmark]{join_benchmark()}}).}
+\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
 
 \item{llm_col}{Character scalar naming the schema-derived column with LLM
 ratings (e.g. \code{"rating"}).}
 
-\item{benchmark_col}{Character scalar naming the benchmark column to
+\item{criterion_col}{Character scalar naming the criterion column to
 correlate against (e.g. \code{"gold_rating"}).}
 
 \item{group_by}{Character vector of column names to group by.
@@ -45,7 +45,7 @@ A data frame with columns: the grouping columns, \code{n_samples},
 \description{
 For each \code{n_samples} value, repeatedly draws \code{n_samples} ratings
 (with replacement) from available iterations per item-condition
-combination, computes the mean, then correlates with the benchmark
+combination, computes the mean, then correlates with the criterion
 mean. This produces an aggregation-to-stability curve: how correlation
 improves as more LLM iterations are averaged.
 }
@@ -54,8 +54,8 @@ improves as more LLM iterations are averaged.
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
                         models = "llama3", provider = "ollama", n_iter = 50)
-  joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-  aggregate_and_compare(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  joined <- join_criterion(res, criterion_df, key_col = "item_text")
+  aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_samples = c(1, 5, 10, 25, 50), seed = 42)
 }
 }

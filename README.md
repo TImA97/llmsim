@@ -98,20 +98,20 @@ When factor levels are long text strings, the `max_text_length` parameter replac
 
 ## Analysis
 
-Once you have simulation results, you can compare LLM ratings against benchmark data.
+Once you have simulation results, you can compare LLM ratings against criterion data.
 
-### Joining Benchmark Data
+### Joining Criterion Data
 
 ```r
-combined <- join_benchmark(
+combined <- join_criterion(
   sim_result = results,
-  benchmark = benchmark_df,
-  key_col = "item",      # column in benchmark that matches item text
+  criterion = criterion_df,
+  key_col = "item",      # column in criterion that matches item text
   drop_unmatched = FALSE # keep all simulation rows
 )
 ```
 
-This appends benchmark columns to the simulation data, matched on item text.
+This appends criterion columns to the simulation data, matched on item text.
 
 ### Computing Correlations
 
@@ -119,7 +119,7 @@ This appends benchmark columns to the simulation data, matched on item text.
 cors <- compute_correlations(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model", "example"),
   ci_level = 0.95
 )
@@ -133,7 +133,7 @@ Computes Pearson correlations per item-group, then aggregates by the columns in 
 errs <- compute_errors(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model")
 )
 ```
@@ -146,7 +146,7 @@ Returns Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) per group.
 agg <- aggregate_and_compare(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model"),
   n_samples = c(1, 5, 10, 25, 50),
   repetitions = 100,
@@ -154,7 +154,7 @@ agg <- aggregate_and_compare(
 )
 ```
 
-For each sample size, repeatedly draws ratings with replacement, computes the mean per item, and correlates with the benchmark mean -- showing how correlation improves as more iterations are averaged.
+For each sample size, repeatedly draws ratings with replacement, computes the mean per item, and correlates with the criterion mean -- showing how correlation improves as more iterations are averaged.
 
 ### Missingness Report
 
@@ -184,7 +184,7 @@ plot_distribution(
 plot_correlation(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model"),
   facet_by = c("model")
 )
@@ -297,16 +297,16 @@ results <- llm_simulation(
 
 print(results)
 
-# --- Join with benchmark data ---
-# (Using placeholder values for demonstration; replace with real benchmark data)
-benchmark <- data.frame(
+# --- Join with criterion data ---
+# (Using placeholder values for demonstration; replace with real criterion data)
+criterion <- data.frame(
   item = expressions,
   gold_rating = c(1.5, 2.0, 2.5, 3.0, 6.5, 7.0, 7.5, 8.0, 8.5)
 )
 
-combined <- join_benchmark(
+combined <- join_criterion(
   sim_result = results,
-  benchmark = benchmark,
+  criterion = criterion,
   key_col = "item",
   drop_unmatched = FALSE
 )
@@ -315,7 +315,7 @@ combined <- join_benchmark(
 cors <- compute_correlations(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model", "example"),
   ci_level = 0.95
 )
@@ -324,7 +324,7 @@ cors <- compute_correlations(
 errs <- compute_errors(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model")
 )
 
@@ -340,7 +340,7 @@ plot_distribution(
 plot_correlation(
   combined,
   llm_col = "rating",
-  benchmark_col = "gold_rating",
+  criterion_col = "gold_rating",
   group_by = c("model"),
   ci_level = 0.95
 )

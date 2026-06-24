@@ -2,17 +2,17 @@
 % Please edit documentation in R/comparison.R
 \name{compute_errors}
 \alias{compute_errors}
-\title{Compute Error Metrics Between LLM and Benchmark Ratings}
+\title{Compute Error Metrics Between LLM and Criterion Ratings}
 \usage{
-compute_errors(sim_result, llm_col, benchmark_col, group_by = c("model"))
+compute_errors(sim_result, llm_col, criterion_col, group_by = c("model"))
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have benchmark columns from \code{\link[=join_benchmark]{join_benchmark()}}).}
+\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
 
 \item{llm_col}{Character scalar naming the schema-derived column with LLM
 ratings (e.g. \code{"rating"}).}
 
-\item{benchmark_col}{Character scalar naming the benchmark column to
+\item{criterion_col}{Character scalar naming the criterion column to
 correlate against (e.g. \code{"gold_rating"}).}
 
 \item{group_by}{Character vector of column names to group by.
@@ -25,14 +25,14 @@ and \code{n} (number of complete pairs).
 \description{
 Groups the simulation data by the specified columns and computes
 Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) between
-LLM ratings and benchmark ratings for each group.
+LLM ratings and criterion ratings for each group.
 }
 \examples{
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
                         models = "llama3", provider = "ollama", n_iter = 10)
-  joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-  compute_errors(joined, llm_col = "rating", benchmark_col = "gold_rating")
+  joined <- join_criterion(res, criterion_df, key_col = "item_text")
+  compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 }
 }

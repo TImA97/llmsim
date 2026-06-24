@@ -2,24 +2,24 @@
 % Please edit documentation in R/comparison.R
 \name{compute_correlations}
 \alias{compute_correlations}
-\title{Compute Pearson Correlations Between LLM and Benchmark Ratings}
+\title{Compute Pearson Correlations Between LLM and Criterion Ratings}
 \usage{
 compute_correlations(
   sim_result,
   llm_col,
-  benchmark_col,
+  criterion_col,
   group_by = c("model"),
   ci_level = 0.95,
   min_n = 3
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have benchmark columns from \code{\link[=join_benchmark]{join_benchmark()}}).}
+\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
 
 \item{llm_col}{Character scalar naming the schema-derived column with LLM
 ratings (e.g. \code{"rating"}).}
 
-\item{benchmark_col}{Character scalar naming the benchmark column to
+\item{criterion_col}{Character scalar naming the criterion column to
 correlate against (e.g. \code{"gold_rating"}).}
 
 \item{group_by}{Character vector of column names to group by.
@@ -47,9 +47,9 @@ in \code{group_by}. Confidence intervals come from \code{stats::cor.test()}.
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
                         models = "llama3", provider = "ollama", n_iter = 10)
-  joined <- join_benchmark(res, benchmark_df, key_col = "item_text")
-  compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating")
-  compute_correlations(joined, llm_col = "rating", benchmark_col = "gold_rating",
+  joined <- join_criterion(res, criterion_df, key_col = "item_text")
+  compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                        group_by = c("model", "style"))
 }
 }

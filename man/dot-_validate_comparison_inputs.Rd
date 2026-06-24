@@ -4,7 +4,7 @@
 \alias{._validate_comparison_inputs}
 \title{Validate inputs for comparison functions}
 \usage{
-._validate_comparison_inputs(sim_result, llm_col, benchmark_col, group_by)
+._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
 }
 \description{
 Validate inputs for comparison functions

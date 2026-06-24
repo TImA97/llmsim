@@ -2,8 +2,8 @@
 #'
 #' Bundle a \code{sim_result} object into a self-contained \code{.tar.gz}
 #' archive that can be shared or reloaded later. The archive contains
-#' the results data, call arguments, seeds, session info, and the
-#' prompt template.
+#' the results data, call arguments (including a human-readable description
+#' of the response schema), seeds, session info, and the prompt template.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #' @param path Path for the output tarball (must end in `.tar.gz`).
@@ -39,7 +39,8 @@ repro_pack <- function(sim_result, path) {
     system_prompt = meta$call_args$system_prompt,
     temperature   = meta$call_args$temperature,
     n_iter        = meta$call_args$n_iter,
-    seeds         = meta$call_args$seeds
+    seeds         = meta$call_args$seeds,
+    response_schema = ._describe_response_schema(meta$call_args$response_schema)
   )
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)
@@ -54,6 +55,10 @@ repro_pack <- function(sim_result, path) {
   # 5. Write the prompt template (if from file, include original)
   writeLines(meta$call_args$prompt,
              con = file.path(tmp, "prompt_template.txt"))
+
+  # 6. Save the response schema for standalone reloading
+  saveRDS(meta$call_args$response_schema,
+          file = file.path(tmp, "response_schema.rds"))
 
   # Create the tarball (use relative path so extraction works portably)
   owd <- setwd(tmp)
@@ -159,4 +164,32 @@ warn_version_mismatch <- function(sim_result) {
       call. = FALSE
     )
   }
+}
+
+#' Extract a JSON-serializable description of an ellmer type_object
+#'
+#' @param schema An ellmer `type_object` (S7 object).
+#'
+#' @return A named list with `fields` (named list of field names, types,
+#'   descriptions) and `required` / `additional_properties` flags.
+#'
+#' @keywords internal
+._describe_response_schema <- function(schema) {
+  if (is.null(schema)) {
+    return(NULL)
+  }
+
+  fields <- lapply(schema@properties, function(fld) {
+    list(
+      type = fld@type,
+      description = fld@description,
+      required = fld@required
+    )
+  })
+
+  list(
+    fields = fields,
+    required = schema@required,
+    additional_properties = schema@additional_properties
+  )
 }

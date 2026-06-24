@@ -259,20 +259,51 @@ llm_simulation <- function(design,
                                   verbose,
                                   ...) {
 
-  total_calls <- nrow(tasks)
-  elapsed_start <- Sys.time()
+  calls_per_model <- nrow(tasks) / length(unique(tasks$model))
+  total_models <- length(unique(tasks$model))
 
-  # Create progress bar if verbose
-  if (verbose) {
-    progress_bar <- utils::txtProgressBar(
-      max = total_calls,
-      initial = seed_idx - 1
-    )
-  }
+  current_model <- NULL
+  m_idx <- 0
+  call_in_model <- 0
+  completed_calls <- 0
+  pb <- NULL
+  model_elapsed_start <- Sys.time()
 
   withCallingHandlers(
     {
-      for (t in seed_idx:nrow(tasks)) {
+      for (t in seq_len(nrow(tasks))) {
+        if (t < seed_idx) next
+
+        # Model transition?
+        if (is.null(current_model) || tasks$model[t] != current_model) {
+          # Close previous model's progress bar
+          if (!is.null(pb)) {
+            utils::setTxtProgressBar(pb, calls_per_model)
+            close(pb)
+          }
+
+          m_idx <- m_idx + 1
+          current_model <- tasks$model[t]
+
+          # Compute completed calls for this model (resume case)
+          model_start <- (m_idx - 1) * calls_per_model
+          model_end <- m_idx * calls_per_model
+          completed_calls <- min(seed_idx - 1, model_end) - model_start
+
+          if (verbose) {
+            message(sprintf("Model %d/%d: %s",
+                            m_idx, total_models, current_model))
+            pb <- utils::txtProgressBar(
+              max = calls_per_model, initial = completed_calls,
+              style = 3, width = 50
+            )
+          }
+
+          call_in_model <- 0
+          model_elapsed_start <- Sys.time()
+        }
+
+        call_in_model <- call_in_model + 1
         task <- tasks[t, ]
         item <- items[task$item_id]
 
@@ -294,22 +325,25 @@ llm_simulation <- function(design,
 
         result_df <- dplyr::bind_rows(result_df, row_df)
 
-        # Update progress bar with ETA
+        # Update per-model progress bar
         if (verbose) {
-          elapsed <- as.numeric(difftime(Sys.time(), elapsed_start, units = "secs"))
-          eta <- if (t > 1) {
-            elapsed / (t - seed_idx + 1) * (total_calls - t)
+          elapsed <- as.numeric(difftime(Sys.time(), model_elapsed_start, units = "secs"))
+          remaining <- calls_per_model - completed_calls - call_in_model
+          total_calls <- completed_calls + call_in_model
+          eta <- if (total_calls > 1) {
+            elapsed / total_calls * remaining
           } else {
             NA
           }
           eta_label <- if (is.na(eta)) "" else sprintf(" (ETA: %.0fs)", eta)
+          pct <- 100 * (completed_calls + call_in_model) / calls_per_model
           utils::setTxtProgressBar(
-            progress_bar, t,
-            sprintf("Call %d/%d (%.1f%%)%s", t, total_calls, 100 * t / total_calls, eta_label)
+            pb, completed_calls + call_in_model,
+            sprintf("%s: %.1f%%%s", current_model, pct, eta_label)
           )
         }
 
-        # Periodic checkpoint save -- no action done when checkpoint_dir is NULL
+        # Periodic checkpoint save
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,
@@ -318,28 +352,25 @@ llm_simulation <- function(design,
           checkpoint_counter <- 0
         }
       }
+
+      # Close last model's progress bar
+      if (!is.null(pb)) {
+        utils::setTxtProgressBar(pb, calls_per_model)
+        close(pb)
+      }
     },
     error = function(e) {
-      # Close progress bar on error
-      if (verbose) {
-        utils::setTxtProgressBar(progress_bar, total_calls)
-        close(progress_bar)
+      if (verbose && !is.null(pb)) {
+        utils::setTxtProgressBar(pb, calls_per_model)
+        close(pb)
       }
-      # t is the loop variable -- dynamically scoped in the calling handler
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
                        t, call_args_hash, checkpoint_dir, call_args)
       if (verbose) {
         message("Checkpoint saved before error: ", conditionMessage(e))
       }
-      # withCallingHandlers continues after handler; error propagates naturally
     }
   )
-
-  # Close progress bar on success
-  if (verbose) {
-    utils::setTxtProgressBar(progress_bar, total_calls)
-    close(progress_bar)
-  }
 
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {

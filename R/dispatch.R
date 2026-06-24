@@ -36,12 +36,13 @@
   }
 
   # If model already contains "/", treat it as a full "provider/model" name
-  if (grepl("/", model, fixed = TRUE)) {
+  if (grepl("/", model, fixed = TRUE) & provider == "lmstudio") {
+    chat_name <- paste0(ellmer_provider, "/", model)
+  } else if (grepl("/", model, fixed = TRUE)) {
     chat_name <- model
   } else {
     chat_name <- paste0(ellmer_provider, "/", model)
   }
-
   ellmer::chat(
     chat_name,
     system_prompt = system_prompt,

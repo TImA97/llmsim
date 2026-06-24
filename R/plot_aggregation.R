@@ -22,7 +22,7 @@
 #' @param colors Character vector of colors for `scale_color_manual`. If a single
 #'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
 #'   `NULL` (default), a colorblind-friendly palette is auto-generated via `hcl()`.
-#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
+#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(-1, 1)`.
 #' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
 #'   are set to `seq(-1, 1, by = 0.2)`.
 #' @param y_label String for y-axis label.
@@ -55,7 +55,7 @@ plot_aggregation <- function(
     ci_level           = 0.95,
     log_x              = TRUE,
     colors             = NULL,
-    y_limits           = c(0, 1),
+    y_limits           = c(-1, 1),
     y_breaks           = NULL,
     y_label            = "Correlation between human and LLM ratings",
     line_width         = 1,
@@ -99,6 +99,12 @@ plot_aggregation <- function(
     color_values <- hcl(seq(0, 360, length.out = n_colors + 1)[1:n_colors],
                         c = 100, l = 65)
   }
+
+  if (!is.null(colors) && length(colors) > 1 && length(colors) != n_colors) {
+    warning("length(colors) = ", length(colors), " does not match number of groups (",
+            n_colors, "). Colors may be recycled or mismatched.")
+  }
+
   color_scale <- ggplot2::scale_color_manual(values = color_values)
 
   # Default y_breaks
@@ -117,9 +123,18 @@ plot_aggregation <- function(
   }
 
   # Facet layer for multi-group comparisons
-  facet_layer <- if (length(group_by) >= 2) {
+  row_var <- if (length(group_by) >= 2) group_by[2] else NULL
+  col_var <- if (length(group_by) == 3) group_by[3] else NULL
+
+  facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {
+    ggplot2::facet_grid(
+      rows     = ggplot2::vars(.data[[row_var]]),
+      cols     = ggplot2::vars(.data[[col_var]]),
+      labeller = ggplot2::label_both
+    )
+  } else if (!is.null(row_var)) {
     ggplot2::facet_wrap(
-      ggplot2::vars(.data[[group_by[2]]]),
+      ggplot2::vars(.data[[row_var]]),
       labeller = ggplot2::label_both
     )
   } else {

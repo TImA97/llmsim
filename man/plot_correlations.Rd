@@ -17,7 +17,7 @@ plot_correlations(
   tile_fill = "grey",
   tile_alpha = 0.4,
   tile_width = 0.7,
-  y_limits = c(0, 1),
+  y_limits = c(-1, 1),
   y_breaks = NULL,
   y_label = "Correlation between human and LLM ratings",
   point_size = 4,
@@ -63,7 +63,7 @@ correlation. Groups with fewer observations are dropped. Default \code{3}.}
 
 \item{tile_width}{Width of uncertainty tiles. Default \code{0.7}.}
 
-\item{y_limits}{Numeric vector of length 2 for y-axis limits. Default \code{c(0, 1)}.}
+\item{y_limits}{Numeric vector of length 2 for y-axis limits. Default \code{c(-1, 1)}.}
 
 \item{y_breaks}{Numeric vector of y-axis breaks. If \code{NULL} (default), breaks
 are set to \code{seq(-1, 1, by = 0.2)}.}

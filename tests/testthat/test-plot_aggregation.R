@@ -166,3 +166,22 @@ test_that("repetitions = 1 works", {
                         n_samples = c(1, 5), repetitions = 1, seed = 7)
   expect_s3_class(p, "gg")
 })
+
+test_that("colors length mismatch warns", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  expect_warning(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                  n_samples = c(1, 5), repetitions = 5, seed = 42,
+                                  colors = c("red", "blue", "green")),
+                 "does not match number of groups")
+})
+
+
+test_that("y_limits defaults to c(-1, 1)", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+                        n_samples = c(1, 5), repetitions = 5, seed = 42)
+  y_scale <- p$scales$get_scales("y")
+  expect_equal(y_scale$limits, c(-1, 1))
+})

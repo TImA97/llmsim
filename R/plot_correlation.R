@@ -28,7 +28,7 @@
 #' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
 #' @param tile_alpha Alpha for uncertainty tiles. Default `0.4`.
 #' @param tile_width Width of uncertainty tiles. Default `0.7`.
-#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
+#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(-1, 1)`.
 #' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
 #'   are set to `seq(-1, 1, by = 0.2)`.
 #' @param y_label String for y-axis label.
@@ -53,7 +53,7 @@ plot_correlations <- function(
     tile_fill          = "grey",
     tile_alpha         = 0.4,
     tile_width         = 0.7,
-    y_limits           = c(0, 1),
+    y_limits           = c(-1, 1),
     y_breaks           = NULL,
     y_label            = "Correlation between human and LLM ratings",
     point_size         = 4,
@@ -129,6 +129,12 @@ plot_correlations <- function(
     color_values <- hcl(seq(0, 360, length.out = n_colors + 1)[1:n_colors],
                         c = 100, l = 65)
   }
+
+  if (!is.null(colors) && length(colors) > 1 && length(colors) != n_colors) {
+    warning("length(colors) = ", length(colors), " does not match number of groups (",
+            n_colors, "). Colors may be recycled or mismatched.")
+  }
+
   color_scale <- ggplot2::scale_color_manual(values = color_values)
 
   # Default y_breaks to fixed -1 to 1 in steps of 0.2

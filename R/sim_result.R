@@ -55,8 +55,6 @@ print.sim_result <- function(x, ...) {
   n_cols <- ncol(data)
 
   models <- sort(unique(data$model))
-  n_items <- length(meta$call_args$items)
-  n_iterations <- meta$call_args$n_iter
 
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                   "model", "condition_id", "number_of_retries",
@@ -70,19 +68,38 @@ print.sim_result <- function(x, ...) {
     na_rate <- 0
   }
 
+  is_combined <- "simulation_id" %in% names(data)
+
   cat("sim_result object\n")
   cat(sprintf("  Number of conditions: %d\n", n_rows))
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
-  cat(sprintf("  Items:      %d\n", n_items))
-  cat("  Factors: \n")
-  factors <- meta$call_args$factors
-  for (i in 1:seq_along(factors)) {
-    cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+
+  if (is_combined) {
+    n_sims <- length(meta$call_args)
+    cat(sprintf("  Simulations: %d\n", n_sims))
+    for (i in seq_len(n_sims)) {
+      ca <- meta$call_args[[i]]
+      cat(sprintf("    sim %d: %d items, %d iterations, %d rows\n",
+                  i, length(ca$items), ca$n_iter,
+                  sum(data$simulation_id == unique(data$simulation_id)[i])))
+    }
+    cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
+    cat(sprintf("  Durations:  %s seconds\n",
+                paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
+  } else {
+    n_items <- length(meta$call_args$items)
+    n_iterations <- meta$call_args$n_iter
+    cat(sprintf("  Items:      %d\n", n_items))
+    cat("  Factors: \n")
+    factors <- meta$call_args$factors
+    for (i in 1:seq_along(factors)) {
+      cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+    }
+    cat(sprintf("  Iterations: %d\n", n_iterations))
+    cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
+    cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
   }
-  cat(sprintf("  Iterations: %d\n", n_iterations))
-  cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
-  cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
 
   invisible(x)
 }
@@ -100,13 +117,34 @@ summary.sim_result <- function(object, ...) {
   data <- object[["data"]]
   meta <- object[["metadata"]]
 
+  is_combined <- "simulation_id" %in% names(data)
+
   cat("Simulation summary\n")
-  cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
-  cat(sprintf("  R:         %s\n", meta$r_version))
-  cat(sprintf("  Run:       %s to %s\n",
-              format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
-              format(meta$end_time, "%H:%M:%S")))
-  cat(sprintf("  Duration:  %.1f seconds\n\n", meta$total_seconds))
+
+  if (is_combined) {
+    n_sims <- length(meta$call_args)
+    cat(sprintf("  Simulations: %d\n", n_sims))
+    cat(sprintf("  Package versions: %s\n",
+                paste(meta$package_version, collapse = ", ")))
+    cat(sprintf("  R versions: %s\n",
+                paste(meta$r_version, collapse = ", ")))
+    for (i in seq_len(n_sims)) {
+      cat(sprintf("  Run %d: %s to %s (%.1f s)\n",
+                  i,
+                  format(meta$start_time[[i]], "%Y-%m-%d %H:%M:%S"),
+                  format(meta$end_time[[i]], "%H:%M:%S"),
+                  meta$total_seconds[[i]]))
+    }
+  } else {
+    cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
+    cat(sprintf("  R:         %s\n", meta$r_version))
+    cat(sprintf("  Run:       %s to %s\n",
+                format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
+                format(meta$end_time, "%H:%M:%S")))
+    cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
+  }
+
+  cat("\n")
 
   models <- sort(unique(data$model))
   fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
@@ -126,7 +164,17 @@ summary.sim_result <- function(object, ...) {
     cat(sprintf("  %-20s %d rows, %.1f%% NA\n", m, nrow(subset_df), na_rate))
   }
 
-  if (length(meta$factor_mappings) > 0) {
+  if (is_combined) {
+    for (i in seq_along(meta$factor_mappings)) {
+      fm <- meta$factor_mappings[[i]]
+      if (length(fm) > 0) {
+        cat(sprintf("\nSlimmed factors (sim %d):\n", i))
+        for (fn in names(fm)) {
+          cat(sprintf("  %-20s %d levels\n", fn, nrow(fm[[fn]])))
+        }
+      }
+    }
+  } else if (length(meta$factor_mappings) > 0) {
     cat("\nSlimmed factors:\n")
     for (fn in names(meta$factor_mappings)) {
       cat(sprintf("  %-20s %d levels\n", fn, nrow(meta$factor_mappings[[fn]])))

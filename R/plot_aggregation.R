@@ -35,6 +35,7 @@
 #'
 #' @return A ggplot object.
 #' @export
+#' @importFrom grDevices hcl
 #'
 #' @examples
 #' \dontrun{

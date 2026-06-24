@@ -1,0 +1,290 @@
+# --- repro_pack / read_repro_pack / reproduce_llmsim ---
+
+# Mocking infrastructure (mirrored from test-join_criterion.R)
+response_schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating"),
+  confidence = ellmer::type_integer("Confidence level")
+)
+
+run_with_mock <- function(mock_dispatch_fn, sim_call,
+                          mock_chat_fn = default_mock_chat) {
+  orig_dispatch <- llmsim:::._dispatch_llm
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._dispatch_llm", mock_dispatch_fn, ns = "llmsim")
+  assignInNamespace("._create_chat_handle", mock_chat_fn, ns = "llmsim")
+  withr::defer(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"))
+  withr::defer(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"))
+  force(sim_call)
+}
+
+default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
+                              temperature, ...) {
+  function(messages) NULL
+}
+
+mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
+  function(chat_handle, prompt, response_schema) {
+    list(
+      parsed = parsed_list,
+      metadata = meta_list %||% list(
+        duration_ms = 50,
+        tokens_in = 20L,
+        tokens_out = 8L,
+        cost_usd = 0.0005,
+        failure_reason = NA
+      )
+    )
+  }
+}
+
+mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B"),
+    factors = list(style = c("formal", "informal")),
+    models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
+  run_with_mock(dispatch_fn, {
+    llmsim::llm_simulation(
+      design = design,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      n_iter = 1,
+      response_schema = response_schema
+    )
+  })
+}
+
+# ---- ._describe_response_schema ----
+
+test_that("._describe_response_schema returns field info for type_object", {
+  schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating"),
+    label  = ellmer::type_string("A text label")
+  )
+  desc <- llmsim:::._describe_response_schema(schema)
+
+  expect_true("fields" %in% names(desc))
+  expect_true("rating" %in% names(desc$fields))
+  expect_true("label" %in% names(desc$fields))
+  expect_equal(desc$fields$rating$type, "integer")
+  expect_equal(desc$fields$rating$description, "Rating")
+  expect_equal(desc$fields$label$type, "string")
+  expect_equal(desc$fields$label$description, "A text label")
+  expect_true("required" %in% names(desc))
+  expect_true("additional_properties" %in% names(desc))
+})
+
+test_that("._describe_response_schema returns NULL for NULL input", {
+  expect_null(llmsim:::._describe_response_schema(NULL))
+})
+
+test_that("._describe_response_schema output is JSON-serializable", {
+  schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
+  desc <- llmsim:::._describe_response_schema(schema)
+  # Should not error
+  json_str <- jsonlite::toJSON(desc, auto_unbox = TRUE)
+  expect_true(nchar(json_str) > 0)
+})
+
+# ---- repro_pack ----
+
+test_that("repro_pack creates a tarball with expected files", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  result_path <- llmsim::repro_pack(res, tar_path)
+  expect_equal(result_path, tar_path)
+  expect_true(file.exists(tar_path))
+
+  # Extract and check contents
+  extract_dir <- tempfile("repro_extract_")
+  dir.create(extract_dir, recursive = TRUE)
+  on.exit(unlink(extract_dir, recursive = TRUE), add = TRUE)
+  utils::untar(tar_path, exdir = extract_dir)
+
+  expect_true(file.exists(file.path(extract_dir, "sim_result.rds")))
+  expect_true(file.exists(file.path(extract_dir, "config.json")))
+  expect_true(file.exists(file.path(extract_dir, "seeds.rds")))
+  expect_true(file.exists(file.path(extract_dir, "session_info.txt")))
+  expect_true(file.exists(file.path(extract_dir, "prompt_template.txt")))
+  expect_true(file.exists(file.path(extract_dir, "response_schema.rds")))
+})
+
+test_that("repro_pack config.json contains response_schema description", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  llmsim::repro_pack(res, tar_path)
+
+  extract_dir <- tempfile("repro_extract_")
+  dir.create(extract_dir, recursive = TRUE)
+  on.exit(unlink(extract_dir, recursive = TRUE), add = TRUE)
+  utils::untar(tar_path, exdir = extract_dir)
+
+  config <- jsonlite::read_json(file.path(extract_dir, "config.json"))
+  expect_true("response_schema" %in% names(config))
+  expect_true(!is.null(config$response_schema))
+  expect_true("fields" %in% names(config$response_schema))
+  expect_true("rating" %in% names(config$response_schema$fields))
+  expect_true("confidence" %in% names(config$response_schema$fields))
+})
+
+test_that("repro_pack stores correct call args in config.json", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  llmsim::repro_pack(res, tar_path)
+
+  extract_dir <- tempfile("repro_extract_")
+  dir.create(extract_dir, recursive = TRUE)
+  on.exit(unlink(extract_dir, recursive = TRUE), add = TRUE)
+  utils::untar(tar_path, exdir = extract_dir)
+
+  config <- jsonlite::read_json(file.path(extract_dir, "config.json"))
+  expect_equal(config$models, "llama3")
+  expect_equal(config$provider, "ollama")
+  expect_equal(config$host_url, "http://localhost:11434")
+  expect_equal(config$n_iter, 1)
+})
+
+test_that("repro_pack saves response_schema.rds that round-trips", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  llmsim::repro_pack(res, tar_path)
+
+  extract_dir <- tempfile("repro_extract_")
+  dir.create(extract_dir, recursive = TRUE)
+  on.exit(unlink(extract_dir, recursive = TRUE), add = TRUE)
+  utils::untar(tar_path, exdir = extract_dir)
+
+  loaded_schema <- readRDS(file.path(extract_dir, "response_schema.rds"))
+  original_schema <- res$metadata$call_args$response_schema
+  # S7 objects may differ in internal attrs after RDS round-trip; compare structure
+  expect_equal(names(loaded_schema@properties), names(original_schema@properties))
+  for (nm in names(original_schema@properties)) {
+    expect_equal(loaded_schema@properties[[nm]]@type,
+                 original_schema@properties[[nm]]@type)
+  }
+})
+
+test_that("repro_pack errors on non-tar.gz path", {
+  res <- mock_sim_result()
+  expect_error(
+    llmsim::repro_pack(res, "/tmp/not_a_tarball.zip"),
+    "tar\\.gz"
+  )
+})
+
+test_that("repro_pack errors on non-sim_result input", {
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+  expect_error(
+    llmsim::repro_pack(data.frame(x = 1), tar_path)
+  )
+})
+
+# ---- read_repro_pack ----
+
+test_that("read_repro_pack loads a sim_result from tarball", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  llmsim::repro_pack(res, tar_path)
+  loaded <- llmsim::read_repro_pack(tar_path)
+
+  expect_s3_class(loaded, "sim_result")
+  expect_equal(nrow(loaded$data), nrow(res$data))
+  expect_equal(loaded$metadata$call_args, res$metadata$call_args)
+})
+
+test_that("read_repro_pack preserves metadata elements", {
+  res <- mock_sim_result()
+  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  llmsim::repro_pack(res, tar_path)
+  loaded <- llmsim::read_repro_pack(tar_path)
+
+  expect_equal(loaded$metadata$seeds, res$metadata$seeds)
+  expect_equal(loaded$metadata$start_time, res$metadata$start_time)
+  expect_equal(loaded$metadata$end_time, res$metadata$end_time)
+})
+
+test_that("read_repro_pack errors on non-existent file", {
+  expect_error(
+    llmsim::read_repro_pack("/nonexistent/path/test.tar.gz")
+  )
+})
+
+test_that("read_repro_pack errors on non-tar.gz path", {
+  tmp <- tempfile("test_")
+  writeLines("dummy", con = tmp)
+  on.exit(unlink(tmp))
+  expect_error(
+    llmsim::read_repro_pack(tmp),
+    "tar\\.gz"
+  )
+})
+
+# ---- warn_version_mismatch ----
+
+test_that("warn_version_mismatch warns on version difference", {
+  res <- mock_sim_result()
+  res$metadata$package_version <- "0.0.0.1"
+  expect_warning(llmsim:::warn_version_mismatch(res))
+})
+
+test_that("warn_version_mismatch does not warn on matching version", {
+  res <- mock_sim_result()
+  # metadata already has the current package version from mock_sim_result
+  expect_silent(llmsim:::warn_version_mismatch(res))
+})
+
+# ---- reproduce_llmsim ----
+
+test_that("reproduce_llmsim re-runs with new n_iter", {
+  res <- mock_sim_result()
+  original_n_iter <- res$metadata$call_args$n_iter
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L, confidence = 2L)), {
+    reprod <- llmsim::reproduce_llmsim(res, n_iter = 2)
+  })
+
+  expect_s3_class(reprod, "sim_result")
+  # New run should have more rows (n_iter = 2 vs original n_iter = 1)
+  expect_true(nrow(reprod$data) > nrow(res$data))
+  # Should use original design parameters
+  expect_equal(reprod$metadata$call_args$prompt, res$metadata$call_args$prompt)
+  expect_equal(reprod$metadata$call_args$items, res$metadata$call_args$items)
+  expect_equal(reprod$metadata$call_args$models, res$metadata$call_args$models)
+})
+
+test_that("reproduce_llmsim errors on invalid n_iter", {
+  res <- mock_sim_result()
+  expect_error(llmsim::reproduce_llmsim(res, n_iter = 0))
+  expect_error(llmsim::reproduce_llmsim(res, n_iter = -1))
+})
+
+test_that("reproduce_llmsim errors on non-sim_result input", {
+  expect_error(
+    llmsim::reproduce_llmsim(data.frame(x = 1), n_iter = 2)
+  )
+})

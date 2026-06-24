@@ -1,0 +1,307 @@
+---
+title: "Getting Started with llmsim"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with llmsim}
+  %\VignetteEngine{knitr::knitr}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+The `llmsim` package runs LLM-based simulation studies. You provide a prompt template, a set of stimuli items, and experimental factors; the package expands everything into a full condition grid and calls an LLM backend to collect structured ratings.
+
+This vignette walks through the complete workflow: creating a design, running a simulation, exploring results, joining criterion data, computing correlations and errors, generating plots, and bundling results for reproducibility.
+
+## Prerequisites
+
+The examples below use **Ollama** as the LLM backend with locally-hosted models. Make sure:
+
+- Ollama is running (`ollama serve`)
+- The models you reference are pulled (`ollama pull gemma3:4b`, `ollama pull llama3.1:8b`)
+
+You can use any other provider supported by `ellmer` (OpenAI, Anthropic, LM Studio) by changing the `provider` and `host_url` arguments. For example, with OpenAI:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "openai",
+  response_schema = schema,
+  api_key = "sk-..."
+)
+```
+
+## Load Libraries
+
+```{r}
+library(llmsim)
+library(ellmer)
+```
+
+## Define Stimuli and Prompt
+
+We will use multi-word expressions as stimuli, taken from Martinez et al. (2024):
+
+```{r}
+expressions <- c(
+  "hit rock bottom",
+  "drug addict",
+  "death penalty",
+  "jail cell",
+  "more the merrier",
+  "chocolate syrup",
+  "gift card",
+  "ice cream cone",
+  "starry sky"
+)
+```
+
+The prompt template uses `{{placeholder}}` syntax. The `{{item}}` placeholder is reserved and automatically filled from the stimuli vector. Any other placeholder must be defined in the `factors` argument of `create_design()`:
+
+```{r}
+prompt <- paste0(
+  "Could you please rate how reading the following multi-word expression makes a person feel. ",
+  "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
+  "{{example}} ",
+  "The expression is: {{item}}. ",
+  "Only answer a number from 1 to 9. Please limit your answer to numbers."
+)
+```
+
+In this example, `{{example}}` is an experimental factor that tests whether providing rating examples affects the model's output.
+
+## Build the Design
+
+A `sim_design` object describes *what* to run. It wraps the prompt, items, models, system prompts, factors, and temperature into one object:
+
+```{r}
+factors <- list(
+  example = c(
+    "",
+    "Examples of words that would get a rating of 1 are grain, dull, and rest.",
+    "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
+    "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+  )
+)
+
+design <- create_design(
+  prompt = prompt,
+  items = expressions,
+  models = c("gemma3:4b", "llama3.1:8b"),
+  system_prompt = "",
+  factors = factors,
+  temperature = 1
+)
+
+print(design)
+```
+
+The design expands to all combinations of models, system prompts, temperatures, items, and factor levels. You can inspect the resolved prompts with `show_prompts(design)`.
+
+## Run the Simulation
+
+Function `llm_simulation()` accepts the design and controls *how* the run is executed. A `response_schema` tells the LLM what structure to return:
+
+```{r, eval = FALSE}
+schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating on a scale of 1 to 9")
+)
+
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  max_text_length = 20,
+  checkpoint_dir = tempfile("llmsim_ckpt_"),
+  checkpoint_interval = 10,
+  cleanup_on_success = TRUE
+)
+```
+
+The `n_iter` argument controls how many times each condition is repeated. Higher values allow estimating convergence. A progress bar shows call number, elapsed time, and ETA during execution.
+
+Checkpointing (`checkpoint_dir`) saves partial results to disk periodically. If the run is interrupted, you can resume from where it left off. Checkpoints are cleaned up automatically on success unless `cleanup_on_success = FALSE`.
+
+## Explore Results
+
+The result is a `sim_result` S3 object with a `data` element (one row per LLM call) and a `metadata` element (call info, seeds, timing):
+
+```{r, eval = FALSE}
+print(results)
+summary(results)
+results$data
+```
+
+The `summary()` method shows missingness, simulation conditions, overall statistics (mean, median, SD, SE, 95% CI), and per-factor breakdowns for all manipulated factors including model, temperature, and system prompt.
+
+Access columns with the `$` operator: `results$data$rating`, `results$data$model`.
+
+## Join Criterion Data
+
+To compare LLM ratings against human judgments or other reference data, use `join_criterion()`. The join is performed on item text:
+
+```{r, eval = FALSE}
+criterion_data <- data.frame(
+  item_text = expressions,
+  gold_rating = c(1.8, 1.5, 2.0, 2.5, 7.0, 7.5, 8.0, 8.5, 9.0) + rnorm(length(expressions), 0, 0.5),
+  stringsAsFactors = FALSE
+)
+
+joined <- join_criterion(
+  sim_result = results,
+  criterion = criterion_data,
+  key_col = "item_text",
+  add_cols = "gold_rating",
+  drop_unmatched = FALSE
+)
+```
+
+The `key_col` specifies which column of the criterion data matches the item text. Use `add_cols` to select only the columns you need. Setting `drop_unmatched = FALSE` keeps all simulation rows even if some items lack criterion values.
+
+## Compute Correlations
+
+Function `compute_correlations()` computes Pearson correlations between LLM and criterion ratings, grouped by experimental factors:
+
+```{r, eval = FALSE}
+correlations <- compute_correlations(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  group_by = c("model", "example"),
+  ci_level = 0.95
+)
+
+correlations
+```
+
+Each row shows the mean correlation, its confidence interval bounds, and MCSE (Monte Carlo Standard Error) intervals for the given factor combination.
+
+## Compute Errors
+
+Function `compute_errors()` computes mean absolute error (MAE) and root mean squared error (RMSE):
+
+```{r, eval = FALSE}
+errors <- compute_errors(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  group_by = c("model", "example")
+)
+
+errors
+```
+
+## Aggregation Analysis
+
+Function `aggregate_and_compare()` estimates how correlation changes as a function of the number of sampled items. It repeatedly draws random subsamples of different sizes and computes correlations:
+
+```{r, eval = FALSE}
+agg_results <- aggregate_and_compare(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  group_by = c("model", "example"),
+  n_samples = c(1, 2, 5),
+  repetitions = 100,
+  ci_level = 0.95
+)
+
+agg_results
+```
+
+This answers the question: *how many items do I need for stable correlations?*
+
+## Plotting
+
+### Distribution of Ratings
+
+```{r, eval = FALSE}
+plot_distribution(
+  joined,
+  value_col = "rating",
+  facet_by = "model",
+  geom = "histogram",
+  bin_width = 1
+)
+```
+
+### Correlation Plots
+
+```{r, eval = FALSE}
+plot_correlations(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  group_by = c("model", "example"),
+  color_by = "model",
+  y_limits = c(-0.5, 1),
+  ci_level = 0.95,
+  errorbar_width = 0.1
+)
+```
+
+### Aggregation Curves
+
+```{r, eval = FALSE}
+plot_aggregation(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  n_samples = c(1, 2, 5),
+  group_by = c("model", "example"),
+  color_by = "example"
+)
+```
+
+All plotting functions return `ggplot2` objects, so you can further customize them. The package also provides `theme_sim()` -- a minimal theme you can apply with `+ theme_sim()`.
+
+## Reproducibility
+
+### Saving Results
+
+Function `repro_pack()` bundles a complete `sim_result` into a portable `.tar.gz` archive:
+
+```{r, eval = FALSE}
+repro_pack(results, path = "my_simulation.tar.gz")
+```
+
+The archive contains the results data frame, call configuration, seeds, session information, and the prompt template.
+
+### Reloading Results
+
+```{r, eval = FALSE}
+loaded <- read_repro_pack("my_simulation.tar.gz")
+print(loaded)
+```
+
+### Re-running with Modified Parameters
+
+Function `reproduce_llmsim()` re-runs a simulation using the original design parameters, with optional overrides:
+
+```{r, eval = FALSE}
+reproduced <- reproduce_llmsim(loaded, n_iter = 5)
+```
+
+## Combining Simulations
+
+Function `combine_sims()` merges multiple `sim_result` objects into one:
+
+```{r, eval = FALSE}
+combined <- combine_sims(results, loaded)
+print(combined)
+summary(combined)
+```
+
+This is useful when you have results from separate runs (e.g., different stimulus sets or model configurations) and want to analyze them together.
+
+## References
+
+Martinez, G., Molero, J. D., Gonzalez, S., Conde, J., Brysbaert, M., & Reviriego, P. (2024). Using Large Language Models to Estimate Features of Multi-Word Expressions: Concreteness, Valence, Arousal. *Behavior Research Methods, 57*(1), 5. https://doi.org/10.3758/s13428-024-02515-z

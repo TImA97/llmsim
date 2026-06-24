@@ -6,6 +6,7 @@ Authors@R:
 Description: Runs LLM-based simulation studies. Accepts a prompt template with placeholder markers, a vector of stimuli items, and a list of experimental factors, then crosses all dimensions (models, conditions, items, iterations) and calls an LLM backend via 'ellmer' to collect structured ratings.
 License: MIT + file LICENSE
 Encoding: UTF-8
+VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 8.0.0
 Imports:
@@ -17,5 +18,8 @@ Imports:
     jsonlite,
     scales
 Suggests:
+    knitr,
+    markdown,
+    rmarkdown,
     testthat,
     withr

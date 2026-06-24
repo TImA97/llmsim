@@ -2,6 +2,7 @@
 
 S3method("$",sim_design)
 S3method("$",sim_result)
+S3method(plot,sim_design)
 S3method(print,sim_design)
 S3method(print,sim_result)
 S3method(show_prompts,sim_design)

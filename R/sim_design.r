@@ -209,4 +209,67 @@ show_prompts.sim_design <- function(x, ...) {
   x[["design"]][[name]]
 }
 
+#' Plot a sim_design object
+#'
+#' Creates a bar chart showing the number of levels per design dimension
+#' (models, items, system prompts, temperatures, and user-defined factors).
+#'
+#' @param x A sim_design object
+#' @param orientation `"horizontal"` (default) or `"vertical"` to control
+#'   the orientation of the bars.
+#' @param ... Unused
+#'
+#' @return A ggplot2 object
+#'
+#' @export
+plot.sim_design <- function(x, orientation = "horizontal", ...) {
+  meta <- x[["metadata"]]
+
+  dims <- c(
+    items = length(meta$items),
+    models = length(meta$models),
+    system_prompt = length(meta$system_prompt),
+    temperature = length(meta$temperature)
+  )
+
+  factors <- meta$factors
+  if (length(factors) > 0) {
+    for (nm in names(factors)) {
+      dims[nm] <- length(factors[[nm]])
+    }
+  }
+
+  df <- data.frame(
+    dimension = names(dims),
+    levels = as.integer(dims),
+    row.names = NULL
+  )
+
+  n_dims <- nrow(df)
+  color_values <- hcl(seq(0, 360, length.out = n_dims + 1)[1:n_dims],
+                      c = 100, l = 65)
+
+  p <- ggplot2::ggplot(df, ggplot2::aes(x = dimension, y = levels, fill = dimension)) +
+    ggplot2::geom_col() +
+    ggplot2::geom_text(
+      ggplot2::aes(label = levels),
+      hjust = -0.2
+    ) +
+    ggplot2::scale_fill_manual(values = color_values) +
+    ggplot2::labs(
+      title = "Simulation Design Overview",
+      subtitle = sprintf("%d total conditions", nrow(x[["design"]])),
+      x = "Dimension",
+      y = "Number of levels",
+      fill = "Dimension"
+    ) +
+    theme_sim()
+
+  if (orientation == "horizontal") {
+    p <- p + ggplot2::coord_flip()
+  }
+
+  p
+}
+
 

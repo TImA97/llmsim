@@ -114,9 +114,11 @@ design <- create_design(
 )
 
 print(design)
+
+plot(design)
 ```
 
-The design expands to all combinations of models, system prompts, temperatures, items, and factor levels. You can inspect the resolved prompts with `show_prompts(design)`.
+The design expands to all combinations of models, system prompts, temperatures, items, and factor levels. The `plot()` method gives a quick visual overview of the design dimensions. You can inspect the resolved prompts with `show_prompts(design)`.
 
 ## Run the Simulation
 

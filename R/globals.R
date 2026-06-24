@@ -5,7 +5,8 @@ utils::globalVariables(
     "cor", "correlation", "cor_lb", "cor_ub",
     "cor_mcse_ci_lb", "cor_mcse_ci_ub",
     "cor_lb_mean", "cor_ub_mean",
-    "mae", "rmse", "n_samples", "item_id", "item_text")
+    "mae", "rmse", "n_samples", "item_id", "item_text",
+    "dimension", "levels")
 )
 
 #' @importFrom scales number_format

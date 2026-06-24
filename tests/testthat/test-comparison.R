@@ -72,6 +72,7 @@ mock_sim_result_varying <- function() {
   )
   run_with_mock(mock_dispatch_varying(), {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
@@ -113,6 +114,7 @@ mock_sim_result_exact <- function() {
   )
   run_with_mock(mock_dispatch_exact(), {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
@@ -173,6 +175,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
   )
   res2 <- run_with_mock(mock_same(), {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = res2_design,
       provider = "ollama",
       host_url = "http://localhost:11434", n_iter = 5,
@@ -275,6 +278,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
   )
   res <- run_with_mock(mock_same(), {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = res_design,
       provider = "ollama",
       host_url = "http://localhost:11434", n_iter = 5,

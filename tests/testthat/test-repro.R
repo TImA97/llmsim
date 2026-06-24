@@ -48,6 +48,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
   )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",

@@ -74,6 +74,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
   )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
@@ -165,4 +166,82 @@ test_that("plot_distribution errors on bad facet_by", {
 
 test_that("plot_distribution errors on non-sim_result input", {
   expect_error(llmsim::plot_distribution(data.frame(x = 1)))
+})
+
+# --- summary.sim_result enhancements ---
+
+test_that("summary.sim_result output contains missingness report section", {
+  res <- mock_sim_result()
+  expect_output(summary(res), "Missingness report")
+})
+
+test_that("summary.sim_result output contains summary statistics section", {
+  res <- mock_sim_result()
+  expect_output(summary(res), "Summary statistics")
+})
+
+test_that("summary.sim_result prints stats for content columns", {
+  res <- mock_sim_result()
+  out <- capture.output(summary(res))
+  out_text <- paste(out, collapse = "\n")
+  # The mock sim_result has 'rating' and 'confidence' columns
+  expect_true(grepl("rating", out_text, ignore.case = TRUE))
+  expect_true(grepl("confidence", out_text, ignore.case = TRUE))
+})
+
+test_that("summary.sim_result prints per-factor breakdown for style factor", {
+  res <- mock_sim_result()
+  out <- capture.output(summary(res))
+  out_text <- paste(out, collapse = "\n")
+  expect_true(grepl("Per-factor breakdown", out_text, ignore.case = TRUE))
+  expect_true(grepl("style", out_text, ignore.case = TRUE))
+})
+
+test_that("summary.sim_result shows simulation conditions for single sim", {
+  res <- mock_sim_result()
+  out <- capture.output(summary(res))
+  out_text <- paste(out, collapse = "\n")
+  expect_true(grepl("Items:", out_text))
+  expect_true(grepl("Iterations:", out_text))
+  expect_true(grepl("Models:", out_text))
+})
+
+test_that("._compute_summary_stats returns correct structure", {
+  df <- data.frame(
+    x = c(1, 2, 3, 4, 5),
+    y = c(10, 20, 30, 40, 50)
+  )
+  stats_df <- llmsim:::._compute_summary_stats(df, c("x", "y"))
+  expect_s3_class(stats_df, "data.frame")
+  expect_equal(nrow(stats_df), 2)
+  expect_true(all(c("column", "mean", "median", "sd", "se", "ci_lower", "ci_upper") %in% names(stats_df)))
+  expect_equal(stats_df$mean[stats_df$column == "x"], mean(c(1, 2, 3, 4, 5)), tolerance = 1e-10)
+})
+
+test_that("._compute_summary_stats handles NA values", {
+  df <- data.frame(x = c(1, 2, NA, 4, 5))
+  stats_df <- llmsim:::._compute_summary_stats(df, "x")
+  expect_true(!is.na(stats_df$mean[1]))
+})
+
+test_that("._compute_factor_stats returns correct structure", {
+  df <- data.frame(
+    group = c("A", "A", "B", "B"),
+    val = c(1, 2, 3, 4)
+  )
+  f_stats <- llmsim:::._compute_factor_stats(df, "group", "val")
+  expect_s3_class(f_stats, "data.frame")
+  expect_equal(nrow(f_stats), 2)
+  expect_true("level" %in% names(f_stats))
+})
+
+test_that("._print_stats_table produces output", {
+  stats_df <- data.frame(
+    column = "rating",
+    mean = 3.5, median = 3.0, sd = 1.2, se = 0.3,
+    ci_lower = 2.5, ci_upper = 4.5,
+    stringsAsFactors = FALSE
+  )
+  out <- capture.output(llmsim:::._print_stats_table(stats_df))
+  expect_true(length(out) > 0)
 })

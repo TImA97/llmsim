@@ -56,6 +56,9 @@
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
 #'   mapping is stored in the result metadata. Set to `0` to disable.
 #'   Default `20`.
+#' @param verbose Logical. If `TRUE` (default), show a progress bar during
+#'   the simulation and print informational messages. Set to `FALSE` for
+#'   silent execution.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -102,6 +105,7 @@ llm_simulation <- function(design,
                            backoff_base = 30,
                            backoff_max = 60,
                            max_text_length = 20,
+                          verbose = TRUE,
                            ...) {
 
   # Validate design object
@@ -161,8 +165,10 @@ llm_simulation <- function(design,
     checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash, force_resume)
     if (!is.null(checkpoint)) {
       resuming <- TRUE
-      message("Resuming from checkpoint at call ", checkpoint$seed_idx,
-              " (", nrow(checkpoint$results), " completed calls)")
+      if (verbose) {
+        message("Resuming from checkpoint at call ", checkpoint$seed_idx,
+                " (", nrow(checkpoint$results), " completed calls)")
+      }
     }
   }
 
@@ -204,6 +210,7 @@ llm_simulation <- function(design,
     max_retries = max_retries,
     backoff_base = backoff_base,
     backoff_max = backoff_max,
+    verbose = verbose,
     ...
   )
 
@@ -249,7 +256,19 @@ llm_simulation <- function(design,
                                   cleanup_on_success, call_args_hash,
                                   call_args,
                                   max_retries, backoff_base, backoff_max,
+                                  verbose,
                                   ...) {
+
+  total_calls <- nrow(tasks)
+  elapsed_start <- Sys.time()
+
+  # Create progress bar if verbose
+  if (verbose) {
+    progress_bar <- utils::txtProgressBar(
+      max = total_calls,
+      initial = seed_idx - 1
+    )
+  }
 
   withCallingHandlers(
     {
@@ -275,6 +294,21 @@ llm_simulation <- function(design,
 
         result_df <- dplyr::bind_rows(result_df, row_df)
 
+        # Update progress bar with ETA
+        if (verbose) {
+          elapsed <- as.numeric(difftime(Sys.time(), elapsed_start, units = "secs"))
+          eta <- if (t > 1) {
+            elapsed / (t - seed_idx + 1) * (total_calls - t)
+          } else {
+            NA
+          }
+          eta_label <- if (is.na(eta)) "" else sprintf(" (ETA: %.0fs)", eta)
+          utils::setTxtProgressBar(
+            progress_bar, t,
+            sprintf("Call %d/%d (%.1f%%)%s", t, total_calls, 100 * t / total_calls, eta_label)
+          )
+        }
+
         # Periodic checkpoint save -- no action done when checkpoint_dir is NULL
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
@@ -286,13 +320,26 @@ llm_simulation <- function(design,
       }
     },
     error = function(e) {
+      # Close progress bar on error
+      if (verbose) {
+        utils::setTxtProgressBar(progress_bar, total_calls)
+        close(progress_bar)
+      }
       # t is the loop variable -- dynamically scoped in the calling handler
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
                        t, call_args_hash, checkpoint_dir, call_args)
-      message("Checkpoint saved before error: ", conditionMessage(e))
+      if (verbose) {
+        message("Checkpoint saved before error: ", conditionMessage(e))
+      }
       # withCallingHandlers continues after handler; error propagates naturally
     }
   )
+
+  # Close progress bar on success
+  if (verbose) {
+    utils::setTxtProgressBar(progress_bar, total_calls)
+    close(progress_bar)
+  }
 
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {

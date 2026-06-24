@@ -116,7 +116,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   rename_map     <- character(0)
 
   if (length(dup_cols) > 0) {
-    rename_map <- setNames(paste0(dup_cols, ".criterion"), dup_cols)
+    rename_map <- stats::setNames(paste0(dup_cols, ".criterion"), dup_cols)
     colnames(crit)[colnames(crit) %in% dup_cols] <-
       rename_map[colnames(crit)[colnames(crit) %in% dup_cols]]
   }
@@ -125,7 +125,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   with_text <- dplyr::left_join(data, item_lookup, by = "item_id")
 
   # Step 2: join criterion on item_text == key_col
-  join_by_vec <- setNames(key_col, "item_text")
+  join_by_vec <- stats::setNames(key_col, "item_text")
   if (drop_unmatched) {
     joined <- dplyr::inner_join(with_text, crit, by = join_by_vec)
   } else {

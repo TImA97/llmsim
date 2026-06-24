@@ -8,6 +8,5 @@ utils::globalVariables(
     "mae", "rmse", "n_samples", "item_id", "item_text")
 )
 
-#' @importFrom stats complete.cases setNames
 #' @importFrom scales number_format
 NULL

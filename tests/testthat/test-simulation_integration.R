@@ -58,6 +58,7 @@ test_that("full pipeline returns sim_result with correct row count", {
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design        = design,
         n_iter        = 2,
         provider      = "ollama",
@@ -134,6 +135,7 @@ test_that("mixed success/error rows have correct NA pattern", {
 
   result <- run_with_mock(mock_dispatch, {
     llmsim::llm_simulation(
+      verbose         = FALSE,
       design          = design,
       n_iter          = 2,
       provider        = "ollama",
@@ -180,6 +182,7 @@ test_that("factor slimming replaces long levels with IDs", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -222,6 +225,7 @@ test_that("factor slimming handles empty string factor levels without producing 
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -257,6 +261,7 @@ test_that("checkpoint contains call_args for resume", {
     )),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design              = design,
         n_iter              = 1,
         provider            = "ollama",
@@ -333,6 +338,7 @@ test_that("sim_result $ accessor works for columns and internals", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -366,6 +372,7 @@ test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design              = design,
         n_iter              = 1,
         provider            = "ollama",
@@ -401,6 +408,7 @@ test_that("vector system_prompt is crossed correctly", {
     mock_dispatch_always_ok(list(rating = 4L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -431,6 +439,7 @@ test_that("model name with '/' is accepted and stored as-is", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -460,6 +469,7 @@ test_that("item_id is integer in results", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -489,6 +499,7 @@ test_that("temperature column exists and matches passed value", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 2,
         provider        = "ollama",
@@ -522,6 +533,7 @@ test_that("condition_id exists and maps to condition grid", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -584,6 +596,7 @@ test_that("number_of_retries reflects retry count", {
     mock_dispatch_with_retry,
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design          = design,
         n_iter          = 1,
         provider        = "ollama",
@@ -619,6 +632,7 @@ test_that("checkpoint resume errors on mismatched call_args without force_resume
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design              = design1,
         n_iter              = 1,
         provider            = "ollama",
@@ -649,6 +663,7 @@ test_that("checkpoint resume errors on mismatched call_args without force_resume
       mock_dispatch_always_ok(list(rating = 3L)),
       {
         llmsim::llm_simulation(
+        verbose = FALSE,
           design              = design2,
           n_iter              = 1,
           provider            = "ollama",
@@ -683,6 +698,7 @@ test_that("force_resume = TRUE overrides mismatched call_args hash", {
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design              = design1,
         n_iter              = 1,
         provider            = "ollama",
@@ -709,6 +725,7 @@ test_that("force_resume = TRUE overrides mismatched call_args hash", {
     mock_dispatch_always_ok(list(rating = 5L)),
     {
       llmsim::llm_simulation(
+        verbose = FALSE,
         design              = design2,
         n_iter              = 1,
         provider            = "ollama",
@@ -765,6 +782,7 @@ test_that("create_design validates input", {
 test_that("llm_simulation requires sim_design object", {
   expect_error(
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = "not a design",
       n_iter = 1
     ),

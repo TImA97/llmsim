@@ -92,7 +92,7 @@ compute_correlations <- function(sim_result,
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
     crit_vals <- grp[[criterion_col]]
-    complete <- complete.cases(llm_vals, crit_vals)
+    complete <- stats::complete.cases(llm_vals, crit_vals)
     n_complete <- sum(complete)
 
     if (n_complete < min_n) {
@@ -166,7 +166,7 @@ compute_errors <- function(sim_result,
   results <- lapply(split_list, function(grp) {
     llm_vals <- grp[[llm_col]]
     crit_vals <- grp[[criterion_col]]
-    complete <- complete.cases(llm_vals, crit_vals)
+    complete <- stats::complete.cases(llm_vals, crit_vals)
     n_complete <- sum(complete)
 
     row <- grp[1, group_by, drop = FALSE]
@@ -235,7 +235,7 @@ aggregate_and_compare <- function(sim_result,
   }
 
   data <- sim_result[["data"]]
-  data <- data[complete.cases(data[[llm_col]], data[[criterion_col]]), ]
+  data <- data[stats::complete.cases(data[[llm_col]], data[[criterion_col]]), ]
 
   # Get unique group combinations
   group_combos <- unique(data[, group_by, drop = FALSE])

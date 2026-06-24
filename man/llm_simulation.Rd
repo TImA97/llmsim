@@ -19,6 +19,7 @@ llm_simulation(
   backoff_base = 30,
   backoff_max = 60,
   max_text_length = 20,
+  verbose = TRUE,
   ...
 )
 }
@@ -85,6 +86,10 @@ character count will be replaced with short IDs (e.g. \code{fa_example_1})
 in the result data frame to keep checkpoints lean. The text <-> ID
 mapping is stored in the result metadata. Set to \code{0} to disable.
 Default \code{20}.}
+
+\item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
+the simulation and print informational messages. Set to \code{FALSE} for
+silent execution.}
 
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,

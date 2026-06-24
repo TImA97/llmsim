@@ -11,16 +11,15 @@
                         "failure_reason", "seed")
 
 #' Standard error helper
-#' @importFrom stats sd qnorm
 #' @keywords internal
 ._se <- function(x, na.rm = TRUE) {
-  sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))
+  stats::sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))
 }
 
 ._ci <- function(x, p = .95, which = "both") {
   m <- mean(x, na.rm = TRUE)
   s <- ._se(x)
-  z <- qnorm(p + (1 - p) / 2)
+  z <- stats::qnorm(p + (1 - p) / 2)
   r <- c(lower = m - z * s, upper = m + z * s)
   if (which == "both") {
     r

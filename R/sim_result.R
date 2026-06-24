@@ -105,6 +105,107 @@ print.sim_result <- function(x, ...) {
 }
 
 
+#' Compute summary statistics for numeric columns
+#'
+#' For each content column, calculates mean, median, SD, SE, and 95% CI
+#' across all rows.
+#'
+#' @param df A data frame
+#' @param content_cols Character vector of numeric column names
+#'
+#' @return A data frame with columns: column, mean, median, sd, se, ci_lower, ci_upper
+#'
+#' @keywords internal
+._compute_summary_stats <- function(df, content_cols) {
+  if (length(content_cols) == 0) return(data.frame())
+
+  stats_list <- lapply(content_cols, function(col) {
+    x <- df[[col]]
+    if (!is.numeric(x)) {
+      c(mean = NA_real_, median = NA_real_, sd = NA_real_,
+        se = NA_real_, ci_lower = NA_real_, ci_upper = NA_real_)
+    } else {
+      m <- mean(x, na.rm = TRUE)
+      s <- ._se(x)
+      z <- stats::qnorm(0.975)
+      c(mean = m, median = stats::median(x, na.rm = TRUE),
+        sd = stats::sd(x, na.rm = TRUE), se = s,
+        ci_lower = m - z * s, ci_upper = m + z * s)
+    }
+  })
+
+  data.frame(
+    column = content_cols,
+    do.call(rbind, stats_list),
+    stringsAsFactors = FALSE
+  )
+}
+
+#' Compute summary statistics grouped by a factor level
+#'
+#' For each level of a factor column, and for each content column,
+#' calculates mean, median, SD, SE, and 95% CI.
+#'
+#' @param df A data frame
+#' @param factor_col Name of the factor column to group by
+#' @param content_cols Character vector of numeric column names
+#'
+#' @return A data frame with columns: level, column, mean, median, sd, se, ci_lower, ci_upper
+#'
+#' @keywords internal
+._compute_factor_stats <- function(df, factor_col, content_cols) {
+  if (length(content_cols) == 0) return(data.frame())
+
+  lvls <- sort(unique(df[[factor_col]]))
+  stat_list <- lapply(lvls, function(lv) {
+    sub_df <- df[df[[factor_col]] == lv, , drop = FALSE]
+    ._compute_summary_stats(sub_df, content_cols)
+  })
+  stats_df <- do.call(rbind, stat_list)
+  stats_df$level <- rep(lvls, each = length(content_cols))
+  stats_df[, c("level", "column", "mean", "median", "sd", "se", "ci_lower", "ci_upper")]
+}
+
+#' Print a statistics data frame as a formatted ASCII table
+#'
+#' @param stats_df A data frame with columns including mean, median, sd, se, ci_lower, ci_upper
+#' @param indent String prefix for each line
+#'
+#' @keywords internal
+._print_stats_table <- function(stats_df, indent = "  ") {
+  if (nrow(stats_df) == 0) return(invisible(NULL))
+
+  has_level <- "level" %in% names(stats_df)
+  col_name <- if (has_level) stats_df$column[1] else stats_df$column[1]
+  col_width <- max(nchar(as.character(stats_df$column)), 10)
+  level_width <- if (has_level) max(nchar(as.character(stats_df$level)), 6) else 0
+
+  header_parts <- c(format("column", width = col_width))
+  if (has_level) header_parts <- c(header_parts, format("level", width = level_width))
+  header <- paste0(indent, paste(header_parts, collapse = "  "),
+                   "  mean   med    sd    se   95% CI")
+  cat(header, "\n")
+
+  for (i in seq_len(nrow(stats_df))) {
+    row <- stats_df[i, ]
+    ci_range <- paste0("[", sprintf("%.2f", row$ci_lower), ", ",
+                       sprintf("%.2f", row$ci_upper), "]")
+    line_parts <- format(as.character(row$column), width = col_width)
+    if (has_level) line_parts <- c(line_parts, format(as.character(row$level), width = level_width))
+    line <- paste0(
+      indent, paste(line_parts, collapse = "  "),
+      "  ", sprintf("%.2f", row$mean),
+      "  ", sprintf("%.2f", row$median),
+      "  ", sprintf("%.2f", row$sd),
+      "  ", sprintf("%.2f", row$se),
+      "  ", ci_range
+    )
+    cat(line, "\n")
+  }
+  cat("\n")
+  invisible(NULL)
+}
+
 #' Summarize a sim_result object
 #'
 #' @param object A sim_result object
@@ -119,7 +220,8 @@ summary.sim_result <- function(object, ...) {
 
   is_combined <- "simulation_id" %in% names(data)
 
-  cat("Simulation summary\n")
+  cat("Summary of simulation\n")
+  cat("---------------------\n")
 
   if (is_combined) {
     n_sims <- length(meta$call_args)
@@ -142,28 +244,71 @@ summary.sim_result <- function(object, ...) {
                 format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
                 format(meta$end_time, "%H:%M:%S")))
     cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
+
+    n_items <- length(meta$call_args$items)
+    n_iterations <- meta$call_args$n_iter
+    cat(sprintf("  Items:     %d\n", n_items))
+    cat(sprintf("  Iterations: %d\n", n_iterations))
+    models <- sort(unique(data$model))
+    cat(sprintf("  Models:    %s\n", paste(models, collapse = ", ")))
+    if (!is.null(meta$call_args$factors) && length(meta$call_args$factors) > 0) {
+      for (fn in names(meta$call_args$factors)) {
+        cat(sprintf("  %s:      %d levels\n", fn, length(meta$call_args$factors[[fn]])))
+      }
+    }
   }
 
   cat("\n")
 
-  models <- sort(unique(data$model))
-  fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
-                  "model", "condition_id", "number_of_retries",
-                  "iteration_start_time", "duration_ms", "tokens_in", "tokens_out",
-                  "cost_usd", "failure_reason", "seed")
-  content_cols <- setdiff(names(data), fixed_cols)
+  # Identify factor columns from call_args to exclude from content_cols
+  if (is_combined) {
+    factor_col_names <- unique(unlist(lapply(meta$call_args, function(ca) {
+      if (!is.null(ca$factors)) names(ca$factors) else character()
+    })))
+  } else {
+    factor_col_names <- if (!is.null(meta$call_args$factors)) names(meta$call_args$factors) else character()
+  }
+  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names))
 
-  cat("Missingness by model:\n")
-  for (m in models) {
-    subset_df <- data[data$model == m, , drop = FALSE]
-    if (length(content_cols) > 0) {
-      na_rate <- round(mean(is.na(subset_df[, content_cols, drop = FALSE])) * 100, 1)
-    } else {
-      na_rate <- 0
+  # Missingness report
+  cat("Missingness report:\n")
+  if (length(content_cols) > 0) {
+    mr <- try(missingness_report(object), silent = TRUE)
+    if (inherits(mr, "data.frame")) {
+      print(mr)
     }
-    cat(sprintf("  %-20s %d rows, %.1f%% NA\n", m, nrow(subset_df), na_rate))
+  } else {
+    cat("  No schema-derived columns found.\n")
+  }
+  cat("\n")
+
+  # Summary statistics across all items
+  cat("Summary statistics (across all items):\n")
+  numeric_content <- content_cols[sapply(content_cols, function(col) is.numeric(data[[col]]))]
+  if (length(numeric_content) > 0) {
+    stats_df <- ._compute_summary_stats(data, numeric_content)
+    ._print_stats_table(stats_df)
+  } else {
+    cat("  No numeric schema-derived columns found.\n\n")
   }
 
+  # Per-factor breakdowns
+  excluded <- c(._result_meta_cols, content_cols, "simulation_id")
+  factor_cols <- setdiff(names(data), excluded)
+  factor_cols <- unique(c("model", "temperature", "system_prompt", factor_cols))
+
+  if (length(factor_cols) > 0 && length(numeric_content) > 0) {
+    cat("Per-factor breakdowns:\n")
+    for (fc in factor_cols) {
+      n_levels <- length(unique(data[[fc]]))
+      if (n_levels < 2) next
+      cat(sprintf("\n  Factor: %s (%d levels)\n", fc, n_levels))
+      f_stats <- ._compute_factor_stats(data, fc, numeric_content)
+      ._print_stats_table(f_stats, indent = "    ")
+    }
+  }
+
+  # Slimmed factors info
   if (is_combined) {
     for (i in seq_along(meta$factor_mappings)) {
       fm <- meta$factor_mappings[[i]]
@@ -175,7 +320,7 @@ summary.sim_result <- function(object, ...) {
       }
     }
   } else if (length(meta$factor_mappings) > 0) {
-    cat("\nSlimmed factors:\n")
+    cat("\nSlimmed factors (text that was abbreviated to shorter labels):\n")
     for (fn in names(meta$factor_mappings)) {
       cat(sprintf("  %-20s %d levels\n", fn, nrow(meta$factor_mappings[[fn]])))
     }

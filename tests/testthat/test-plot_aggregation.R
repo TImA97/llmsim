@@ -51,6 +51,7 @@ mock_sim_result_pa <- function() {
   )
   run_with_mock_pa(mock_dispatch_varying_pa(), {
     llmsim::llm_simulation(
+      verbose = FALSE,
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",

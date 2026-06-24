@@ -20,13 +20,17 @@
 #'   intervals. Default `0.95`.
 #' @param min_n Minimum number of observations required to compute a
 #'   correlation. Groups with fewer observations are dropped. Default `3`.
-#' @param color_by Column name (string) to map to color.
-#' @param colors Named character vector of colors for `scale_color_manual`.
+#' @param color_by Column name (string) to map to color. Must be one of the
+#'   columns in `group_by`.
+#' @param colors Character vector of colors for `scale_color_manual`. If a single
+#'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
+#'   `NULL` (default), a colorblind-friendly palette is auto-generated via `hcl()`.
 #' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
 #' @param tile_alpha Alpha for uncertainty tiles. Default `0.4`.
 #' @param tile_width Width of uncertainty tiles. Default `0.7`.
 #' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
-#' @param y_breaks Numeric vector of y-axis breaks. Default `seq(0.2, 1, by = 0.2)`.
+#' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
+#'   are set to `seq(-1, 1, by = 0.2)`.
 #' @param y_label String for y-axis label.
 #' @param point_size Size of points. Default `4`.
 #' @param errorbar_width Width of error bar caps. Default `0.5`.
@@ -50,7 +54,7 @@ plot_correlations <- function(
     tile_alpha         = 0.4,
     tile_width         = 0.7,
     y_limits           = c(0, 1),
-    y_breaks           = seq(0.2, 1, by = 0.2),
+    y_breaks           = NULL,
     y_label            = "Correlation between human and LLM ratings",
     point_size         = 4,
     errorbar_width     = 0.5,
@@ -73,6 +77,11 @@ plot_correlations <- function(
   if (length(missing_facet) > 0) {
     stop("facet_by columns not found in result data: ",
          paste(missing_facet, collapse = ", "))
+  }
+
+  # Validate color_by is a group_by column (cor_df only has group_by columns)
+  if (!color_by %in% group_by) {
+    stop("color_by must be one of the group_by columns, got: ", color_by)
   }
 
   # Compute correlations per group
@@ -103,6 +112,28 @@ plot_correlations <- function(
     )
   } else {
     NULL
+  }
+
+  # Build color scale
+  n_colors <- length(unique(cor_df[[color_by]]))
+
+  if (!is.null(colors)) {
+    # Single string (e.g. "blue") is recycled across all categories
+    if (length(colors) == 1 && is.null(names(colors))) {
+      color_values <- rep(colors, n_colors)
+    } else {
+      color_values <- colors
+    }
+  } else {
+    # Auto-generate a colorblind-friendly palette via base R hcl()
+    color_values <- hcl(seq(0, 360, length.out = n_colors + 1)[1:n_colors],
+                        c = 100, l = 65)
+  }
+  color_scale <- ggplot2::scale_color_manual(values = color_values)
+
+  # Default y_breaks to fixed -1 to 1 in steps of 0.2
+  if (is.null(y_breaks)) {
+    y_breaks <- seq(-1, 1, by = 0.2)
   }
 
   p <- ggplot2::ggplot(
@@ -145,7 +176,7 @@ plot_correlations <- function(
       expand = FALSE
     ) +
     facet_layer +
-    ggplot2::scale_color_manual(values = colors) +
+    color_scale +
     ggplot2::theme(
       legend.position  = legend_position,
       axis.text.x      = ggplot2::element_text(angle = 90, hjust = 1),

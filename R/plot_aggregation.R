@@ -1,0 +1,162 @@
+#' Plot Aggregation-to-Stability Curve
+#'
+#' Shows how the correlation between LLM and criterion ratings improves
+#' as more iterations are averaged. Calls [aggregate_and_compare()] internally,
+#' then displays the result as lines with points and CI error bars.
+#'
+#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
+#' @param llm_col Character scalar naming the schema-derived column with LLM
+#'   ratings (e.g. `"rating"`).
+#' @param criterion_col Character scalar naming the criterion column to
+#'   correlate against (e.g. `"gold_rating"`).
+#' @param group_by Character vector of column names to group by.
+#'   Default `c("model")`.
+#' @param n_samples Integer vector of sample sizes to evaluate.
+#'   Default `c(1, 5, 10, 25, 50, 100)`.
+#' @param repetitions Integer. Number of resampling repetitions.
+#'   Default `100`.
+#' @param seed Integer seed for reproducibility. Default `NULL`.
+#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
+#'   intervals. Default `0.95`.
+#' @param log_x Logical. If `TRUE` (default), x-axis is log-scaled.
+#' @param colors Character vector of colors for `scale_color_manual`. If a single
+#'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
+#'   `NULL` (default), a colorblind-friendly palette is auto-generated via `hcl()`.
+#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(0, 1)`.
+#' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
+#'   are set to `seq(-1, 1, by = 0.2)`.
+#' @param y_label String for y-axis label.
+#' @param line_width Line width for the aggregation curves. Default `1`.
+#' @param point_size Size of points. Default `3`.
+#' @param errorbar_width Width of error bar caps. Default `0.15`.
+#' @param errorbar_linewidth Line width of error bars. Default `0.6`.
+#' @param text_size Base text size. Default `18`.
+#' @param legend_position Position for the legend. Default `"bottom"`.
+#'
+#' @return A ggplot object.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                         factors = list(style = c("formal")),
+#'                         models = "llama3", provider = "ollama", n_iter = 50)
+#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'   plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating")
+#' }
+plot_aggregation <- function(
+    sim_result,
+    llm_col,
+    criterion_col,
+    group_by           = c("model"),
+    n_samples          = c(1, 5, 10, 25, 50, 100),
+    repetitions        = 100,
+    seed               = NULL,
+    ci_level           = 0.95,
+    log_x              = TRUE,
+    colors             = NULL,
+    y_limits           = c(0, 1),
+    y_breaks           = NULL,
+    y_label            = "Correlation between human and LLM ratings",
+    line_width         = 1,
+    point_size         = 3,
+    errorbar_width     = 0.15,
+    errorbar_linewidth = 0.6,
+    text_size          = 18,
+    legend_position    = "bottom"
+) {
+  # Validate inputs
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
+  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
+  checkmate::assertLogical(log_x, len = 1)
+
+  # Always color by the first group_by column to avoid vertical lines
+  # when faceting by a different column
+  color_by <- group_by[1]
+
+  # Compute aggregation curve
+  agg_df <- aggregate_and_compare(
+    sim_result = sim_result,
+    llm_col = llm_col,
+    criterion_col = criterion_col,
+    group_by = group_by,
+    n_samples = n_samples,
+    repetitions = repetitions,
+    ci_level = ci_level,
+    seed = seed
+  )
+
+  # Build color scale
+  n_colors <- length(unique(agg_df[[color_by]]))
+
+  if (!is.null(colors)) {
+    if (length(colors) == 1 && is.null(names(colors))) {
+      color_values <- rep(colors, n_colors)
+    } else {
+      color_values <- colors
+    }
+  } else {
+    color_values <- hcl(seq(0, 360, length.out = n_colors + 1)[1:n_colors],
+                        c = 100, l = 65)
+  }
+  color_scale <- ggplot2::scale_color_manual(values = color_values)
+
+  # Default y_breaks
+  if (is.null(y_breaks)) {
+    y_breaks <- seq(-1, 1, by = 0.2)
+  }
+
+  # X-axis scale
+  x_label <- if (log_x) "Number of samples (log scale)" else "Number of samples"
+  x_scale <- if (log_x) {
+    ggplot2::scale_x_log10(
+      labels = scales::comma_format()
+    )
+  } else {
+    NULL
+  }
+
+  # Facet layer for multi-group comparisons
+  facet_layer <- if (length(group_by) >= 2) {
+    ggplot2::facet_wrap(
+      ggplot2::vars(.data[[group_by[2]]]),
+      labeller = ggplot2::label_both
+    )
+  } else {
+    NULL
+  }
+
+  p <- ggplot2::ggplot(
+    agg_df,
+    ggplot2::aes(
+      x   = .data$n_samples,
+      y   = .data$correlation,
+      col = .data[[color_by]]
+    )
+  ) +
+    theme_sim() +
+    ggplot2::geom_line(linewidth = line_width) +
+    ggplot2::geom_point(size = point_size) +
+    ggplot2::geom_errorbar(
+      ggplot2::aes(ymin = .data$cor_lb, ymax = .data$cor_ub),
+      width     = errorbar_width,
+      linewidth = errorbar_linewidth
+    ) +
+    ggplot2::scale_y_continuous(
+      name   = y_label,
+      limits = y_limits,
+      breaks = y_breaks,
+      labels = scales::number_format(accuracy = 0.01),
+      expand = FALSE
+    ) +
+    x_scale +
+    facet_layer +
+    color_scale +
+    ggplot2::theme(
+      legend.position  = legend_position,
+      axis.text.x      = ggplot2::element_text(angle = 45, hjust = 1),
+      text             = ggplot2::element_text(size = text_size)
+    )
+
+  p
+}

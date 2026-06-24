@@ -18,7 +18,7 @@ plot_correlations(
   tile_alpha = 0.4,
   tile_width = 0.7,
   y_limits = c(0, 1),
-  y_breaks = seq(0.2, 1, by = 0.2),
+  y_breaks = NULL,
   y_label = "Correlation between human and LLM ratings",
   point_size = 4,
   errorbar_width = 0.5,
@@ -44,9 +44,12 @@ to \code{facet_by} for a one-to-one mapping between groups and facet panels.}
 Default equals \code{group_by}. If you pass additional columns here beyond
 \code{group_by}, each facet panel will show multiple points.}
 
-\item{color_by}{Column name (string) to map to color.}
+\item{color_by}{Column name (string) to map to color. Must be one of the
+columns in \code{group_by}.}
 
-\item{colors}{Named character vector of colors for \code{scale_color_manual}.}
+\item{colors}{Character vector of colors for \code{scale_color_manual}. If a single
+unnamed string (e.g. \code{"blue"}) it is recycled across all categories. If
+\code{NULL} (default), a colorblind-friendly palette is auto-generated via \code{hcl()}.}
 
 \item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
 intervals. Default \code{0.95}.}
@@ -62,7 +65,8 @@ correlation. Groups with fewer observations are dropped. Default \code{3}.}
 
 \item{y_limits}{Numeric vector of length 2 for y-axis limits. Default \code{c(0, 1)}.}
 
-\item{y_breaks}{Numeric vector of y-axis breaks. Default \code{seq(0.2, 1, by = 0.2)}.}
+\item{y_breaks}{Numeric vector of y-axis breaks. If \code{NULL} (default), breaks
+are set to \code{seq(-1, 1, by = 0.2)}.}
 
 \item{y_label}{String for y-axis label.}
 

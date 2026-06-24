@@ -4,6 +4,9 @@
 #' as `base_url` to the provider function via `...`. Seed and temperature
 #' are set through `ellmer::params()`.
 #'
+#' Provider `"lmstudio"` is mapped to `ellmer::chat_openai_compatible()` and
+#' the `host_url` is ensured to end with `/v1`.
+#'
 #' @param provider Character scalar identifying the LLM backend, e.g.
 #'   `"ollama"`, `"openai"`, `"anthropic"`, `"lmstudio"`.
 #' @param model Character scalar model name. If it contains a `/`, it is
@@ -20,18 +23,30 @@
 #' @keywords internal
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
                                  temperature = 1, ...) {
+  # Map lmstudio provider to openai_compatible (ellmer's chat_openai_compatible)
+  # and ensure host_url ends with /v1
+  ellmer_provider <- provider
+  host_url_resolved <- host_url
+
+  if (provider == "lmstudio") {
+    ellmer_provider <- "openai_compatible"
+    if (!endsWith(host_url_resolved, "/v1")) {
+      host_url_resolved <- paste0(host_url_resolved, "/v1")
+    }
+  }
+
   # If model already contains "/", treat it as a full "provider/model" name
   if (grepl("/", model, fixed = TRUE)) {
     chat_name <- model
   } else {
-    chat_name <- paste0(provider, "/", model)
+    chat_name <- paste0(ellmer_provider, "/", model)
   }
 
   ellmer::chat(
     chat_name,
     system_prompt = system_prompt,
     params = ellmer::params(seed = seed, temperature = temperature),
-    base_url = host_url,
+    base_url = host_url_resolved,
     ...
   )
 }

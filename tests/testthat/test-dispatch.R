@@ -34,3 +34,64 @@ test_that("returns a list with the expected structure", {
   expect_type(result$metadata, "list")
   expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason"))
 })
+
+test_that("lmstudio provider maps to openai_compatible and adds /v1 to host_url", {
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt, params, base_url, ...) {
+      structure(list(name = name, base_url = base_url), class = "mock_chat")
+    },
+    .package = "ellmer"
+  )
+
+  handle <- llmsim:::._create_chat_handle(
+    provider = "lmstudio",
+    model = "qwen/model_name",
+    host_url = "http://127.0.0.1:1234",
+    system_prompt = "",
+    seed = 42,
+    temperature = 1
+  )
+
+  expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
+})
+
+test_that("lmstudio provider does not duplicate /v1 if already present", {
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt, params, base_url, ...) {
+      structure(list(name = name, base_url = base_url), class = "mock_chat")
+    },
+    .package = "ellmer"
+  )
+
+  handle <- llmsim:::._create_chat_handle(
+    provider = "lmstudio",
+    model = "qwen/model_name",
+    host_url = "http://127.0.0.1:1234/v1",
+    system_prompt = "",
+    seed = 42,
+    temperature = 1
+  )
+
+  expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
+})
+
+test_that("non-lmstudio providers pass through unchanged", {
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt, params, base_url, ...) {
+      structure(list(name = name, base_url = base_url), class = "mock_chat")
+    },
+    .package = "ellmer"
+  )
+
+  handle <- llmsim:::._create_chat_handle(
+    provider = "ollama",
+    model = "gemma3:4b",
+    host_url = "http://localhost:11434",
+    system_prompt = "",
+    seed = 42,
+    temperature = 1
+  )
+
+  expect_equal(handle$name, "ollama/gemma3:4b")
+  expect_equal(handle$base_url, "http://localhost:11434")
+})

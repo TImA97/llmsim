@@ -39,4 +39,8 @@ Uses \code{ellmer::chat()} as the generic interface. The \code{host_url} is pass
 as \code{base_url} to the provider function via \code{...}. Seed and temperature
 are set through \code{ellmer::params()}.
 }
+\details{
+Provider \code{"lmstudio"} is mapped to \code{ellmer::chat_openai_compatible()} and
+the \code{host_url} is ensured to end with \verb{/v1}.
+}
 \keyword{internal}

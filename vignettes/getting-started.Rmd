@@ -37,6 +37,20 @@ results <- llm_simulation(
 )
 ```
 
+Or with LM Studio running locally:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "lmstudio",
+  host_url = "http://127.0.0.1:1234",
+  response_schema = schema
+)
+```
+
+The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, so it also works with any other OpenAI-compatible server (vLLM, local LLM servers, etc.). The `/v1` suffix is added to `host_url` automatically if missing.
+
 ## Load Libraries
 
 ```{r}

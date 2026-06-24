@@ -160,11 +160,17 @@ print.sim_design <- function(x, ...) {
   invisible(x)
 }
 
+#' Show all resolved prompts for a sim_design object
+#'
+#' @param x A sim_design object
+#' @param ... Unused
+#'
+#' @export
 show_prompts <- function(x, ...) {
   UseMethod("show_prompts")
 }
 
-#' Show all prompts resulting from sim_design object
+#' @rdname show_prompts
 #'
 #' @param x A sim_design object
 #' @param ... Unused

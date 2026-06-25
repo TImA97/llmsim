@@ -1,0 +1,118 @@
+#' Extend a simulation with modified parameters
+#'
+#' Take an existing [llm_simulation()] result and re-run the simulation
+#' with modified parameters (e.g., more items, different temperature,
+#' extra iterations) while preserving all original settings (provider,
+#' host URL, retry configuration). The new results are combined with
+#' the original via [combine_sims()] and returned as a single
+#' `sim_result` object with a `simulation_id` column distinguishing
+#' the two runs.
+#'
+#' @param sim_result A `sim_result` object from [llm_simulation()] or
+#'   a previous [extend_simulation()] call. If `sim_result` is the output
+#'   of a prior `extend_simulation()`, the parameters of the most recent
+#'   (extended) run are used as the base for the next extension. This
+#'   means you can chain multiple `extend_simulation()` calls, each
+#'   building on the previous run's settings.
+#' @param prompt Optional character string with an updated prompt
+#'   template. If `NULL`, the prompt from the base run is preserved.
+#' @param items Optional character vector of stimuli to rate.
+#'   If `NULL`, the items from the base run are preserved.
+#' @param models Optional character vector of model names.
+#'   If `NULL`, the models from the base run are preserved.
+#' @param system_prompt Optional character vector of system prompts.
+#'   If `NULL`, the system prompt(s) from the base run are preserved.
+#' @param factors Optional named list of experimental factors.
+#'   If `NULL`, the factors from the base run are preserved.
+#' @param temperature Optional numeric vector of temperature levels.
+#'   If `NULL`, the temperature(s) from the base run are preserved.
+#' @param n_iter Optional integer >= 1. Number of iterations for the
+#'   extended run. If `NULL`, the `n_iter` from the base run is preserved.
+#' @param response_schema Optional ellmer `type_object`. If `NULL`,
+#'   the response schema from the base run is preserved.
+#' @param verbose Logical. If `TRUE` (default), show a progress bar
+#'   during the extended simulation. Set to `FALSE` for silent execution.
+#'
+#' @return A `sim_result` object combining the original and extended
+#'   results. The `data` element includes a `simulation_id` column
+#'   with values `"original"` and `"extended"`. When the input
+#'   `sim_result` is itself the product of a prior `extend_simulation()`,
+#'   the previous `simulation_id` values are preserved in the `"original"`
+#'   portion of the combined result.
+#'
+#' @examples
+#' \dontrun{
+#' result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+#' extended <- extend_simulation(result, n_iter = 5)
+#' summary(extended)
+#' }
+#'
+#' @export
+extend_simulation <- function(sim_result,
+                              prompt = NULL,
+                              items = NULL,
+                              models = NULL,
+                              system_prompt = NULL,
+                              factors = NULL,
+                              temperature = NULL,
+                              n_iter = NULL,
+                              response_schema = NULL,
+                              verbose = TRUE) {
+  checkmate::assertClass(sim_result, "sim_result")
+
+  # Extract call arguments from the most recent run.
+  # After combine_sims(), metadata$call_args is a list of lists —
+  # we use the last entry (the previous extended run).
+  raw_ca <- sim_result$metadata$call_args
+  if (is.list(raw_ca[[1]])) {
+    call_args <- raw_ca[[length(raw_ca)]]
+  } else {
+    call_args <- raw_ca
+  }
+
+  # Update only parameters the user explicitly provided
+  if (!is.null(prompt)) call_args$prompt <- prompt
+  if (!is.null(items)) call_args$items <- items
+  if (!is.null(models)) call_args$models <- models
+  if (!is.null(system_prompt)) call_args$system_prompt <- system_prompt
+  if (!is.null(factors)) call_args$factors <- factors
+  if (!is.null(temperature)) call_args$temperature <- temperature
+  if (!is.null(response_schema)) call_args$response_schema <- response_schema
+
+  # n_iter may also be updated
+  new_n_iter <- if (!is.null(n_iter)) n_iter else call_args$n_iter
+
+  # Reconstruct sim_design
+  design <- create_design(
+    prompt        = call_args$prompt,
+    items         = call_args$items,
+    models        = call_args$models,
+    system_prompt = call_args$system_prompt,
+    factors       = call_args$factors,
+    temperature   = call_args$temperature
+  )
+
+  # Run new simulation (preserve provider, host_url, retry settings)
+  new_result <- llm_simulation(
+    design          = design,
+    n_iter          = new_n_iter,
+    provider        = call_args$provider,
+    host_url        = call_args$host_url,
+    response_schema = call_args$response_schema,
+    seeds           = NULL,
+    max_text_length = call_args$max_text_length,
+    max_retries     = call_args$max_retries,
+    backoff_base    = call_args$backoff_base,
+    backoff_max     = call_args$backoff_max,
+    verbose         = verbose
+  )
+
+  # Combine original + new results
+  # force_join = TRUE: changing response_schema or factors produces different columns
+  combine_sims(
+    sim_result,
+    new_result,
+    force_join = TRUE,
+    names = c("original", "extended")
+  )
+}

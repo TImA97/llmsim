@@ -59,6 +59,9 @@
 #' @param verbose Logical. If `TRUE` (default), show a progress bar during
 #'   the simulation and print informational messages. Set to `FALSE` for
 #'   silent execution.
+#' @param show_errors Logical. If `TRUE`, print a message for each LLM call
+#'   that fails. Default `FALSE` — failures are silently recorded in
+#'   `failure_reason` and can be inspected after the run.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -105,7 +108,8 @@ llm_simulation <- function(design,
                            backoff_base = 30,
                            backoff_max = 60,
                            max_text_length = 20,
-                          verbose = TRUE,
+                           verbose = TRUE,
+                           show_errors = FALSE,
                            ...) {
 
   # Validate design object
@@ -211,6 +215,7 @@ llm_simulation <- function(design,
     backoff_base = backoff_base,
     backoff_max = backoff_max,
     verbose = verbose,
+    show_errors = show_errors,
     ...
   )
 
@@ -244,6 +249,7 @@ llm_simulation <- function(design,
                                   call_args,
                                   max_retries, backoff_base, backoff_max,
                                   verbose,
+                                  show_errors,
                                   ...) {
 
   calls_per_model <- nrow(tasks) / length(unique(tasks$model))
@@ -306,7 +312,7 @@ llm_simulation <- function(design,
           max_retries = max_retries,
           backoff_base = backoff_base,
           backoff_max = backoff_max,
-          verbose = verbose,
+          show_errors = show_errors,
           ...
         )
 
@@ -334,8 +340,7 @@ llm_simulation <- function(design,
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                           t + 1, call_args_hash, checkpoint_dir, call_args,
-                           verbose = FALSE)
+                           t + 1, call_args_hash, checkpoint_dir, call_args)
           last_saved_idx <- t
           checkpoint_counter <- 0
         }
@@ -353,16 +358,14 @@ llm_simulation <- function(design,
         close(pb)
       }
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                       t, call_args_hash, checkpoint_dir, call_args,
-                       verbose = FALSE)
+                       t, call_args_hash, checkpoint_dir, call_args)
     }
   )
 
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args,
-                     verbose = FALSE)
+                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args)
   }
 
   # Clean up checkpoint on success
@@ -380,7 +383,7 @@ llm_simulation <- function(design,
 ._run_single_call <- function(condition, item_id, filled_prompt,
                               response_schema, seed, provider, host_url,
                               max_retries, backoff_base, backoff_max,
-                              verbose,
+                              show_errors,
                               ...) {
 
   call_start <- Sys.time()
@@ -396,8 +399,15 @@ llm_simulation <- function(design,
   )
 
   llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
-                                      max_retries, backoff_base, backoff_max,
-                                      verbose)
+                                      max_retries, backoff_base, backoff_max)
+
+  if (show_errors && !is.na(llm_result$metadata$failure_reason)) {
+    message(sprintf("[ERROR] model=%s, item_id=%d, iteration=%d: %s",
+                    condition$model,
+                    condition$item_id,
+                    condition$iteration,
+                    llm_result$metadata$failure_reason))
+  }
 
   base_row <- data.frame(
     iteration_start_time = call_start,

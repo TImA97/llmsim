@@ -154,29 +154,3 @@ test_that("load skips hash check when force_resume = TRUE", {
   expect_equal(result$seed_idx, 1)
 })
 
-test_that("save reports number of new calls since last save", {
-  tmp_dir <- tempfile("ckpt")
-  on.exit(unlink(tmp_dir, recursive = TRUE))
-
-  result_df <- data.frame(model = "m1", item_id = 1, iteration = 1)
-  seed_array <- 1:10
-  hash <- "x"
-
-  captured_msg <- character(0)
-  withCallingHandlers(
-    llmsim:::._save_checkpoint(
-      result_df = result_df,
-      last_saved_idx = 1,
-      seed_array = seed_array,
-      seed_idx = 5,
-      call_args_hash = hash,
-      checkpoint_dir = tmp_dir
-    ),
-    message = function(m) {
-      captured_msg <<- c(captured_msg, conditionMessage(m))
-    }
-  )
-
-  expect_true(grepl("4 calls completed", captured_msg[1], fixed = TRUE))
-  expect_true(grepl("3 new since last save", captured_msg[1], fixed = TRUE))
-})

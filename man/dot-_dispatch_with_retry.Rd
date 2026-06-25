@@ -10,8 +10,7 @@
   response_schema,
   max_retries = 3,
   backoff_base = 1,
-  backoff_max = 60,
-  verbose = TRUE
+  backoff_max = 60
 )
 }
 \arguments{

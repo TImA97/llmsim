@@ -22,8 +22,7 @@
                               seed_idx,
                               call_args_hash,
                               checkpoint_dir,
-                              call_args = NULL,
-                              verbose = TRUE) {
+                              call_args = NULL) {
 
   if (is.null(checkpoint_dir)) {
     return(invisible(NULL))
@@ -46,11 +45,6 @@
   final_path <- file.path(checkpoint_dir, "checkpoint.rds")
   saveRDS(checkpoint, file = tmp_path)
   file.rename(tmp_path, final_path)
-
-  if (verbose) {
-    message("Checkpoint saved: ", seed_idx - 1, " calls completed (",
-            seed_idx - 1 - last_saved_idx, " new since last save)")
-  }
 
   invisible(NULL)
 }

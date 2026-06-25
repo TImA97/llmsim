@@ -20,6 +20,7 @@ llm_simulation(
   backoff_max = 60,
   max_text_length = 20,
   verbose = TRUE,
+  show_errors = FALSE,
   ...
 )
 }
@@ -90,6 +91,10 @@ Default \code{20}.}
 \item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
 the simulation and print informational messages. Set to \code{FALSE} for
 silent execution.}
+
+\item{show_errors}{Logical. If \code{TRUE}, print a message for each LLM call
+that fails. Default \code{FALSE} — failures are silently recorded in
+\code{failure_reason} and can be inspected after the run.}
 
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,

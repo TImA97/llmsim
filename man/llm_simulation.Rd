@@ -14,7 +14,6 @@ llm_simulation(
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
-  force_resume = FALSE,
   max_retries = 3,
   backoff_base = 30,
   backoff_max = 60,
@@ -65,11 +64,6 @@ between checkpoint saves. Default \code{50}.}
 \item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
 directory is removed after a successful simulation completion. When
 \code{FALSE}, the checkpoint is retained for audit purposes.}
-
-\item{force_resume}{Logical. When \code{TRUE}, skip call-argument comparison
-on resume and continue from the checkpoint regardless of parameter
-mismatches. Useful when minor changes (e.g. response_schema attributes)
-should not block resumption. Default \code{FALSE}.}
 
 \item{max_retries}{Integer. Maximum number of retry attempts per LLM call
 before giving up. Only transient errors (timeouts, rate limits, server

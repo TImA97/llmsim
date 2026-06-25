@@ -134,23 +134,3 @@ test_that("load stops when hash differs", {
   )
 })
 
-test_that("load skips hash check when force_resume = TRUE", {
-  tmp_dir <- tempfile("ckpt")
-  on.exit(unlink(tmp_dir, recursive = TRUE))
-  dir.create(tmp_dir)
-
-  ckpt <- list(
-    results = data.frame(model = "m1"),
-    seed_array = c(100L),
-    seed_idx = 1,
-    call_args_hash = "old_hash"
-  )
-  saveRDS(ckpt, file.path(tmp_dir, "checkpoint.rds"))
-
-  expect_message(
-    result <- llmsim:::._load_checkpoint(tmp_dir, "different_hash", force_resume = TRUE),
-    "force_resume"
-  )
-  expect_equal(result$seed_idx, 1)
-})
-

@@ -143,7 +143,8 @@ reproduce_llmsim <- function(sim_result, n_iter) {
     max_text_length = call_args$max_text_length,
     max_retries     = call_args$max_retries,
     backoff_base    = call_args$backoff_base,
-    backoff_max     = call_args$backoff_max
+    backoff_max     = call_args$backoff_max,
+    verbose         = FALSE
   )
 }
 

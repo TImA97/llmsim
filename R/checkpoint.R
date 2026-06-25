@@ -54,19 +54,16 @@
 #'
 #' Reads a checkpoint file and compares the stored call-argument hash
 #' against the current call. Returns the checkpoint data if the hash
-#' matches; stops with an error if it differs (unless force_resume = TRUE).
+#' matches; stops with an error if it differs.
 #'
 #' @param checkpoint_dir Directory path containing `checkpoint.rds`.
 #' @param call_args_hash Hash of the current call arguments.
-#' @param force_resume When `TRUE`, skip hash comparison and resume
-#'   regardless of mismatches. Useful when minor parameter changes are
-#'   acceptable (e.g. adjusted response_schema attributes).
 #'
 #' @return A list with `results`, `seed_array`, `seed_idx`, `call_args_hash`,
 #'   and `call_args`, or `NULL` if no checkpoint file exists.
 #'
 #' @keywords internal
-._load_checkpoint <- function(checkpoint_dir, call_args_hash, force_resume = FALSE) {
+._load_checkpoint <- function(checkpoint_dir, call_args_hash) {
   checkpoint_path <- file.path(checkpoint_dir, "checkpoint.rds")
 
   if (!file.exists(checkpoint_path)) {
@@ -75,15 +72,9 @@
 
   checkpoint <- readRDS(checkpoint_path)
 
-  if (force_resume) {
-    message("Resuming from checkpoint (force_resume = TRUE, skipping argument check)")
-    return(checkpoint)
-  }
-
   if (!isTRUE(identical(call_args_hash, checkpoint$call_args_hash))) {
     stop("Checkpoint exists but call arguments differ.\n",
-         "Set checkpoint_dir = NULL for a fresh run, choose a different checkpoint path,",
-         "or set force_resume = TRUE to override.",
+         "Set checkpoint_dir = NULL for a fresh run, or choose a different checkpoint path.",
          call. = FALSE)
   }
 

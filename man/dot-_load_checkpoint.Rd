@@ -4,16 +4,12 @@
 \alias{._load_checkpoint}
 \title{Load and validate a checkpoint file}
 \usage{
-._load_checkpoint(checkpoint_dir, call_args_hash, force_resume = FALSE)
+._load_checkpoint(checkpoint_dir, call_args_hash)
 }
 \arguments{
 \item{checkpoint_dir}{Directory path containing \code{checkpoint.rds}.}
 
 \item{call_args_hash}{Hash of the current call arguments.}
-
-\item{force_resume}{When \code{TRUE}, skip hash comparison and resume
-regardless of mismatches. Useful when minor parameter changes are
-acceptable (e.g. adjusted response_schema attributes).}
 }
 \value{
 A list with \code{results}, \code{seed_array}, \code{seed_idx}, \code{call_args_hash},
@@ -22,6 +18,6 @@ and \code{call_args}, or \code{NULL} if no checkpoint file exists.
 \description{
 Reads a checkpoint file and compares the stored call-argument hash
 against the current call. Returns the checkpoint data if the hash
-matches; stops with an error if it differs (unless force_resume = TRUE).
+matches; stops with an error if it differs.
 }
 \keyword{internal}

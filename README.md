@@ -208,7 +208,7 @@ results <- llm_simulation(
 )
 ```
 
-If the run is interrupted, re-running with the same `checkpoint_dir` will resume where it left off. Set `force_resume = TRUE` to override minor argument changes.
+If the run is interrupted, re-running with the same `checkpoint_dir` will resume where it left off. The checkpoint validates that call arguments match — if they differ, the run will stop with an error rather than silently resume with mismatched parameters.
 
 ### Reproducibility Packs
 

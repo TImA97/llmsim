@@ -613,9 +613,9 @@ test_that("number_of_retries reflects retry count", {
   expect_true(any(result$data$number_of_retries > 0))
 })
 
-# --- checkpoint resume with force_resume ---
+# --- checkpoint resume hash validation ---
 
-test_that("checkpoint resume errors on mismatched call_args without force_resume", {
+test_that("checkpoint resume errors on mismatched call_args", {
   ckpt_dir <- tempfile("sim_ckpt_resume")
 
   design1 <- llmsim::create_design(
@@ -677,70 +677,6 @@ test_that("checkpoint resume errors on mismatched call_args without force_resume
     ),
     "call.*argument"
   )
-
-  on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)
-})
-
-test_that("force_resume = TRUE overrides mismatched call_args hash", {
-  ckpt_dir <- tempfile("sim_ckpt_forceresume")
-
-  design1 <- llmsim::create_design(
-    prompt = "Rate {{item}}.",
-    items = c("a", "b"),
-    factors = list(),
-    models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
-  )
-
-  # First run: create checkpoint
-  run_with_mock(
-    mock_dispatch_always_ok(list(rating = 3L)),
-    {
-      llmsim::llm_simulation(
-        verbose = FALSE,
-        design              = design1,
-        n_iter              = 1,
-        provider            = "ollama",
-        host_url            = "http://localhost:11434",
-        checkpoint_dir      = ckpt_dir,
-        checkpoint_interval = 1,
-        cleanup_on_success  = FALSE,
-        response_schema     = response_schema
-      )
-    }
-  )
-
-  # Second run: changed items but force_resume
-  design2 <- llmsim::create_design(
-    prompt = "Rate {{item}}.",
-    items = c("x", "y", "z"),  # changed
-    factors = list(),
-    models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
-  )
-
-  result <- run_with_mock(
-    mock_dispatch_always_ok(list(rating = 5L)),
-    {
-      llmsim::llm_simulation(
-        verbose = FALSE,
-        design              = design2,
-        n_iter              = 1,
-        provider            = "ollama",
-        host_url            = "http://localhost:11434",
-        checkpoint_dir      = ckpt_dir,
-        checkpoint_interval = 1,
-        cleanup_on_success  = FALSE,
-        force_resume        = TRUE,
-        response_schema     = response_schema
-      )
-    }
-  )
-
-  # Should succeed without error
-  expect_s3_class(result, "sim_result")
 
   on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)
 })

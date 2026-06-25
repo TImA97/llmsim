@@ -39,10 +39,6 @@
 #' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
 #'   directory is removed after a successful simulation completion. When
 #'   `FALSE`, the checkpoint is retained for audit purposes.
-#' @param force_resume Logical. When `TRUE`, skip call-argument comparison
-#'   on resume and continue from the checkpoint regardless of parameter
-#'   mismatches. Useful when minor changes (e.g. response_schema attributes)
-#'   should not block resumption. Default `FALSE`.
 #' @param max_retries Integer. Maximum number of retry attempts per LLM call
 #'   before giving up. Only transient errors (timeouts, rate limits, server
 #'   errors) are retried. Non-retryable errors (auth failures, invalid model)
@@ -103,7 +99,6 @@ llm_simulation <- function(design,
                            checkpoint_dir = NULL,
                            checkpoint_interval = 50,
                            cleanup_on_success = TRUE,
-                           force_resume = FALSE,
                            max_retries = 3,
                            backoff_base = 30,
                            backoff_max = 60,
@@ -156,8 +151,10 @@ llm_simulation <- function(design,
     backoff_max     = backoff_max
   )
 
-  # Hash of call args -- stored in checkpoint for resume validation
-  call_args_hash <- digest::digest(call_args)
+  # Hash of call args -- stored in checkpoint for resume validation.
+  call_args_for_hash <- call_args
+  call_args_for_hash$response_schema <- ._describe_response_schema(call_args_for_hash$response_schema)
+  call_args_hash <- digest::digest(call_args_for_hash)
 
   # Build full task grid from design base + iterations
   tasks <- ._extend_grid_with_iterations(design$design, n_iter)
@@ -166,7 +163,7 @@ llm_simulation <- function(design,
   # Check for existing checkpoint
   resuming <- FALSE
   if (!is.null(checkpoint_dir)) {
-    checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash, force_resume)
+    checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash)
     if (!is.null(checkpoint)) {
       resuming <- TRUE
       if (verbose) {
@@ -224,6 +221,7 @@ llm_simulation <- function(design,
 
   sim_end_time <- Sys.time()
 
+  rownames(slim_out$result_df) <- 1:nrow(tasks)
   ._build_sim_result(
     data            = slim_out$result_df,
     call_args       = call_args,
@@ -254,9 +252,9 @@ llm_simulation <- function(design,
 
   calls_per_model <- nrow(tasks) / length(unique(tasks$model))
   total_models <- length(unique(tasks$model))
+  model_order <- unique(tasks$model)
 
   current_model <- NULL
-  m_idx <- 0
   call_in_model <- 0
   completed_calls <- 0
   model_elapsed_start <- Sys.time()
@@ -271,8 +269,8 @@ llm_simulation <- function(design,
 
         # Model transition?
         if (is.null(current_model) || tasks$model[t] != current_model) {
-          m_idx <- m_idx + 1
           current_model <- tasks$model[t]
+          m_idx <- which(model_order == current_model)
 
           # Compute completed calls for this model (resume case)
           model_start <- (m_idx - 1) * calls_per_model

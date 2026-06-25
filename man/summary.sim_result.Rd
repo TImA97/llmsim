@@ -4,10 +4,18 @@
 \alias{summary.sim_result}
 \title{Summarize a sim_result object}
 \usage{
-\method{summary}{sim_result}(object, ...)
+\method{summary}{sim_result}(object, remove_outliers = FALSE, n_sd = 10, ...)
 }
 \arguments{
 \item{object}{A sim_result object}
+
+\item{remove_outliers}{Logical. If \code{TRUE}, remove outlier values before
+computing summary statistics. Outliers are defined as values whose
+deviation from the per-model group mean exceeds \code{n_sd} standard deviations.
+Default \code{FALSE}.}
+
+\item{n_sd}{Numeric. Number of standard deviations used as the outlier
+threshold. Default \code{10}.}
 
 \item{...}{Unused}
 }

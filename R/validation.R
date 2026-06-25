@@ -94,10 +94,15 @@
 #' @return A one-row data frame with column names matching the schema fields.
 #'
 #' @keywords internal
-._extract_schema_fields <- function(parsed) {
+._extract_schema_fields <- function(parsed, response_schema = NULL) {
   if (is.null(parsed)) {
-    # Fallback: single NA column for completely empty response
-    return(data.frame(response = NA_character_, stringsAsFactors = FALSE))
+    if (!is.null(response_schema)) {
+      field_names <- names(response_schema@properties)
+      fields <- matrix(NA, nrow = 1, ncol = length(field_names))
+      colnames(fields) <- field_names
+      return(as.data.frame(fields, stringsAsFactors = FALSE))
+    }
+    return(data.frame(stringsAsFactors = FALSE))
   }
 
   # chat_structured with type_object returns a list or one-row data.frame

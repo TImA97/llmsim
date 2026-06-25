@@ -4,7 +4,7 @@
 \alias{._extract_schema_fields}
 \title{Extract all schema-defined fields from a parsed LLM response}
 \usage{
-._extract_schema_fields(parsed)
+._extract_schema_fields(parsed, response_schema = NULL)
 }
 \arguments{
 \item{parsed}{The parsed response from \code{chat_structured}.}

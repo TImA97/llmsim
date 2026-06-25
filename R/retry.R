@@ -55,7 +55,7 @@
 #' @keywords internal
 ._dispatch_with_retry <- function(chat_handle, prompt, response_schema,
                                   max_retries = 3, backoff_base = 1,
-                                  backoff_max = 60) {
+                                  backoff_max = 60, verbose = TRUE) {
   result <- ._dispatch_llm(chat_handle, prompt, response_schema)
 
   if (!is.null(result$parsed) || is.na(result$metadata$failure_reason)) {
@@ -75,9 +75,6 @@
 
   for (attempt in seq_len(max_retries)) {
     delay <- ._compute_backoff_delay(attempt, backoff_base, backoff_max)
-    message(sprintf("Retry %d/%d after %.1fs: %s",
-                    attempt, max_retries, delay,
-                    substr(result$metadata$failure_reason, 1, 80)))
     Sys.sleep(delay)
 
     result <- ._dispatch_llm(chat_handle, prompt, response_schema)

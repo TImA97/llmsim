@@ -1,9 +1,20 @@
-test_that("returns NA column for NULL parsed response", {
-  result <- llmsim:::._extract_schema_fields(NULL)
+test_that("returns NA columns for NULL parsed response when response_schema is provided", {
+  response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating"),
+    confidence = ellmer::type_integer("Confidence")
+  )
+  result <- llmsim:::._extract_schema_fields(NULL, response_schema)
   expect_true(is.data.frame(result))
   expect_equal(nrow(result), 1)
-  expect_equal(names(result), "response")
-  expect_true(is.na(result$response))
+  expect_equal(names(result), c("rating", "confidence"))
+  expect_true(is.na(result$rating))
+  expect_true(is.na(result$confidence))
+})
+
+test_that("returns empty data.frame for NULL parsed response without response_schema", {
+  result <- llmsim:::._extract_schema_fields(NULL)
+  expect_true(is.data.frame(result))
+  expect_equal(nrow(result), 0)
 })
 
 test_that("handles a list response", {

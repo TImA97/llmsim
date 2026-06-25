@@ -231,19 +231,6 @@ llm_simulation <- function(design,
     end_time        = sim_end_time
   )
 }
-
-# ------------------------------------------------------------------
-# Extend base condition grid with iteration dimension
-# ------------------------------------------------------------------
-
-._extend_grid_with_iterations <- function(base_grid, n_iter) {
-  reps <- rep(1:nrow(base_grid), each = n_iter)
-  out  <- base_grid[reps, , drop = FALSE]
-  # Insert iteration column after condition_id
-  cbind(out[, 1, drop = FALSE], iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
-        out[, -1, drop = FALSE])
-}
-
 # ------------------------------------------------------------------
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
@@ -266,8 +253,10 @@ llm_simulation <- function(design,
   m_idx <- 0
   call_in_model <- 0
   completed_calls <- 0
-  pb <- NULL
   model_elapsed_start <- Sys.time()
+
+  # Progress bar created lazily at first model transition
+  pb <- NULL
 
   withCallingHandlers(
     {
@@ -276,27 +265,24 @@ llm_simulation <- function(design,
 
         # Model transition?
         if (is.null(current_model) || tasks$model[t] != current_model) {
-          # Close previous model's progress bar
-          if (!is.null(pb)) {
-            utils::setTxtProgressBar(pb, calls_per_model)
-            close(pb)
-          }
-
           m_idx <- m_idx + 1
           current_model <- tasks$model[t]
 
           # Compute completed calls for this model (resume case)
           model_start <- (m_idx - 1) * calls_per_model
           model_end <- m_idx * calls_per_model
-          completed_calls <- min(seed_idx - 1, model_end) - model_start
+          completed_calls <- max(0, min(seed_idx - 1, model_end) - model_start)
 
           if (verbose) {
-            message(sprintf("Model %d/%d: %s",
-                            m_idx, total_models, current_model))
-            pb <- utils::txtProgressBar(
-              max = calls_per_model, initial = completed_calls,
-              style = 3, width = 50
-            )
+            cat(sprintf("\nModel %d/%d: %s\n",
+                        m_idx, total_models, current_model))
+            if (is.null(pb)) {
+              pb <- utils::txtProgressBar(
+                max = calls_per_model, initial = 0,
+                style = 3, width = 50
+              )
+            }
+            utils::setTxtProgressBar(pb, completed_calls)
           }
 
           call_in_model <- 0
@@ -320,6 +306,7 @@ llm_simulation <- function(design,
           max_retries = max_retries,
           backoff_base = backoff_base,
           backoff_max = backoff_max,
+          verbose = verbose,
           ...
         )
 
@@ -335,7 +322,7 @@ llm_simulation <- function(design,
           } else {
             NA
           }
-          eta_label <- if (is.na(eta)) "" else sprintf(" (ETA: %.0fs)", eta)
+          eta_label <- if (is.na(eta)) "" else sprintf(" (~%.0fs remaining)", eta)
           pct <- 100 * (completed_calls + call_in_model) / calls_per_model
           utils::setTxtProgressBar(
             pb, completed_calls + call_in_model,
@@ -347,35 +334,35 @@ llm_simulation <- function(design,
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                           t + 1, call_args_hash, checkpoint_dir, call_args)
+                           t + 1, call_args_hash, checkpoint_dir, call_args,
+                           verbose = FALSE)
           last_saved_idx <- t
           checkpoint_counter <- 0
         }
       }
 
-      # Close last model's progress bar
-      if (!is.null(pb)) {
+      # Close progress bar once at the end
+      if (verbose && !is.null(pb)) {
         utils::setTxtProgressBar(pb, calls_per_model)
         close(pb)
       }
     },
     error = function(e) {
-      if (verbose && !is.null(pb)) {
+      if (!is.null(pb)) {
         utils::setTxtProgressBar(pb, calls_per_model)
         close(pb)
       }
       ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                       t, call_args_hash, checkpoint_dir, call_args)
-      if (verbose) {
-        message("Checkpoint saved before error: ", conditionMessage(e))
-      }
+                       t, call_args_hash, checkpoint_dir, call_args,
+                       verbose = FALSE)
     }
   )
 
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args)
+                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args,
+                     verbose = FALSE)
   }
 
   # Clean up checkpoint on success
@@ -393,6 +380,7 @@ llm_simulation <- function(design,
 ._run_single_call <- function(condition, item_id, filled_prompt,
                               response_schema, seed, provider, host_url,
                               max_retries, backoff_base, backoff_max,
+                              verbose,
                               ...) {
 
   call_start <- Sys.time()
@@ -408,7 +396,8 @@ llm_simulation <- function(design,
   )
 
   llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
-                                      max_retries, backoff_base, backoff_max)
+                                      max_retries, backoff_base, backoff_max,
+                                      verbose)
 
   base_row <- data.frame(
     iteration_start_time = call_start,
@@ -422,6 +411,6 @@ llm_simulation <- function(design,
     stringsAsFactors = FALSE
   )
 
-  schema_fields <- ._extract_schema_fields(llm_result$parsed)
+  schema_fields <- ._extract_schema_fields(llm_result$parsed, response_schema)
   cbind(condition, base_row, schema_fields)
 }

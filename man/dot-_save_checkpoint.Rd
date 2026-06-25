@@ -11,7 +11,8 @@
   seed_idx,
   call_args_hash,
   checkpoint_dir,
-  call_args = NULL
+  call_args = NULL,
+  verbose = TRUE
 )
 }
 \arguments{

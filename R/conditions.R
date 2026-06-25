@@ -33,3 +33,16 @@
   )
 }
 
+
+# ------------------------------------------------------------------
+# Extend base condition grid with iteration dimension
+# ------------------------------------------------------------------
+
+._extend_grid_with_iterations <- function(base_grid, n_iter) {
+  reps <- rep(1:nrow(base_grid), each = n_iter)
+  out  <- base_grid[reps, , drop = FALSE]
+  # Insert iteration column after condition_id
+  cbind(out[, 1, drop = FALSE], iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
+        out[, -1, drop = FALSE])
+}
+

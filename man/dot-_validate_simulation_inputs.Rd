@@ -15,22 +15,24 @@
   n_iter,
   temperature,
   response_schema = NULL,
-  seeds = NULL
+  seeds = NULL,
+  ellmer_params = NULL
 )
 }
 \arguments{
 \item{template}{A resolved prompt template (character scalar).}
 
-\item{items, factors, models, provider, host_url, system_prompt, }{n_iter,temperature See \code{\link[=llm_simulation]{llm_simulation()}}.}
+\item{items, factors, models, provider, host_url, system_prompt, }{n_iter,temperature,response_schema,seeds,ellmer_params See \code{\link[=llm_simulation]{llm_simulation()}}.}
 }
 \value{
 \code{invisible(NULL)} on success; raises an error on invalid input.
 }
 \description{
-Performs type checking, reserved-key clash detection, and placeholder
-coverage validation before the simulation loop starts. Parameters are
-extracted from the sim_design object by \code{\link[=llm_simulation]{llm_simulation()}} and passed
-individually. Note: the prompt template is already resolved by the caller;
-this function receives the plain-text template string.
+Performs type checking, reserved-key clash detection, placeholder
+coverage validation, and ellmer_params checking before the simulation
+loop starts. Parameters are extracted from the sim_design object by
+\code{\link[=llm_simulation]{llm_simulation()}} and passed individually. Note: the prompt template
+is already resolved by the caller; this function receives the plain-text
+template string.
 }
 \keyword{internal}

@@ -14,6 +14,7 @@ extend_simulation(
   temperature = NULL,
   n_iter = NULL,
   response_schema = NULL,
+  ellmer_params = NULL,
   verbose = TRUE
 )
 }

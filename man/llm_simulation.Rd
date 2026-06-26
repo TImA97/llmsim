@@ -20,6 +20,7 @@ llm_simulation(
   max_text_length = 20,
   verbose = TRUE,
   show_errors = FALSE,
+  ellmer_params = NULL,
   ...
 )
 }
@@ -90,6 +91,14 @@ silent execution.}
 that fails. Default \code{FALSE} — failures are silently recorded in
 \code{failure_reason} and can be inspected after the run.}
 
+\item{ellmer_params}{Optional named list of additional parameters passed
+to \code{ellmer::params()} for each LLM call (e.g., \code{max_tokens}, \code{top_p},
+\code{stop}). A single unnamed list applies to all models. A named list
+dispatches per-model: each name must match a model in the design.
+\code{temperature} and \code{seed} are always controlled by the condition grid
+and per-call generation, and will override any values here.
+Default \code{NULL}.}
+
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,
 headers, or extra request body parameters.}
@@ -130,6 +139,27 @@ design <- create_design(
   temperature = 0.7
 )
 result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+
+# Global params applied to all models
+result <- llm_simulation(
+  design, n_iter = 2, provider = "ollama",
+  ellmer_params = list(max_tokens = 100, top_p = 0.9)
+)
+
+# Per-model params
+result <- llm_simulation(
+  design, n_iter = 2, provider = "ollama",
+  ellmer_params = list(
+    llama3 = list(max_tokens = 200),
+    mistral = list(max_tokens = 50, top_p = 0.5)
+  )
+)
+
+# stop_sequences accepts a character vector
+result <- llm_simulation(
+  design, n_iter = 2, provider = "ollama",
+  ellmer_params = list(stop_sequences = c("STOP", "END"))
+)
 }
 
 }

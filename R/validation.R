@@ -1,14 +1,33 @@
+#' Check whether ellmer_params is a per-model list
+#'
+#' Per-model params are a named list whose values are themselves lists
+#' (one sub-list per model). Global params are a flat list of scalar/vector
+#' key-value pairs. This helper distinguishes the two.
+#'
+#' @param ellmer_params A list (or `NULL`).
+#'
+#' @return `TRUE` if the list looks like per-model params, `FALSE` otherwise.
+#'
+#' @keywords internal
+._is_per_model_params <- function(ellmer_params) {
+  if (is.null(ellmer_params)) return(FALSE)
+  has_names <- !is.null(names(ellmer_params)) && all(nzchar(names(ellmer_params)))
+  values_are_lists <- any(vapply(ellmer_params, is.list, logical(1)))
+  has_names && values_are_lists
+}
+
 #' Validate inputs to llm_simulation()
 #'
-#' Performs type checking, reserved-key clash detection, and placeholder
-#' coverage validation before the simulation loop starts. Parameters are
-#' extracted from the sim_design object by [llm_simulation()] and passed
-#' individually. Note: the prompt template is already resolved by the caller;
-#' this function receives the plain-text template string.
+#' Performs type checking, reserved-key clash detection, placeholder
+#' coverage validation, and ellmer_params checking before the simulation
+#' loop starts. Parameters are extracted from the sim_design object by
+#' [llm_simulation()] and passed individually. Note: the prompt template
+#' is already resolved by the caller; this function receives the plain-text
+#' template string.
 #'
 #' @param template A resolved prompt template (character scalar).
 #' @param items,factors,models,provider,host_url,system_prompt,
-#'   n_iter,temperature See [llm_simulation()].
+#'   n_iter,temperature,response_schema,seeds,ellmer_params See [llm_simulation()].
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
@@ -23,7 +42,8 @@
                                          n_iter,
                                          temperature,
                                          response_schema = NULL,
-                                         seeds = NULL) {
+                                         seeds = NULL,
+                                         ellmer_params = NULL) {
   # --- type / value checks ---
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
@@ -61,6 +81,33 @@
   if (length(unknown) > 0) {
     stop("Prompt contains placeholders not defined in factors: ",
          paste(unknown, collapse = ", "), call. = FALSE)
+  }
+
+  # Validate ellmer_params
+  if (!is.null(ellmer_params)) {
+    if (!is.list(ellmer_params)) {
+      stop("ellmer_params must be NULL, a named list, or an unnamed list.", call. = FALSE)
+    }
+    if (length(ellmer_params) > 0) {
+      if (._is_per_model_params(ellmer_params)) {
+        unknown <- setdiff(names(ellmer_params), models)
+        if (length(unknown) > 0) {
+          stop("ellmer_params contains unknown model name(s): ",
+               paste(unknown, collapse = ", "), call. = FALSE)
+        }
+      }
+      has_temp_or_seed <- any(c("temperature", "seed") %in% names(ellmer_params))
+      if (._is_per_model_params(ellmer_params)) {
+        has_temp_or_seed <- has_temp_or_seed || any(vapply(
+          ellmer_params, function(pl) any(c("temperature", "seed") %in% names(pl)),
+          logical(1)
+        ))
+      }
+      if (has_temp_or_seed) {
+        message("Note: ellmer_params contains 'temperature' or 'seed' which will be ",
+                "overridden by the condition grid and per-call seed generation.")
+      }
+    }
   }
 
   invisible(NULL)

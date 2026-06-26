@@ -57,6 +57,7 @@ extend_simulation <- function(sim_result,
                               temperature = NULL,
                               n_iter = NULL,
                               response_schema = NULL,
+                              ellmer_params = NULL,
                               verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
 
@@ -78,6 +79,7 @@ extend_simulation <- function(sim_result,
   if (!is.null(factors)) call_args$factors <- factors
   if (!is.null(temperature)) call_args$temperature <- temperature
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
+  if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
 
   # n_iter may also be updated
   new_n_iter <- if (!is.null(n_iter)) n_iter else call_args$n_iter
@@ -104,6 +106,7 @@ extend_simulation <- function(sim_result,
     max_retries     = call_args$max_retries,
     backoff_base    = call_args$backoff_base,
     backoff_max     = call_args$backoff_max,
+    ellmer_params   = call_args$ellmer_params,
     verbose         = verbose
   )
 

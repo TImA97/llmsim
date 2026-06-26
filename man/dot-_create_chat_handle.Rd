@@ -11,6 +11,7 @@
   system_prompt,
   seed,
   temperature = 1,
+  ellmer_params = NULL,
   ...
 )
 }

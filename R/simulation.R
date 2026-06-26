@@ -58,6 +58,13 @@
 #' @param show_errors Logical. If `TRUE`, print a message for each LLM call
 #'   that fails. Default `FALSE` — failures are silently recorded in
 #'   `failure_reason` and can be inspected after the run.
+#' @param ellmer_params Optional named list of additional parameters passed
+#'   to `ellmer::params()` for each LLM call (e.g., `max_tokens`, `top_p`,
+#'   `stop`). A single unnamed list applies to all models. A named list
+#'   dispatches per-model: each name must match a model in the design.
+#'   `temperature` and `seed` are always controlled by the condition grid
+#'   and per-call generation, and will override any values here.
+#'   Default `NULL`.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -105,6 +112,7 @@ llm_simulation <- function(design,
                            max_text_length = 20,
                            verbose = TRUE,
                            show_errors = FALSE,
+                           ellmer_params = NULL,
                            ...) {
 
   # Validate design object
@@ -117,12 +125,12 @@ llm_simulation <- function(design,
   items   <- design$metadata$items
   factors <- design$metadata$factors
 
-  # Input validation
+  # Input validation (includes ellmer_params)
   ._validate_simulation_inputs(prompt, items, factors,
                                design$metadata$models, provider,
                                host_url, design$metadata$system_prompt,
                                n_iter, design$metadata$temperature,
-                               response_schema, seeds)
+                               response_schema, seeds, ellmer_params)
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
@@ -148,7 +156,8 @@ llm_simulation <- function(design,
     max_text_length = max_text_length,
     max_retries     = max_retries,
     backoff_base    = backoff_base,
-    backoff_max     = backoff_max
+    backoff_max     = backoff_max,
+    ellmer_params   = ellmer_params
   )
 
   # Hash of call args -- stored in checkpoint for resume validation.
@@ -211,6 +220,7 @@ llm_simulation <- function(design,
     max_retries = max_retries,
     backoff_base = backoff_base,
     backoff_max = backoff_max,
+    ellmer_params = ellmer_params,
     verbose = verbose,
     show_errors = show_errors,
     ...
@@ -246,6 +256,7 @@ llm_simulation <- function(design,
                                   cleanup_on_success, call_args_hash,
                                   call_args,
                                   max_retries, backoff_base, backoff_max,
+                                  ellmer_params,
                                   verbose,
                                   show_errors,
                                   ...) {
@@ -310,6 +321,7 @@ llm_simulation <- function(design,
           max_retries = max_retries,
           backoff_base = backoff_base,
           backoff_max = backoff_max,
+          ellmer_params = ellmer_params,
           show_errors = show_errors,
           ...
         )
@@ -381,10 +393,23 @@ llm_simulation <- function(design,
 ._run_single_call <- function(condition, item_id, filled_prompt,
                               response_schema, seed, provider, host_url,
                               max_retries, backoff_base, backoff_max,
+                              ellmer_params,
                               show_errors,
                               ...) {
 
   call_start <- Sys.time()
+
+  # Resolve per-model ellmer_params.
+  # Per-model params are a list of lists (values are lists). Global params
+  # are a flat list (values are scalars/vectors, not lists).
+  # Use any(vapply(...)) to be order-independent (mirrors validation above).
+  if (!is.null(ellmer_params) &&
+      !is.null(names(ellmer_params)) && all(nzchar(names(ellmer_params))) &&
+      any(vapply(ellmer_params, is.list, logical(1)))) {
+    resolved_params <- ellmer_params[[condition$model]]
+  } else {
+    resolved_params <- ellmer_params
+  }
 
   chat_handle <- ._create_chat_handle(
     provider = provider,
@@ -393,6 +418,7 @@ llm_simulation <- function(design,
     system_prompt = condition$system_prompt,
     seed = seed,
     temperature = condition$temperature,
+    ellmer_params = resolved_params,
     ...
   )
 

@@ -22,7 +22,7 @@
 #'
 #' @keywords internal
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
-                                 temperature = 1, ...) {
+                                 temperature = 1, ellmer_params = NULL, ...) {
   # Map lmstudio provider to openai_compatible (ellmer's chat_openai_compatible)
   # and ensure host_url ends with /v1
   ellmer_provider <- provider
@@ -43,10 +43,19 @@
   } else {
     chat_name <- paste0(ellmer_provider, "/", model)
   }
+
+  # Merge ellmer_params with seed and temperature (seed/temperature always win)
+  if (!is.null(ellmer_params)) {
+    ellmer_params$temperature <- NULL
+    ellmer_params$seed <- NULL
+    all_params <- c(list(seed = seed, temperature = temperature), ellmer_params)
+  } else {
+    all_params <- list(seed = seed, temperature = temperature)
+  }
   ellmer::chat(
     chat_name,
     system_prompt = system_prompt,
-    params = ellmer::params(seed = seed, temperature = temperature),
+    params = do.call(ellmer::params, all_params),
     base_url = host_url_resolved,
     ...
   )

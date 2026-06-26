@@ -245,3 +245,124 @@ test_that("._print_stats_table produces output", {
   out <- capture.output(llmsim:::._print_stats_table(stats_df))
   expect_true(length(out) > 0)
 })
+
+# --- cost_summary ---
+
+test_that("cost_summary returns list with summary and extrapolation data.frames", {
+  res <- mock_sim_result()
+  cs <- capture.output(
+    llmsim::cost_summary(res)
+  )
+  # Re-run to capture the return value
+  cs <- llmsim::cost_summary(res)
+  expect_s3_class(cs, "cost_summary")
+  expect_s3_class(cs$summary, "data.frame")
+  expect_s3_class(cs$extrapolation, "data.frame")
+})
+
+test_that("cost_summary summary table has correct row count", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  # 1 model + 1 Total row
+  expect_equal(nrow(cs$summary), 2)
+})
+
+test_that("cost_summary total row has correct aggregated values", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  total <- cs$summary[cs$summary$group == "Total", ]
+  # Mock: 2 items * 2 styles * 1 model * 1 iter = 4 rows
+  expect_equal(total$n, 4)
+  expect_equal(total$n_with_cost, 4)
+  # Each call: tokens_in=20, tokens_out=8, cost=0.0005, duration_ms=50
+  expect_equal(total$total_tokens_in, 80)
+  expect_equal(total$total_tokens_out, 32)
+  expect_equal(total$total_cost_usd, 0.002, tolerance = 1e-9)
+})
+
+test_that("cost_summary handles all-NA cost columns without error", {
+  dispatch_na <- function(parsed_list, meta_list = NULL) {
+    function(chat_handle, prompt, response_schema) {
+      list(
+        parsed = parsed_list,
+        metadata = list(
+          duration_ms = 50,
+          tokens_in = NA,
+          tokens_out = NA,
+          cost_usd = NA,
+          failure_reason = NA
+        )
+      )
+    }
+  }
+  res <- mock_sim_result(dispatch_na(list(rating = 4L, confidence = 3L)))
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  expect_true(is.na(cs$summary$total_tokens_in[1]))
+  expect_true(is.na(cs$summary$total_cost_usd[1]))
+})
+
+test_that("cost_summary mixed cost/NA gives correct n_with_cost", {
+  res <- mock_sim_result(mock_dispatch_mixed())
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  # 4 calls, every other fails (2 success, 2 failure)
+  expect_equal(cs$summary$n_with_cost[1], 2)
+})
+
+test_that("cost_summary respects custom group_by", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res, group_by = c("model", "style")))
+  cs <- llmsim::cost_summary(res, group_by = c("model", "style"))
+  # 2 styles + 1 Total row
+  expect_equal(nrow(cs$summary), 3)
+})
+
+test_that("cost_summary errors on non-sim_result input", {
+  expect_error(llmsim::cost_summary(data.frame(x = 1)))
+})
+
+test_that("cost_summary errors on invalid group_by", {
+  res <- mock_sim_result()
+  expect_error(llmsim::cost_summary(res, group_by = "nonexistent_col"))
+})
+
+test_that("extrapolation table has one row per factor", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  # Default: c(2, 5, 10)
+  expect_equal(nrow(cs$extrapolation), 3)
+})
+
+test_that("extrapolation values equal total times factor", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs <- llmsim::cost_summary(res)
+  total <- cs$summary[cs$summary$group == "Total", ]
+  # 2x row
+  row2x <- cs$extrapolation[cs$extrapolation$group == "2x", ]
+  expect_equal(row2x$total_tokens_in, total$total_tokens_in * 2)
+  expect_equal(row2x$total_cost_usd, total$total_cost_usd * 2, tolerance = 1e-9)
+  expect_equal(row2x$n, total$n * 2)
+})
+
+test_that("extrapolate = NULL gives no extrapolation table", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res, extrapolate = NULL))
+  cs <- llmsim::cost_summary(res, extrapolate = NULL)
+  expect_null(cs$extrapolation)
+})
+
+test_that("print.cost_summary produces formatted output", {
+  res <- mock_sim_result()
+  cs <- capture.output(llmsim::cost_summary(res))
+  cs_obj <- llmsim::cost_summary(res)
+  out <- capture.output(print(cs_obj))
+  out_text <- paste(out, collapse = "\n")
+  expect_true(grepl("Cost summary", out_text, fixed = TRUE))
+  expect_true(grepl("Extrapolated costs", out_text, fixed = TRUE))
+  expect_true(grepl("Wall-clock time", out_text, fixed = TRUE))
+})

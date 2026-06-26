@@ -16,7 +16,8 @@
   temperature,
   response_schema = NULL,
   seeds = NULL,
-  ellmer_params = NULL
+  ellmer_params = NULL,
+  delay = 0
 )
 }
 \arguments{

@@ -21,6 +21,7 @@ llm_simulation(
   verbose = TRUE,
   show_errors = FALSE,
   ellmer_params = NULL,
+  delay = 0,
   ...
 )
 }
@@ -99,6 +100,10 @@ dispatches per-model: each name must match a model in the design.
 and per-call generation, and will override any values here.
 Default \code{NULL}.}
 
+\item{delay}{Numeric >= 0. Seconds to sleep between successive LLM
+calls, across all models. Useful for avoiding rate limits on
+local or cloud providers. Default \code{0} (no delay).}
+
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,
 headers, or extra request body parameters.}
@@ -139,27 +144,6 @@ design <- create_design(
   temperature = 0.7
 )
 result <- llm_simulation(design, n_iter = 2, provider = "ollama")
-
-# Global params applied to all models
-result <- llm_simulation(
-  design, n_iter = 2, provider = "ollama",
-  ellmer_params = list(max_tokens = 100, top_p = 0.9)
-)
-
-# Per-model params
-result <- llm_simulation(
-  design, n_iter = 2, provider = "ollama",
-  ellmer_params = list(
-    llama3 = list(max_tokens = 200),
-    mistral = list(max_tokens = 50, top_p = 0.5)
-  )
-)
-
-# stop_sequences accepts a character vector
-result <- llm_simulation(
-  design, n_iter = 2, provider = "ollama",
-  ellmer_params = list(stop_sequences = c("STOP", "END"))
-)
 }
 
 }

@@ -43,7 +43,8 @@
                                          temperature,
                                          response_schema = NULL,
                                          seeds = NULL,
-                                         ellmer_params = NULL) {
+                                         ellmer_params = NULL,
+                                         delay = 0) {
   # --- type / value checks ---
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
@@ -54,6 +55,7 @@
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(n_iter, lower = 1)
   checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
+  checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)
 
   # response_schema: NULL or ellmer type_object
   if (!is.null(response_schema) && !inherits(response_schema, "ellmer::TypeObject")) {

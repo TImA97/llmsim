@@ -174,6 +174,7 @@ reproduce_llmsim <- function(sim_result, n_iter) {
     backoff_base    = call_args$backoff_base,
     backoff_max     = call_args$backoff_max,
     ellmer_params   = call_args$ellmer_params,
+    delay           = call_args$delay,
     verbose         = FALSE
   )
 }

@@ -65,6 +65,9 @@
 #'   `temperature` and `seed` are always controlled by the condition grid
 #'   and per-call generation, and will override any values here.
 #'   Default `NULL`.
+#' @param delay Numeric >= 0. Seconds to sleep between successive LLM
+#'   calls, across all models. Useful for avoiding rate limits on
+#'   local or cloud providers. Default `0` (no delay).
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -113,6 +116,7 @@ llm_simulation <- function(design,
                            verbose = TRUE,
                            show_errors = FALSE,
                            ellmer_params = NULL,
+                           delay = 0,
                            ...) {
 
   # Validate design object
@@ -130,7 +134,8 @@ llm_simulation <- function(design,
                                design$metadata$models, provider,
                                host_url, design$metadata$system_prompt,
                                n_iter, design$metadata$temperature,
-                               response_schema, seeds, ellmer_params)
+                               response_schema, seeds, ellmer_params,
+                               delay)
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
@@ -157,7 +162,8 @@ llm_simulation <- function(design,
     max_retries     = max_retries,
     backoff_base    = backoff_base,
     backoff_max     = backoff_max,
-    ellmer_params   = ellmer_params
+    ellmer_params   = ellmer_params,
+    delay           = delay
   )
 
   # Hash of call args -- stored in checkpoint for resume validation.
@@ -221,6 +227,7 @@ llm_simulation <- function(design,
     backoff_base = backoff_base,
     backoff_max = backoff_max,
     ellmer_params = ellmer_params,
+    delay = delay,
     verbose = verbose,
     show_errors = show_errors,
     ...
@@ -244,6 +251,18 @@ llm_simulation <- function(design,
     end_time        = sim_end_time
   )
 }
+
+#' Apply inter-call delay
+#'
+#' Internal wrapper around [Sys.sleep()] that allows mocking in tests.
+#'
+#' @param seconds Numeric >= 0. Seconds to sleep.
+#'
+#' @keywords internal
+._apply_delay <- function(seconds) {
+  if (seconds > 0) Sys.sleep(seconds)
+}
+
 # ------------------------------------------------------------------
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
@@ -257,6 +276,7 @@ llm_simulation <- function(design,
                                   call_args,
                                   max_retries, backoff_base, backoff_max,
                                   ellmer_params,
+                                  delay,
                                   verbose,
                                   show_errors,
                                   ...) {
@@ -327,6 +347,9 @@ llm_simulation <- function(design,
         )
 
         result_df <- dplyr::bind_rows(result_df, row_df)
+
+        # Inter-call delay (0 by default, i.e. no-op)
+        ._apply_delay(delay)
 
         # Update per-model progress bar
         if (verbose) {

@@ -107,6 +107,7 @@ extend_simulation <- function(sim_result,
     backoff_base    = call_args$backoff_base,
     backoff_max     = call_args$backoff_max,
     ellmer_params   = call_args$ellmer_params,
+    delay           = call_args$delay,
     verbose         = verbose
   )
 

@@ -21,7 +21,7 @@ make_mock_sim <- function(model, rows, extra_col = NULL) {
         call = quote(llm_simulation()),
         call_args = list(items = paste0("item_", seq_len(rows)), n_iter = 1),
         call_args_hash = digest::digest(model),
-        condition_grid = data.frame(model = model),
+        condition_grid = data.frame(model = model, condition_id = 1L),
         seeds = seq_len(rows) + 100L,
         start_time = as.POSIXct("2025-01-01 10:00:00", tz = "UTC"),
         end_time = as.POSIXct("2025-01-01 10:05:00", tz = "UTC"),
@@ -140,4 +140,200 @@ test_that("summary.sim_result works on combined result without error", {
   b <- make_mock_sim("m2", 3)
   combined <- combine_sims(a, b)
   expect_output(summary(combined))
+})
+
+## Chained combine tests — regression for call_args / factor_mappings nesting bug
+
+test_that("chained combine produces flat call_args of correct length", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  # combine_sims(combine_sims(a, b), c)
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  ca <- abc[["metadata"]]$call_args
+  expect_equal(length(ca), 3)
+  # Each element should be a single call object with an "items" key
+  for (i in seq_along(ca)) {
+    expect_true(is.list(ca[[i]]))
+    expect_true("items" %in% names(ca[[i]]))
+    expect_true(is.character(ca[[i]]$items))
+  }
+})
+
+test_that("deeply nested combine flattens call_args correctly", {
+  a <- make_mock_sim("m1", 2)
+  b <- make_mock_sim("m2", 2)
+  c <- make_mock_sim("m3", 2)
+  d <- make_mock_sim("m4", 2)
+  # combine_sims(combine_sims(a, b), combine_sims(c, d))
+  ab <- combine_sims(a, b)
+  cd <- combine_sims(c, d)
+  abcd <- combine_sims(ab, cd)
+
+  ca <- abcd[["metadata"]]$call_args
+  expect_equal(length(ca), 4)
+  for (i in seq_along(ca)) {
+    expect_true(is.list(ca[[i]]))
+    expect_true("items" %in% names(ca[[i]]))
+  }
+})
+
+test_that("chained combine preserves empty factor_mappings", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  # All have empty factor_mappings = list()
+  # Chained combine needs force_join since ab has simulation_id col but c doesn't
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  fm <- abc[["metadata"]]$factor_mappings
+  expect_equal(length(fm), 3)
+  # Each should be an empty list (no slimmed factors)
+  for (i in seq_along(fm)) {
+    expect_true(is.list(fm[[i]]))
+    expect_equal(length(fm[[i]]), 0)
+  }
+})
+
+test_that("chained combine with non-empty factor_mappings preserves mappings", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  # Give b a non-empty factor mapping
+  b[["metadata"]]$factor_mappings <- list(
+    some_factor = data.frame(id = c("fa_1"), level = c("long factor level text"), stringsAsFactors = FALSE)
+  )
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  fm <- abc[["metadata"]]$factor_mappings
+  expect_equal(length(fm), 3)
+  expect_equal(length(fm[[1]]), 0)   # a had empty
+  expect_equal(length(fm[[2]]), 1)   # b had one mapping
+  expect_equal(names(fm[[2]]), "some_factor")
+  expect_equal(length(fm[[3]]), 0)   # c had empty
+})
+
+test_that("print and summary work on triple-combined result", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+  expect_output(print(abc))
+  expect_output(summary(abc))
+})
+
+## Slim factor mappings: short factor levels should still produce mappings
+
+test_that("._slim_factor_levels produces mapping for short factor levels", {
+  df <- data.frame(
+    model = "m1",
+    item_id = 1:3,
+    iteration = 1:3,
+    system_prompt = "test",
+    temperature = 0.7,
+    condition_id = 1:3,
+    number_of_retries = 0,
+    seed = 42L,
+    example = c("short", "also short", "")
+  )
+  factors <- list(example = c("short", "also short", ""))
+  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+
+  # Should have a mapping for example even though all levels are short
+  expect_true("example" %in% names(result$factor_mappings))
+  # ID should equal the original level (no slimming needed)
+  expect_equal(result$factor_mappings$example$id, result$factor_mappings$example$level)
+  # Data frame should be unchanged
+  expect_equal(result$result_df$example, c("short", "also short", ""))
+})
+
+test_that("._slim_factor_levels still slims long factor levels", {
+  df <- data.frame(
+    model = "m1",
+    item_id = 1:2,
+    iteration = 1:2,
+    system_prompt = "test",
+    temperature = 0.7,
+    condition_id = 1:2,
+    number_of_retries = 0,
+    seed = 42L,
+    example = c("short", paste("very long level text that exceeds limit ", 1))
+  )
+  factors <- list(example = df$example)
+  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+
+  # Should have a mapping for example
+  expect_true("example" %in% names(result$factor_mappings))
+  # Data frame should have slimmed IDs
+  expect_true(all(grepl("^example_", result$result_df$example)))
+})
+
+## Chained combine: session_info flattening
+
+test_that("chained combine produces flat session_info", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  si <- abc[["metadata"]]$session_info
+  expect_equal(length(si), 3)
+  for (i in seq_along(si)) {
+    expect_true(is.list(si[[i]]))
+    expect_true("platform" %in% names(si[[i]]))
+  }
+})
+
+test_that("deeply nested combine flattens session_info", {
+  a <- make_mock_sim("m1", 2)
+  b <- make_mock_sim("m2", 2)
+  c <- make_mock_sim("m3", 2)
+  d <- make_mock_sim("m4", 2)
+  ab <- combine_sims(a, b)
+  cd <- combine_sims(c, d)
+  abcd <- combine_sims(ab, cd)
+
+  si <- abcd[["metadata"]]$session_info
+  expect_equal(length(si), 4)
+  for (i in seq_along(si)) {
+    expect_true("platform" %in% names(si[[i]]))
+  }
+})
+
+## Chained combine: call flattening
+
+test_that("chained combine produces flat call metadata", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  calls <- abc[["metadata"]]$call
+  expect_equal(length(calls), 3)
+  for (i in seq_along(calls)) {
+    expect_true(is.null(calls[[i]]) || is.language(calls[[i]]))
+  }
+})
+
+## Chained combine: condition_grid flattening
+
+test_that("chained combine produces flat condition_grid metadata", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_sims(a, b)
+  abc <- combine_sims(ab, c, force_join = TRUE)
+
+  cg <- abc[["metadata"]]$condition_grid
+  expect_equal(length(cg), 3)
+  for (i in seq_along(cg)) {
+    expect_true(is.data.frame(cg[[i]]))
+  }
 })

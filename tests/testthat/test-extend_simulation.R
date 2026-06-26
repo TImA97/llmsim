@@ -247,3 +247,112 @@ test_that("extend_simulation handles already-extended sim_result", {
   expect_equal(nrow(second_ext$data), 6)
   expect_s3_class(second_ext, "sim_result")
 })
+
+# ---- Chained extend: 3x extend, print and summary must not crash ----
+
+test_that("chained 3x extend_simulation does not crash print or summary", {
+  original <- mock_sim_result()
+
+  # First extend
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+  })
+
+  # Second extend
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+  })
+
+  # Third extend
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext3 <- llmsim::extend_simulation(ext2, n_iter = 1, verbose = FALSE)
+  })
+
+  # print() must not crash (regression test for nested metadata bug)
+  expect_output(print(ext3))
+
+  # summary() must not crash
+  expect_output(summary(ext3))
+
+  # summary with outlier removal must not crash
+  expect_output(summary(ext3, remove_outliers = TRUE))
+})
+
+# ---- Metadata flattening: total_seconds must be a flat list after chained combine ----
+
+test_that("chained extend produces flat metadata not nested lists", {
+  original <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+  })
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+  })
+
+  # total_seconds should be a flat list of numeric scalars, not nested lists
+  ts <- ext2$metadata$total_seconds
+  expect_true(is.list(ts))
+  expect_true(all(vapply(ts, function(x) !is.list(x), logical(1))))
+  expect_equal(length(ts), 3)  # original + 2 extended runs
+})
+
+test_that("chained extend call_args are flat call objects not nested", {
+  original <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+  })
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+  })
+
+  ca <- ext2$metadata$call_args
+  expect_equal(length(ca), 3)
+  for (i in seq_along(ca)) {
+    expect_true(is.list(ca[[i]]), info = paste("call_args[[", i, "]] is a list"))
+    expect_true("items" %in% names(ca[[i]]), info = paste("call_args[[", i, "]] has items key"))
+    expect_true(is.character(ca[[i]]$items), info = paste("call_args[[", i, "]]$items is character"))
+  }
+})
+
+test_that("chained 3x extend call_args structure is flat", {
+  original <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+  })
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+  })
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext3 <- llmsim::extend_simulation(ext2, n_iter = 1, verbose = FALSE)
+  })
+
+  ca <- ext3$metadata$call_args
+  expect_equal(length(ca), 4)  # original + 3 extended
+  for (i in seq_along(ca)) {
+    expect_true(is.list(ca[[i]]))
+    expect_true("items" %in% names(ca[[i]]))
+    expect_true(is.character(ca[[i]]$items))
+  }
+})
+
+test_that("print output after chained extend shows correct simulation count", {
+  original <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+  })
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+  })
+
+  output <- capture.output(print(ext2))
+  expect_true(any(grepl("Simulations: 3", output)))
+})

@@ -23,11 +23,15 @@
 
   for (fac_name in intersect(names(factors), names(result_df))) {
     levels <- unique(result_df[[fac_name]])
+    needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
 
-    if (all(nchar(levels, type = "chars") <= max_text_length)) next
+    if (needs_slim) {
+      ids <- paste0(fac_name, "_", seq_along(levels))
+      result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    } else {
+      ids <- as.character(levels)
+    }
 
-    ids <- paste0(fac_name, "_", seq_along(levels))
-    result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
     mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),
                                        stringsAsFactors = FALSE)
   }

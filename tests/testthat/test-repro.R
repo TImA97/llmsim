@@ -289,3 +289,62 @@ test_that("reproduce_llmsim errors on non-sim_result input", {
     llmsim::reproduce_llmsim(data.frame(x = 1), n_iter = 2)
   )
 })
+
+test_that("reproduce_llmsim errors on combined sim_result", {
+  res <- mock_sim_result()
+  res2 <- mock_sim_result()
+  combined <- llmsim::combine_sims(res, res2)
+  expect_error(
+    llmsim::reproduce_llmsim(combined, n_iter = 2),
+    "combined"
+  )
+})
+
+## repro_pack with combined results
+
+test_that("repro_pack works on combined sim_result", {
+  res <- mock_sim_result()
+  res2 <- mock_sim_result()
+  combined <- llmsim::combine_sims(res, res2)
+
+  tar_path <- file.path(tempfile("repro_pack_"), "combined.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  result_path <- llmsim::repro_pack(combined, tar_path)
+  expect_equal(result_path, tar_path)
+  expect_true(file.exists(tar_path))
+
+  extract_dir <- tempfile("repro_extract_")
+  dir.create(extract_dir, recursive = TRUE)
+  on.exit(unlink(extract_dir, recursive = TRUE), add = TRUE)
+  utils::untar(tar_path, exdir = extract_dir)
+
+  expect_true(file.exists(file.path(extract_dir, "sim_result.rds")))
+  expect_true(file.exists(file.path(extract_dir, "config.json")))
+  expect_true(file.exists(file.path(extract_dir, "session_info.txt")))
+
+  config <- jsonlite::read_json(file.path(extract_dir, "config.json"))
+  expect_true(config$combined)
+  expect_equal(config$n_sims, 2)
+})
+
+## warn_version_mismatch with combined results
+
+test_that("warn_version_mismatch handles combined result package_version list", {
+  res <- mock_sim_result()
+  res2 <- mock_sim_result()
+  combined <- llmsim::combine_sims(res, res2)
+
+  # combined package_version is a list of two current versions — should not warn
+  expect_silent(llmsim:::warn_version_mismatch(combined))
+})
+
+test_that("warn_version_mismatch warns when one combined version differs", {
+  res <- mock_sim_result()
+  res2 <- mock_sim_result()
+  res2$metadata$package_version <- "0.0.0.1"
+  combined <- llmsim::combine_sims(res, res2)
+
+  expect_warning(llmsim:::warn_version_mismatch(combined))
+})

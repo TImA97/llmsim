@@ -20,6 +20,8 @@ repro_pack <- function(sim_result, path) {
 
   meta <- sim_result$metadata
 
+  is_combined <- "simulation_id" %in% names(sim_result[["data"]])
+
   # Create a staging directory
   tmp <- tempfile(pattern = "repro_pack_")
   dir.create(tmp, recursive = TRUE)
@@ -29,19 +31,27 @@ repro_pack <- function(sim_result, path) {
   saveRDS(sim_result, file = file.path(tmp, "sim_result.rds"))
 
   # 2. Write a JSON config with call arguments
-  config <- list(
-    prompt        = meta$call_args$prompt,
-    items         = meta$call_args$items,
-    factors       = meta$call_args$factors,
-    models        = meta$call_args$models,
-    provider      = meta$call_args$provider,
-    host_url      = meta$call_args$host_url,
-    system_prompt = meta$call_args$system_prompt,
-    temperature   = meta$call_args$temperature,
-    n_iter        = meta$call_args$n_iter,
-    seeds         = meta$call_args$seeds,
-    response_schema = ._describe_response_schema(meta$call_args$response_schema)
-  )
+  if (is_combined) {
+    config <- list(combined = TRUE, n_sims = length(meta$call_args))
+    # session_info is a list of sessionInfo objects for combined results
+    sess_texts <- lapply(meta$session_info, function(si) capture.output(si))
+    sess_text  <- unlist(sess_texts, recursive = FALSE)
+  } else {
+    config <- list(
+      prompt        = meta$call_args$prompt,
+      items         = meta$call_args$items,
+      factors       = meta$call_args$factors,
+      models        = meta$call_args$models,
+      provider      = meta$call_args$provider,
+      host_url      = meta$call_args$host_url,
+      system_prompt = meta$call_args$system_prompt,
+      temperature   = meta$call_args$temperature,
+      n_iter        = meta$call_args$n_iter,
+      seeds         = meta$call_args$seeds,
+      response_schema = ._describe_response_schema(meta$call_args$response_schema)
+    )
+    sess_text <- capture.output(meta$session_info)
+  }
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)
 
@@ -49,16 +59,29 @@ repro_pack <- function(sim_result, path) {
   saveRDS(meta$seeds, file = file.path(tmp, "seeds.rds"))
 
   # 4. Write session info
-  utils::capture.output(meta$session_info) -> sess_text
   writeLines(sess_text, con = file.path(tmp, "session_info.txt"))
 
   # 5. Write the prompt template (if from file, include original)
-  writeLines(meta$call_args$prompt,
-             con = file.path(tmp, "prompt_template.txt"))
+  if (is_combined) {
+    for (i in seq_along(meta$call_args)) {
+      writeLines(meta$call_args[[i]]$prompt,
+                 con = file.path(tmp, paste0("prompt_template_", i, ".txt")))
+    }
+  } else {
+    writeLines(meta$call_args$prompt,
+               con = file.path(tmp, "prompt_template.txt"))
+  }
 
   # 6. Save the response schema for standalone reloading
-  saveRDS(meta$call_args$response_schema,
-          file = file.path(tmp, "response_schema.rds"))
+  if (is_combined) {
+    for (i in seq_along(meta$call_args)) {
+      saveRDS(meta$call_args[[i]]$response_schema,
+              file = file.path(tmp, paste0("response_schema_", i, ".rds")))
+    }
+  } else {
+    saveRDS(meta$call_args$response_schema,
+            file = file.path(tmp, "response_schema.rds"))
+  }
 
   # Create the tarball (use relative path so extraction works portably)
   owd <- setwd(tmp)
@@ -118,6 +141,12 @@ read_repro_pack <- function(path) {
 reproduce_llmsim <- function(sim_result, n_iter) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(n_iter, lower = 1)
+
+  is_combined <- "simulation_id" %in% names(sim_result[["data"]])
+  if (is_combined) {
+    stop("Cannot reproduce a combined sim_result. Please select a specific simulation to reproduce.", call. = FALSE)
+  }
+
   warn_version_mismatch(sim_result)
 
   ## extract model parameters from meta-data
@@ -156,14 +185,27 @@ reproduce_llmsim <- function(sim_result, n_iter) {
 warn_version_mismatch <- function(sim_result) {
   stored_ver <- sim_result$metadata$package_version
   current_ver <- as.character(utils::packageVersion("llmsim"))
-  if (stored_ver != current_ver) {
-    warning(
-      sprintf(
-        "Result was created with llmsim %s, current version is %s.",
-        stored_ver, current_ver
-      ),
-      call. = FALSE
-    )
+
+  if (is.list(stored_ver)) {
+    if (any(vapply(stored_ver, `!=`, logical(1), current_ver))) {
+      warning(
+        sprintf(
+          "Result was created with llmsim versions %s, current version is %s.",
+          paste(stored_ver, collapse = ", "), current_ver
+        ),
+        call. = FALSE
+      )
+    }
+  } else {
+    if (stored_ver != current_ver) {
+      warning(
+        sprintf(
+          "Result was created with llmsim %s, current version is %s.",
+          stored_ver, current_ver
+        ),
+        call. = FALSE
+      )
+    }
   }
 }
 

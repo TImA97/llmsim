@@ -95,6 +95,127 @@ combine_sims <- function(..., force_join = FALSE, names = NULL) {
     factor_mappings   = lapply(metas, `[[`, "factor_mappings")
   )
 
+  # Flatten metadata fields that should be flat lists of scalars.
+  # When an input sim_result is itself a prior combine_sims() result,
+  # fields like total_seconds are already lists — lapply wraps them again.
+  # Flatten to prevent nested lists on chained combines.
+  # Note: call_args and factor_mappings are handled by dedicated flatten
+  # helpers below that recursively flatten chained combine results while
+  # preserving the internal structure of individual call objects and
+  # factor mappings.
+  ._flatten_metadata <- function(x) {
+    all_list <- vapply(x, is.list, logical(1))
+    if (all(all_list)) {
+      # Every element is a list — flatten one level
+      unlist(x, recursive = FALSE)
+    } else if (any(all_list)) {
+      # Mixed: some elements are lists, some are scalars.
+      result <- vector("list", 0)
+      for (el in x) {
+        if (is.list(el)) {
+          result <- c(result, el)
+        } else {
+          result <- c(result, list(el))
+        }
+      }
+      result
+    } else {
+      x
+    }
+  }
+
+  # Flatten call_args: when an input is itself a prior combine_sims result,
+  # its call_args is a list of call objects rather than a single call object.
+  # Recursively flatten to a flat list of call objects. A call object is
+  # identified by having an "items" key.
+  ._flatten_call_args <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.list(el) && "items" %in% names(el)) {
+        result <- c(result, list(el))
+      } else if (is.list(el)) {
+        result <- c(result, ._flatten_call_args(el))
+      } else {
+        result <- c(result, list(el))
+      }
+    }
+    result
+  }
+
+  # Flatten factor_mappings: each element is either a single mapping
+  # (named list of data.frames, or empty list) or a nested list of mappings.
+  # Empty mappings must be preserved — they represent sims with no slimmed factors.
+  ._flatten_factor_mappings <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.list(el) && (length(el) == 0 || all(vapply(el, is.data.frame, logical(1))))) {
+        result <- c(result, list(el))
+      } else if (is.list(el)) {
+        result <- c(result, ._flatten_factor_mappings(el))
+      } else {
+        result <- c(result, list(el))
+      }
+    }
+    result
+  }
+
+  # Flatten session_info: detect individual sessionInfo objects by "platform" key.
+  ._flatten_session_info <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.list(el) && "platform" %in% names(el)) {
+        result <- c(result, list(el))
+      } else if (is.list(el)) {
+        result <- c(result, ._flatten_session_info(el))
+      } else {
+        result <- c(result, list(el))
+      }
+    }
+    result
+  }
+
+  # Flatten call: detect individual call expressions via is.language() or is.null().
+  ._flatten_call <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.null(el) || is.language(el)) {
+        result <- c(result, list(el))
+      } else if (is.list(el)) {
+        result <- c(result, ._flatten_call(el))
+      } else {
+        result <- c(result, list(el))
+      }
+    }
+    result
+  }
+
+  # Flatten condition_grid: detect individual condition grids via data.frame with "condition_id" column.
+  ._flatten_condition_grid <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.data.frame(el) && "condition_id" %in% names(el)) {
+        result <- c(result, list(el))
+      } else if (is.list(el)) {
+        result <- c(result, ._flatten_condition_grid(el))
+      } else {
+        result <- c(result, list(el))
+      }
+    }
+    result
+  }
+
+  combined_metadata$total_seconds     <- ._flatten_metadata(combined_metadata$total_seconds)
+  combined_metadata$start_time        <- ._flatten_metadata(combined_metadata$start_time)
+  combined_metadata$end_time          <- ._flatten_metadata(combined_metadata$end_time)
+  combined_metadata$package_version   <- ._flatten_metadata(combined_metadata$package_version)
+  combined_metadata$r_version         <- ._flatten_metadata(combined_metadata$r_version)
+  combined_metadata$call_args_hash    <- ._flatten_metadata(combined_metadata$call_args_hash)
+  combined_metadata$call_args         <- ._flatten_call_args(combined_metadata$call_args)
+  combined_metadata$factor_mappings   <- ._flatten_factor_mappings(combined_metadata$factor_mappings)
+  combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
+  combined_metadata$call              <- ._flatten_call(combined_metadata$call)
+  combined_metadata$condition_grid    <- ._flatten_condition_grid(combined_metadata$condition_grid)
+
   # Criterion columns: union of all criterion column names
   crit_cols <- lapply(metas, `[[`, "criterion_cols")
   crit_cols <- Filter(Negate(is.null), crit_cols)

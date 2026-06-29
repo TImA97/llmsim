@@ -104,12 +104,14 @@ Schema fields become columns in the result data frame. If a model fails to retur
 When making many sequential API calls, some rate-limited providers benefit from a small delay between requests:
 
 ```{r, eval = FALSE}
+# Ensure API key is set via environment variable
+Sys.setenv(OPENAI_API_KEY = "sk-...")
+
 results <- llm_simulation(
   design = design,
   n_iter = 5,
   provider = "openai",
   response_schema = schema,
-  api_key = "sk-...",
   delay = 0.5
 )
 ```

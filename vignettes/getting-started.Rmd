@@ -31,12 +31,14 @@ The examples below use **Ollama** as the LLM backend with locally-hosted models.
 You can use any other provider supported by `ellmer` (OpenAI, Anthropic, LM Studio) by changing the `provider` and `host_url` arguments. For example, with OpenAI:
 
 ```{r, eval = FALSE}
+# Ensure API key is set
+Sys.setenv(OPENAI_API_KEY = "sk-...")
+
 results <- llm_simulation(
   design = design,
   n_iter = 2,
   provider = "openai",
-  response_schema = schema,
-  api_key = "sk-..."
+  response_schema = schema
 )
 ```
 

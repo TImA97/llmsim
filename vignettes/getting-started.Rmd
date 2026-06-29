@@ -320,4 +320,4 @@ This is useful when you have results from separate runs (e.g., different stimulu
 
 ## References
 
-Martinez, G., Molero, J. D., Gonzalez, S., Conde, J., Brysbaert, M., & Reviriego, P. (2024). Using Large Language Models to Estimate Features of Multi-Word Expressions: Concreteness, Valence, Arousal. *Behavior Research Methods, 57*(1), 5. https://doi.org/10.3758/s13428-024-02515-z
+Martínez, G., Molero, J.D., González, S. et al. Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. Behav Res 57, 5 (2025). https://doi.org/10.3758/s13428-024-02515-z

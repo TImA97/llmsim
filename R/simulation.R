@@ -192,13 +192,11 @@ llm_simulation <- function(design,
   if (resuming) {
     all_seeds <- checkpoint$seed_array
     seed_idx <- checkpoint$seed_idx
-    result_df <- checkpoint$results
-    last_saved_idx <- nrow(result_df)
+    result_count <- nrow(checkpoint$results)
   } else {
     all_seeds <- ._generate_seeds(total_calls, seeds)
     seed_idx <- 1
-    result_df <- data.frame()
-    last_saved_idx <- 0
+    result_count <- 0
   }
 
   checkpoint_counter <- 0
@@ -215,8 +213,7 @@ llm_simulation <- function(design,
     response_schema = response_schema,
     all_seeds = all_seeds,
     seed_idx = seed_idx,
-    result_df = result_df,
-    last_saved_idx = last_saved_idx,
+    result_count = result_count,
     checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
@@ -269,7 +266,7 @@ llm_simulation <- function(design,
 
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
-                                  result_df, last_saved_idx,
+                                  result_count,
                                   checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
                                   cleanup_on_success, call_args_hash,
@@ -281,7 +278,12 @@ llm_simulation <- function(design,
                                   show_errors,
                                   ...) {
 
-  calls_per_model <- nrow(tasks) / length(unique(tasks$model))
+  total_calls <- nrow(tasks)
+
+  # Pre-allocated result list -- bind_rows only at checkpoint time & end
+  all_results <- vector("list", total_calls)
+
+  calls_per_model <- total_calls / length(unique(tasks$model))
   total_models <- length(unique(tasks$model))
   model_order <- unique(tasks$model)
 
@@ -295,7 +297,7 @@ llm_simulation <- function(design,
 
   withCallingHandlers(
     {
-      for (t in seq_len(nrow(tasks))) {
+      for (t in seq_len(total_calls)) {
         if (t < seed_idx) next
 
         # Model transition?
@@ -346,7 +348,8 @@ llm_simulation <- function(design,
           ...
         )
 
-        result_df <- dplyr::bind_rows(result_df, row_df)
+        result_count <- result_count + 1
+        all_results[[result_count]] <- row_df
 
         # Inter-call delay (0 by default, i.e. no-op)
         ._apply_delay(delay)
@@ -355,9 +358,9 @@ llm_simulation <- function(design,
         if (verbose) {
           elapsed <- as.numeric(difftime(Sys.time(), model_elapsed_start, units = "secs"))
           remaining <- calls_per_model - completed_calls - call_in_model
-          total_calls <- completed_calls + call_in_model
-          eta <- if (total_calls > 1) {
-            elapsed / total_calls * remaining
+          total_model_calls <- completed_calls + call_in_model
+          eta <- if (total_model_calls > 1) {
+            elapsed / total_model_calls * remaining
           } else {
             NA
           }
@@ -372,9 +375,9 @@ llm_simulation <- function(design,
         # Periodic checkpoint save
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
-          ._save_checkpoint(result_df, last_saved_idx, all_seeds,
+          result_df <- dplyr::bind_rows(all_results[1:result_count])
+          ._save_checkpoint(result_df, 1, all_seeds,
                            t + 1, call_args_hash, checkpoint_dir, call_args)
-          last_saved_idx <- t
           checkpoint_counter <- 0
         }
       }
@@ -390,15 +393,18 @@ llm_simulation <- function(design,
         utils::setTxtProgressBar(pb, calls_per_model)
         close(pb)
       }
-      ._save_checkpoint(result_df, last_saved_idx, all_seeds,
+      result_df <- dplyr::bind_rows(all_results[1:result_count])
+      ._save_checkpoint(result_df, 1, all_seeds,
                        t, call_args_hash, checkpoint_dir, call_args)
     }
   )
 
+  result_df <- dplyr::bind_rows(all_results)
+
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {
-    ._save_checkpoint(result_df, last_saved_idx, all_seeds,
-                     nrow(tasks) + 1, call_args_hash, checkpoint_dir, call_args)
+    ._save_checkpoint(result_df, 1, all_seeds,
+                     total_calls + 1, call_args_hash, checkpoint_dir, call_args)
   }
 
   # Clean up checkpoint on success

@@ -4,6 +4,8 @@ Run LLM-based simulation studies. Supply a prompt template with `{{placeholder}}
 
 ## Installation
 
+**Requires R >= 4.1.0** (the package uses the native pipe `|>` and function shorthand `\(...\)` syntax introduced in R 4.1).
+
 ```r
 # From local directory
 devtools::load_all("llmsim")
@@ -366,7 +368,7 @@ repro_pack(results, path = "my_results.tar.gz")
 
 # Reload and re-run with different iteration count
 loaded <- read_repro_pack("my_results.tar.gz")
-reproduced <- reproduce_llmsim(loaded, n_iter = 10)
+reproduced <- replicate_llmsim(loaded, n_iter = 10)
 ```
 
 ## Currently Supported

@@ -128,6 +128,83 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   )
 }
 
+#' Expand a sim_design object with resolved item text and prompts
+#'
+#' Takes a `sim_design` object and returns its condition grid enriched with
+#' the actual item text and optionally the fully resolved prompt for each row.
+#'
+#' @param design A `sim_design` object as returned by [create_design()].
+#' @param include_prompts Logical. If `TRUE` (default), adds a `filled_prompt`
+#'   column with the complete prompt after placeholder substitution.
+#'
+#' @return A data frame with one row per condition. Columns include all
+#'   original design columns (`condition_id`, `item_id`, `system_prompt`,
+#'   `temperature`, factor columns, `model`), plus `item_text` and
+#'   optionally `filled_prompt`.
+#'
+#' @examples
+#' \dontrun{
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5. {{example}}",
+#'   items = c("happy day", "dark cloud"),
+#'   models = c("llama3"),
+#'   system_prompt = "You are a helpful assistant.",
+#'   factors = list(example = c("", "Examples: vacation is 5."))
+#' )
+#' expand_design(design)
+#' }
+#'
+#' @export
+expand_design <- function(design, include_prompts = TRUE) {
+  checkmate::assertClass(design, "sim_design")
+  checkmate::assertLogical(include_prompts, len = 1)
+
+  df <- design$design
+  df$item_text <- design$metadata$items[df$item_id]
+
+  if (include_prompts) {
+    df$filled_prompt <- ._generate_all_prompts(
+      design$metadata$prompt, df, design$metadata$items
+    )
+  }
+
+  df
+}
+
+#' Write the expanded design grid to a CSV file
+#'
+#' Convenience wrapper around [expand_design()] that saves the result
+#' to a CSV file.
+#'
+#' @param design A `sim_design` object as returned by [create_design()].
+#' @param path File path for the output CSV.
+#' @param include_prompts Logical. If `TRUE` (default), includes the
+#'   `filled_prompt` column.
+#'
+#' @return The `path` (invisibly)
+#'
+#' @examples
+#' \dontrun{
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   items = c("happy day", "dark cloud"),
+#'   models = c("llama3"),
+#'   system_prompt = "You are a helpful assistant."
+#' )
+#' write_design_csv(design, path = "my_design.csv")
+#' }
+#'
+#' @importFrom utils write.csv
+#' @export
+write_design_csv <- function(design, path, include_prompts = TRUE) {
+  checkmate::assertCharacter(path, len = 1, any.missing = FALSE)
+
+  df <- expand_design(design, include_prompts = include_prompts)
+  write.csv(df, path, row.names = FALSE)
+
+  invisible(path)
+}
+
 
 #' Print a sim_design object
 #'

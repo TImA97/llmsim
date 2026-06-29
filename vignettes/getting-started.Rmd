@@ -129,6 +129,21 @@ plot(design)
 
 You can inspect the resolved prompts with `show_prompts(design)`.
 
+### Exporting the Design
+
+The condition grid stores `item_id` as an integer index to keep objects compact. To get the full design with actual item text and resolved prompts, use `expand_design()`:
+
+```{r, eval = FALSE}
+expanded <- expand_design(design)
+head(expanded)
+```
+
+This returns a data frame with `item_text` and `filled_prompt` columns — useful for reviewing exactly what each condition will look like before running the simulation. Write it to disk with `write_design_csv()`:
+
+```{r, eval = FALSE}
+write_design_csv(design, path = "my_design.csv")
+```
+
 ## Run the Simulation
 
 Function `llm_simulation()` accepts the design and controls *how* the run is executed. A `response_schema` tells the LLM what structure to return:

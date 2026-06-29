@@ -1,3 +1,21 @@
+#' Metadata columns present in every simulation result row
+#'
+#' Each LLM call appends these columns automatically. Schema-derived columns
+#' (e.g. `rating`, `confidence`) are added on top and are identified as the
+#' set difference: `setdiff(names(df), ._result_meta_cols)`.
+#' @keywords internal
+._result_meta_cols <- c("iteration", "item_id", "system_prompt", "temperature",
+                        "model", "condition_id", "number_of_retries",
+                        "iteration_start_time", "duration_ms",
+                        "tokens_in", "tokens_out", "cost_usd",
+                        "failure_reason", "seed")
+
+#' Standard error helper
+#' @keywords internal
+._se <- function(x, na.rm = TRUE) {
+  stats::sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))
+}
+
 #' Construct a sim_result object
 #'
 #' @param data A data.frame with simulation results

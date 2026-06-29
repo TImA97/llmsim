@@ -1,3 +1,21 @@
+#' Confidence interval helper
+#'
+#' Computes mean ± z*SE confidence intervals.
+#' @keywords internal
+._ci <- function(x, p = .95, which = "both") {
+  m <- mean(x, na.rm = TRUE)
+  s <- ._se(x)
+  z <- stats::qnorm(p + (1 - p) / 2)
+  r <- c(lower = m - z * s, upper = m + z * s)
+  if (which == "both") {
+    r
+  } else if (which == "lower") {
+    r[1]
+  } else {
+    r[2]
+  }
+}
+
 #' Validate inputs for comparison functions
 #' @keywords internal
 ._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {

@@ -32,6 +32,9 @@
 #'   the response schema from the base run is preserved.
 #' @param verbose Logical. If `TRUE` (default), show a progress bar
 #'   during the extended simulation. Set to `FALSE` for silent execution.
+#' @param ellmer_params Optional list of additional arguments passed to
+#'   the ellmer chat handle. If `NULL`, the settings from the base run
+#'   are preserved.
 #'
 #' @return A `sim_result` object combining the original and extended
 #'   results. The `data` element includes a `simulation_id` column

@@ -18,15 +18,31 @@ devtools::install("llmsim")
 library(llmsim)
 library(ellmer)
 
-llm_simulation(
+design <- create_design(
   prompt = "Rate how this makes a person feel on a 0-100 scale: {{item}}",
   items  = c("happy day", "dark cloud", "bright smile"),
   factors = list(example = c("", "Examples of 100 are vacation and laugh.")),
-  models  = c("llama3.1", "gemma3:12b"),
-  system_prompt = "You are a helpful assistant.",
-  n_iter = 3
+  models = c("llama3.1", "gemma3:12b"),
+  system_prompt = "You are a helpful assistant."
+)
+
+llm_simulation(
+  design = design,
+  n_iter = 3,
+  provider = "ollama",
+  response_schema = ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
 )
 ```
+
+For cloud providers (OpenAI, Anthropic), authenticate via environment variables:
+
+```r
+Sys.setenv(OPENAI_API_KEY = "sk-...")  # or set in .Renviron
+```
+
+Do not pass `api_key` directly when mixing providers in a single run — all extra arguments are forwarded to every LLM call. Environment variables are the proper approach.
 
 ## How It Works
 
@@ -221,7 +237,7 @@ repro_pack(results, path = "my_results.tar.gz")
 loaded <- read_repro_pack("my_results.tar.gz")
 
 # Re-run with different iteration count
-reproduced <- reproduce_llmsim(loaded, n_iter = 10)
+reproduced <- replicate_llmsim(loaded, n_iter = 10)
 ```
 
 The archive contains the results data, call arguments, seeds, session info, and the prompt template.

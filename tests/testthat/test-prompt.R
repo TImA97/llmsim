@@ -49,3 +49,70 @@ test_that("handles placeholder names with surrounding whitespace", {
   result <- llmsim:::._resolve_prompt(tmpl)
   expect_equal(result, "Rate {{  item  }} on {{ scale }}.")
 })
+
+# --- ._generate_all_prompts ---
+
+test_that("generate all prompts returns one prompt per condition row", {
+  conditions <- data.frame(
+    item_id = 1:3,
+    model = c("a", "a", "a"),
+    system_prompt = c("p1", "p1", "p1"),
+    stringsAsFactors = FALSE
+  )
+  items <- c("Item A", "Item B", "Item C")
+  prompts <- llmsim:::._generate_all_prompts("Rate {{item}}.", conditions, items)
+  expect_equal(length(prompts), 3)
+  expect_true(is.character(prompts))
+})
+
+test_that("generate all prompts resolves item text from item_id", {
+  conditions <- data.frame(
+    item_id = 1:2,
+    model = c("a", "a"),
+    stringsAsFactors = FALSE
+  )
+  items <- c("Happy day", "Dark cloud")
+  prompts <- llmsim:::._generate_all_prompts("{{item}}", conditions, items)
+  expect_equal(prompts[1], "Happy day")
+  expect_equal(prompts[2], "Dark cloud")
+})
+
+test_that("generate all prompts resolves factor placeholders", {
+  conditions <- data.frame(
+    item_id = 1,
+    scale = c("1-5"),
+    stringsAsFactors = FALSE
+  )
+  items <- c("Test item")
+  prompts <- llmsim:::._generate_all_prompts("Rate {{item}} on {{scale}}.", conditions, items)
+  expect_equal(prompts, "Rate Test item on 1-5.")
+})
+
+test_that("generate all prompts works without items when item text is direct", {
+  conditions <- data.frame(
+    item = c("Direct item 1", "Direct item 2"),
+    extra = c("x", "y"),
+    stringsAsFactors = FALSE
+  )
+  prompts <- llmsim:::._generate_all_prompts("{{item}}", conditions)
+  expect_equal(length(prompts), 2)
+  expect_equal(prompts[1], "Direct item 1")
+  expect_equal(prompts[2], "Direct item 2")
+})
+
+test_that("generate all prompts with multiple factors produces correct combination", {
+  conditions <- data.frame(
+    item_id = 1:2,
+    scale = c("1-5", "1-10"),
+    style = c("formal", "casual"),
+    stringsAsFactors = FALSE
+  )
+  items <- c("Item X", "Item Y")
+  prompts <- llmsim:::._generate_all_prompts(
+    "{{style}}: Rate {{item}} on {{scale}}.",
+    conditions,
+    items
+  )
+  expect_equal(prompts[1], "formal: Rate Item X on 1-5.")
+  expect_equal(prompts[2], "casual: Rate Item Y on 1-10.")
+})

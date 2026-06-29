@@ -114,7 +114,7 @@ test_that("extend_simulation preserves original provider and host_url", {
   })
 
   # The extended run's call_args should still have original provider/host_url
-  # Since combine_sims stores metadata as lists, check the extended portion
+  # Since combine_simulations stores metadata as lists, check the extended portion
   ext_call_args <- extended$metadata$call_args[[2]]
   expect_equal(ext_call_args$provider, "ollama")
   expect_equal(ext_call_args$host_url, "http://localhost:11434")

@@ -70,7 +70,7 @@ Take an existing \code{\link[=llm_simulation]{llm_simulation()}} result and re-r
 with modified parameters (e.g., more items, different temperature,
 extra iterations) while preserving all original settings (provider,
 host URL, retry configuration). The new results are combined with
-the original via \code{\link[=combine_sims]{combine_sims()}} and returned as a single
+the original via \code{\link[=combine_simulations]{combine_simulations()}} and returned as a single
 \code{sim_result} object with a \code{simulation_id} column distinguishing
 the two runs.
 }

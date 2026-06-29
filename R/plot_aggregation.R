@@ -150,7 +150,7 @@ plot_aggregation <- function(
       col = .data[[color_by]]
     )
   ) +
-    theme_sim() +
+    theme_simulation() +
     ggplot2::geom_line(linewidth = line_width) +
     ggplot2::geom_point(size = point_size) +
     ggplot2::geom_errorbar(

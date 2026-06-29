@@ -45,7 +45,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   # Validate design-level inputs
   ._validate_design_inputs(prompt, items, models, system_prompt, factors, temperature)
 
-  ._build_sim_design(prompt, items, models, system_prompt, factors, temperature)
+  ._build_simulation_design(prompt, items, models, system_prompt, factors, temperature)
 }
 
 #' Validate sim_design inputs
@@ -109,7 +109,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #' @return A sim_design S3 object
 #'
 #' @keywords internal
-._build_sim_design <- function(prompt, items, models, system_prompt, factors, temperature) {
+._build_simulation_design <- function(prompt, items, models, system_prompt, factors, temperature) {
   design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature)
 
   structure(
@@ -263,7 +263,7 @@ plot.sim_design <- function(x, orientation = "horizontal", ...) {
       y = "Number of levels",
       fill = "Dimension"
     ) +
-    theme_sim()
+    theme_simulation()
 
   if (orientation == "horizontal") {
     p <- p + ggplot2::coord_flip()

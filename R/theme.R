@@ -11,8 +11,8 @@
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
 #'   ggplot2::ggplot(mtcars, ggplot2::aes(x = wt, y = mpg)) +
 #'     ggplot2::geom_point() +
-#'     theme_sim()
+#'     theme_simulation()
 #' }
-theme_sim <- function() {
+theme_simulation <- function() {
   ggplot2::theme_minimal()
 }

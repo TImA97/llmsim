@@ -150,7 +150,7 @@ plot_correlations <- function(
       col = .data[[color_by]]
     )
   ) +
-    theme_sim() +
+    theme_simulation() +
     # Uncertainty interval tiles
     ggplot2::geom_tile(
       data = cor_df,

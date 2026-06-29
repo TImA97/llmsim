@@ -277,7 +277,7 @@ plot_aggregation(
 )
 ```
 
-All plotting functions return `ggplot2` objects, so you can further customize them. The package also provides `theme_sim()` -- a minimal theme you can apply with `+ theme_sim()`.
+All plotting functions return `ggplot2` objects, so you can further customize them. The package also provides `theme_simulation()` -- a minimal theme you can apply with `+ theme_simulation()`.
 
 ## Reproducibility
 
@@ -300,18 +300,18 @@ print(loaded)
 
 ### Re-running with Modified Parameters
 
-Function `reproduce_llmsim()` re-runs a simulation using the original design parameters, with optional overrides:
+Function `replicate_llmsim()` re-runs a simulation using the original design parameters, with optional overrides:
 
 ```{r, eval = FALSE}
-reproduced <- reproduce_llmsim(loaded, n_iter = 5)
+reproduced <- replicate_llmsim(loaded, n_iter = 5)
 ```
 
 ## Combining Simulations
 
-Function `combine_sims()` merges multiple `sim_result` objects into one:
+Function `combine_simulations()` merges multiple `sim_result` objects into one:
 
 ```{r, eval = FALSE}
-combined <- combine_sims(results, loaded)
+combined <- combine_simulations(results, loaded)
 print(combined)
 summary(combined)
 ```

@@ -31,7 +31,7 @@
 #' @return A sim_result S3 object
 #'
 #' @keywords internal
-._build_sim_result <- function(data, call_args, call_args_hash, full_call,
+._build_simulation_result <- function(data, call_args, call_args_hash, full_call,
                                condition_grid, seeds, factor_mappings,
                                start_time, end_time) {
   structure(

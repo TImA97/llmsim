@@ -4,8 +4,8 @@
 #' All simulation data are concatenated (with a `simulation_id` column added),
 #' and all metadata fields are preserved as lists — one entry per input sim.
 #'
-#' @param ... Either bare `sim_result` objects (`combine_sims(a, b)`) or a
-#'   single `list` of `sim_result` objects (`combine_sims(list(a, b))`).
+#' @param ... Either bare `sim_result` objects (`combine_simulations(a, b)`) or a
+#'   single `list` of `sim_result` objects (`combine_simulations(list(a, b))`).
 #' @param force_join Logical. If `FALSE` (default), error when input sims
 #'   have different column sets. If `TRUE`, include all unique columns from
 #'   all inputs — missing columns are filled with `NA`.
@@ -17,14 +17,14 @@
 #'
 #' @examples
 #' \dontrun{
-#'   combined <- combine_sims(result_a, result_b)
-#'   combined <- combine_sims(list(res1, res2, res3),
+#'   combined <- combine_simulations(result_a, result_b)
+#'   combined <- combine_simulations(list(res1, res2, res3),
 #'                            names = c("batch1", "batch2", "batch3"))
 #' }
-combine_sims <- function(..., force_join = FALSE, names = NULL) {
+combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   sims <- list(...)
 
-  # Handle wrapping in a single list: combine_sims(list(a, b))
+  # Handle wrapping in a single list: combine_simulations(list(a, b))
   if (length(sims) == 1 && all(vapply(sims[[1]], inherits, logical(1), what = "sim_result"))) {
     sims <- sims[[1]]
   }
@@ -96,7 +96,7 @@ combine_sims <- function(..., force_join = FALSE, names = NULL) {
   )
 
   # Flatten metadata fields that should be flat lists of scalars.
-  # When an input sim_result is itself a prior combine_sims() result,
+  # When an input sim_result is itself a prior combine_simulations() result,
   # fields like total_seconds are already lists — lapply wraps them again.
   # Flatten to prevent nested lists on chained combines.
   # Note: call_args and factor_mappings are handled by dedicated flatten
@@ -124,7 +124,7 @@ combine_sims <- function(..., force_join = FALSE, names = NULL) {
     }
   }
 
-  # Flatten call_args: when an input is itself a prior combine_sims result,
+  # Flatten call_args: when an input is itself a prior combine_simulations result,
   # its call_args is a list of call objects rather than a single call object.
   # Recursively flatten to a flat list of call objects. A call object is
   # identified by having an "items" key.

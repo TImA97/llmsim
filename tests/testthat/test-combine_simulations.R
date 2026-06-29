@@ -1,4 +1,4 @@
-# --- combine_sims tests ---
+# --- combine_simulations tests ---
 
 make_mock_sim <- function(model, rows, extra_col = NULL) {
   df <- data.frame(
@@ -41,14 +41,14 @@ make_mock_sim <- function(model, rows, extra_col = NULL) {
 test_that("combines two sim_results with correct row count", {
   a <- make_mock_sim("m1", 5)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   expect_equal(nrow(combined[["data"]]), 8)
 })
 
 test_that("simulation_id column exists with correct values", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   expect_true("simulation_id" %in% names(combined[["data"]]))
   expect_equal(unique(combined[["data"]]$simulation_id), c("sim_1", "sim_2"))
 })
@@ -56,14 +56,14 @@ test_that("simulation_id column exists with correct values", {
 test_that("named inputs preserve names as simulation_id", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b, names = c("first", "second"))
+  combined <- combine_simulations(a, b, names = c("first", "second"))
   expect_equal(unique(combined[["data"]]$simulation_id), c("first", "second"))
 })
 
 test_that("accepts list input", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(list(a, b))
+  combined <- combine_simulations(list(a, b))
   expect_equal(nrow(combined[["data"]]), 6)
   expect_equal(length(unique(combined[["data"]]$simulation_id)), 2)
 })
@@ -73,7 +73,7 @@ test_that("accepts list input", {
 test_that("metadata fields are lists of length N for combined result", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   meta <- combined[["metadata"]]
 
   expect_equal(length(meta$call_args), 2)
@@ -92,7 +92,7 @@ test_that("metadata fields are lists of length N for combined result", {
 test_that("seeds are concatenated matching combined data rows", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 4)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   expect_equal(length(combined[["metadata"]]$seeds), 7)
 })
 
@@ -101,13 +101,13 @@ test_that("seeds are concatenated matching combined data rows", {
 test_that("errors when columns differ and force_join is FALSE", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3, extra_col = "yes")
-  expect_error(combine_sims(a, b), "different column sets")
+  expect_error(combine_simulations(a, b), "different column sets")
 })
 
 test_that("force_join = TRUE proceeds with column mismatch", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3, extra_col = "yes")
-  combined <- combine_sims(a, b, force_join = TRUE)
+  combined <- combine_simulations(a, b, force_join = TRUE)
   expect_equal(nrow(combined[["data"]]), 6)
   expect_true("extra_col" %in% names(combined[["data"]]))
   # Rows from sim_a should have NA for extra_col
@@ -118,12 +118,12 @@ test_that("force_join = TRUE proceeds with column mismatch", {
 ## Validation tests
 
 test_that("errors on non-sim_result input", {
-  expect_error(combine_sims(data.frame(x = 1), data.frame(x = 2)), "sim_result")
+  expect_error(combine_simulations(data.frame(x = 1), data.frame(x = 2)), "sim_result")
 })
 
 test_that("errors on single input", {
   a <- make_mock_sim("m1", 3)
-  expect_error(combine_sims(a))
+  expect_error(combine_simulations(a))
 })
 
 ## Print and summary tests
@@ -131,14 +131,14 @@ test_that("errors on single input", {
 test_that("print.sim_result works on combined result without error", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   expect_output(print(combined))
 })
 
 test_that("summary.sim_result works on combined result without error", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
-  combined <- combine_sims(a, b)
+  combined <- combine_simulations(a, b)
   expect_output(summary(combined))
 })
 
@@ -148,9 +148,9 @@ test_that("chained combine produces flat call_args of correct length", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
-  # combine_sims(combine_sims(a, b), c)
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  # combine_simulations(combine_simulations(a, b), c)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   ca <- abc[["metadata"]]$call_args
   expect_equal(length(ca), 3)
@@ -167,10 +167,10 @@ test_that("deeply nested combine flattens call_args correctly", {
   b <- make_mock_sim("m2", 2)
   c <- make_mock_sim("m3", 2)
   d <- make_mock_sim("m4", 2)
-  # combine_sims(combine_sims(a, b), combine_sims(c, d))
-  ab <- combine_sims(a, b)
-  cd <- combine_sims(c, d)
-  abcd <- combine_sims(ab, cd)
+  # combine_simulations(combine_simulations(a, b), combine_simulations(c, d))
+  ab <- combine_simulations(a, b)
+  cd <- combine_simulations(c, d)
+  abcd <- combine_simulations(ab, cd)
 
   ca <- abcd[["metadata"]]$call_args
   expect_equal(length(ca), 4)
@@ -186,8 +186,8 @@ test_that("chained combine preserves empty factor_mappings", {
   c <- make_mock_sim("m3", 3)
   # All have empty factor_mappings = list()
   # Chained combine needs force_join since ab has simulation_id col but c doesn't
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   fm <- abc[["metadata"]]$factor_mappings
   expect_equal(length(fm), 3)
@@ -206,8 +206,8 @@ test_that("chained combine with non-empty factor_mappings preserves mappings", {
   b[["metadata"]]$factor_mappings <- list(
     some_factor = data.frame(id = c("fa_1"), level = c("long factor level text"), stringsAsFactors = FALSE)
   )
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   fm <- abc[["metadata"]]$factor_mappings
   expect_equal(length(fm), 3)
@@ -221,8 +221,8 @@ test_that("print and summary work on triple-combined result", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
   expect_output(print(abc))
   expect_output(summary(abc))
 })
@@ -279,8 +279,8 @@ test_that("chained combine produces flat session_info", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   si <- abc[["metadata"]]$session_info
   expect_equal(length(si), 3)
@@ -295,9 +295,9 @@ test_that("deeply nested combine flattens session_info", {
   b <- make_mock_sim("m2", 2)
   c <- make_mock_sim("m3", 2)
   d <- make_mock_sim("m4", 2)
-  ab <- combine_sims(a, b)
-  cd <- combine_sims(c, d)
-  abcd <- combine_sims(ab, cd)
+  ab <- combine_simulations(a, b)
+  cd <- combine_simulations(c, d)
+  abcd <- combine_simulations(ab, cd)
 
   si <- abcd[["metadata"]]$session_info
   expect_equal(length(si), 4)
@@ -312,8 +312,8 @@ test_that("chained combine produces flat call metadata", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   calls <- abc[["metadata"]]$call
   expect_equal(length(calls), 3)
@@ -328,8 +328,8 @@ test_that("chained combine produces flat condition_grid metadata", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
-  ab <- combine_sims(a, b)
-  abc <- combine_sims(ab, c, force_join = TRUE)
+  ab <- combine_simulations(a, b)
+  abc <- combine_simulations(ab, c, force_join = TRUE)
 
   cg <- abc[["metadata"]]$condition_grid
   expect_equal(length(cg), 3)

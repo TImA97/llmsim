@@ -12,7 +12,7 @@
 #' @return A \code{sim_result} object from the re-run.
 #'
 #' @export
-reproduce_llmsim <- function(sim_result, n_iter) {
+replicate_llmsim <- function(sim_result, n_iter) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(n_iter, lower = 1)
 

@@ -1,4 +1,4 @@
-# --- Analysis functions: theme_sim, missingness_report, plot_distribution ---
+# --- Analysis functions: theme_simulation, missingness_report, plot_distribution ---
 
 response_schema <- ellmer::type_object(
   rating = ellmer::type_integer("Rating"),
@@ -84,17 +84,17 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
   })
 }
 
-# --- theme_sim ---
+# --- theme_simulation ---
 
-test_that("theme_sim returns a ggplot2 theme", {
-  th <- llmsim::theme_sim()
+test_that("theme_simulation returns a ggplot2 theme", {
+  th <- llmsim::theme_simulation()
   expect_true(inherits(th, "theme"))
 })
 
-test_that("theme_sim can be added to a ggplot object", {
+test_that("theme_simulation can be added to a ggplot object", {
   p <- ggplot2::ggplot(mtcars, ggplot2::aes(wt, mpg)) +
     ggplot2::geom_point() +
-    llmsim::theme_sim()
+    llmsim::theme_simulation()
   expect_true(inherits(p, "gg"))
 })
 

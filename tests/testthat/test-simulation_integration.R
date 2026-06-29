@@ -701,7 +701,7 @@ test_that("create_design returns sim_design object", {
 })
 
 test_that("create_design validates input", {
-  # Validation happens inside create_design via _build_sim_design
+  # Validation happens inside create_design via _build_simulation_design
   expect_error(
     llmsim::create_design(
       prompt = "Rate {{item}} {{missing}}.",

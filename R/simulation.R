@@ -239,7 +239,7 @@ llm_simulation <- function(design,
   sim_end_time <- Sys.time()
 
   rownames(slim_out$result_df) <- 1:nrow(tasks)
-  ._build_sim_result(
+  ._build_simulation_result(
     data            = slim_out$result_df,
     call_args       = call_args,
     call_args_hash = call_args_hash,

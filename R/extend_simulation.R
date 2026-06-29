@@ -4,7 +4,7 @@
 #' with modified parameters (e.g., more items, different temperature,
 #' extra iterations) while preserving all original settings (provider,
 #' host URL, retry configuration). The new results are combined with
-#' the original via [combine_sims()] and returned as a single
+#' the original via [combine_simulations()] and returned as a single
 #' `sim_result` object with a `simulation_id` column distinguishing
 #' the two runs.
 #'
@@ -65,7 +65,7 @@ extend_simulation <- function(sim_result,
   checkmate::assertClass(sim_result, "sim_result")
 
   # Extract call arguments from the most recent run.
-  # After combine_sims(), metadata$call_args is a list of lists —
+  # After combine_simulations(), metadata$call_args is a list of lists —
   # we use the last entry (the previous extended run).
   raw_ca <- sim_result$metadata$call_args
   if (is.list(raw_ca[[1]])) {
@@ -116,7 +116,7 @@ extend_simulation <- function(sim_result,
 
   # Combine original + new results
   # force_join = TRUE: changing response_schema or factors produces different columns
-  combine_sims(
+  combine_simulations(
     sim_result,
     new_result,
     force_join = TRUE,

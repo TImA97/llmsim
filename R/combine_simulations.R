@@ -10,7 +10,7 @@
 #'   have different column sets. If `TRUE`, include all unique columns from
 #'   all inputs — missing columns are filled with `NA`.
 #' @param names Character vector of simulation IDs. If `NULL` (default),
-#'   auto-generated as `"sim_1"`, `"sim_2"`, etc.
+#'   auto-generated as `"simulation_1"`, `"simulation_2"`, etc.
 #'
 #' @return A `sim_result` object with combined data and list-based metadata.
 #' @export
@@ -41,7 +41,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 
   # Generate simulation IDs
   if (is.null(names)) {
-    names <- paste0("sim_", seq_len(n_sims))
+    names <- paste0("simulation_", seq_len(n_sims))
   } else {
     checkmate::assertCharacter(names, len = n_sims, any.missing = FALSE)
   }
@@ -69,10 +69,16 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   }
 
   # Add simulation_id and bind data
+  # If an input already has simulation_id (from a prior combine), preserve it.
   data_frames <- lapply(seq_len(n_sims), function(i) {
     df <- sims[[i]][["data"]]
-    df$simulation_id <- names[i]
-    df
+    if ("simulation_id" %in% names(df)) {
+      # Already combined before — keep existing IDs
+      df
+    } else {
+      df$simulation_id <- names[i]
+      df
+    }
   })
 
   combined_data <- dplyr::bind_rows(data_frames)

@@ -15,7 +15,7 @@ have different column sets. If \code{TRUE}, include all unique columns from
 all inputs — missing columns are filled with \code{NA}.}
 
 \item{names}{Character vector of simulation IDs. If \code{NULL} (default),
-auto-generated as \code{"sim_1"}, \code{"sim_2"}, etc.}
+auto-generated as \code{"simulation_1"}, \code{"simulation_2"}, etc.}
 }
 \value{
 A \code{sim_result} object with combined data and list-based metadata.

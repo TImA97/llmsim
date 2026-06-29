@@ -1,0 +1,316 @@
+---
+title: "Advanced Features"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Advanced Features}
+  %\VignetteEngine{knitr::knitr}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 9,
+  fig.height = 5,
+  fig.asp = 0.55
+)
+```
+
+This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_llmsim()`, `combine_simulations()`, `repro_pack()`, `cost_summary()`, and the `delay` parameter.
+
+# This vignette assumes familiarity with the basics covered in the
+# "Getting Started" vignette.
+
+## Checkpointing and Resume
+
+When you specify a `checkpoint_dir`, `llm_simulation()` saves partial results to disk after every `checkpoint_interval` calls (default 10). If the run is interrupted -- whether by a crash, timeout, or manual cancellation -- you can restart the R session and call `llm_simulation()` again with the same arguments and checkpoint directory. The package validates a hash of the call arguments and resumes from the interrupted position.
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 10,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  checkpoint_dir = "my_checkpoint_dir",
+  checkpoint_interval = 5,
+  cleanup_on_success = FALSE
+)
+```
+
+Setting `cleanup_on_success = FALSE` preserves the checkpoint file even after a successful run, which is useful for debugging or for manual inspection of the raw results. By default (`TRUE`), checkpoints are deleted on success to avoid accumulating stale files.
+
+The checkpoint file stores:
+- All completed results (data frame)
+- The full seed array for reproducibility
+- The position of the next call to retry
+- A hash of the original call arguments for consistency validation
+
+If you change any call argument (e.g., increase `n_iter`) and try to resume from the same checkpoint, the hash validation will fail and the package will raise an error. Use `extend_simulation()` instead when you want to extend a completed run with new parameters.
+
+## Retry Configuration
+
+LLM API calls can fail for transient reasons -- network timeouts, rate limits, or server errors. The package includes built-in retry logic with exponential backoff:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 5,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  max_retries = 5,
+  backoff_base = 1,
+  backoff_max = 30
+)
+```
+
+- `max_retries` -- Maximum number of retry attempts per failed call (default 3)
+- `backoff_base` -- Base delay in seconds between retries (default 1)
+- `backoff_max` -- Maximum delay cap in seconds (default 60)
+
+The backoff follows the pattern: `backoff_base`, `backoff_base * 2`, `backoff_base * 4`, ..., capped at `backoff_max`.
+
+Not all errors are retried. Transient errors (timeouts, rate limits, 5xx server errors, connection failures) are retried. Permanent errors (authentication failures, unknown model, invalid API key) fail immediately to avoid wasting time on misconfigurations.
+
+Failed calls that exhaust all retries are recorded in the results with `NA` values and a `failure_reason` column describing the error. The simulation continues -- one failure doesn't stop the entire run.
+
+## Per-Model Parameters
+
+Different models often require different configuration. The `ellmer_params` argument accepts a named list where each name corresponds to a model, allowing you to specify per-model parameters. Any parameter accepted by the underlying `ellmer` chat handle can be passed this way. Common parameters include `json`, `max_tokens`, and `stop`.
+
+If `ellmer_params` is a single list (not named by model), it applies to all models uniformly.
+
+Note that `temperature` and `seeds` specified in `ellmer_params` are always overridden by the design-level `temperature` argument and the simulation-level seed generation, respectively.
+
+## Response Schema Customization
+
+The `response_schema` argument accepts an `ellmer::type_object()` with typed fields. More complex schemas produce richer output:
+
+```{r, eval = FALSE}
+complex_schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Overall rating on a scale of 1 to 9"),
+  confidence = ellmer::type_integer("Confidence in the rating, 1 to 5"),
+  reasoning = ellmer::type_character("Brief explanation for the rating"),
+  category = ellmer::type_character("Which emotional category best fits: negative, neutral, or positive")
+)
+```
+
+Schema fields become columns in the result data frame. If a model fails to return a field (e.g., because it doesn't follow the schema), the value is `NA`. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
+
+## The Delay Parameter
+
+When making many sequential API calls, some rate-limited providers benefit from a small delay between requests:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 5,
+  provider = "openai",
+  response_schema = schema,
+  api_key = "sk-...",
+  delay = 0.5
+)
+```
+
+The `delay` argument (in seconds) inserts a pause between each LLM call. This is useful for staying within rate limits on shared or free-tier API endpoints. The default is `0` (no delay).
+
+## Show Errors During Execution
+
+By default, errors are captured and logged but not printed. Setting `show_errors = TRUE` displays error details immediately when they occur, which is helpful for debugging prompt or schema issues:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 3,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  show_errors = TRUE
+)
+```
+
+## Extending a Simulation
+
+Function `extend_simulation()` re-runs a simulation with modified parameters and combines the new results with the original ones. This is useful when you want to add more items, test additional models, or increase iterations without re-running what you already have:
+
+```{r, eval = FALSE}
+# Extend with more iterations
+extended <- extend_simulation(results, n_iter = 10)
+
+# Extend with additional items
+extended <- extend_simulation(results, items = c(expressions, "new item 1", "new item 2"))
+
+# Extend with a different temperature
+extended <- extend_simulation(results, temperature = 0.5)
+
+# Extend with additional models
+extended <- extend_simulation(results, models = c("gemma3:4b", "llama3.1:8b", "mistral"))
+```
+
+All original settings (provider, host URL, retry configuration, response schema) are preserved. Only the parameters you explicitly override change.
+
+The function works by extracting the original call arguments from the `sim_result` metadata, applying your overrides, running the new simulation, and combining both via `combine_simulations()`.
+
+## Combining Simulations
+
+Function `combine_simulations()` merges two or more `sim_result` objects into a single result:
+
+```{r, eval = FALSE}
+combined <- combine_simulations(results_a, results_b, results_c)
+print(combined)
+summary(combined)
+```
+
+Each original result is tagged with a `simulation_id` column so you can trace which run produced which row. The metadata is merged, preserving call arguments, seeds, and timing information from all inputs.
+
+Combined results can be combined again -- the function handles chained combinations by recursively flattening nested structures.
+
+If the individual results have incompatible columns (e.g., different response schemas), use `force_join = TRUE` to perform a full join. Missing columns are filled with `NA`.
+
+## Reproducibility Packs
+
+Function `repro_pack()` bundles a complete `sim_result` into a portable `.tar.gz` archive:
+
+```{r, eval = FALSE}
+# Create a reproducibility pack
+repro_pack(results, path = "my_experiment.tar.gz")
+
+# Reload it later or on another machine
+loaded <- read_repro_pack("my_experiment.tar.gz")
+summary(loaded)
+```
+
+The archive contains:
+- The full `sim_result` object (as `.rds`)
+- Call configuration (as `config.json`)
+- Seeds (as `.rds`)
+- Session information (R version, package versions, OS details)
+- The prompt template
+- The response schema (as `.rds`)
+
+When loading a pack created with a different version of `llmsim`, a warning is issued about the version mismatch.
+
+## Replicating Simulations
+
+Function `replicate_llmsim()` re-runs a simulation from a `sim_result` object with a different iteration count:
+
+```{r, eval = FALSE}
+# Original had n_iter = 2, re-run with n_iter = 10
+replicated <- replicate_llmsim(results, n_iter = 10)
+```
+
+Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Use it when you want to compare different iteration counts or verify reproducibility under the same conditions.
+
+The function extracts the original design from the `sim_result` metadata. A version mismatch warning is issued if the package version has changed since the original run.
+
+## Cost Summary
+
+Function `cost_summary()` provides detailed cost and resource usage breakdowns:
+
+```{r, eval = FALSE}
+# Per-model cost summary
+cost_summary(results)
+
+# Group by model and experimental factor
+cost_summary(results, group_by = c("model", "example"))
+
+# Custom extrapolation factors
+cost_summary(results, extrapolate = c(3, 10, 20))
+
+# Skip extrapolation
+cost_summary(results, extrapolate = NULL)
+```
+
+The output includes:
+- Per-group call counts, token usage (input/output), costs, and durations
+- A total row aggregating across all groups
+- An extrapolation table showing projected costs for scaled-up runs
+- Wall-clock execution time
+
+## Factor Level Slimming
+
+Long factor levels (e.g., multi-sentence system prompts) can make result data frames difficult to read and checkpoint files large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`). The mapping between short IDs and original text is stored in `results$metadata$factor_mappings`.
+
+```{r, eval = FALSE}
+# Increase threshold to preserve longer factor levels
+results <- llm_simulation(
+  design = design,
+  n_iter = 3,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  max_text_length = 100
+)
+
+# Disable slimming entirely
+results <- llm_simulation(
+  design = design,
+  n_iter = 3,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  max_text_length = NULL
+)
+```
+
+The factor mappings allow you to recover the original text even when slimming is applied:
+
+```{r, eval = FALSE}
+results$metadata$factor_mappings
+```
+
+## Provider Configuration
+
+The `provider` argument accepts any provider name recognized by `ellmer`. Common values include `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`, and `"openrouter"`. Our package also supports `"lmstudio"`, which is internally mapped to `ellmer`'s `"openai_compatible"` backend — useful for LM Studio, vLLM, and any OpenAI-compatible server. The `/v1` path suffix is added to `host_url` automatically if missing.
+
+Model names containing `/` are treated as full `"provider/model"` strings, overriding the `provider` argument. This lets you mix different providers in a single run:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  models = c("ollama/gemma3:4b", "openai/gpt-4.1-nano")
+)
+```
+
+Note that when `provider = "lmstudio"` and a model name contains `/`, the code prepends `"openai_compatible/"` to the model path. This means slash-based model names work differently for `lmstudio` than for other providers.
+
+## Theme Customization
+
+All plotting functions return `ggplot2` objects. The `theme_simulation()` function provides a minimal theme consistent across the package. Apply it to any `ggplot2` plot:
+
+```{r, eval = FALSE}
+library(ggplot2)
+
+ggplot(results$data, aes(x = rating)) +
+  geom_histogram(binwidth = 1) +
+  theme_simulation()
+```
+
+## Error Handling and Verbose Output
+
+The `verbose` argument controls progress messages. When `TRUE` (default), a progress bar shows call number, elapsed time, and ETA. Set to `FALSE` for silent execution (e.g., in batch jobs):
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 5,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  verbose = FALSE
+)
+```
+
+## Seeds and Reproducibility
+
+Each LLM call gets a unique seed, ensuring reproducibility. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in reproducibility packs.
+
+You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of unique combinations of model × system_prompt × temperature × item × factor_level, multiplied by `n_iter`. If you pass `NULL` (the default), the package generates random seeds automatically.
+
+```

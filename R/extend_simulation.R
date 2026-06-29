@@ -38,10 +38,10 @@
 #'
 #' @return A `sim_result` object combining the original and extended
 #'   results. The `data` element includes a `simulation_id` column
-#'   with values `"original"` and `"extended"`. When the input
+#'   with values `"simulation_1"`, `"simulation_2"`, etc. When the input
 #'   `sim_result` is itself the product of a prior `extend_simulation()`,
-#'   the previous `simulation_id` values are preserved in the `"original"`
-#'   portion of the combined result.
+#'   the previous `simulation_id` values are preserved and the new run
+#'   receives the next numerical ID.
 #'
 #' @examples
 #' \dontrun{
@@ -114,12 +114,23 @@ extend_simulation <- function(sim_result,
     verbose         = verbose
   )
 
-  # Combine original + new results
-  # force_join = TRUE: changing response_schema or factors produces different columns
+  # Determine the simulation ID for the new run. If the input already
+  # has simulation_id (from a prior extend_simulation), the new run
+  # gets the next numerical ID. combine_simulations preserves existing
+  # simulation_id columns, so the original IDs are not overwritten.
+  if ("simulation_id" %in% names(sim_result[["data"]])) {
+    existing_ids <- unique(sim_result[["data"]]$simulation_id)
+    next_id <- max(as.integer(sub("simulation_", "", existing_ids))) + 1
+    new_id <- paste0("simulation_", next_id)
+  } else {
+    new_id <- "simulation_2"
+  }
+  new_result$data$simulation_id <- new_id
+
   combine_simulations(
     sim_result,
     new_result,
     force_join = TRUE,
-    names = c("original", "extended")
+    names = c("simulation_1", new_id)
   )
 }

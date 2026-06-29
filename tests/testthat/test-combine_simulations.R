@@ -50,7 +50,7 @@ test_that("simulation_id column exists with correct values", {
   b <- make_mock_sim("m2", 3)
   combined <- combine_simulations(a, b)
   expect_true("simulation_id" %in% names(combined[["data"]]))
-  expect_equal(unique(combined[["data"]]$simulation_id), c("sim_1", "sim_2"))
+  expect_equal(unique(combined[["data"]]$simulation_id), c("simulation_1", "simulation_2"))
 })
 
 test_that("named inputs preserve names as simulation_id", {
@@ -111,7 +111,7 @@ test_that("force_join = TRUE proceeds with column mismatch", {
   expect_equal(nrow(combined[["data"]]), 6)
   expect_true("extra_col" %in% names(combined[["data"]]))
   # Rows from sim_a should have NA for extra_col
-  sim_a_rows <- combined[["data"]][combined[["data"]]$simulation_id == "sim_1", ]
+  sim_a_rows <- combined[["data"]][combined[["data"]]$simulation_id == "simulation_1", ]
   expect_true(all(is.na(sim_a_rows$extra_col)))
 })
 

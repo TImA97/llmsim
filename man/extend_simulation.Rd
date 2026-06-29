@@ -60,10 +60,10 @@ during the extended simulation. Set to \code{FALSE} for silent execution.}
 \value{
 A \code{sim_result} object combining the original and extended
 results. The \code{data} element includes a \code{simulation_id} column
-with values \code{"original"} and \code{"extended"}. When the input
+with values \code{"simulation_1"}, \code{"simulation_2"}, etc. When the input
 \code{sim_result} is itself the product of a prior \code{extend_simulation()},
-the previous \code{simulation_id} values are preserved in the \code{"original"}
-portion of the combined result.
+the previous \code{simulation_id} values are preserved and the new run
+receives the next numerical ID.
 }
 \description{
 Take an existing \code{\link[=llm_simulation]{llm_simulation()}} result and re-run the simulation

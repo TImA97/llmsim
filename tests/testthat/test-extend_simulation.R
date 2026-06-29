@@ -90,7 +90,7 @@ test_that("extend_simulation returns sim_result with combined rows", {
 
 # ---- Simulation ID column ----
 
-test_that("extend_simulation adds simulation_id with original/extended labels", {
+test_that("extend_simulation adds simulation_id with numerical labels", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
@@ -100,7 +100,7 @@ test_that("extend_simulation adds simulation_id with original/extended labels", 
   expect_true("simulation_id" %in% names(extended$data))
   expect_equal(
     sort(unique(extended$data$simulation_id)),
-    c("extended", "original")
+    c("simulation_1", "simulation_2")
   )
 })
 
@@ -172,10 +172,10 @@ test_that("extend_simulation applies new temperature parameter", {
   })
 
   # Extended portion should have temperature = 0.2
-  ext_rows <- extended$data[extended$data$simulation_id == "extended", ]
+  ext_rows <- extended$data[extended$data$simulation_id == "simulation_2", ]
   expect_true(all(ext_rows$temperature == 0.2))
   # Original portion should still have temperature = 0.7
-  orig_rows <- extended$data[extended$data$simulation_id == "original", ]
+  orig_rows <- extended$data[extended$data$simulation_id == "simulation_1", ]
   expect_true(all(orig_rows$temperature == 0.7))
 })
 
@@ -202,7 +202,7 @@ test_that("extend_simulation handles schema change via force_join", {
   expect_s3_class(extended, "sim_result")
   expect_true("detail" %in% names(extended$data))
   # Original rows should have NA for the new column
-  orig_rows <- extended$data[extended$data$simulation_id == "original", ]
+  orig_rows <- extended$data[extended$data$simulation_id == "simulation_1", ]
   expect_true(all(is.na(orig_rows$detail)))
 })
 

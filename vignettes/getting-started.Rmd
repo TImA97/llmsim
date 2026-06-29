@@ -10,7 +10,10 @@ vignette: >
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  fig.width = 9,
+  fig.height = 5,
+  fig.asp = 0.55
 )
 ```
 
@@ -114,11 +117,15 @@ design <- create_design(
 )
 
 print(design)
+```
 
+The design expands to all combinations of models, system prompts, temperatures, items, and factor levels. The `plot()` method gives a quick visual overview of the design dimensions:
+
+```{r design-plot, eval = FALSE}
 plot(design)
 ```
 
-The design expands to all combinations of models, system prompts, temperatures, items, and factor levels. The `plot()` method gives a quick visual overview of the design dimensions. You can inspect the resolved prompts with `show_prompts(design)`.
+You can inspect the resolved prompts with `show_prompts(design)`.
 
 ## Run the Simulation
 
@@ -159,6 +166,16 @@ results$data
 The `summary()` method shows missingness, simulation conditions, overall statistics (mean, median, SD, SE, 95% CI), and per-factor breakdowns for all manipulated factors including model, temperature, and system prompt.
 
 Access columns with the `$` operator: `results$data$rating`, `results$data$model`.
+
+### Cost Summary
+
+The `cost_summary()` function provides a per-model breakdown of token usage, costs, and durations, along with an extrapolation table that projects costs for larger runs:
+
+```{r, eval = FALSE}
+cost_summary(results)
+cost_summary(results, group_by = c("model", "example"))
+cost_summary(results, extrapolate = c(3, 10, 20))
+```
 
 ## Join Criterion Data
 
@@ -298,13 +315,24 @@ loaded <- read_repro_pack("my_simulation.tar.gz")
 print(loaded)
 ```
 
-### Re-running with Modified Parameters
+### Re-running with Updated Iterations
 
-Function `replicate_llmsim()` re-runs a simulation using the original design parameters, with optional overrides:
+Function `replicate_llmsim()` re-runs a simulation using the original design parameters, with a different iteration count:
 
 ```{r, eval = FALSE}
-reproduced <- replicate_llmsim(loaded, n_iter = 5)
+replicated <- replicate_llmsim(loaded, n_iter = 5)
 ```
+
+### Extending a Simulation
+
+Function `extend_simulation()` re-runs a simulation with modified parameters (more items, different temperature, extra iterations) and combines the new results with the original ones:
+
+```{r, eval = FALSE}
+extended <- extend_simulation(results, n_iter = 5)
+summary(extended)
+```
+
+All original settings (provider, host URL, retry configuration) are preserved. Only the parameters you explicitly override change.
 
 ## Combining Simulations
 
@@ -318,6 +346,17 @@ summary(combined)
 
 This is useful when you have results from separate runs (e.g., different stimulus sets or model configurations) and want to analyze them together.
 
+## Missingness Report
+
+The `missingness_report()` function identifies model-condition combinations with a high rate of missing schema fields, which can indicate prompt issues or model incompatibilities:
+
+```{r, eval = FALSE}
+missingness_report(joined)
+missingness_report(joined, groups = c("model", "example"), threshold = 0.05)
+```
+
 ## References
 
 Martínez, G., Molero, J.D., González, S. et al. Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. Behav Res 57, 5 (2025). https://doi.org/10.3758/s13428-024-02515-z
+
+```

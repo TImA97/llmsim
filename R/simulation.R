@@ -14,7 +14,9 @@
 #'   combination. Increasing `n_iter` allows estimating convergence and
 #'   reducing variance across runs.
 #' @param provider Character scalar identifying the LLM backend, e.g.
-#'   `"ollama"`, `"openai"`, `"anthropic"`, or `"lmstudio"`.
+#'   `"ollama"`, `"openai"`, `"anthropic"`, or `"lmstudio"`. If you are using a
+#'   different provider that is not explicitly covered, you will need to set this
+#'   argument to `"openai_compatible"` (assuming this is true).
 #' @param host_url Character scalar specifying the endpoint URL for the
 #'   provider. For `"ollama"` this is typically `"http://localhost:11434"`;
 #'   for `"lmstudio"` the local server URL; for cloud providers the base

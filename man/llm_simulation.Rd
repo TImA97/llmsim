@@ -35,7 +35,9 @@ combination. Increasing \code{n_iter} allows estimating convergence and
 reducing variance across runs.}
 
 \item{provider}{Character scalar identifying the LLM backend, e.g.
-\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, or \code{"lmstudio"}.}
+\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, or \code{"lmstudio"}. If you are using a
+different provider that is not explicitly covered, you will need to set this
+argument to \code{"openai_compatible"} (assuming this is true).}
 
 \item{host_url}{Character scalar specifying the endpoint URL for the
 provider. For \code{"ollama"} this is typically \code{"http://localhost:11434"};

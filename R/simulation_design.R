@@ -76,23 +76,8 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertNumeric(temperature, any.missing = FALSE)
 
-  # Reserved keys
-  reserved <- c("item", "model", "system_prompt", "temperature")
-
-  # Factor names must not clash with reserved keys
-  clashes <- intersect(names(factors), reserved)
-  if (length(clashes) > 0) {
-    stop("Factor names conflict with reserved keys: ",
-         paste(clashes, collapse = ", "), call. = FALSE)
-  }
-
-  # Every placeholder must be reserved or defined in factors
-  placeholders <- ._extract_placeholders(template)
-  unknown <- setdiff(placeholders, c(reserved, names(factors)))
-  if (length(unknown) > 0) {
-    stop("Prompt contains placeholders not defined in factors: ",
-         paste(unknown, collapse = ", "), call. = FALSE)
-  }
+  ._check_reserved_keys(factors)
+  ._check_placeholders(template, factors)
 
   invisible(NULL)
 }
@@ -259,14 +244,12 @@ show_prompts.sim_design <- function(x, ...) {
   design <- x[["design"]]
   meta <- x[["metadata"]]
   items <- meta$items
-  all_prompts <- NULL
-  for (i in seq_len(nrow(design))) {
+  n <- nrow(design)
+  all_prompts <- character(n)
+  for (i in seq_len(n)) {
     row <- design[i, ]
     row$item <- items[row$item_id]
-    all_prompts <- c(
-      all_prompts,
-      ._fill_placeholders(meta$prompt, row)
-    )
+    all_prompts[i] <- ._fill_placeholders(meta$prompt, row)
   }
   all_prompts
 }
@@ -347,6 +330,67 @@ plot.sim_design <- function(x, orientation = "horizontal", ...) {
   }
 
   p
+}
+
+
+#' Build a condition grid from experimental factors and models
+#'
+#' Crosses all factor levels together with the model names, system
+#' prompts, and temperature levels into a data frame where each row
+#' is one unique condition.
+#' @param items Character vector of stimuli to rate. Each item is
+#'   substituted for `item` in the prompt during the simulation loop.
+#' @param models A character vector of model names.
+#' @param system_prompt A character vector of one or more system prompts.
+#' @param factors A named list where each name is a placeholder and each
+#'   value is a character vector of levels.
+#' @param temperature A numeric vector of temperature levels to test.
+#'
+#' @return A data frame with one row per condition, including `condition_id`,
+#'   `model`, `system_prompt`, `temperature`, and `item_id` (integer index into
+#'   the items vector) columns.
+#'
+#' @keywords internal
+._build_condition_grid <- function(items, models, system_prompt, factors, temperature) {
+  all_factors <- c(
+    list(
+      item_id = seq_along(items),
+      system_prompt = system_prompt,
+      temperature = temperature
+    ),
+    factors,
+    list(model = models) # models should be the last factor in the resulting grid
+  )
+  design_matrix <- expand.grid(all_factors, stringsAsFactors = FALSE)
+  cbind(
+    condition_id = seq_len(nrow(design_matrix)),
+    design_matrix
+  )
+}
+
+#' Expand a base condition grid by replicating each row for multiple iterations.
+#'
+#' Takes a condition grid (as produced by [._build_condition_grid()]) and
+#' duplicates each row `n_iter` times, inserting an `iteration` column as
+#' the second column (right after `condition_id`).
+#'
+#' @param base_grid A data frame with a `condition_id` column as the first
+#'   column, followed by condition columns.
+#' @param n_iter Integer >= 1. Number of iterations per condition.
+#'
+#' @return A data frame with `nrow(base_grid) * n_iter` rows. The
+#'   `iteration` column is inserted as the second column.
+#'
+#' @keywords internal
+._extend_grid_with_iterations <- function(base_grid, n_iter) {
+  reps <- rep(seq_len(nrow(base_grid)), each = n_iter)
+  expanded <- base_grid[reps, , drop = FALSE]
+  rownames(expanded) <- NULL
+  cbind(
+    expanded[, 1, drop = FALSE],
+    iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
+    expanded[, -1, drop = FALSE]
+  )
 }
 
 

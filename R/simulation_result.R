@@ -74,10 +74,7 @@ print.sim_result <- function(x, ...) {
 
   models <- sort(unique(data$model))
 
-  fixed_cols <- c("iteration", "item_id", "system_prompt", "temperature",
-                  "model", "condition_id", "number_of_retries",
-                  "iteration_start_time", "duration_ms", "tokens_in", "tokens_out",
-                  "cost_usd", "failure_reason", "seed")
+  fixed_cols <- ._result_meta_cols
   content_cols <- setdiff(names(data), fixed_cols)
 
   if (length(content_cols) > 0) {

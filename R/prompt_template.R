@@ -55,26 +55,26 @@
   ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
 }
 
-#' Show all prompts resulting from sim_design object
+#' Generate all resolved prompts for a set of conditions
 #'
 #' @param prompt A single character string containing `{{placeholder}}` markers.
 #' @param conditions A data frame of conditions whose names match the placeholder
 #'   keys in the prompt template
+#' @param items Optional character vector of stimuli. Used to resolve
+#'   `item_id` indices to actual item text.
 #'
-#' @return The object (invisibly)
+#' @return A character vector of resolved prompts, one per condition row.
 #'
 #' @keywords internal
 ._generate_all_prompts <- function(prompt, conditions, items = NULL) {
-  all_prompts <- NULL
-  for (i in 1:nrow(conditions)) {
+  n <- nrow(conditions)
+  all_prompts <- character(n)
+  for (i in seq_len(n)) {
     condition <- conditions[i, ]
     if (!is.null(items) && "item_id" %in% names(condition) && !("item" %in% names(condition))) {
       condition$item <- items[condition$item_id]
     }
-    all_prompts <- c(
-      all_prompts,
-      ._fill_placeholders(prompt, condition)
-    )
+    all_prompts[i] <- ._fill_placeholders(prompt, condition)
   }
   all_prompts
 }

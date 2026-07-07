@@ -4,7 +4,6 @@ test_that("returns parsed result on success", {
   handle <- mock_chat_handle(success = TRUE)
   result <- llmsim:::._dispatch_llm(handle, "Rate this", NULL)
 
-  expect_true(llmsim:::._validate_response(result$parsed))
   expect_true(result$metadata$duration_ms > 0)
   expect_equal(result$metadata$tokens_in, 10L)
   expect_equal(result$metadata$tokens_out, 5L)

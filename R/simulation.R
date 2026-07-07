@@ -186,7 +186,8 @@ llm_simulation <- function(design,
   call_args_hash <- digest::digest(call_args_for_hash)
 
   # Build full task grid from design base + iterations
-  tasks <- ._extend_grid_with_iterations(design$design, n_iter)
+  base_grid <- design$design
+  tasks <- ._extend_grid_with_iterations(base_grid, n_iter)
   total_calls <- nrow(tasks)
 
   # Check for existing checkpoint
@@ -390,7 +391,7 @@ llm_simulation <- function(design,
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
           result_df <- dplyr::bind_rows(all_results[1:result_count])
-          ._save_checkpoint(result_df, 1, all_seeds,
+          ._save_checkpoint(result_df, all_seeds,
                            t + 1, call_args_hash, checkpoint_dir, call_args)
           checkpoint_counter <- 0
         }
@@ -408,7 +409,7 @@ llm_simulation <- function(design,
         close(pb)
       }
       result_df <- dplyr::bind_rows(all_results[1:result_count])
-      ._save_checkpoint(result_df, 1, all_seeds,
+      ._save_checkpoint(result_df, all_seeds,
                        t, call_args_hash, checkpoint_dir, call_args)
     }
   )
@@ -417,7 +418,7 @@ llm_simulation <- function(design,
 
   # Final save only when checkpoint is being retained
   if (!cleanup_on_success && !is.null(checkpoint_dir)) {
-    ._save_checkpoint(result_df, 1, all_seeds,
+    ._save_checkpoint(result_df, all_seeds,
                      total_calls + 1, call_args_hash, checkpoint_dir, call_args)
   }
 
@@ -491,3 +492,123 @@ llm_simulation <- function(design,
   schema_fields <- ._extract_schema_fields(llm_result$parsed, response_schema)
   cbind(condition, base_row, schema_fields)
 }
+
+
+#' Generate seeds for LLM calls
+#'
+#' Creates a numeric vector of unique seeds, one per LLM call.
+#'
+#' @param n The total number of seeds required.
+#' @param seeds Optional pre-generated seeds. If `NULL`, seeds are drawn
+#'   uniformly from `1:1e9` without replacement.
+#'
+#' @return A numeric vector of length `n`.
+#'
+#' @keywords internal
+._generate_seeds <- function(n, seeds = NULL) {
+  if (is.null(seeds)) {
+    sample(1:1e9, size = n, replace = FALSE)
+  } else {
+    checkmate::assertNumeric(seeds, len = n, any.missing = FALSE)
+    seeds
+  }
+}
+#' Replace long factor levels with short IDs to slim result rows
+#'
+#' For each factor whose levels contain text longer than \code{max_text_length},
+#' replaces the level text with a short ID (e.g. \code{example_1}).
+#'
+#' @param result_df The results data frame from the simulation loop.
+#' @param factors The named list of experimental factors passed to
+#'   \code{llm_simulation()}.
+#' @param max_text_length Integer. Factor levels whose unique values exceed
+#'   this character count will be ID'd. Set to \code{0} to disable.
+#'
+#' @return A list with \code{result_df} (the slimmed data frame) and
+#'   \code{factor_mappings} (named list of data frames with `id` and `level` columns,
+#'   only for factors that were slimmed; empty list if nothing was slimmed).
+#'
+#' @keywords internal
+._slim_factor_levels <- function(result_df, factors, max_text_length = 20) {
+  if (max_text_length <= 0 || nrow(result_df) == 0) {
+    return(list(result_df = result_df, factor_mappings = list()))
+  }
+
+  mappings <- list()
+
+  for (fac_name in intersect(names(factors), names(result_df))) {
+    levels <- unique(result_df[[fac_name]])
+    needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
+
+    if (needs_slim) {
+      ids <- paste0(fac_name, "_", seq_along(levels))
+      result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    } else {
+      ids <- as.character(levels)
+    }
+
+    mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),
+                                       stringsAsFactors = FALSE)
+  }
+
+  list(result_df = result_df, factor_mappings = mappings)
+}
+
+#' Extract schema fields from an LLM response
+#'
+#' Dynamically builds a one-row data frame with columns matching the
+#' response schema, populated from the parsed LLM response.
+#'
+#' @param parsed A list of parsed response fields, or `NULL` on failure.
+#' @param response_schema An ellmer `type_object` defining the expected
+#'   response structure.
+#'
+#' @return A one-row data frame with columns matching the schema fields.
+#'
+#' @keywords internal
+._extract_schema_fields <- function(parsed, response_schema = NULL) {
+  if (is.null(parsed)) {
+    if (!is.null(response_schema)) {
+      field_names <- names(response_schema@properties)
+      fields <- matrix(NA, nrow = 1, ncol = length(field_names))
+      colnames(fields) <- field_names
+      return(as.data.frame(fields, stringsAsFactors = FALSE))
+    }
+    return(data.frame(stringsAsFactors = FALSE))
+  }
+
+  # chat_structured with type_object returns a list or one-row data.frame
+  if (is.data.frame(parsed)) {
+    one_row <- parsed[1, , drop = FALSE]
+    if (nrow(parsed) > 1) {
+      warning("LLM output consists of more than one row in a data frame - only the first row is used")
+    }
+  } else if (is.list(parsed)) {
+    one_row <- as.data.frame(as.list(parsed), stringsAsFactors = FALSE)
+  } else {
+    # Scalar fallback
+    one_row <- data.frame(response = as.character(parsed), stringsAsFactors = FALSE)
+  }
+
+  # Ensure all columns are simple vectors (flatten any list-columns)
+  for (col in names(one_row)) {
+    val <- one_row[[col]]
+    if (is.list(val)) {
+      one_row[[col]] <- sapply(val, function(x) {
+        if (is.data.frame(x)) paste(unlist(x), collapse = "; ")
+        else as.character(x)
+      })
+    }
+  }
+
+  as.data.frame(one_row, stringsAsFactors = FALSE)
+}
+
+#' @importFrom stats complete.cases
+NULL
+
+globalVariables(
+  c("iteration", "item_id", "model", "system_prompt", "temperature",
+    "condition_id", "duration_ms", "tokens_in", "tokens_out", "cost_usd",
+    "failure_reason", "seed", "number_of_retries", "iteration_start_time")
+)

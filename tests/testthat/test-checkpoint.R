@@ -9,7 +9,6 @@ test_that("save creates directory and writes checkpoint file", {
   suppressMessages(
     llmsim:::._save_checkpoint(
       result_df = result_df,
-      last_saved_idx = 0,
       seed_array = seed_array,
       seed_idx = 2,
       call_args_hash = hash,
@@ -32,7 +31,6 @@ test_that("save writes correct data that can be read back", {
   suppressMessages(
     llmsim:::._save_checkpoint(
       result_df = result_df,
-      last_saved_idx = 0,
       seed_array = seed_array,
       seed_idx = 2,
       call_args_hash = hash,
@@ -53,7 +51,6 @@ test_that("save does nothing when checkpoint_dir is NULL", {
   expect_silent(
     llmsim:::._save_checkpoint(
       result_df = result_df,
-      last_saved_idx = 0,
       seed_array = 1:10,
       seed_idx = 1,
       call_args_hash = "x",
@@ -75,7 +72,6 @@ test_that("save leaves no .tmp file after success", {
   suppressMessages(
     llmsim:::._save_checkpoint(
       result_df = result_df,
-      last_saved_idx = 0,
       seed_array = seed_array,
       seed_idx = 1,
       call_args_hash = hash,

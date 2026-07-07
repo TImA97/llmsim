@@ -6,7 +6,6 @@
 \usage{
 ._save_checkpoint(
   result_df,
-  last_saved_idx,
   seed_array,
   seed_idx,
   call_args_hash,
@@ -16,8 +15,6 @@
 }
 \arguments{
 \item{result_df}{The current results data frame.}
-
-\item{last_saved_idx}{The index of the last saved checkpoint position.}
 
 \item{seed_array}{The full seed array generated at the start of the simulation.}
 

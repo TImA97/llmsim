@@ -1,3 +1,39 @@
+._reserved_keys <- c("item", "model", "system_prompt", "temperature")
+
+#' Check for reserved-key clashes in factor names
+#'
+#' @param factors A named list of factor vectors.
+#'
+#' @return `invisible(NULL)` on success; raises an error on clash.
+#'
+#' @keywords internal
+._check_reserved_keys <- function(factors) {
+  clashes <- intersect(names(factors), ._reserved_keys)
+  if (length(clashes) > 0) {
+    stop("Factor names conflict with reserved keys: ",
+         paste(clashes, collapse = ", "), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Check that all prompt placeholders are covered by factors or reserved keys
+#'
+#' @param template A resolved prompt template string.
+#' @param factors A named list of factor vectors.
+#'
+#' @return `invisible(NULL)` on success; raises an error on unknown placeholders.
+#'
+#' @keywords internal
+._check_placeholders <- function(template, factors) {
+  placeholders <- ._extract_placeholders(template)
+  unknown <- setdiff(placeholders, c(._reserved_keys, names(factors)))
+  if (length(unknown) > 0) {
+    stop("Prompt contains placeholders not defined in factors: ",
+         paste(unknown, collapse = ", "), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' Check whether ellmer_params is a per-model list
 #'
 #' Per-model params are a named list whose values are themselves lists
@@ -67,23 +103,11 @@
     checkmate::assertNumeric(seeds, any.missing = FALSE)
   }
 
-  # Reserved keys that are automatically provided by the simulation framework
-  reserved <- c("item", "model", "system_prompt", "temperature")
+  # Reserved-key clash detection
+  ._check_reserved_keys(factors)
 
-  # Factor names must not clash with reserved keys
-  clashes <- intersect(names(factors), reserved)
-  if (length(clashes) > 0) {
-    stop("Factor names conflict with reserved keys: ",
-         paste(clashes, collapse = ", "), call. = FALSE)
-  }
-
-  # Every placeholder in the prompt must be reserved or defined in factors
-  placeholders <- ._extract_placeholders(template)
-  unknown <- setdiff(placeholders, c(reserved, names(factors)))
-  if (length(unknown) > 0) {
-    stop("Prompt contains placeholders not defined in factors: ",
-         paste(unknown, collapse = ", "), call. = FALSE)
-  }
+  # Placeholder coverage
+  ._check_placeholders(template, factors)
 
   # Validate ellmer_params
   if (!is.null(ellmer_params)) {
@@ -91,7 +115,8 @@
       stop("ellmer_params must be NULL, a named list, or an unnamed list.", call. = FALSE)
     }
     if (length(ellmer_params) > 0) {
-      if (._is_per_model_params(ellmer_params)) {
+      is_per_model <- ._is_per_model_params(ellmer_params)
+      if (is_per_model) {
         unknown <- setdiff(names(ellmer_params), models)
         if (length(unknown) > 0) {
           stop("ellmer_params contains unknown model name(s): ",
@@ -99,7 +124,7 @@
         }
       }
       has_temp_or_seed <- any(c("temperature", "seed") %in% names(ellmer_params))
-      if (._is_per_model_params(ellmer_params)) {
+      if (is_per_model) {
         has_temp_or_seed <- has_temp_or_seed || any(vapply(
           ellmer_params, function(pl) any(c("temperature", "seed") %in% names(pl)),
           logical(1)
@@ -115,68 +140,3 @@
   invisible(NULL)
 }
 
-#' Validate an LLM response
-#'
-#' Checks that a parsed response is not `NULL` (i.e., the LLM call
-#' succeeded and `chat_structured` returned a result). Schema-level
-#' validation is handled by `chat_structured` itself; this function
-#' only checks for a non-`NULL` return.
-#'
-#' @param value The value returned by the LLM after parsing.
-#'
-#' @return A logical value: `TRUE` if the response is non-`NULL`,
-#'   `FALSE` otherwise.
-#'
-#' @keywords internal
-._validate_response <- function(value) {
-  !is.null(value)
-}
-
-#' Extract all schema-defined fields from a parsed LLM response
-#'
-#' Converts the parsed response (list or data frame) into a one-row
-#' data frame with one column per field in the schema. If the response
-#' is NULL or invalid, returns a one-row data frame with all-NA values.
-#'
-#' @param parsed The parsed response from `chat_structured`.
-#'
-#' @return A one-row data frame with column names matching the schema fields.
-#'
-#' @keywords internal
-._extract_schema_fields <- function(parsed, response_schema = NULL) {
-  if (is.null(parsed)) {
-    if (!is.null(response_schema)) {
-      field_names <- names(response_schema@properties)
-      fields <- matrix(NA, nrow = 1, ncol = length(field_names))
-      colnames(fields) <- field_names
-      return(as.data.frame(fields, stringsAsFactors = FALSE))
-    }
-    return(data.frame(stringsAsFactors = FALSE))
-  }
-
-  # chat_structured with type_object returns a list or one-row data.frame
-  if (is.data.frame(parsed)) {
-    one_row <- parsed[1, , drop = FALSE]
-    if (nrow(parsed) > 1) {
-      warning("LLM output consists of more than one row in a data frame - only the first row is used")
-    }
-  } else if (is.list(parsed)) {
-    one_row <- as.data.frame(as.list(parsed), stringsAsFactors = FALSE)
-  } else {
-    # Scalar fallback
-    one_row <- data.frame(response = as.character(parsed), stringsAsFactors = FALSE)
-  }
-
-  # Ensure all columns are simple vectors (flatten any list-columns)
-  for (col in names(one_row)) {
-    val <- one_row[[col]]
-    if (is.list(val)) {
-      one_row[[col]] <- sapply(val, function(x) {
-        if (is.data.frame(x)) paste(unlist(x), collapse = "; ")
-        else as.character(x)
-      })
-    }
-  }
-
-  as.data.frame(one_row, stringsAsFactors = FALSE)
-}

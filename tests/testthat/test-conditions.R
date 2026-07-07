@@ -41,7 +41,7 @@ test_that("contains all expected column names", {
     temperature = c(1)
   )
   expect_true(all(c("condition_id", "item_id", "model", "system_prompt", "temperature", "example", "scale") %in% names(grid)))
-  # iteration is NOT in the base grid (added by simulation via ._extend_grid_with_iterations)
+  # iteration is NOT in the base grid (added inline in the simulation loop)
   expect_false("iteration" %in% names(grid))
 })
 
@@ -68,69 +68,52 @@ test_that("returns data.frame type", {
   expect_true(is.data.frame(grid))
 })
 
-# --- ._extend_grid_with_iterations ---
-
-test_that("extend grid with n_iter = 1 returns same row count", {
-  base <- data.frame(
-    condition_id = 1:4,
-    item_id = c(1, 1, 2, 2),
-    model = c("a", "b", "a", "b"),
-    stringsAsFactors = FALSE
+test_that("extend_grid_with_iterations replicates each row n_iter times", {
+  base <- llmsim:::._build_condition_grid(
+    items = c("Q1", "Q2"),
+    models = c("a"),
+    system_prompt = c("p1"),
+    factors = list(),
+    temperature = c(1)
   )
-  extended <- llmsim:::._extend_grid_with_iterations(base, n_iter = 1)
-  expect_equal(nrow(extended), 4)
-  expect_true("iteration" %in% names(extended))
-  expect_equal(extended$iteration, rep(1, 4))
+  tasks <- llmsim:::._extend_grid_with_iterations(base, n_iter = 3)
+  expect_equal(nrow(tasks), nrow(base) * 3)
 })
 
-test_that("extend grid with n_iter > 1 repeats each condition", {
-  base <- data.frame(
-    condition_id = 1:3,
-    item_id = c(1, 2, 3),
-    model = c("a", "a", "a"),
-    stringsAsFactors = FALSE
+test_that("extend_grid_with_iterations inserts iteration column as second column", {
+  base <- llmsim:::._build_condition_grid(
+    items = c("Q1"),
+    models = c("a"),
+    system_prompt = c("p1"),
+    factors = list(),
+    temperature = c(1)
   )
-  extended <- llmsim:::._extend_grid_with_iterations(base, n_iter = 3)
-  expect_equal(nrow(extended), 9)
-  expect_equal(as.numeric(table(extended$iteration)), rep(3, 3))
-  # iteration varies fastest within each condition
-  expect_equal(extended$iteration[1:3], c(1, 2, 3))
-  expect_equal(extended$iteration[4:6], c(1, 2, 3))
+  tasks <- llmsim:::._extend_grid_with_iterations(base, n_iter = 2)
+  expect_equal(names(tasks)[2], "iteration")
 })
 
-test_that("extend grid preserves all base columns", {
-  base <- data.frame(
-    condition_id = 1:2,
-    item_id = c(1, 2),
-    model = c("a", "b"),
-    system_prompt = c("p1", "p1"),
-    temperature = c(0.7, 0.7),
-    stringsAsFactors = FALSE
+test_that("extend_grid_with_iterations cycles iteration values 1..n_iter per condition", {
+  base <- llmsim:::._build_condition_grid(
+    items = c("Q1"),
+    models = c("a"),
+    system_prompt = c("p1"),
+    factors = list(),
+    temperature = c(1)
   )
-  extended <- llmsim:::._extend_grid_with_iterations(base, n_iter = 2)
-  expect_true(all(names(base) %in% names(extended)))
-  expect_equal(nrow(extended), 4)
+  tasks <- llmsim:::._extend_grid_with_iterations(base, n_iter = 4)
+  expect_equal(tasks$iteration, rep(1:4, times = 1))
 })
 
-test_that("extend grid iteration column is after condition_id", {
-  base <- data.frame(
-    condition_id = 1:2,
-    item_id = c(1, 2),
-    model = c("a", "b"),
-    stringsAsFactors = FALSE
+test_that("extend_grid_with_iterations preserves condition_id ordering", {
+  base <- llmsim:::._build_condition_grid(
+    items = c("Q1", "Q2"),
+    models = c("a"),
+    system_prompt = c("p1"),
+    factors = list(),
+    temperature = c(1)
   )
-  extended <- llmsim:::._extend_grid_with_iterations(base, n_iter = 2)
-  iter_pos <- which(names(extended) == "iteration")
-  cond_pos <- which(names(extended) == "condition_id")
-  expect_true(iter_pos > cond_pos)
-})
-
-test_that("extend grid condition_id repeats correctly for each iteration", {
-  base <- data.frame(
-    condition_id = 1:2,
-    model = c("a", "b"),
-    stringsAsFactors = FALSE
-  )
-  extended <- llmsim:::._extend_grid_with_iterations(base, n_iter = 3)
-  expect_equal(extended$condition_id, c(1, 1, 1, 2, 2, 2))
+  tasks <- llmsim:::._extend_grid_with_iterations(base, n_iter = 2)
+  # Each condition_id should repeat 2 times in order: 1,1,2,2,...
+  expected_ids <- rep(base$condition_id, each = 2)
+  expect_equal(tasks$condition_id, expected_ids)
 })

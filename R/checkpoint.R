@@ -5,7 +5,6 @@
 #' temp file + rename to avoid corruption on crash.
 #'
 #' @param result_df The current results data frame.
-#' @param last_saved_idx The index of the last saved checkpoint position.
 #' @param seed_array The full seed array generated at the start of the simulation.
 #' @param seed_idx The index of the next seed to use (one past the last completed call).
 #' @param call_args_hash A character string hash of the original call arguments
@@ -17,7 +16,6 @@
 #'
 #' @keywords internal
 ._save_checkpoint <- function(result_df,
-                              last_saved_idx,
                               seed_array,
                               seed_idx,
                               call_args_hash,

@@ -265,7 +265,25 @@ results$metadata$factor_mappings
 
 ## Provider Configuration
 
-The `provider` argument accepts any provider name recognized by `ellmer`. Common values include `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`, and `"openrouter"`. Our package also supports `"lmstudio"`, which is internally mapped to `ellmer`'s `"openai_compatible"` backend — useful for LM Studio, vLLM, and any OpenAI-compatible server. The `/v1` path suffix is added to `host_url` automatically if missing.
+The `provider` argument accepts any provider name recognized by `ellmer`. Common values include `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`, and `"openrouter"`.
+
+### OpenAI-compatible servers
+
+Many services and self-hosted solutions expose an OpenAI-compatible API at `/v1/chat/completions`. For any such server — vLLM, SGLang, LM Studio, an OpenAI proxy, or a custom deployment — set `provider = "openai_compatible"` and point `host_url` to the server base URL:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "openai_compatible",
+  host_url = "http://your_url/v1",
+  response_schema = schema
+)
+```
+
+The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL if missing. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
+
+### Model names with slashes
 
 Model names containing `/` are treated as full `"provider/model"` strings, overriding the `provider` argument. This lets you mix different providers in a single run:
 
@@ -280,7 +298,7 @@ results <- llm_simulation(
 )
 ```
 
-Note that when `provider = "lmstudio"` and a model name contains `/`, the code prepends `"openai_compatible/"` to the model path. This means slash-based model names work differently for `lmstudio` than for other providers.
+Note that when `provider = "lmstudio"` and a model name contains `/`, the code prepends `"openai_compatible/"` to the model path. This means slash-based model names work differently for `lmstudio` than for other providers. The same applies when using `"openai_compatible"` directly with a model containing `/` — in that case the model is used as-is.
 
 ## Theme Customization
 

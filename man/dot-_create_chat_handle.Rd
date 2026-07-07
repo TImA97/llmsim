@@ -17,7 +17,8 @@
 }
 \arguments{
 \item{provider}{Character scalar identifying the LLM backend, e.g.
-\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, \code{"lmstudio"}.}
+\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, \code{"lmstudio"}, or
+\code{"openai_compatible"} for any custom OpenAI-compatible server.}
 
 \item{model}{Character scalar model name. If it contains a \code{/}, it is
 treated as a complete \code{"provider/model"} string and the \code{provider}
@@ -43,5 +44,10 @@ are set through \code{ellmer::params()}.
 \details{
 Provider \code{"lmstudio"} is mapped to \code{ellmer::chat_openai_compatible()} and
 the \code{host_url} is ensured to end with \verb{/v1}.
+
+For custom servers that expose an OpenAI-compatible API
+(i.e., \verb{/v1/chat/completions}), set \code{provider = "openai_compatible"} and
+point \code{host_url} to the server base URL. This works with vLLM, SGLang,
+LM Studio, and any OpenAI proxy.
 }
 \keyword{internal}

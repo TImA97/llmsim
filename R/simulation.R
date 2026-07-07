@@ -13,14 +13,26 @@
 #' @param n_iter Integer >= 1. Number of iterations per condition x item
 #'   combination. Increasing `n_iter` allows estimating convergence and
 #'   reducing variance across runs.
-#' @param provider Character scalar identifying the LLM backend, e.g.
-#'   `"ollama"`, `"openai"`, `"anthropic"`, or `"lmstudio"`. If you are using a
-#'   different provider that is not explicitly covered, you will need to set this
-#'   argument to `"openai_compatible"` (assuming this is true).
+#' @param provider Character scalar identifying the LLM backend. Common values:
+#'   `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`,
+#'   `"openrouter"`, and `"lmstudio"`.
+#'
+#'   **OpenAI-compatible servers (vLLM, custom endpoints, academic cloud services):**
+#'   If your server is not a named provider but exposes an OpenAI-compatible API
+#'   (i.e., it has a `/v1/chat/completions` endpoint), set `provider = "openai_compatible"`
+#'   and point `host_url` to your server base URL. This works with vLLM,
+#'   LM Studio, SGLang, any OpenAI proxy, and custom deployments. Example:
+#'   `provider = "openai_compatible", host_url = "http://your_url/v1"`.
+#'   The `"lmstudio"` provider is a convenience alias that maps to `"openai_compatible"`
+#'   internally and automatically appends `/v1` to the host URL if missing.
+#'
+#'   Any provider name recognized by `ellmer::chat()` is accepted.
 #' @param host_url Character scalar specifying the endpoint URL for the
-#'   provider. For `"ollama"` this is typically `"http://localhost:11434"`;
-#'   for `"lmstudio"` the local server URL; for cloud providers the base
-#'   API URL (usually the default).
+#'   provider. For `"ollama"` this is typically `"http://localhost:11434"`.
+#'   For `"openai_compatible"` servers the URL should point to the base of the
+#'   OpenAI-compatible API (e.g., `"http://your_url/v1"`). For cloud providers
+#'   the default is usually sufficient — leave as `NULL` to let `ellmer` use
+#'   its built-in default.
 #' @param response_schema An ellmer `type_object` that defines the expected
 #'   structure of the LLM response. For example,
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to

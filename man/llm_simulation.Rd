@@ -34,15 +34,27 @@ prompts, experimental factors, and temperature settings.}
 combination. Increasing \code{n_iter} allows estimating convergence and
 reducing variance across runs.}
 
-\item{provider}{Character scalar identifying the LLM backend, e.g.
-\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, or \code{"lmstudio"}. If you are using a
-different provider that is not explicitly covered, you will need to set this
-argument to \code{"openai_compatible"} (assuming this is true).}
+\item{provider}{Character scalar identifying the LLM backend. Common values:
+\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"}, \code{"groq"},
+\code{"openrouter"}, and \code{"lmstudio"}.
+
+\strong{OpenAI-compatible servers (vLLM, custom endpoints, academic cloud services):}
+If your server is not a named provider but exposes an OpenAI-compatible API
+(i.e., it has a \verb{/v1/chat/completions} endpoint), set \code{provider = "openai_compatible"}
+and point \code{host_url} to your server base URL. This works with vLLM,
+LM Studio, SGLang, any OpenAI proxy, and custom deployments. Example:
+\verb{provider = "openai_compatible", host_url = "http://your_url/v1"}.
+The \code{"lmstudio"} provider is a convenience alias that maps to \code{"openai_compatible"}
+internally and automatically appends \verb{/v1} to the host URL if missing.
+
+Any provider name recognized by \code{ellmer::chat()} is accepted.}
 
 \item{host_url}{Character scalar specifying the endpoint URL for the
-provider. For \code{"ollama"} this is typically \code{"http://localhost:11434"};
-for \code{"lmstudio"} the local server URL; for cloud providers the base
-API URL (usually the default).}
+provider. For \code{"ollama"} this is typically \code{"http://localhost:11434"}.
+For \code{"openai_compatible"} servers the URL should point to the base of the
+OpenAI-compatible API (e.g., \code{"http://your_url/v1"}). For cloud providers
+the default is usually sufficient — leave as \code{NULL} to let \code{ellmer} use
+its built-in default.}
 
 \item{response_schema}{An ellmer \code{type_object} that defines the expected
 structure of the LLM response. For example,

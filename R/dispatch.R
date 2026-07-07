@@ -7,8 +7,14 @@
 #' Provider `"lmstudio"` is mapped to `ellmer::chat_openai_compatible()` and
 #' the `host_url` is ensured to end with `/v1`.
 #'
+#' For custom servers that expose an OpenAI-compatible API
+#' (i.e., `/v1/chat/completions`), set `provider = "openai_compatible"` and
+#' point `host_url` to the server base URL. This works with vLLM, SGLang,
+#' LM Studio, and any OpenAI proxy.
+#'
 #' @param provider Character scalar identifying the LLM backend, e.g.
-#'   `"ollama"`, `"openai"`, `"anthropic"`, `"lmstudio"`.
+#'   `"ollama"`, `"openai"`, `"anthropic"`, `"lmstudio"`, or
+#'   `"openai_compatible"` for any custom OpenAI-compatible server.
 #' @param model Character scalar model name. If it contains a `/`, it is
 #'   treated as a complete `"provider/model"` string and the `provider`
 #'   argument is ignored.

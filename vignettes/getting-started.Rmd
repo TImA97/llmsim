@@ -54,7 +54,21 @@ results <- llm_simulation(
 )
 ```
 
-The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, so it also works with any other OpenAI-compatible server (vLLM, local LLM servers, etc.). The `/v1` suffix is added to `host_url` automatically if missing.
+The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, and the `/v1` suffix is added to `host_url` automatically if missing.
+
+**Using custom OpenAI-compatible servers:** Many services and self-hosted solutions (vLLM, SGLang, OpenAI proxies, academic cloud endpoints) expose an OpenAI-compatible API at `/v1/chat/completions`. For these, set `provider = "openai_compatible"` and point `host_url` to your server's base URL:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "openai_compatible",
+  host_url = "http://your_url/v1",
+  response_schema = schema
+)
+```
+
+The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
 ## Load Libraries
 

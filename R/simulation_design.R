@@ -383,13 +383,14 @@ plot.sim_design <- function(x, orientation = "horizontal", ...) {
 #'
 #' @keywords internal
 ._extend_grid_with_iterations <- function(base_grid, n_iter) {
-  reps <- rep(seq_len(nrow(base_grid)), each = n_iter)
-  expanded <- base_grid[reps, , drop = FALSE]
-  rownames(expanded) <- NULL
-  cbind(
-    expanded[, 1, drop = FALSE],
-    iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
-    expanded[, -1, drop = FALSE]
+  reps <- rep(1:nrow(base_grid), each = n_iter)
+  out  <- base_grid[reps, , drop = FALSE]
+  # Reset row names
+  rownames(out) <- NULL
+  # Insert iteration column after condition_id
+  cbind(out[, 1, drop = FALSE],
+        iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
+        out[, -1, drop = FALSE]
   )
 }
 

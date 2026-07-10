@@ -22,6 +22,62 @@ This vignette covers advanced topics for experienced `llmsim` users: checkpointi
 # This vignette assumes familiarity with the basics covered in the
 # "Getting Started" vignette.
 
+## Setup
+
+The examples below build on the objects defined in the "Getting Started" vignette. If you are reading this vignette standalone, run the following to set up the required variables:
+
+```{r}
+library(llmsim)
+library(ellmer)
+
+items <- c(
+  "hit rock bottom",
+  "drug addict",
+  "death penalty",
+  "jail cell",
+  "more the merrier",
+  "chocolate syrup",
+  "gift card",
+  "ice cream cone",
+  "starry sky"
+)
+
+prompt <- paste0(
+  "Could you please rate how reading the following multi-word expression makes a person feel. ",
+  "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
+  "{{example}} ",
+  "The expression is: {{item}}. ",
+  "Only answer a number from 1 to 9. Please limit your answer to numbers."
+)
+
+factors <- list(
+  example = c(
+    "",
+    "Examples of words that would get a rating of 1 are grain, dull, and rest.",
+    "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
+    "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+  )
+)
+
+design <- create_design(
+  prompt = prompt,
+  items = items,
+  models = c("gemma3:4b", "llama3.1:8b"),
+  system_prompt = "",
+  factors = factors,
+  temperature = 1
+)
+
+schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating on a scale of 1 to 9")
+)
+
+# The remaining examples assume a completed simulation result:
+# results <- llm_simulation(design, n_iter = 2, provider = "ollama",
+#                           host_url = "http://localhost:11434",
+#                           response_schema = schema)
+```
+
 ## Checkpointing and Resume
 
 When you specify a `checkpoint_dir`, `llm_simulation()` saves partial results to disk after every `checkpoint_interval` calls (default 10). If the run is interrupted -- whether by a crash, timeout, or manual cancellation -- you can restart the R session and call `llm_simulation()` again with the same arguments and checkpoint directory. The package validates a hash of the call arguments and resumes from the interrupted position.
@@ -142,7 +198,7 @@ Function `extend_simulation()` re-runs a simulation with modified parameters and
 extended <- extend_simulation(results, n_iter = 10)
 
 # Extend with additional items
-extended <- extend_simulation(results, items = c(expressions, "new item 1", "new item 2"))
+extended <- extend_simulation(results, items = c(items, "new item 1", "new item 2"))
 
 # Extend with a different temperature
 extended <- extend_simulation(results, temperature = 0.5)
@@ -157,9 +213,19 @@ The function works by extracting the original call arguments from the `sim_resul
 
 ## Combining Simulations
 
-Function `combine_simulations()` merges two or more `sim_result` objects into a single result:
+Function `combine_simulations()` merges two or more `sim_result` objects into a single result. The objects below are assumed to be separate simulation results (e.g., from runs with different models or items):
 
 ```{r, eval = FALSE}
+# Example: combine results from separate runs
+# results_a <- llm_simulation(design, n_iter = 2, provider = "ollama",
+#                             host_url = "http://localhost:11434", response_schema = schema)
+# results_b <- llm_simulation(design, n_iter = 2, provider = "ollama",
+#                             host_url = "http://localhost:11434", response_schema = schema,
+#                             temperature = 0.5)
+# results_c <- llm_simulation(design, n_iter = 2, provider = "ollama",
+#                             host_url = "http://localhost:11434", response_schema = schema,
+#                             models = c("mistral"))
+
 combined <- combine_simulations(results_a, results_b, results_c)
 print(combined)
 summary(combined)

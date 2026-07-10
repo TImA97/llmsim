@@ -28,48 +28,6 @@ The examples below use **Ollama** as the LLM backend with locally-hosted models.
 - Ollama is running (`ollama serve`)
 - The models you reference are pulled (`ollama pull gemma3:4b`, `ollama pull llama3.1:8b`)
 
-You can use any other provider supported by `ellmer` (OpenAI, Anthropic, LM Studio) by changing the `provider` and `host_url` arguments. For example, with OpenAI:
-
-```{r, eval = FALSE}
-# Ensure API key is set
-Sys.setenv(OPENAI_API_KEY = "sk-...")
-
-results <- llm_simulation(
-  design = design,
-  n_iter = 2,
-  provider = "openai",
-  response_schema = schema
-)
-```
-
-Or with LM Studio running locally:
-
-```{r, eval = FALSE}
-results <- llm_simulation(
-  design = design,
-  n_iter = 2,
-  provider = "lmstudio",
-  host_url = "http://127.0.0.1:1234",
-  response_schema = schema
-)
-```
-
-The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, and the `/v1` suffix is added to `host_url` automatically if missing.
-
-**Using custom OpenAI-compatible servers:** Many services and self-hosted solutions (vLLM, SGLang, OpenAI proxies, academic cloud endpoints) expose an OpenAI-compatible API at `/v1/chat/completions`. For these, set `provider = "openai_compatible"` and point `host_url` to your server's base URL:
-
-```{r, eval = FALSE}
-results <- llm_simulation(
-  design = design,
-  n_iter = 2,
-  provider = "openai_compatible",
-  host_url = "http://your_url/v1",
-  response_schema = schema
-)
-```
-
-The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
-
 ## Load Libraries
 
 ```{r}
@@ -79,10 +37,10 @@ library(ellmer)
 
 ## Define Stimuli and Prompt
 
-We will use multi-word expressions as stimuli, taken from Martinez et al. (2024):
+We will use multi-word items as stimuli, taken from Martinez et al. (2024):
 
 ```{r}
-expressions <- c(
+items <- c(
   "hit rock bottom",
   "drug addict",
   "death penalty",
@@ -125,7 +83,7 @@ factors <- list(
 
 design <- create_design(
   prompt = prompt,
-  items = expressions,
+  items = items,
   models = c("gemma3:4b", "llama3.1:8b"),
   system_prompt = "",
   factors = factors,
@@ -214,8 +172,8 @@ To compare LLM ratings against human judgments or other reference data, use `joi
 
 ```{r, eval = FALSE}
 criterion_data <- data.frame(
-  item_text = expressions,
-  gold_rating = c(1.8, 1.5, 2.0, 2.5, 7.0, 7.5, 8.0, 8.5, 9.0) + rnorm(length(expressions), 0, 0.5),
+  item_text = items,
+  gold_rating = c(1.8, 1.5, 2.0, 2.5, 7.0, 7.5, 8.0, 8.5, 9.0) + rnorm(length(items), 0, 0.5),
   stringsAsFactors = FALSE
 )
 
@@ -385,6 +343,52 @@ The `missingness_report()` function identifies model-condition combinations with
 missingness_report(joined)
 missingness_report(joined, groups = c("model", "example"), threshold = 0.05)
 ```
+
+## Setting API Keys
+
+You can use any provider supported by `ellmer` (OpenAI, Anthropic, LM Studio, etc.) by changing the `provider` and `host_url` arguments. API keys are set via environment variables.
+
+With OpenAI:
+
+```{r, eval = FALSE}
+# Ensure API key is set
+Sys.setenv(OPENAI_API_KEY = "sk-...")
+
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "openai",
+  response_schema = schema
+)
+```
+
+Or with LM Studio running locally:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "lmstudio",
+  host_url = "http://127.0.0.1:1234",
+  response_schema = schema
+)
+```
+
+The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, and the `/v1` suffix is added to `host_url` automatically if missing.
+
+**Using custom OpenAI-compatible servers:** Many services and self-hosted solutions (vLLM, SGLang, OpenAI proxies, academic cloud endpoints) expose an OpenAI-compatible API at `/v1/chat/completions`. For these, set `provider = "openai_compatible"` and point `host_url` to your server's base URL:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design,
+  n_iter = 2,
+  provider = "openai_compatible",
+  host_url = "http://your_url/v1",
+  response_schema = schema
+)
+```
+
+The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
 ## References
 

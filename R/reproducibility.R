@@ -8,13 +8,15 @@
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #' @param n_iter Integer >= 1. Number of iterations for the re-run.
+#' @param verbose Logical. Show a progress bar during execution. Default `TRUE`.
 #'
 #' @return A \code{sim_result} object from the re-run.
 #'
 #' @export
-replicate_llmsim <- function(sim_result, n_iter) {
+replicate_llmsim <- function(sim_result, n_iter, verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(n_iter, lower = 1)
+  checkmate::assertLogical(verbose, len = 1)
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
   if (is_combined) {
@@ -49,7 +51,7 @@ replicate_llmsim <- function(sim_result, n_iter) {
     backoff_max     = call_args$backoff_max,
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
-    verbose         = FALSE
+    verbose         = verbose
   )
 }
 #' Create a reproducibility bundle
@@ -136,6 +138,13 @@ repro_pack <- function(sim_result, path) {
   } else {
     saveRDS(meta$call_args$response_schema,
             file = file.path(tmp, "response_schema.rds"))
+  }
+
+  # Resolve to absolute path before setwd() — relative paths would be written
+  # into the temp dir and deleted on cleanup
+  path <- path.expand(path)
+  if (!startsWith(path, "/")) {
+    path <- file.path(getwd(), path)
   }
 
   # Create the tarball (use relative path so extraction works portably)

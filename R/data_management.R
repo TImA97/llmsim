@@ -305,7 +305,7 @@ cost_summary <- function(sim_result,
   result$wall_clock <- meta$total_seconds
   class(result) <- "cost_summary"
 
-  invisible(result)
+  result
 }
 
 #' Print a cost_summary object

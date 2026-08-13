@@ -4,12 +4,14 @@
 \alias{replicate_llmsim}
 \title{Re-run a simulation with updated iteration count}
 \usage{
-replicate_llmsim(sim_result, n_iter)
+replicate_llmsim(sim_result, n_iter, verbose = TRUE)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
 
 \item{n_iter}{Integer >= 1. Number of iterations for the re-run.}
+
+\item{verbose}{Logical. Show a progress bar during execution. Default \code{TRUE}.}
 }
 \value{
 A \code{sim_result} object from the re-run.

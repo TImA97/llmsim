@@ -143,7 +143,7 @@ repro_pack <- function(sim_result, path) {
   # Resolve to absolute path before setwd() — relative paths would be written
   # into the temp dir and deleted on cleanup
   path <- path.expand(path)
-  if (!startsWith(path, "/")) {
+  if (!grepl("^/", path) && !grepl("^[A-Za-z]:[/\\\\]", path)) {
     path <- file.path(getwd(), path)
   }
 

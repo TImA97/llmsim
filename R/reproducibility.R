@@ -62,17 +62,17 @@ replicate_llmsim <- function(sim_result, iterations, verbose = TRUE) {
 #' of the response schema), seeds, session info, and the prompt template.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
-#' @param path Path for the output tarball (must end in `.tar.gz`).
+#' @param save Path for the output tarball (must end in `.tar.gz`).
 #'
 #' @return Path to the created tarball, invisibly.
 #'
 #' @importFrom utils capture.output
 #' @export
-repro_pack <- function(sim_result, path) {
+repro_pack <- function(sim_result, save) {
   checkmate::assertClass(sim_result, "sim_result")
-  checkmate::assertCharacter(path, len = 1)
-  if (!grepl("\\.tar\\.gz$", path)) {
-    stop("path must end in '.tar.gz'", call. = FALSE)
+  checkmate::assertCharacter(save, len = 1)
+  if (!grepl("\\.tar\\.gz$", save)) {
+    stop("save paths must end in '.tar.gz'", call. = FALSE)
   }
 
   meta <- sim_result$metadata
@@ -103,7 +103,7 @@ repro_pack <- function(sim_result, path) {
       host_url      = meta$call_args$host_url,
       system_prompt = meta$call_args$system_prompt,
       temperature   = meta$call_args$temperature,
-      iterations        = meta$call_args$iterations,
+      iterations    = meta$call_args$iterations,
       seeds         = meta$call_args$seeds,
       response_schema = ._describe_response_schema(meta$call_args$response_schema)
     )
@@ -142,7 +142,7 @@ repro_pack <- function(sim_result, path) {
 
   # Resolve to absolute path before setwd() — relative paths would be written
   # into the temp dir and deleted on cleanup
-  path <- path.expand(path)
+  path <- path.expand(save)
   if (!grepl("^/", path) && !grepl("^[A-Za-z]:[/\\\\]", path)) {
     path <- file.path(getwd(), path)
   }

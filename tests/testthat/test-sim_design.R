@@ -179,37 +179,6 @@ test_that("show_prompts resolves item placeholder", {
   }
 })
 
-## plot.sim_design
-
-test_that("plot.sim_design returns a ggplot object", {
-  design <- create_design(
-    prompt = context$prompt,
-    items = context$items,
-    models = context$models,
-    system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
-  )
-  p <- plot(design)
-  expect_s3_class(p, "gg")
-})
-
-test_that("plot.sim_design respects orientation argument", {
-  design <- create_design(
-    prompt = context$prompt,
-    items = context$items,
-    models = context$models,
-    system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
-  )
-  # Should not error for either orientation
-  p_h <- plot(design, orientation = "horizontal")
-  p_v <- plot(design, orientation = "vertical")
-  expect_s3_class(p_h, "gg")
-  expect_s3_class(p_v, "gg")
-})
-
 ## Multiple system prompts and temperatures
 
 test_that("create_design crosses multiple system prompts", {

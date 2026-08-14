@@ -242,6 +242,47 @@ test_that("factor slimming handles empty string factor levels without producing 
   expect_true(all(grepl("example_", result$data$example, fixed = TRUE)))
 })
 
+test_that("factor slimming uses vector element names as IDs when available", {
+  named_factors <- list(
+    treatment = c(
+      formal = "This is a very long treatment description that exceeds limit",
+      informal = "Another treatment description that is also quite lengthy here"
+    )
+  )
+
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}} with {{treatment}}.",
+    items = "single item",
+    factors = named_factors,
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design          = design,
+        n_iter          = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
+        max_text_length = 20,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # Treatment levels should be the vector names, not auto-generated IDs
+  expect_setequal(result$data$treatment, c("formal", "informal"))
+
+  # Mapping should record the name-to-text mapping
+  map <- result$metadata$factor_mappings$treatment
+  expect_equal(map$id, c("formal", "informal"))
+  expect_true(all(nchar(map$level) > 20))
+})
+
 test_that("checkpoint contains call_args for resume", {
   ckpt_dir <- tempfile("sim_ckpt")
 

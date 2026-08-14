@@ -13,15 +13,17 @@
 \code{llm_simulation()}.}
 
 \item{max_text_length}{Integer. Factor levels whose unique values exceed
-this character count will be ID'd. Set to \code{0} to disable.}
+this character count will be ID'd (only when no names are provided).
+Set to \code{0} to disable.}
 }
 \value{
 A list with \code{result_df} (the slimmed data frame) and
-\code{factor_mappings} (named list of data frames with \code{id} and \code{level} columns,
-only for factors that were slimmed; empty list if nothing was slimmed).
+\code{factor_mappings} (named list of data frames with \code{id} and \code{level} columns
+for every factor in the intersection of factors and result_df columns).
 }
 \description{
-For each factor whose levels contain text longer than \code{max_text_length},
-replaces the level text with a short ID (e.g. \code{example_1}).
+For each factor, if the factor vector was provided with names, those names
+are used as IDs. Otherwise, levels whose text exceeds \code{max_text_length}
+are replaced with short IDs (e.g. \code{example_1}).
 }
 \keyword{internal}

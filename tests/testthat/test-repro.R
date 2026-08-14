@@ -266,7 +266,7 @@ test_that("replicate_llmsim re-runs with new n_iter", {
   original_n_iter <- res$metadata$call_args$n_iter
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L, confidence = 2L)), {
-    reprod <- llmsim::replicate_llmsim(res, n_iter = 2)
+    reprod <- llmsim::replicate_llmsim(res, n_iter = 2, verbose = FALSE)
   })
 
   expect_s3_class(reprod, "sim_result")

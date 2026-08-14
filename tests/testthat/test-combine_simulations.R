@@ -252,6 +252,28 @@ test_that("._slim_factor_levels produces mapping for short factor levels", {
   expect_equal(result$result_df$example, c("short", "also short", ""))
 })
 
+test_that("._slim_factor_levels uses provided names regardless of length", {
+  df <- data.frame(
+    model = "m1",
+    item_id = 1:2,
+    iteration = 1:2,
+    system_prompt = "test",
+    temperature = 0.7,
+    condition_id = 1:2,
+    number_of_retries = 0,
+    seed = 42L,
+    example = c("short", paste("very long level text that exceeds limit ", 1))
+  )
+  factors <- list(example = c(short_label = "short", long_label = df$example[2]))
+  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+
+  # Names are used for ALL levels (even short ones)
+  expect_true("example" %in% names(result$factor_mappings))
+  expect_equal(result$result_df$example, c("short_label", "long_label"))
+  expect_equal(result$factor_mappings$example$id, c("short_label", "long_label"))
+  expect_equal(result$factor_mappings$example$level, df$example)
+})
+
 test_that("._slim_factor_levels still slims long factor levels", {
   df <- data.frame(
     model = "m1",

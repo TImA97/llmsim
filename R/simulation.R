@@ -515,18 +515,20 @@ llm_simulation <- function(design,
 }
 #' Replace long factor levels with short IDs to slim result rows
 #'
-#' For each factor whose levels contain text longer than \code{max_text_length},
-#' replaces the level text with a short ID (e.g. \code{example_1}).
+#' For each factor, if the factor vector was provided with names, those names
+#' are used as IDs. Otherwise, levels whose text exceeds \code{max_text_length}
+#' are replaced with short IDs (e.g. \code{example_1}).
 #'
 #' @param result_df The results data frame from the simulation loop.
 #' @param factors The named list of experimental factors passed to
 #'   \code{llm_simulation()}.
 #' @param max_text_length Integer. Factor levels whose unique values exceed
-#'   this character count will be ID'd. Set to \code{0} to disable.
+#'   this character count will be ID'd (only when no names are provided).
+#'   Set to \code{0} to disable.
 #'
 #' @return A list with \code{result_df} (the slimmed data frame) and
-#'   \code{factor_mappings} (named list of data frames with `id` and `level` columns,
-#'   only for factors that were slimmed; empty list if nothing was slimmed).
+#'   \code{factor_mappings} (named list of data frames with `id` and `level` columns
+#'   for every factor in the intersection of factors and result_df columns).
 #'
 #' @keywords internal
 ._slim_factor_levels <- function(result_df, factors, max_text_length = 20) {
@@ -538,14 +540,19 @@ llm_simulation <- function(design,
 
   for (fac_name in intersect(names(factors), names(result_df))) {
     levels <- unique(result_df[[fac_name]])
-    needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
+    fac_vec <- factors[[fac_name]]
 
-    if (needs_slim) {
-      ids <- paste0(fac_name, "_", seq_along(levels))
-      result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    if (!is.null(names(fac_vec)) && all(nzchar(names(fac_vec)))) {
+      ids <- names(fac_vec)[match(levels, fac_vec)]
     } else {
-      ids <- as.character(levels)
+      needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
+      if (needs_slim) {
+        ids <- paste0(fac_name, "_", seq_along(levels))
+      } else {
+        ids <- as.character(levels)
+      }
     }
+    result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
 
     mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),
                                        stringsAsFactors = FALSE)

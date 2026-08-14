@@ -9,7 +9,7 @@ aggregate_and_compare(
   llm_col,
   criterion_col,
   group_by = c("model"),
-  n_samples = c(1, 5, 10, 25, 50, 100),
+  n_iter = c(1, 5, 10, 25, 50, 100),
   repetitions = 100,
   ci_level = 0.95,
   seed = NULL
@@ -27,7 +27,7 @@ correlate against (e.g. \code{"gold_rating"}).}
 \item{group_by}{Character vector of column names to group by.
 Default \code{c("model")}.}
 
-\item{n_samples}{Integer vector of sample sizes to evaluate.
+\item{n_iter}{Integer vector of sample sizes to evaluate.
 Default \code{c(1, 5, 10, 25, 50, 100)}.}
 
 \item{repetitions}{Integer. Number of resampling repetitions.
@@ -39,11 +39,11 @@ intervals. Default \code{0.95}.}
 \item{seed}{Integer seed for reproducibility. Default \code{NULL} (no seed set).}
 }
 \value{
-A data frame with columns: the grouping columns, \code{n_samples},
+A data frame with columns: the grouping columns, \code{n_iter},
 \code{correlation}, \code{cor_lb}, \code{cor_ub}, and \code{n} (number of items).
 }
 \description{
-For each \code{n_samples} value, repeatedly draws \code{n_samples} ratings
+For each \code{n_iter} value, repeatedly draws \code{n_iter} ratings
 (with replacement) from available iterations per item-condition
 combination, computes the mean, then correlates with the criterion
 mean. This produces an aggregation-to-stability curve: how correlation
@@ -53,9 +53,9 @@ improves as more LLM iterations are averaged.
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", n_iter = 50)
+                        models = "llama3", provider = "ollama", iterations = 50)
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5, 10, 25, 50), seed = 42)
+                        n_iter = c(1, 5, 10, 25, 50), seed = 42)
 }
 }

@@ -30,7 +30,7 @@ the NA rate exceeds \code{threshold}.
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", n_iter = 2)
+                        models = "llama3", provider = "ollama", iterations = 2)
   missingness_report(res)
 }
 }

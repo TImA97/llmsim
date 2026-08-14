@@ -19,7 +19,7 @@ make_mock_sim <- function(model, rows, extra_col = NULL) {
       data = df,
       metadata = list(
         call = quote(llm_simulation()),
-        call_args = list(items = paste0("item_", seq_len(rows)), n_iter = 1),
+        call_args = list(items = paste0("item_", seq_len(rows)), iterations = 1),
         call_args_hash = digest::digest(model),
         condition_grid = data.frame(model = model, condition_id = 1L),
         seeds = seq_len(rows) + 100L,

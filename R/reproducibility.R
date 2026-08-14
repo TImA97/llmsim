@@ -1,21 +1,21 @@
 #' Re-run a simulation with updated iteration count
 #'
 #' Extracts the original call arguments from a \code{sim_result} object's
-#' metadata and re-runs [llm_simulation()] with a new \code{n_iter} value.
+#' metadata and re-runs [llm_simulation()] with a new \code{iterations} value.
 #' Checkpoint-related arguments are cleared to avoid hitting stale files,
 #' and \code{seeds} is reset to \code{NULL} since the original seed length
 #' won't match the new design grid.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
-#' @param n_iter Integer >= 1. Number of iterations for the re-run.
+#' @param iterations Integer >= 1. Number of iterations for the re-run.
 #' @param verbose Logical. Show a progress bar during execution. Default `TRUE`.
 #'
 #' @return A \code{sim_result} object from the re-run.
 #'
 #' @export
-replicate_llmsim <- function(sim_result, n_iter, verbose = TRUE) {
+replicate_llmsim <- function(sim_result, iterations, verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
-  checkmate::assertInt(n_iter, lower = 1)
+  checkmate::assertInt(iterations, lower = 1)
   checkmate::assertLogical(verbose, len = 1)
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
@@ -40,7 +40,7 @@ replicate_llmsim <- function(sim_result, n_iter, verbose = TRUE) {
 
   llm_simulation(
     design          = design,
-    n_iter          = n_iter,
+    iterations          = iterations,
     provider        = call_args$provider,
     host_url        = call_args$host_url,
     response_schema = call_args$response_schema,
@@ -103,7 +103,7 @@ repro_pack <- function(sim_result, path) {
       host_url      = meta$call_args$host_url,
       system_prompt = meta$call_args$system_prompt,
       temperature   = meta$call_args$temperature,
-      n_iter        = meta$call_args$n_iter,
+      iterations        = meta$call_args$iterations,
       seeds         = meta$call_args$seeds,
       response_schema = ._describe_response_schema(meta$call_args$response_schema)
     )

@@ -50,7 +50,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
     llmsim::llm_simulation(
       verbose = FALSE,
       design          = design,
-      n_iter          = 1,
+      iterations          = 1,
       provider        = "ollama",
       host_url        = "http://localhost:11434",
       response_schema = response_schema
@@ -76,7 +76,7 @@ test_that("extend_simulation returns sim_result with combined rows", {
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     extended <- llmsim::extend_simulation(
       original,
-      n_iter = 2,
+      iterations = 2,
       verbose = FALSE
     )
   })
@@ -94,7 +94,7 @@ test_that("extend_simulation adds simulation_id with numerical labels", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    extended <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    extended <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   expect_true("simulation_id" %in% names(extended$data))
@@ -110,7 +110,7 @@ test_that("extend_simulation preserves original provider and host_url", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 3L)), {
-    extended <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    extended <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   # The extended run's call_args should still have original provider/host_url
@@ -129,7 +129,7 @@ test_that("extend_simulation applies new items parameter", {
     extended <- llmsim::extend_simulation(
       original,
       items = c("X", "Y", "Z"),
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -147,7 +147,7 @@ test_that("extend_simulation applies new models parameter", {
     extended <- llmsim::extend_simulation(
       original,
       models = c("m1", "m2"),
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -166,7 +166,7 @@ test_that("extend_simulation applies new temperature parameter", {
     extended <- llmsim::extend_simulation(
       original,
       temperature = 0.2,
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -193,7 +193,7 @@ test_that("extend_simulation handles schema change via force_join", {
     extended <- llmsim::extend_simulation(
       original,
       response_schema = new_schema,
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -216,7 +216,7 @@ test_that("extend_simulation with no changes re-runs and combines", {
     extended <- llmsim::extend_simulation(original, verbose = FALSE)
   })
 
-  # Same design, same n_iter = 1, so extended has same row count
+  # Same design, same iterations = 1, so extended has same row count
   expect_equal(nrow(extended$data), 2 * orig_rows)
 })
 
@@ -228,7 +228,7 @@ test_that("extend_simulation handles already-extended sim_result", {
 
   # First extend
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    first_ext <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    first_ext <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   # Second extend — this is the critical path: metadata$call_args is a list of lists
@@ -236,7 +236,7 @@ test_that("extend_simulation handles already-extended sim_result", {
     second_ext <- llmsim::extend_simulation(
       first_ext,
       items = c("X", "Y"),
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -255,17 +255,17 @@ test_that("chained 3x extend_simulation does not crash print or summary", {
 
   # First extend
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   # Second extend
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
   })
 
   # Third extend
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext3 <- llmsim::extend_simulation(ext2, n_iter = 1, verbose = FALSE)
+    ext3 <- llmsim::extend_simulation(ext2, iterations = 1, verbose = FALSE)
   })
 
   # print() must not crash (regression test for nested metadata bug)
@@ -284,11 +284,11 @@ test_that("chained extend produces flat metadata not nested lists", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
   })
 
   # total_seconds should be a flat list of numeric scalars, not nested lists
@@ -302,11 +302,11 @@ test_that("chained extend call_args are flat call objects not nested", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
   })
 
   ca <- ext2$metadata$call_args
@@ -322,15 +322,15 @@ test_that("chained 3x extend call_args structure is flat", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
   })
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext3 <- llmsim::extend_simulation(ext2, n_iter = 1, verbose = FALSE)
+    ext3 <- llmsim::extend_simulation(ext2, iterations = 1, verbose = FALSE)
   })
 
   ca <- ext3$metadata$call_args
@@ -346,11 +346,11 @@ test_that("print output after chained extend shows correct simulation count", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext1 <- llmsim::extend_simulation(original, n_iter = 1, verbose = FALSE)
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
   })
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    ext2 <- llmsim::extend_simulation(ext1, n_iter = 1, verbose = FALSE)
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
   })
 
   output <- capture.output(print(ext2))

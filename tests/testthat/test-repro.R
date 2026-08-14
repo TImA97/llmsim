@@ -52,7 +52,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 1,
+      iterations = 1,
       response_schema = response_schema
     )
   })
@@ -156,7 +156,7 @@ test_that("repro_pack stores correct call args in config.json", {
   expect_equal(config$models, "llama3")
   expect_equal(config$provider, "ollama")
   expect_equal(config$host_url, "http://localhost:11434")
-  expect_equal(config$n_iter, 1)
+  expect_equal(config$iterations, 1)
 })
 
 test_that("repro_pack saves response_schema.rds that round-trips", {
@@ -261,16 +261,16 @@ test_that("warn_version_mismatch does not warn on matching version", {
 
 # ---- replicate_llmsim ----
 
-test_that("replicate_llmsim re-runs with new n_iter", {
+test_that("replicate_llmsim re-runs with new iterations", {
   res <- mock_sim_result()
-  original_n_iter <- res$metadata$call_args$n_iter
+  original_iterations <- res$metadata$call_args$iterations
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L, confidence = 2L)), {
-    reprod <- llmsim::replicate_llmsim(res, n_iter = 2, verbose = FALSE)
+    reprod <- llmsim::replicate_llmsim(res, iterations = 2, verbose = FALSE)
   })
 
   expect_s3_class(reprod, "sim_result")
-  # New run should have more rows (n_iter = 2 vs original n_iter = 1)
+  # New run should have more rows (iterations = 2 vs original iterations = 1)
   expect_true(nrow(reprod$data) > nrow(res$data))
   # Should use original design parameters
   expect_equal(reprod$metadata$call_args$prompt, res$metadata$call_args$prompt)
@@ -278,15 +278,15 @@ test_that("replicate_llmsim re-runs with new n_iter", {
   expect_equal(reprod$metadata$call_args$models, res$metadata$call_args$models)
 })
 
-test_that("replicate_llmsim errors on invalid n_iter", {
+test_that("replicate_llmsim errors on invalid iterations", {
   res <- mock_sim_result()
-  expect_error(llmsim::replicate_llmsim(res, n_iter = 0))
-  expect_error(llmsim::replicate_llmsim(res, n_iter = -1))
+  expect_error(llmsim::replicate_llmsim(res, iterations = 0))
+  expect_error(llmsim::replicate_llmsim(res, iterations = -1))
 })
 
 test_that("replicate_llmsim errors on non-sim_result input", {
   expect_error(
-    llmsim::replicate_llmsim(data.frame(x = 1), n_iter = 2)
+    llmsim::replicate_llmsim(data.frame(x = 1), iterations = 2)
   )
 })
 
@@ -295,7 +295,7 @@ test_that("replicate_llmsim errors on combined sim_result", {
   res2 <- mock_sim_result()
   combined <- llmsim::combine_simulations(res, res2)
   expect_error(
-    llmsim::replicate_llmsim(combined, n_iter = 2),
+    llmsim::replicate_llmsim(combined, iterations = 2),
     "combined"
   )
 })

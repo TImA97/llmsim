@@ -43,7 +43,7 @@ original arguments.
 Describes WHAT to run: the prompt template, stimuli items, models,
 system prompts, experimental factors, and temperature settings.
 This object is passed to \code{\link[=llm_simulation]{llm_simulation()}} which adds the HOW
-(n_iter, provider, checkpoint settings, etc.).
+(iterations, provider, checkpoint settings, etc.).
 }
 \examples{
 \dontrun{

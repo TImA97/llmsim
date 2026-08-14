@@ -31,7 +31,7 @@ LLM ratings and criterion ratings for each group.
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", n_iter = 10)
+                        models = "llama3", provider = "ollama", iterations = 10)
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 }

@@ -60,7 +60,7 @@ test_that("full pipeline returns sim_result with correct row count", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design        = design,
-        n_iter        = 2,
+        iterations = 2,
         provider      = "ollama",
         host_url      = "http://localhost:11434",
         response_schema = response_schema
@@ -137,7 +137,7 @@ test_that("mixed success/error rows have correct NA pattern", {
     llmsim::llm_simulation(
       verbose         = FALSE,
       design          = design,
-      n_iter          = 2,
+      iterations = 2,
       provider        = "ollama",
       host_url        = "http://localhost:11434",
       response_schema = response_schema
@@ -184,7 +184,7 @@ test_that("factor slimming replaces long levels with IDs", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         max_text_length = 20,
@@ -227,7 +227,7 @@ test_that("factor slimming handles empty string factor levels without producing 
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         max_text_length = 20,
@@ -265,7 +265,7 @@ test_that("factor slimming uses vector element names as IDs when available", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         max_text_length = 20,
@@ -304,7 +304,7 @@ test_that("checkpoint contains call_args for resume", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design              = design,
-        n_iter              = 1,
+        iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
         checkpoint_dir      = ckpt_dir,
@@ -331,7 +331,7 @@ test_that("checkpoint contains call_args for resume", {
   expect_true("models" %in% names(ckpt$call_args))
   expect_equal(ckpt$call_args$models, "m1")
   expect_true("items" %in% names(ckpt$call_args))
-  expect_true("n_iter" %in% names(ckpt$call_args))
+  expect_true("iterations" %in% names(ckpt$call_args))
 
   # seed_idx points past end (run completed)
   expect_equal(ckpt$seed_idx, nrow(ckpt$results) + 1)
@@ -381,7 +381,7 @@ test_that("sim_result $ accessor works for columns and internals", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -415,7 +415,7 @@ test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design              = design,
-        n_iter              = 1,
+        iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
         checkpoint_dir      = ckpt_dir,
@@ -451,7 +451,7 @@ test_that("vector system_prompt is crossed correctly", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -482,7 +482,7 @@ test_that("model name with '/' is accepted and stored as-is", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -512,7 +512,7 @@ test_that("item_id is integer in results", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -542,7 +542,7 @@ test_that("temperature column exists and matches passed value", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 2,
+        iterations = 2,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -576,7 +576,7 @@ test_that("condition_id exists and maps to condition grid", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         response_schema = response_schema
@@ -639,7 +639,7 @@ test_that("number_of_retries reflects retry count", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design          = design,
-        n_iter          = 1,
+        iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
         max_retries     = 3,
@@ -675,7 +675,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design              = design1,
-        n_iter              = 1,
+        iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
         checkpoint_dir      = ckpt_dir,
@@ -706,7 +706,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
         llmsim::llm_simulation(
         verbose = FALSE,
           design              = design2,
-          n_iter              = 1,
+          iterations = 1,
           provider            = "ollama",
           host_url            = "http://localhost:11434",
           checkpoint_dir      = ckpt_dir,
@@ -761,7 +761,7 @@ test_that("llm_simulation requires sim_design object", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = "not a design",
-      n_iter = 1
+      iterations = 1
     ),
     "sim_design"
   )

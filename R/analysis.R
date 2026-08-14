@@ -78,7 +78,7 @@
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 10)
+#'                         models = "llama3", provider = "ollama", iterations = 10)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
@@ -164,7 +164,7 @@ compute_correlations <- function(sim_result,
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 10)
+#'                         models = "llama3", provider = "ollama", iterations = 10)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
@@ -208,20 +208,20 @@ compute_errors <- function(sim_result,
 
 #' Aggregate LLM Ratings and Compare with Criterion Across Sample Sizes
 #'
-#' For each `n_samples` value, repeatedly draws `n_samples` ratings
+#' For each `n_iter` value, repeatedly draws `n_iter` ratings
 #' (with replacement) from available iterations per item-condition
 #' combination, computes the mean, then correlates with the criterion
 #' mean. This produces an aggregation-to-stability curve: how correlation
 #' improves as more LLM iterations are averaged.
 #'
 #' @inheritParams compute_correlations
-#' @param n_samples Integer vector of sample sizes to evaluate.
+#' @param n_iter Integer vector of sample sizes to evaluate.
 #'   Default `c(1, 5, 10, 25, 50, 100)`.
 #' @param repetitions Integer. Number of resampling repetitions.
 #'   Default `100`.
 #' @param seed Integer seed for reproducibility. Default `NULL` (no seed set).
 #'
-#' @return A data frame with columns: the grouping columns, `n_samples`,
+#' @return A data frame with columns: the grouping columns, `n_iter`,
 #'   `correlation`, `cor_lb`, `cor_ub`, and `n` (number of items).
 #'
 #' @export
@@ -230,21 +230,21 @@ compute_errors <- function(sim_result,
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 50)
+#'                         models = "llama3", provider = "ollama", iterations = 50)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                         n_samples = c(1, 5, 10, 25, 50), seed = 42)
+#'                         n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
 aggregate_and_compare <- function(sim_result,
                                   llm_col,
                                   criterion_col,
                                   group_by = c("model"),
-                                  n_samples = c(1, 5, 10, 25, 50, 100),
+                                  n_iter = c(1, 5, 10, 25, 50, 100),
                                   repetitions = 100,
                                   ci_level = 0.95,
                                   seed = NULL) {
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertIntegerish(n_samples, min.len = 1, lower = 1)
+  checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
   checkmate::assertInt(repetitions, lower = 1)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
 
@@ -259,7 +259,7 @@ aggregate_and_compare <- function(sim_result,
   group_combos <- unique(data[, group_by, drop = FALSE])
   n_groups <- nrow(group_combos)
 
-  results <- vector("list", n_groups * length(n_samples))
+  results <- vector("list", n_groups * length(n_iter))
   result_idx <- 1
 
   for (g_idx in seq_len(n_groups)) {
@@ -277,8 +277,8 @@ aggregate_and_compare <- function(sim_result,
       mean(grp_data[[criterion_col]][grp_data$item_id == item])
     }, numeric(1))
 
-    # For each n_samples value
-    for (ns in n_samples) {
+    # For each n_iter value
+    for (ns in n_iter) {
       cors <- numeric(repetitions)
 
       for (r in seq_len(repetitions)) {
@@ -304,7 +304,7 @@ aggregate_and_compare <- function(sim_result,
 
       results[[result_idx]] <- as.data.frame(c(
         as.list(grp),
-        n_samples = ns,
+        n_iter = ns,
         correlation = mean_cor,
         cor_lb = cor_ci[["lower"]],
         cor_ub = cor_ci[["upper"]],
@@ -339,7 +339,7 @@ aggregate_and_compare <- function(sim_result,
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 2)
+#'                         models = "llama3", provider = "ollama", iterations = 2)
 #'   missingness_report(res)
 #' }
 missingness_report <- function(sim_result,
@@ -427,7 +427,7 @@ missingness_report <- function(sim_result,
 #'     factors = list(style = c("formal")),
 #'     models = "llama3",
 #'     provider = "ollama",
-#'     n_iter = 2
+#'     iterations = 2
 #'   )
 #'
 #'   crit <- data.frame(

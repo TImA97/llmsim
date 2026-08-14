@@ -49,7 +49,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema
@@ -81,7 +81,7 @@ test_that("unnamed ellmer_params is accepted and stored in call_args", {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -108,7 +108,7 @@ test_that("named ellmer_params dispatches per model", {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -139,7 +139,7 @@ test_that("ellmer_params errors on unknown model name", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -164,7 +164,7 @@ test_that("ellmer_params named list can cover only some models", {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -193,7 +193,7 @@ test_that("ellmer_params warns when containing temperature or seed", {
       llmsim::llm_simulation(
         verbose = FALSE,
         design = design,
-        n_iter = 1,
+        iterations = 1,
         provider = "ollama",
         host_url = "http://localhost:11434",
         response_schema = response_schema,
@@ -220,7 +220,7 @@ test_that("ellmer_params per-model list warns when sub-list contains temperature
       llmsim::llm_simulation(
         verbose = FALSE,
         design = design,
-        n_iter = 1,
+        iterations = 1,
         provider = "ollama",
         host_url = "http://localhost:11434",
         response_schema = response_schema,
@@ -244,7 +244,7 @@ test_that("ellmer_params errors when not a list", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -265,7 +265,7 @@ test_that("extend_simulation preserves ellmer_params from original run", {
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     extended <- llmsim::extend_simulation(
       original,
-      n_iter = 1,
+      iterations = 1,
       verbose = FALSE
     )
   })
@@ -284,7 +284,7 @@ test_that("extend_simulation can override ellmer_params", {
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     extended <- llmsim::extend_simulation(
       original,
-      n_iter = 1,
+      iterations = 1,
       ellmer_params = list(top_p = 0.5, max_tokens = 50),
       verbose = FALSE
     )

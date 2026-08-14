@@ -96,7 +96,7 @@ print.sim_result <- function(x, ...) {
     for (i in seq_len(n_sims)) {
       ca <- meta$call_args[[i]]
       cat(sprintf("    sim %d: %d items, %d iterations, %d rows\n",
-                  i, length(ca$items), ca$n_iter,
+                  i, length(ca$items), ca$iterations,
                   sum(data$simulation_id == unique(data$simulation_id)[i])))
     }
     cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
@@ -104,7 +104,7 @@ print.sim_result <- function(x, ...) {
                 paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
   } else {
     n_items <- length(meta$call_args$items)
-    n_iterations <- meta$call_args$n_iter
+    n_iterations <- meta$call_args$iterations
     cat(sprintf("  Items:      %d\n", n_items))
     cat("  Factors: \n")
     factors <- meta$call_args$factors
@@ -307,7 +307,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
     cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
 
     n_items <- length(meta$call_args$items)
-    n_iterations <- meta$call_args$n_iter
+    n_iterations <- meta$call_args$iterations
     cat(sprintf("  Items:     %d\n", n_items))
     cat(sprintf("  Iterations: %d\n", n_iterations))
     models <- sort(unique(data$model))
@@ -457,7 +457,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 2)
+#'                         models = "llama3", provider = "ollama", iterations = 2)
 #'   cost_summary(res)
 #'   cost_summary(res, extrapolate = c(3, 10, 20))
 #' }

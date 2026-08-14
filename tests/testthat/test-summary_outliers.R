@@ -75,7 +75,7 @@ build_sim_with_outliers <- function() {
     llmsim::llm_simulation(
       verbose = FALSE,
       design          = design,
-      n_iter          = 1,
+      iterations = 1,
       provider        = "ollama",
       host_url        = "http://localhost:11434",
       response_schema = response_schema

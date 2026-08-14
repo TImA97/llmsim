@@ -76,7 +76,7 @@ mock_sim_result_varying <- function() {
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 15,
+      iterations = 15,
       response_schema = response_schema_comp
     )
   })
@@ -118,7 +118,7 @@ mock_sim_result_exact <- function() {
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 10,
+      iterations = 10,
       response_schema = response_schema_comp
     )
   })
@@ -178,7 +178,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
       verbose = FALSE,
       design = res2_design,
       provider = "ollama",
-      host_url = "http://localhost:11434", n_iter = 5,
+      host_url = "http://localhost:11434", iterations = 5,
       response_schema = response_schema_comp
     )
   })
@@ -281,7 +281,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
       verbose = FALSE,
       design = res_design,
       provider = "ollama",
-      host_url = "http://localhost:11434", n_iter = 5,
+      host_url = "http://localhost:11434", iterations = 5,
       response_schema = response_schema_comp
     )
   })
@@ -325,26 +325,26 @@ test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_samples = c(1, 5, 10), repetitions = 10, seed = 42)
+                               n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
 
   expect_true(is.data.frame(rpt))
-  expect_true(all(c("model", "n_samples", "correlation", "cor_lb", "cor_ub") %in% names(rpt)))
+  expect_true(all(c("model", "n_iter", "correlation", "cor_lb", "cor_ub") %in% names(rpt)))
 })
 
 test_that("contains all requested n_samples values", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_samples = c(1, 5, 10), repetitions = 10, seed = 42)
+                               n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
 
-  expect_true(all(c(1, 5, 10) %in% rpt$n_samples))
+  expect_true(all(c(1, 5, 10) %in% rpt$n_iter))
 })
 
 test_that("ci bounds are ordered", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_samples = c(1, 5, 10), repetitions = 20, seed = 123)
+                               n_iter = c(1, 5, 10), repetitions = 20, seed = 123)
 
   expect_true(all(rpt$cor_lb <= rpt$cor_ub, na.rm = TRUE))
 })
@@ -353,9 +353,9 @@ test_that("seed ensures reproducibility", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt1 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                n_samples = c(1, 5), repetitions = 10, seed = 42)
+                                n_iter = c(1, 5), repetitions = 10, seed = 42)
   rpt2 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                n_samples = c(1, 5), repetitions = 10, seed = 42)
+                                n_iter = c(1, 5), repetitions = 10, seed = 42)
 
   expect_equal(rpt1$correlation, rpt2$correlation)
 })
@@ -363,14 +363,14 @@ test_that("seed ensures reproducibility", {
 test_that("errors without criterion for aggregate_and_compare", {
   res <- mock_sim_result_varying()
   expect_error(aggregate_and_compare(res, llm_col = "rating", criterion_col = "gold_rating",
-                                     n_samples = c(1, 5), repetitions = 5))
+                                     n_iter = c(1, 5), repetitions = 5))
 })
 
 test_that("repetitions = 1 works", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_samples = c(1, 5), repetitions = 1, seed = 7)
+                               n_iter = c(1, 5), repetitions = 1, seed = 7)
 
   expect_true(is.data.frame(rpt))
   expect_true(nrow(rpt) >= 2)

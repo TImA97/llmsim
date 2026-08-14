@@ -6,7 +6,7 @@
 \usage{
 llm_simulation(
   design,
-  n_iter,
+  iterations,
   provider = "ollama",
   host_url = "http://localhost:11434",
   response_schema = NULL,
@@ -30,8 +30,8 @@ llm_simulation(
 It describes the prompt template, stimuli items, models, system
 prompts, experimental factors, and temperature settings.}
 
-\item{n_iter}{Integer >= 1. Number of iterations per condition x item
-combination. Increasing \code{n_iter} allows estimating convergence and
+\item{iterations}{Integer >= 1. Number of iterations per condition x item
+combination. Increasing \code{iterations} allows estimating convergence and
 reducing variance across runs.}
 
 \item{provider}{Character scalar identifying the LLM backend. Common values:
@@ -64,7 +64,7 @@ return a single integer rating. If \code{NULL}, defaults to
 
 \item{seeds}{Optional numeric vector of pre-generated seeds, one per
 LLM call. The required length is
-\code{nrow(design$design) * n_iter}.
+\code{nrow(design$design) * iterations}.
 If \code{NULL}, seeds are drawn uniformly from \code{1:1e9} without replacement.
 The full seed array is stored in the results metadata for reproducibility.}
 
@@ -157,7 +157,7 @@ design <- create_design(
   factors = list(style = c("formal", "informal")),
   temperature = 0.7
 )
-result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+result <- llm_simulation(design, iterations = 2, provider = "ollama")
 }
 
 }

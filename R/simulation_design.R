@@ -3,7 +3,7 @@
 #' Describes WHAT to run: the prompt template, stimuli items, models,
 #' system prompts, experimental factors, and temperature settings.
 #' This object is passed to [llm_simulation()] which adds the HOW
-#' (n_iter, provider, checkpoint settings, etc.).
+#' (iterations, provider, checkpoint settings, etc.).
 #'
 #' @param prompt A character string specifying the prompt structure, a
 #'   character vector (concatenated into one string), or a path to a
@@ -371,25 +371,25 @@ plot.sim_design <- function(x, orientation = "horizontal", ...) {
 #' Expand a base condition grid by replicating each row for multiple iterations.
 #'
 #' Takes a condition grid (as produced by [._build_condition_grid()]) and
-#' duplicates each row `n_iter` times, inserting an `iteration` column as
+#' duplicates each row `iterations` times, inserting an `iteration` column as
 #' the second column (right after `condition_id`).
 #'
 #' @param base_grid A data frame with a `condition_id` column as the first
 #'   column, followed by condition columns.
-#' @param n_iter Integer >= 1. Number of iterations per condition.
+#' @param iterations Integer >= 1. Number of iterations per condition.
 #'
-#' @return A data frame with `nrow(base_grid) * n_iter` rows. The
+#' @return A data frame with `nrow(base_grid) * iterations` rows. The
 #'   `iteration` column is inserted as the second column.
 #'
 #' @keywords internal
-._extend_grid_with_iterations <- function(base_grid, n_iter) {
-  reps <- rep(1:nrow(base_grid), each = n_iter)
+._extend_grid_with_iterations <- function(base_grid, iterations) {
+  reps <- rep(1:nrow(base_grid), each = iterations)
   out  <- base_grid[reps, , drop = FALSE]
   # Reset row names
   rownames(out) <- NULL
   # Insert iteration column after condition_id
   cbind(out[, 1, drop = FALSE],
-        iteration = rep(seq_len(n_iter), times = nrow(base_grid)),
+        iteration = rep(seq_len(iterations), times = nrow(base_grid)),
         out[, -1, drop = FALSE]
   )
 }

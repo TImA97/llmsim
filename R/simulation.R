@@ -10,8 +10,8 @@
 #' @param design A sim_design object created by [create_design()].
 #'   It describes the prompt template, stimuli items, models, system
 #'   prompts, experimental factors, and temperature settings.
-#' @param n_iter Integer >= 1. Number of iterations per condition x item
-#'   combination. Increasing `n_iter` allows estimating convergence and
+#' @param iterations Integer >= 1. Number of iterations per condition x item
+#'   combination. Increasing `iterations` allows estimating convergence and
 #'   reducing variance across runs.
 #' @param provider Character scalar identifying the LLM backend. Common values:
 #'   `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`,
@@ -40,7 +40,7 @@
 #'   `type_object(rating = type_integer("Rating"))`.
 #' @param seeds Optional numeric vector of pre-generated seeds, one per
 #'   LLM call. The required length is
-#'   `nrow(design$design) * n_iter`.
+#'   `nrow(design$design) * iterations`.
 #'   If `NULL`, seeds are drawn uniformly from `1:1e9` without replacement.
 #'   The full seed array is stored in the results metadata for reproducibility.
 #' @param checkpoint_dir Optional directory path for saving intermediate
@@ -110,12 +110,12 @@
 #'   factors = list(style = c("formal", "informal")),
 #'   temperature = 0.7
 #' )
-#' result <- llm_simulation(design, n_iter = 2, provider = "ollama")
+#' result <- llm_simulation(design, iterations = 2, provider = "ollama")
 #' }
 #'
 #' @export
 llm_simulation <- function(design,
-                           n_iter,
+                           iterations,
                            provider = "ollama",
                            host_url = "http://localhost:11434",
                            response_schema = NULL,
@@ -147,7 +147,7 @@ llm_simulation <- function(design,
   ._validate_simulation_inputs(prompt, items, factors,
                                design$metadata$models, provider,
                                host_url, design$metadata$system_prompt,
-                               n_iter, design$metadata$temperature,
+                               iterations, design$metadata$temperature,
                                response_schema, seeds, ellmer_params,
                                delay)
 
@@ -168,7 +168,7 @@ llm_simulation <- function(design,
     provider        = provider,
     host_url        = host_url,
     system_prompt   = design$metadata$system_prompt,
-    n_iter          = n_iter,
+    iterations          = iterations,
     temperature     = design$metadata$temperature,
     response_schema = response_schema,
     seeds           = seeds,
@@ -187,7 +187,7 @@ llm_simulation <- function(design,
 
   # Build full task grid from design base + iterations
   base_grid <- design$design
-  tasks <- ._extend_grid_with_iterations(base_grid, n_iter)
+  tasks <- ._extend_grid_with_iterations(base_grid, iterations)
   total_calls <- nrow(tasks)
 
   # Check for existing checkpoint
@@ -620,6 +620,6 @@ utils::globalVariables(
     "cor", "correlation", "cor_lb", "cor_ub",
     "cor_mcse_ci_lb", "cor_mcse_ci_ub",
     "cor_lb_mean", "cor_ub_mean",
-    "mae", "rmse", "n_samples", "item_id", "item_text",
+    "mae", "rmse", "n_iter", "item_id", "item_text",
     "dimension", "levels")
 )

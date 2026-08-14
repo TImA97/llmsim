@@ -12,7 +12,7 @@ extend_simulation(
   system_prompt = NULL,
   factors = NULL,
   temperature = NULL,
-  n_iter = NULL,
+  iterations = NULL,
   response_schema = NULL,
   ellmer_params = NULL,
   verbose = TRUE
@@ -44,8 +44,8 @@ If \code{NULL}, the factors from the base run are preserved.}
 \item{temperature}{Optional numeric vector of temperature levels.
 If \code{NULL}, the temperature(s) from the base run are preserved.}
 
-\item{n_iter}{Optional integer >= 1. Number of iterations for the
-extended run. If \code{NULL}, the \code{n_iter} from the base run is preserved.}
+\item{iterations}{Optional integer >= 1. Number of iterations for the
+extended run. If \code{NULL}, the \code{iterations} from the base run is preserved.}
 
 \item{response_schema}{Optional ellmer \code{type_object}. If \code{NULL},
 the response schema from the base run is preserved.}
@@ -76,8 +76,8 @@ the two runs.
 }
 \examples{
 \dontrun{
-result <- llm_simulation(design, n_iter = 2, provider = "ollama")
-extended <- extend_simulation(result, n_iter = 5)
+result <- llm_simulation(design, iterations = 2, provider = "ollama")
+extended <- extend_simulation(result, iterations = 5)
 summary(extended)
 }
 

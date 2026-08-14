@@ -78,7 +78,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 1,
+      iterations = 1,
       response_schema = response_schema
     )
   })

@@ -9,7 +9,7 @@ plot_aggregation(
   llm_col,
   criterion_col,
   group_by = c("model"),
-  n_samples = c(1, 5, 10, 25, 50, 100),
+  n_iter = c(1, 5, 10, 25, 50, 100),
   repetitions = 100,
   seed = NULL,
   ci_level = 0.95,
@@ -38,7 +38,7 @@ correlate against (e.g. \code{"gold_rating"}).}
 \item{group_by}{Character vector of column names to group by.
 Default \code{c("model")}.}
 
-\item{n_samples}{Integer vector of sample sizes to evaluate.
+\item{n_iter}{Integer vector of sample sizes to evaluate.
 Default \code{c(1, 5, 10, 25, 50, 100)}.}
 
 \item{repetitions}{Integer. Number of resampling repetitions.
@@ -86,7 +86,7 @@ then displays the result as lines with points and CI error bars.
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", n_iter = 50)
+                        models = "llama3", provider = "ollama", iterations = 50)
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating")
 }

@@ -26,8 +26,8 @@
 #'   If `NULL`, the factors from the base run are preserved.
 #' @param temperature Optional numeric vector of temperature levels.
 #'   If `NULL`, the temperature(s) from the base run are preserved.
-#' @param n_iter Optional integer >= 1. Number of iterations for the
-#'   extended run. If `NULL`, the `n_iter` from the base run is preserved.
+#' @param iterations Optional integer >= 1. Number of iterations for the
+#'   extended run. If `NULL`, the `iterations` from the base run is preserved.
 #' @param response_schema Optional ellmer `type_object`. If `NULL`,
 #'   the response schema from the base run is preserved.
 #' @param verbose Logical. If `TRUE` (default), show a progress bar
@@ -45,8 +45,8 @@
 #'
 #' @examples
 #' \dontrun{
-#' result <- llm_simulation(design, n_iter = 2, provider = "ollama")
-#' extended <- extend_simulation(result, n_iter = 5)
+#' result <- llm_simulation(design, iterations = 2, provider = "ollama")
+#' extended <- extend_simulation(result, iterations = 5)
 #' summary(extended)
 #' }
 #'
@@ -58,7 +58,7 @@ extend_simulation <- function(sim_result,
                               system_prompt = NULL,
                               factors = NULL,
                               temperature = NULL,
-                              n_iter = NULL,
+                              iterations = NULL,
                               response_schema = NULL,
                               ellmer_params = NULL,
                               verbose = TRUE) {
@@ -84,8 +84,8 @@ extend_simulation <- function(sim_result,
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
 
-  # n_iter may also be updated
-  new_n_iter <- if (!is.null(n_iter)) n_iter else call_args$n_iter
+  # iterations may also be updated
+  new_iterations <- if (!is.null(iterations)) iterations else call_args$iterations
 
   # Reconstruct sim_design
   design <- create_design(
@@ -100,7 +100,7 @@ extend_simulation <- function(sim_result,
   # Run new simulation (preserve provider, host_url, retry settings)
   new_result <- llm_simulation(
     design          = design,
-    n_iter          = new_n_iter,
+    iterations          = new_iterations,
     provider        = call_args$provider,
     host_url        = call_args$host_url,
     response_schema = call_args$response_schema,

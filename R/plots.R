@@ -49,7 +49,7 @@
 #'   correlate against (e.g. `"gold_rating"`).
 #' @param group_by Character vector of column names to group by.
 #'   Default `c("model")`.
-#' @param n_samples Integer vector of sample sizes to evaluate.
+#' @param n_iter Integer vector of sample sizes to evaluate.
 #'   Default `c(1, 5, 10, 25, 50, 100)`.
 #' @param repetitions Integer. Number of resampling repetitions.
 #'   Default `100`.
@@ -79,7 +79,7 @@
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 50)
+#'                         models = "llama3", provider = "ollama", iterations = 50)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
@@ -88,7 +88,7 @@ plot_aggregation <- function(
     llm_col,
     criterion_col,
     group_by           = c("model"),
-    n_samples          = c(1, 5, 10, 25, 50, 100),
+    n_iter          = c(1, 5, 10, 25, 50, 100),
     repetitions        = 100,
     seed               = NULL,
     ci_level           = 0.95,
@@ -119,7 +119,7 @@ plot_aggregation <- function(
     llm_col = llm_col,
     criterion_col = criterion_col,
     group_by = group_by,
-    n_samples = n_samples,
+    n_iter = n_iter,
     repetitions = repetitions,
     ci_level = ci_level,
     seed = seed
@@ -166,7 +166,7 @@ plot_aggregation <- function(
   p <- ggplot2::ggplot(
     agg_df,
     ggplot2::aes(
-      x   = .data$n_samples,
+      x   = .data$n_iter,
       y   = .data$correlation,
       col = .data[[color_by]]
     )
@@ -392,7 +392,7 @@ plot_correlations <- function(
 #' \dontrun{
 #'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
 #'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", n_iter = 2)
+#'                         models = "llama3", provider = "ollama", iterations = 2)
 #'   plot_distribution(res)
 #'   plot_distribution(res, facet_by = "model")
 #' }

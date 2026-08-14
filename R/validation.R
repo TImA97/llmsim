@@ -63,7 +63,7 @@
 #'
 #' @param template A resolved prompt template (character scalar).
 #' @param items,factors,models,provider,host_url,system_prompt,
-#'   n_iter,temperature,response_schema,seeds,ellmer_params See [llm_simulation()].
+#'   iterations,temperature,response_schema,seeds,ellmer_params See [llm_simulation()].
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
@@ -75,7 +75,7 @@
                                          provider,
                                          host_url,
                                          system_prompt,
-                                         n_iter,
+                                         iterations,
                                          temperature,
                                          response_schema = NULL,
                                          seeds = NULL,
@@ -89,7 +89,7 @@
   checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
-  checkmate::assertInt(n_iter, lower = 1)
+  checkmate::assertInt(iterations, lower = 1)
   checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
   checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)
 

@@ -39,7 +39,7 @@ for increased iteration counts.
 \dontrun{
   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
                         factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", n_iter = 2)
+                        models = "llama3", provider = "ollama", iterations = 2)
   cost_summary(res)
   cost_summary(res, extrapolate = c(3, 10, 20))
 }

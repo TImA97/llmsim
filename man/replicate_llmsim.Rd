@@ -4,12 +4,12 @@
 \alias{replicate_llmsim}
 \title{Re-run a simulation with updated iteration count}
 \usage{
-replicate_llmsim(sim_result, n_iter, verbose = TRUE)
+replicate_llmsim(sim_result, iterations, verbose = TRUE)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{n_iter}{Integer >= 1. Number of iterations for the re-run.}
+\item{iterations}{Integer >= 1. Number of iterations for the re-run.}
 
 \item{verbose}{Logical. Show a progress bar during execution. Default \code{TRUE}.}
 }
@@ -18,7 +18,7 @@ A \code{sim_result} object from the re-run.
 }
 \description{
 Extracts the original call arguments from a \code{sim_result} object's
-metadata and re-runs \code{\link[=llm_simulation]{llm_simulation()}} with a new \code{n_iter} value.
+metadata and re-runs \code{\link[=llm_simulation]{llm_simulation()}} with a new \code{iterations} value.
 Checkpoint-related arguments are cleared to avoid hitting stale files,
 and \code{seeds} is reset to \code{NULL} since the original seed length
 won't match the new design grid.

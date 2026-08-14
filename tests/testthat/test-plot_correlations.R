@@ -55,7 +55,7 @@ build_joined <- function() {
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 5,
+      iterations = 5,
       response_schema = response_schema_plot
     )
   })

@@ -58,7 +58,7 @@ to the item text.
     factors = list(style = c("formal")),
     models = "llama3",
     provider = "ollama",
-    n_iter = 2
+    iterations = 2
   )
 
   crit <- data.frame(

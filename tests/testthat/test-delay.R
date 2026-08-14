@@ -50,7 +50,7 @@ test_that("delay defaults to 0", {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema
@@ -72,7 +72,7 @@ test_that("delay must be non-negative", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -97,7 +97,7 @@ test_that("delay is stored in call_args", {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -132,7 +132,7 @@ test_that("._apply_delay is called with the delay value per call", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema,
@@ -168,7 +168,7 @@ test_that("._apply_delay receives 0 when delay defaults to 0", {
     llmsim::llm_simulation(
       verbose = FALSE,
       design = design,
-      n_iter = 1,
+      iterations = 1,
       provider = "ollama",
       host_url = "http://localhost:11434",
       response_schema = response_schema

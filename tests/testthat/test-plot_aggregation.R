@@ -55,7 +55,7 @@ mock_sim_result_pa <- function() {
       design = design,
       provider = "ollama",
       host_url = "http://localhost:11434",
-      n_iter = 15,
+      iterations = 15,
       response_schema = response_schema_plot
     )
   })
@@ -77,7 +77,7 @@ test_that("returns a ggplot object", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5, 10), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   expect_s3_class(p, "gg")
 })
 
@@ -85,7 +85,7 @@ test_that("contains line, point and errorbar layers", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5, 10), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   layer_geoms <- sapply(p$layers, function(l) class(l$geom)[1])
   expect_true(any(grepl("Line", layer_geoms)))
   expect_true(any(grepl("Point", layer_geoms)))
@@ -96,7 +96,7 @@ test_that("log_x = TRUE gives log-scaled x axis", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5, 10), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   x_scale <- p$scales$get_scales("x")
   expect_equal(x_scale$trans$name, "log-10")
 })
@@ -105,7 +105,7 @@ test_that("log_x = FALSE gives identity x axis", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5, 10), repetitions = 5, seed = 42,
+                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42,
                         log_x = FALSE)
   x_scale <- p$scales$get_scales("x")
   expect_false(identical(x_scale$trans$name, "log-10"))
@@ -115,7 +115,7 @@ test_that("colors = NULL auto-generates palette", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                   n_samples = c(1, 5), repetitions = 5, seed = 42,
+                                   n_iter = c(1, 5), repetitions = 5, seed = 42,
                                    colors = NULL))
 })
 
@@ -123,7 +123,7 @@ test_that("single color string is recycled", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                   n_samples = c(1, 5), repetitions = 5, seed = 42,
+                                   n_iter = c(1, 5), repetitions = 5, seed = 42,
                                    colors = "blue"))
 })
 
@@ -132,7 +132,7 @@ test_that("colors by first group_by column automatically", {
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"),
-                        n_samples = c(1, 5), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5), repetitions = 5, seed = 42)
   # Color aesthetic should map to "model" (group_by[1])
   expect_equal(names(p$mapping)[3], "colour")
 })
@@ -140,7 +140,7 @@ test_that("colors by first group_by column automatically", {
 test_that("errors on missing criterion columns", {
   res <- mock_sim_result_pa()
   expect_error(plot_aggregation(res, llm_col = "rating", criterion_col = "gold_rating",
-                                n_samples = c(1, 5), repetitions = 5, seed = 42))
+                                n_iter = c(1, 5), repetitions = 5, seed = 42))
 })
 
 test_that("respects custom group_by", {
@@ -148,7 +148,7 @@ test_that("respects custom group_by", {
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"),
-                        n_samples = c(1, 5), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5), repetitions = 5, seed = 42)
   expect_s3_class(p, "gg")
 })
 
@@ -157,14 +157,14 @@ test_that("works with multi-column group_by and facets", {
   joined <- get_joined_pa(res)
   expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
                                    group_by = c("model", "style"),
-                                   n_samples = c(1, 5), repetitions = 5, seed = 42))
+                                   n_iter = c(1, 5), repetitions = 5, seed = 42))
 })
 
 test_that("repetitions = 1 works", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5), repetitions = 1, seed = 7)
+                        n_iter = c(1, 5), repetitions = 1, seed = 7)
   expect_s3_class(p, "gg")
 })
 
@@ -172,7 +172,7 @@ test_that("colors length mismatch warns", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   expect_warning(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                  n_samples = c(1, 5), repetitions = 5, seed = 42,
+                                  n_iter = c(1, 5), repetitions = 5, seed = 42,
                                   colors = c("red", "blue", "green")),
                  "does not match number of groups")
 })
@@ -182,7 +182,7 @@ test_that("y_limits defaults to c(-1, 1)", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_samples = c(1, 5), repetitions = 5, seed = 42)
+                        n_iter = c(1, 5), repetitions = 5, seed = 42)
   y_scale <- p$scales$get_scales("y")
   expect_equal(y_scale$limits, c(-1, 1))
 })

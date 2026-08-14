@@ -97,6 +97,19 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 ._build_simulation_design <- function(prompt, items, models, system_prompt, factors, temperature) {
   design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature)
 
+  # Pre-generate factor labels at design time so print() and slimming share
+  # the same authoritative source. Uses provided names when available,
+  # falls back to generated IDs.
+  factor_labels <- list()
+  for (nm in names(factors)) {
+    fac_vec <- factors[[nm]]
+    if (!is.null(names(fac_vec)) && all(nzchar(names(fac_vec)))) {
+      factor_labels[[nm]] <- names(fac_vec)
+    } else {
+      factor_labels[[nm]] <- paste0(nm, "_", seq_along(fac_vec))
+    }
+  }
+
   structure(
     list(
       design = design_grid,
@@ -106,6 +119,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
         models            = models,
         system_prompt     = system_prompt,
         factors           = factors,
+        factor_labels    = factor_labels,
         temperature       = temperature
       )
     ),
@@ -194,12 +208,15 @@ write_design_csv <- function(design, path, include_prompts = TRUE) {
 #' Print a sim_design object
 #'
 #' @param x A sim_design object
+#' @param max_labels Integer. Maximum number of factor labels to display
+#'   per factor. If a factor has more levels, only the first `max_labels`
+#'   are shown followed by `...`. Default `10`.
 #' @param ... Unused
 #'
 #' @return The object (invisibly)
 #'
 #' @export
-print.sim_design <- function(x, ...) {
+print.sim_design <- function(x, max_labels = 10, ...) {
   design <- x[["design"]]
   meta <- x[["metadata"]]
 
@@ -214,9 +231,15 @@ print.sim_design <- function(x, ...) {
   cat(sprintf("  Temperature Settings:  %d\n", length(meta$temperature)))
 
   cat("  Factors: \n")
-  factors <- meta$factors
-  for (i in seq_along(factors)) {
-  cat(sprintf("      %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+  labels <- meta$factor_labels
+  for (i in seq_along(labels)) {
+    nm <- names(labels)[i]
+    lbls <- labels[[i]]
+    if (length(lbls) <= max_labels) {
+      cat(sprintf("      %s:      %d levels: %s\n", nm, length(lbls), paste(lbls, collapse = ", ")))
+    } else {
+      cat(sprintf("      %s:      %d levels: %s...\n", nm, length(lbls), paste(lbls[1:max_labels], collapse = ", ")))
+    }
   }
 
   invisible(x)

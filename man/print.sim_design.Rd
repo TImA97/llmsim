@@ -4,10 +4,14 @@
 \alias{print.sim_design}
 \title{Print a sim_design object}
 \usage{
-\method{print}{sim_design}(x, ...)
+\method{print}{sim_design}(x, max_labels = 10, ...)
 }
 \arguments{
 \item{x}{A sim_design object}
+
+\item{max_labels}{Integer. Maximum number of factor labels to display
+per factor. If a factor has more levels, only the first \code{max_labels}
+are shown followed by \code{...}. Default \code{10}.}
 
 \item{...}{Unused}
 }

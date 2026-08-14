@@ -98,6 +98,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     package_version   = lapply(metas, `[[`, "package_version"),
     r_version         = lapply(metas, `[[`, "r_version"),
     session_info      = lapply(metas, `[[`, "session_info"),
+    factor_labels     = lapply(metas, `[[`, "factor_labels"),
     factor_mappings   = lapply(metas, `[[`, "factor_mappings")
   )
 
@@ -217,6 +218,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   combined_metadata$r_version         <- ._flatten_metadata(combined_metadata$r_version)
   combined_metadata$call_args_hash    <- ._flatten_metadata(combined_metadata$call_args_hash)
   combined_metadata$call_args         <- ._flatten_call_args(combined_metadata$call_args)
+  combined_metadata$factor_labels     <- ._flatten_metadata(combined_metadata$factor_labels)
   combined_metadata$factor_mappings   <- ._flatten_factor_mappings(combined_metadata$factor_mappings)
   combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
   combined_metadata$call              <- ._flatten_call(combined_metadata$call)

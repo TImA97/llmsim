@@ -139,9 +139,10 @@ llm_simulation <- function(design,
   }
 
   # Extract design parameters
-  prompt  <- design$metadata$prompt
-  items   <- design$metadata$items
-  factors <- design$metadata$factors
+  prompt      <- design$metadata$prompt
+  items       <- design$metadata$items
+  factors     <- design$metadata$factors
+  factor_labels <- design$metadata$factor_labels
 
   # Input validation (includes ellmer_params)
   ._validate_simulation_inputs(prompt, items, factors,
@@ -246,7 +247,7 @@ llm_simulation <- function(design,
   )
 
   # Slim long factor levels to short IDs
-  slim_out <- ._slim_factor_levels(result_df, factors, max_text_length)
+  slim_out <- ._slim_factor_levels(result_df, factors, factor_labels, max_text_length)
 
   sim_end_time <- Sys.time()
 
@@ -515,23 +516,24 @@ llm_simulation <- function(design,
 }
 #' Replace long factor levels with short IDs to slim result rows
 #'
-#' For each factor, if the factor vector was provided with names, those names
-#' are used as IDs. Otherwise, levels whose text exceeds \code{max_text_length}
-#' are replaced with short IDs (e.g. \code{example_1}).
+#' Uses the pre-generated factor labels from the design metadata as the
+#' authoritative source for IDs. For factors that exceed \code{max_text_length}
+#' characters, short IDs (e.g. \code{example_1}) are used.
 #'
 #' @param result_df The results data frame from the simulation loop.
 #' @param factors The named list of experimental factors passed to
 #'   \code{llm_simulation()}.
+#' @param factor_labels Named list of pre-generated factor labels from
+#'   \code{sim_design$metadata$factor_labels}.
 #' @param max_text_length Integer. Factor levels whose unique values exceed
-#'   this character count will be ID'd (only when no names are provided).
-#'   Set to \code{0} to disable.
+#'   this character count will be ID'd. Set to \code{0} to disable.
 #'
 #' @return A list with \code{result_df} (the slimmed data frame) and
 #'   \code{factor_mappings} (named list of data frames with `id` and `level` columns
 #'   for every factor in the intersection of factors and result_df columns).
 #'
 #' @keywords internal
-._slim_factor_levels <- function(result_df, factors, max_text_length = 20) {
+._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20) {
   if (max_text_length <= 0 || nrow(result_df) == 0) {
     return(list(result_df = result_df, factor_mappings = list()))
   }
@@ -540,18 +542,13 @@ llm_simulation <- function(design,
 
   for (fac_name in intersect(names(factors), names(result_df))) {
     levels <- unique(result_df[[fac_name]])
-    fac_vec <- factors[[fac_name]]
+    ids <- factor_labels[[fac_name]]
 
-    if (!is.null(names(fac_vec)) && all(nzchar(names(fac_vec)))) {
-      ids <- names(fac_vec)[match(levels, fac_vec)]
-    } else {
-      needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
-      if (needs_slim) {
-        ids <- paste0(fac_name, "_", seq_along(levels))
-      } else {
-        ids <- as.character(levels)
-      }
+    needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
+    if (!needs_slim) {
+      ids <- as.character(levels)
     }
+
     result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
 
     mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),

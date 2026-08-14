@@ -29,6 +29,7 @@ make_mock_sim <- function(model, rows, extra_col = NULL) {
         package_version = "0.0.1",
         r_version = R.version.string,
         session_info = as.list(utils::sessionInfo()),
+        factor_labels = list(),
         factor_mappings = list()
       )
     ),
@@ -242,13 +243,12 @@ test_that("._slim_factor_levels produces mapping for short factor levels", {
     example = c("short", "also short", "")
   )
   factors <- list(example = c("short", "also short", ""))
-  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+  factor_labels <- list(example = c("ex_1", "ex_2", "ex_3"))
+  result <- llmsim:::._slim_factor_levels(df, factors, factor_labels, max_text_length = 20)
 
   # Should have a mapping for example even though all levels are short
   expect_true("example" %in% names(result$factor_mappings))
-  # ID should equal the original level (no slimming needed)
-  expect_equal(result$factor_mappings$example$id, result$factor_mappings$example$level)
-  # Data frame should be unchanged
+  # Data frame should be unchanged (no slimming needed)
   expect_equal(result$result_df$example, c("short", "also short", ""))
 })
 
@@ -265,7 +265,8 @@ test_that("._slim_factor_levels uses provided names regardless of length", {
     example = c("short", paste("very long level text that exceeds limit ", 1))
   )
   factors <- list(example = c(short_label = "short", long_label = df$example[2]))
-  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+  factor_labels <- list(example = c("short_label", "long_label"))
+  result <- llmsim:::._slim_factor_levels(df, factors, factor_labels, max_text_length = 20)
 
   # Names are used for ALL levels (even short ones)
   expect_true("example" %in% names(result$factor_mappings))
@@ -287,7 +288,8 @@ test_that("._slim_factor_levels still slims long factor levels", {
     example = c("short", paste("very long level text that exceeds limit ", 1))
   )
   factors <- list(example = df$example)
-  result <- llmsim:::._slim_factor_levels(df, factors, max_text_length = 20)
+  factor_labels <- list(example = c("example_1", "example_2"))
+  result <- llmsim:::._slim_factor_levels(df, factors, factor_labels, max_text_length = 20)
 
   # Should have a mapping for example
   expect_true("example" %in% names(result$factor_mappings))

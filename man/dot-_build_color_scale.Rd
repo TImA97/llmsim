@@ -20,6 +20,6 @@ A \code{ggplot2::scale_color_manual} or \code{scale_fill_manual} object.
 }
 \description{
 Internal helper that replaces the duplicated color-scale blocks in
-\code{\link[=plot_aggregation]{plot_aggregation()}} and \code{\link[=plot_correlations]{plot_correlations()}}.
+\code{\link[=plot_boot_correlations]{plot_boot_correlations()}} and \code{\link[=plot_correlations]{plot_correlations()}}.
 }
 \keyword{internal}

@@ -1,4 +1,4 @@
-# --- plot_aggregation tests ---
+# --- plot_boot_correlations tests ---
 
 response_schema_plot <- ellmer::type_object(
   rating = ellmer::type_integer("Rating"),
@@ -76,7 +76,7 @@ get_joined_pa <- function(sim_obj) {
 test_that("returns a ggplot object", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   expect_s3_class(p, "gg")
 })
@@ -84,7 +84,7 @@ test_that("returns a ggplot object", {
 test_that("contains line, point and errorbar layers", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   layer_geoms <- sapply(p$layers, function(l) class(l$geom)[1])
   expect_true(any(grepl("Line", layer_geoms)))
@@ -95,7 +95,7 @@ test_that("contains line, point and errorbar layers", {
 test_that("log_x = TRUE gives log-scaled x axis", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
   x_scale <- p$scales$get_scales("x")
   expect_equal(x_scale$trans$name, "log-10")
@@ -104,7 +104,7 @@ test_that("log_x = TRUE gives log-scaled x axis", {
 test_that("log_x = FALSE gives identity x axis", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5, 10), repetitions = 5, seed = 42,
                         log_x = FALSE)
   x_scale <- p$scales$get_scales("x")
@@ -114,7 +114,7 @@ test_that("log_x = FALSE gives identity x axis", {
 test_that("colors = NULL auto-generates palette", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  expect_no_error(plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                    n_iter = c(1, 5), repetitions = 5, seed = 42,
                                    colors = NULL))
 })
@@ -122,7 +122,7 @@ test_that("colors = NULL auto-generates palette", {
 test_that("single color string is recycled", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  expect_no_error(plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                    n_iter = c(1, 5), repetitions = 5, seed = 42,
                                    colors = "blue"))
 })
@@ -130,7 +130,7 @@ test_that("single color string is recycled", {
 test_that("colors by first group_by column automatically", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"),
                         n_iter = c(1, 5), repetitions = 5, seed = 42)
   # Color aesthetic should map to "model" (group_by[1])
@@ -139,14 +139,14 @@ test_that("colors by first group_by column automatically", {
 
 test_that("errors on missing criterion columns", {
   res <- mock_sim_result_pa()
-  expect_error(plot_aggregation(res, llm_col = "rating", criterion_col = "gold_rating",
+  expect_error(plot_boot_correlations(res, llm_col = "rating", criterion_col = "gold_rating",
                                 n_iter = c(1, 5), repetitions = 5, seed = 42))
 })
 
 test_that("respects custom group_by", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"),
                         n_iter = c(1, 5), repetitions = 5, seed = 42)
   expect_s3_class(p, "gg")
@@ -155,7 +155,7 @@ test_that("respects custom group_by", {
 test_that("works with multi-column group_by and facets", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  expect_no_error(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  expect_no_error(plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                    group_by = c("model", "style"),
                                    n_iter = c(1, 5), repetitions = 5, seed = 42))
 })
@@ -163,7 +163,7 @@ test_that("works with multi-column group_by and facets", {
 test_that("repetitions = 1 works", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5), repetitions = 1, seed = 7)
   expect_s3_class(p, "gg")
 })
@@ -171,7 +171,7 @@ test_that("repetitions = 1 works", {
 test_that("colors length mismatch warns", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  expect_warning(plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  expect_warning(plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                   n_iter = c(1, 5), repetitions = 5, seed = 42,
                                   colors = c("red", "blue", "green")),
                  "does not match number of groups")
@@ -181,8 +181,47 @@ test_that("colors length mismatch warns", {
 test_that("y_limits defaults to c(-1, 1)", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating",
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                         n_iter = c(1, 5), repetitions = 5, seed = 42)
   y_scale <- p$scales$get_scales("y")
   expect_equal(y_scale$limits, c(-1, 1))
+})
+
+# --- Multiple criterion columns ---
+
+crit_data_multi <- data.frame(
+  item_text = c("A", "B", "C", "D", "E", "F", "G", "H"),
+  gold_rating = c(4.5, 3.8, 3.2, 2.5, 4.0, 3.5, 2.8, 3.0),
+  gold_quality = c(8, 7, 6, 5, 7, 6, 5, 5),
+  stringsAsFactors = FALSE
+)
+
+get_joined_multi <- function(sim_obj) {
+  llmsim::join_criterion(sim_obj, crit_data_multi, key_col = "item_text")
+}
+
+test_that("plot_boot_correlations auto-picks first criterion column when multiple exist", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_multi(res)
+  p <- plot_boot_correlations(joined, llm_col = "rating",
+                              n_iter = c(1, 5), repetitions = 5, seed = 42)
+  expect_s3_class(p, "gg")
+})
+
+test_that("plot_boot_correlations respects explicit criterion_col with multiple columns", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_multi(res)
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_quality",
+                              n_iter = c(1, 5), repetitions = 5, seed = 42)
+  expect_s3_class(p, "gg")
+})
+
+# --- Scalar n_iter ---
+
+test_that("plot_boot_correlations works with scalar n_iter", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                              n_iter = 5, repetitions = 5, seed = 42)
+  expect_s3_class(p, "gg")
 })

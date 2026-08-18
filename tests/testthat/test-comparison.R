@@ -319,59 +319,249 @@ test_that("errors on missing criterion for compute_errors", {
   expect_error(compute_errors(res, llm_col = "rating", criterion_col = "gold_rating"))
 })
 
-## aggregate_and_compare
+## boot_means
 
-test_that("returns expected columns", {
+test_that("boot_means returns expected columns", {
+  res <- mock_sim_result_varying()
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 5, seed = 42)
+
+  expect_true(is.data.frame(bdf))
+  expect_true(all(c("model", "n_iter", "repetition", "item_id", "boot_mean") %in% names(bdf)))
+})
+
+test_that("boot_means contains all requested n_iter values", {
+  res <- mock_sim_result_varying()
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
+
+  expect_true(all(c(1, 5, 10) %in% unique(bdf$n_iter)))
+})
+
+test_that("boot_means repetition indices are complete", {
+  res <- mock_sim_result_varying()
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 5, seed = 42)
+
+  # Each (group, n_iter) should have repetitions 1:5
+  for (grp in unique(bdf$model)) {
+    for (ns in unique(bdf$n_iter)) {
+      sub <- bdf[bdf$model == grp & bdf$n_iter == ns, ]
+      expect_equal(sort(unique(sub$repetition)), 1:5)
+    }
+  }
+})
+
+test_that("boot_means seed ensures reproducibility", {
+  res <- mock_sim_result_varying()
+  bdf1 <- boot_means(res, llm_col = "rating",
+                     n_iter = c(1, 5), repetitions = 5, seed = 42)
+  bdf2 <- boot_means(res, llm_col = "rating",
+                     n_iter = c(1, 5), repetitions = 5, seed = 42)
+
+  expect_equal(bdf1$boot_mean, bdf2$boot_mean)
+})
+
+test_that("boot_means errors with invalid llm_col", {
+  res <- mock_sim_result_varying()
+  expect_error(boot_means(res, llm_col = "nonexistent",
+                          n_iter = c(1, 5), repetitions = 5))
+})
+
+## boot_correlations
+
+test_that("boot_correlations returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
+
+  expect_true(is.data.frame(rpt))
+  expect_true(all(c("model", "n_iter", "correlation", "cor_lb", "cor_ub", "n") %in% names(rpt)))
+})
+
+test_that("boot_correlations contains all requested n_iter values", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
+
+  expect_true(all(c(1, 5, 10) %in% rpt$n_iter))
+})
+
+test_that("boot_correlations ci bounds are ordered", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5, 10), repetitions = 20, seed = 123)
+
+  expect_true(all(rpt$cor_lb <= rpt$cor_ub, na.rm = TRUE))
+})
+
+test_that("boot_correlations seed ensures reproducibility", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt1 <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 5), repetitions = 10, seed = 42)
+  rpt2 <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 5), repetitions = 10, seed = 42)
+
+  expect_equal(rpt1$correlation, rpt2$correlation)
+})
+
+test_that("boot_correlations errors without criterion", {
+  res <- mock_sim_result_varying()
+  expect_error(boot_correlations(res, llm_col = "rating", criterion_col = "gold_rating",
+                                n_iter = c(1, 5), repetitions = 5))
+})
+
+test_that("boot_correlations accepts pre-computed boot_df", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 10, seed = 42)
+  rpt <- boot_correlations(joined, criterion_col = "gold_rating",
+                          boot_df = bdf)
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "n_iter", "correlation", "cor_lb", "cor_ub") %in% names(rpt)))
 })
 
-test_that("contains all requested n_samples values", {
+test_that("boot_correlations repetitions = 1 works", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
-
-  expect_true(all(c(1, 5, 10) %in% rpt$n_iter))
-})
-
-test_that("ci bounds are ordered", {
-  res <- mock_sim_result_varying()
-  joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_iter = c(1, 5, 10), repetitions = 20, seed = 123)
-
-  expect_true(all(rpt$cor_lb <= rpt$cor_ub, na.rm = TRUE))
-})
-
-test_that("seed ensures reproducibility", {
-  res <- mock_sim_result_varying()
-  joined <- get_joined(res)
-  rpt1 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                n_iter = c(1, 5), repetitions = 10, seed = 42)
-  rpt2 <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                                n_iter = c(1, 5), repetitions = 10, seed = 42)
-
-  expect_equal(rpt1$correlation, rpt2$correlation)
-})
-
-test_that("errors without criterion for aggregate_and_compare", {
-  res <- mock_sim_result_varying()
-  expect_error(aggregate_and_compare(res, llm_col = "rating", criterion_col = "gold_rating",
-                                     n_iter = c(1, 5), repetitions = 5))
-})
-
-test_that("repetitions = 1 works", {
-  res <- mock_sim_result_varying()
-  joined <- get_joined(res)
-  rpt <- aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-                               n_iter = c(1, 5), repetitions = 1, seed = 7)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5), repetitions = 1, seed = 7)
 
   expect_true(is.data.frame(rpt))
   expect_true(nrow(rpt) >= 2)
+})
+
+## Input validation
+
+test_that("boot_correlations errors on non-numeric n_iter", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  expect_error(boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                n_iter = "invalid", repetitions = 5, seed = 42))
+})
+
+test_that("boot_means errors on non-numeric n_iter", {
+  res <- mock_sim_result_varying()
+  expect_error(boot_means(res, llm_col = "rating",
+                          n_iter = c(1, "invalid"), repetitions = 5, seed = 42))
+})
+
+test_that("boot_correlations with scalar n_iter and repetitions=1", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = 5, repetitions = 1, seed = 42)
+  expect_true(is.data.frame(rpt))
+  expect_equal(length(unique(rpt$n_iter)), 1)
+})
+
+test_that("boot_means with scalar n_iter", {
+  res <- mock_sim_result_varying()
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = 5, repetitions = 3, seed = 42)
+  expect_true(is.data.frame(bdf))
+  expect_equal(length(unique(bdf$n_iter)), 1)
+})
+
+test_that("boot_correlations errors when boot_df missing required columns", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  bad_boot_df <- data.frame(model = "llama3", n_iter = 1)
+  expect_error(boot_correlations(joined, criterion_col = "gold_rating",
+                                boot_df = bad_boot_df))
+})
+
+test_that("boot_correlations combines boot_df groups with joined data groups", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 5, seed = 42)
+  # boot_correlations groups by group_by cols only (default: model).
+  # Even with wrong model names, the correlation computation handles it
+  # by grouping — it just produces NA correlations for non-overlapping items.
+  rpt <- boot_correlations(joined, criterion_col = "gold_rating", boot_df = bdf)
+  expect_true(is.data.frame(rpt))
+})
+
+test_that("compute_correlations MCSE CIs are clipped to [-1, 1]", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+
+  expect_true(all(rpt$cor_mcse_ci_lb >= -1, na.rm = TRUE))
+  expect_true(all(rpt$cor_mcse_ci_lb <= 1, na.rm = TRUE))
+  expect_true(all(rpt$cor_mcse_ci_ub >= -1, na.rm = TRUE))
+  expect_true(all(rpt$cor_mcse_ci_ub <= 1, na.rm = TRUE))
+})
+
+test_that("boot_correlations CIs are clipped to [-1, 1]", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5, 10), repetitions = 20, seed = 42)
+
+  expect_true(all(rpt$cor_lb >= -1, na.rm = TRUE))
+  expect_true(all(rpt$cor_lb <= 1, na.rm = TRUE))
+  expect_true(all(rpt$cor_ub >= -1, na.rm = TRUE))
+  expect_true(all(rpt$cor_ub <= 1, na.rm = TRUE))
+})
+
+test_that("compute_correlations handles all-NA correlations with NA (not NaN)", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  # min_n = 1000 ensures all correlations are NA
+  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
+
+  expect_true(all(is.na(rpt$cor_mcse_ci_lb)))
+  expect_true(all(is.na(rpt$cor_mcse_ci_ub)))
+  expect_true(all(is.na(rpt$cor)))
+})
+
+test_that("boot_correlations errors on invalid llm_col with pre-computed boot_df", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 5, seed = 42)
+  expect_error(boot_correlations(joined, criterion_col = "gold_rating",
+                                llm_col = "nonexistent", boot_df = bdf))
+})
+
+test_that("boot_correlations warns when boot_df groups are missing", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  # Create boot_df with group_by including style, then subset to only "formal"
+  bdf <- boot_means(res, llm_col = "rating",
+                    n_iter = c(1, 5), repetitions = 5, seed = 42,
+                    group_by = c("model", "style"))
+  bdf_style_subset <- bdf[bdf$style == "formal", ]
+  expect_warning(boot_correlations(joined, criterion_col = "gold_rating",
+                                  boot_df = bdf_style_subset,
+                                  group_by = c("model", "style")),
+                 "boot_df missing groups")
+})
+
+test_that("._clip_ci clips out-of-bounds CIs", {
+  # Near-1 correlations: mean 0.99, small SE → upper would exceed 1
+  cors <- rep(0.99, 100)
+  ci <- llmsim:::._clip_ci(cors, p = 0.95)
+  expect_true(ci["upper"] <= 1)
+  expect_true(ci["lower"] >= -1)
+
+  # Near-1 correlations with large variance → Wald CI goes beyond 1
+  cors <- c(rep(1.0, 90), rep(-0.5, 10))
+  ci <- llmsim:::._clip_ci(cors, p = 0.95)
+  expect_true(ci["upper"] <= 1)
+  expect_true(ci["lower"] >= -1)
+
+  # All-NA correlations → NA bounds (not NaN)
+  cors <- rep(NA_real_, 10)
+  ci <- llmsim:::._ci(cors, p = 0.95)
+  expect_true(is.na(ci["lower"]))
+  expect_true(is.na(ci["upper"]))
 })

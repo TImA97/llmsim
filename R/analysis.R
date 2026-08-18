@@ -16,6 +16,18 @@
   }
 }
 
+#' Clipped confidence interval helper for bounded quantities
+#'
+#' Wraps `._ci()` and clips bounds to -1 and 1. Use for correlations
+#' where the Wald approximation can produce out-of-bounds values.
+#' @keywords internal
+._clip_ci <- function(x, p = .95, which = "both") {
+  ci <- ._ci(x, p = p, which = "both")
+  ci["lower"] <- pmax(ci["lower"], -1)
+  ci["upper"] <- pmin(ci["upper"], 1)
+  if (which == "both") ci else ci[which]
+}
+
 #' Validate inputs for comparison functions
 #' @keywords internal
 ._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {
@@ -142,8 +154,8 @@ compute_correlations <- function(sim_result,
       cor = mean(correlation),
       cor_lb_mean = mean(cor_lb),
       cor_ub_mean = mean(cor_ub),
-      cor_mcse_ci_lb = ._ci(correlation, p = ci_level, which = "lower"),
-      cor_mcse_ci_ub = ._ci(correlation, p = ci_level, which = "upper")
+      cor_mcse_ci_lb = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "lower"),
+      cor_mcse_ci_ub = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "upper")
     )
 }
 
@@ -206,13 +218,12 @@ compute_errors <- function(sim_result,
   dplyr::bind_rows(results)
 }
 
-#' Aggregate LLM Ratings and Compare with Criterion Across Sample Sizes
+#' Compute Bootstrap Means for LLM Ratings
 #'
 #' For each `n_iter` value, repeatedly draws `n_iter` ratings
 #' (with replacement) from available iterations per item-condition
-#' combination, computes the mean, then correlates with the criterion
-#' mean. This produces an aggregation-to-stability curve: how correlation
-#' improves as more LLM iterations are averaged.
+#' combination and computes the per-item mean. This produces the
+#' raw bootstrap estimates that can be correlated with criterion data.
 #'
 #' @inheritParams compute_correlations
 #' @param n_iter Integer vector of sample sizes to evaluate.
@@ -220,6 +231,125 @@ compute_errors <- function(sim_result,
 #' @param repetitions Integer. Number of resampling repetitions.
 #'   Default `100`.
 #' @param seed Integer seed for reproducibility. Default `NULL` (no seed set).
+#'
+#' @return A data frame with columns: the grouping columns, `n_iter`,
+#'   `repetition` (bootstrap iteration index), `item_id`, and `boot_mean`.
+#'
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                         factors = list(style = c("formal")),
+#'                         models = "llama3", provider = "ollama", iterations = 50)
+#'   boot_means(res, llm_col = "rating",
+#'              n_iter = c(1, 5, 10, 25, 50), seed = 42)
+#' }
+boot_means <- function(sim_result,
+                       llm_col,
+                       group_by = c("model"),
+                       n_iter = c(1, 5, 10, 25, 50, 100),
+                       repetitions = 100,
+                       seed = NULL) {
+  checkmate::assertClass(sim_result, "sim_result")
+  checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
+  checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
+  checkmate::assertInt(repetitions, lower = 1)
+
+  if (!is.null(seed)) {
+    set.seed(seed)
+  }
+
+  data <- sim_result[["data"]]
+
+  if (!llm_col %in% names(data)) {
+    stop("llm_col '", llm_col, "' not found in result data.")
+  }
+
+  missing_grp <- setdiff(group_by, names(data))
+  if (length(missing_grp) > 0) {
+    stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
+  }
+
+  # Filter to rows with non-NA llm_col
+  data <- data[!is.na(data[[llm_col]]), ]
+
+  # Get unique group combinations
+  group_combos <- unique(data[, group_by, drop = FALSE])
+  n_groups <- nrow(group_combos)
+
+  # Pre-allocate results list — need total elements upfront
+  total_elements <- 0L
+  for (g_idx in seq_len(n_groups)) {
+    grp <- group_combos[g_idx, , drop = FALSE]
+    grp_data <- data
+    for (col in group_by) {
+      grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
+    }
+    total_elements <- total_elements + length(unique(grp_data$item_id)) *
+                      length(n_iter) * repetitions
+  }
+
+  results <- vector("list", total_elements)
+  result_idx <- 1L
+
+  for (g_idx in seq_len(n_groups)) {
+    grp <- group_combos[g_idx, , drop = FALSE]
+    grp_data <- data
+    for (col in group_by) {
+      grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
+    }
+
+    item_ids <- unique(grp_data$item_id)
+    n_items <- length(item_ids)
+
+    for (ns in n_iter) {
+      for (r in seq_len(repetitions)) {
+        boot_mean_vals <- vapply(item_ids, function(item) {
+          available <- grp_data[[llm_col]][grp_data$item_id == item]
+          if (length(available) == 0) return(NA_real_)
+          sample(available, size = min(ns, length(available)), replace = TRUE) |> mean()
+        }, numeric(1))
+
+        for (i in seq_len(n_items)) {
+          row <- as.data.frame(grp, stringsAsFactors = FALSE)
+          row$n_iter <- ns
+          row$repetition <- r
+          row$item_id <- item_ids[i]
+          row$boot_mean <- boot_mean_vals[i]
+          results[[result_idx]] <- row
+          result_idx <- result_idx + 1L
+        }
+      }
+    }
+  }
+
+  dplyr::bind_rows(results)
+}
+
+#' Bootstrap Correlation with Criterion Ratings
+#'
+#' Uses bootstrap means (either pre-computed via [boot_means()] or computed
+#' internally) to estimate how correlation with a criterion improves as
+#' more LLM iterations are averaged. Produces an aggregation-to-stability
+#' curve: how correlation changes as a function of the number of averaged
+#' iterations.
+#'
+#' @inheritParams boot_means
+#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
+#' @param llm_col Character scalar naming the schema-derived column with LLM
+#'   ratings (e.g. `"rating"`). Required when `boot_df = NULL`; ignored when
+#'   `boot_df` is provided.
+#' @param criterion_col Character scalar naming the criterion column to
+#'   correlate against (e.g. `"gold_rating"`).
+#' @param group_by Character vector of column names to group by.
+#'   Default `c("model")`.
+#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
+#'   intervals. Default `0.95`.
+#' @param boot_df Optional data frame from [boot_means()]. If provided,
+#'   the bootstrap resampling step is skipped, and `n_iter` and `repetitions`
+#'   are derived from the data. Default `NULL` (compute internally).
 #'
 #' @return A data frame with columns: the grouping columns, `n_iter`,
 #'   `correlation`, `cor_lb`, `cor_ub`, and `n` (number of items).
@@ -232,32 +362,95 @@ compute_errors <- function(sim_result,
 #'                         factors = list(style = c("formal")),
 #'                         models = "llama3", provider = "ollama", iterations = 50)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
-#'   aggregate_and_compare(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                         n_iter = c(1, 5, 10, 25, 50), seed = 42)
+#'   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
-aggregate_and_compare <- function(sim_result,
-                                  llm_col,
-                                  criterion_col,
-                                  group_by = c("model"),
-                                  n_iter = c(1, 5, 10, 25, 50, 100),
-                                  repetitions = 100,
-                                  ci_level = 0.95,
-                                  seed = NULL) {
-  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
-  checkmate::assertInt(repetitions, lower = 1)
+boot_correlations <- function(sim_result,
+                             llm_col = NULL,
+                             criterion_col,
+                             group_by = c("model"),
+                             n_iter = NULL,
+                             repetitions = NULL,
+                             ci_level = 0.95,
+                             seed = NULL,
+                             boot_df = NULL) {
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
 
-  if (!is.null(seed)) {
-    set.seed(seed)
+  has_boot_df <- !is.null(boot_df)
+
+  if (!has_boot_df) {
+    if (is.null(n_iter)) {
+      n_iter <- c(1, 5, 10, 25, 50, 100)
+    }
+    if (is.null(repetitions)) {
+      repetitions <- 100
+    }
+    checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
+    checkmate::assertIntegerish(repetitions, len = 1, lower = 1)
+
+    ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
+    boot_df <- boot_means(
+      sim_result = sim_result,
+      llm_col = llm_col,
+      group_by = group_by,
+      n_iter = n_iter,
+      repetitions = repetitions,
+      seed = seed
+    )
+  } else {
+    # Validate inputs when boot_df is provided
+    checkmate::assertClass(sim_result, "sim_result")
+    data_check <- sim_result[["data"]]
+    checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
+    checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
+
+    if (!criterion_col %in% names(data_check)) {
+      stop("criterion_col '", criterion_col, "' not found in result data.")
+    }
+
+    missing_grp <- setdiff(group_by, names(data_check))
+    if (length(missing_grp) > 0) {
+      stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
+    }
+
+    # Validate llm_col when boot_df is provided externally
+    if (!is.null(llm_col) && !llm_col %in% names(data_check)) {
+      stop("llm_col '", llm_col, "' not found in result data.")
+    }
+
+    # Validate boot_df contains required columns
+    required_boot <- c("n_iter", "repetition", "item_id", "boot_mean", group_by)
+    missing_boot <- setdiff(required_boot, names(boot_df))
+    if (length(missing_boot) > 0) {
+      stop("boot_df missing required columns: ", paste(missing_boot, collapse = ", "))
+    }
+
+    n_iter <- sort(unique(boot_df$n_iter))
+    repetitions <- max(boot_df$repetition)
   }
 
   data <- sim_result[["data"]]
-  data <- data[stats::complete.cases(data[[llm_col]], data[[criterion_col]]), ]
+  if (!has_boot_df) {
+    data <- data[stats::complete.cases(data[[llm_col]], data[[criterion_col]]), ]
+  } else {
+    data <- data[stats::complete.cases(data[[criterion_col]]), ]
+  }
 
   # Get unique group combinations
   group_combos <- unique(data[, group_by, drop = FALSE])
   n_groups <- nrow(group_combos)
+
+  # Validate boot_df groups match sim_result groups
+  if (has_boot_df) {
+    boot_groups <- unique(boot_df[, group_by, drop = FALSE])
+    grp_keys <- apply(group_combos, 1, paste, collapse = "|")
+    boot_keys <- apply(boot_groups, 1, paste, collapse = "|")
+    missing_groups <- grp_keys[!grp_keys %in% boot_keys]
+    if (length(missing_groups) > 0) {
+      warning("boot_df missing groups: ", paste(missing_groups, collapse = ", "),
+              ". Correlations for these groups will be NA.")
+    }
+  }
 
   results <- vector("list", n_groups * length(n_iter))
   result_idx <- 1
@@ -265,28 +458,29 @@ aggregate_and_compare <- function(sim_result,
   for (g_idx in seq_len(n_groups)) {
     grp <- group_combos[g_idx, , drop = FALSE]
     grp_data <- data
+    grp_boot <- boot_df
     for (col in group_by) {
       grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
+      grp_boot <- grp_boot[grp_boot[[col]] == grp[[col]], ]
     }
 
-    # Per-item criterion mean
     item_ids <- unique(grp_data$item_id)
     n_items <- length(item_ids)
 
+    # Per-item criterion mean
     item_crit_mean <- vapply(item_ids, function(item) {
       mean(grp_data[[criterion_col]][grp_data$item_id == item])
     }, numeric(1))
 
     # For each n_iter value
     for (ns in n_iter) {
-      cors <- numeric(repetitions)
+      ns_boot <- grp_boot[grp_boot$n_iter == ns, , drop = FALSE]
+      n_rep <- unique(ns_boot$repetition)
+      cors <- rep(NA_real_, length(n_rep))
 
-      for (r in seq_len(repetitions)) {
-        llm_means <- vapply(item_ids, function(item) {
-          available <- grp_data[[llm_col]][grp_data$item_id == item]
-          if (length(available) == 0) return(NA_real_)
-          sample(available, size = min(ns, length(available)), replace = TRUE) |> mean()
-        }, numeric(1))
+      for (r in seq_along(n_rep)) {
+        rep_boot <- ns_boot[ns_boot$repetition == n_rep[r], , drop = FALSE]
+        llm_means <- rep_boot$boot_mean[match(item_ids, rep_boot$item_id)]
 
         ct <- tryCatch(
           stats::cor.test(llm_means, item_crit_mean,
@@ -299,8 +493,13 @@ aggregate_and_compare <- function(sim_result,
         }
       }
 
-      mean_cor <- mean(cors, na.rm = TRUE)
-      cor_ci <- ._ci(cors, p = ci_level)
+      if (all(is.na(cors))) {
+        mean_cor <- NA_real_
+        cor_ci <- c(lower = NA_real_, upper = NA_real_)
+      } else {
+        mean_cor <- mean(cors, na.rm = TRUE)
+        cor_ci <- ._clip_ci(cors, p = ci_level)
+      }
 
       results[[result_idx]] <- as.data.frame(c(
         as.list(grp),
@@ -323,6 +522,9 @@ aggregate_and_compare <- function(sim_result,
 #' the NA rate exceeds `threshold`.
 #'
 #' @param sim_result A `sim_result` object.
+#' @param group_by Character vector of column names to group by (alias for
+#'   `groups`, kept for consistency with other analysis functions). Default
+#'   `NULL`.
 #' @param groups Character vector of column names to group by.
 #'   Default: `NULL`, which auto-detects as `"model"` plus all factor
 #'   columns from the design (columns that are neither metadata nor
@@ -343,8 +545,16 @@ aggregate_and_compare <- function(sim_result,
 #'   missingness_report(res)
 #' }
 missingness_report <- function(sim_result,
+                               group_by = NULL,
                                groups = NULL,
                                threshold = 0.1) {
+
+  # Accept either parameter name for consistency with peer functions
+  if (!is.null(group_by)) {
+    checkmate::assert_character(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
+    groups <- group_by
+  }
+
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertNumeric(threshold, lower = 0, upper = 1, len = 1)
 

@@ -1,7 +1,7 @@
 #' Build a manual color scale for plot functions
 #'
 #' Internal helper that replaces the duplicated color-scale blocks in
-#' [plot_aggregation()] and [plot_correlations()].
+#' [plot_boot_correlations()] and [plot_correlations()].
 #'
 #' @param n_colors Integer number of distinct color categories.
 #' @param colors Character vector of colors. If a single unnamed string it is
@@ -36,17 +36,18 @@
   }
 }
 
-#' Plot Aggregation-to-Stability Curve
+#' Plot Bootstrapped Correlation Aggregation Curve
 #'
 #' Shows how the correlation between LLM and criterion ratings improves
-#' as more iterations are averaged. Calls [aggregate_and_compare()] internally,
+#' as more iterations are averaged. Calls [boot_correlations()] internally,
 #' then displays the result as lines with points and CI error bars.
 #'
 #' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
 #'   ratings (e.g. `"rating"`).
 #' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`).
+#'   correlate against (e.g. `"gold_rating"`). If `NULL` (default) and multiple
+#'   criterion columns exist, the first one is auto-selected.
 #' @param group_by Character vector of column names to group by.
 #'   Default `c("model")`.
 #' @param n_iter Integer vector of sample sizes to evaluate.
@@ -81,12 +82,12 @@
 #'                         factors = list(style = c("formal")),
 #'                         models = "llama3", provider = "ollama", iterations = 50)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
-#'   plot_aggregation(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'   plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
-plot_aggregation <- function(
+plot_boot_correlations <- function(
     sim_result,
     llm_col,
-    criterion_col,
+    criterion_col = NULL,
     group_by           = c("model"),
     n_iter          = c(1, 5, 10, 25, 50, 100),
     repetitions        = 100,
@@ -104,6 +105,16 @@ plot_aggregation <- function(
     text_size          = 18,
     legend_position    = "bottom"
 ) {
+  # Auto-pick criterion column when multiple exist and none specified
+  if (is.null(criterion_col)) {
+    crit_cols <- sim_result$metadata$criterion_cols
+    if (is.null(crit_cols) || length(crit_cols) == 0) {
+      stop("No criterion columns found. Have you run join_criterion() yet?")
+    }
+    criterion_col <- crit_cols[1]
+    message("Auto-selected criterion column: ", criterion_col)
+  }
+
   # Validate inputs
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
@@ -114,7 +125,7 @@ plot_aggregation <- function(
   color_by <- group_by[1]
 
   # Compute aggregation curve
-  agg_df <- aggregate_and_compare(
+  agg_df <- boot_correlations(
     sim_result = sim_result,
     llm_col = llm_col,
     criterion_col = criterion_col,

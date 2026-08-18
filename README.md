@@ -158,22 +158,6 @@ errs <- compute_errors(
 
 Returns Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) per group.
 
-### Aggregation Curve
-
-```r
-agg <- aggregate_and_compare(
-  combined,
-  llm_col = "rating",
-  criterion_col = "gold_rating",
-  group_by = c("model"),
-  n_samples = c(1, 5, 10, 25, 50),
-  repetitions = 100,
-  seed = 42
-)
-```
-
-For each sample size, repeatedly draws ratings with replacement, computes the mean per item, and correlates with the criterion mean -- showing how correlation improves as more iterations are averaged.
-
 ### Missingness Report
 
 ```r

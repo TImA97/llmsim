@@ -4,10 +4,14 @@
 \alias{missingness_report}
 \title{Missingness Report for Simulation Results}
 \usage{
-missingness_report(sim_result, groups = NULL, threshold = 0.1)
+missingness_report(sim_result, group_by = NULL, groups = NULL, threshold = 0.1)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object.}
+
+\item{group_by}{Character vector of column names to group by (alias for
+\code{groups}, kept for consistency with other analysis functions). Default
+\code{NULL}.}
 
 \item{groups}{Character vector of column names to group by.
 Default: \code{NULL}, which auto-detects as \code{"model"} plus all factor

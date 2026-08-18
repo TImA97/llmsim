@@ -5,7 +5,7 @@
 \title{Join Simulation Results with Criterion Data}
 \usage{
 join_criterion(
-  sim_result,
+  sim_results,
   criterion,
   key_col,
   add_cols = NULL,
@@ -13,7 +13,7 @@ join_criterion(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_results}{A \code{sim_result} object.}
 
 \item{criterion}{A data frame containing criterion / reference data.
 Must contain a column matching \code{key_col} whose values correspond

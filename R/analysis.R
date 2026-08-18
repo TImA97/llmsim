@@ -515,6 +515,7 @@ boot_correlations <- function(sim_result,
 
   dplyr::bind_rows(results)
 }
+
 #' Missingness Report for Simulation Results
 #'
 #' Computes the NA rate for schema-derived columns grouped by model and
@@ -602,7 +603,7 @@ missingness_report <- function(sim_result,
 #' the user specifies which column of the criterion data corresponds
 #' to the item text.
 #'
-#' @param sim_result A `sim_result` object.
+#' @param sim_results A `sim_result` object.
 #' @param criterion A data frame containing criterion / reference data.
 #'   Must contain a column matching `key_col` whose values correspond
 #'   to the item text from the simulation.
@@ -649,9 +650,9 @@ missingness_report <- function(sim_result,
 #'
 #'   joined <- join_criterion(res, crit, key_col = "fruit")
 #' }
-join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
+join_criterion <- function(sim_results, criterion, key_col, add_cols = NULL,
                            drop_unmatched = TRUE) {
-  checkmate::assertClass(sim_result, "sim_result")
+  checkmate::assertClass(sim_results, "sim_result")
   checkmate::assertDataFrame(criterion)
   checkmate::assertCharacter(key_col, len = 1, any.missing = FALSE)
   checkmate::assertLogical(drop_unmatched, len = 1, any.missing = FALSE)
@@ -680,8 +681,8 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   crit <- criterion[, c(key_col, add_cols), drop = FALSE]
 
   # Retrieve simulation data and items vector
-  data  <- sim_result$data
-  items <- sim_result$metadata$call_args$items
+  data  <- sim_results$data
+  items <- sim_results$metadata$call_args$items
 
   # Validate item_id: no NAs, and all values in range
   if (anyNA(data$item_id)) {
@@ -745,10 +746,10 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
     NULL
   }
 
-  # Update sim_result
-  sim_result$data                             <- joined
-  sim_result$metadata$criterion_cols          <- crit_join_cols
-  sim_result$metadata$criterion_col_renames   <- rename_df
+  # Update sim_results
+  sim_results$data                             <- joined
+  sim_results$metadata$criterion_cols          <- crit_join_cols
+  sim_results$metadata$criterion_col_renames   <- rename_df
 
-  sim_result
+  sim_results
 }

@@ -230,6 +230,7 @@ llm_simulation <- function(design,
     all_seeds = all_seeds,
     seed_idx = seed_idx,
     result_count = result_count,
+    resume_results = if (resuming) checkpoint$results else NULL,
     checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
@@ -283,6 +284,7 @@ llm_simulation <- function(design,
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
                                   result_count,
+                                  resume_results = NULL,
                                   checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
                                   cleanup_on_success, call_args_hash,
@@ -298,6 +300,14 @@ llm_simulation <- function(design,
 
   # Pre-allocated result list -- bind_rows only at checkpoint time & end
   all_results <- vector("list", total_calls)
+
+  # When resuming, pre-fill completed results from the checkpoint so that
+  # periodic saves and the final bind_rows include previously finished calls.
+  if (!is.null(resume_results) && result_count > 0L) {
+    all_results[seq_len(result_count)] <- split(
+      resume_results, seq_len(result_count)
+    )
+  }
 
   calls_per_model <- total_calls / length(unique(tasks$model))
   total_models <- length(unique(tasks$model))
@@ -541,7 +551,9 @@ llm_simulation <- function(design,
   mappings <- list()
 
   for (fac_name in intersect(names(factors), names(result_df))) {
-    levels <- unique(result_df[[fac_name]])
+    # Use the original factor-level order (same order as factor_labels) rather
+    # than unique(result_df[...]) whose order depends on row appearance.
+    levels <- as.character(factors[[fac_name]])
     ids <- factor_labels[[fac_name]]
 
     needs_slim <- any(nchar(levels, type = "chars") > max_text_length)

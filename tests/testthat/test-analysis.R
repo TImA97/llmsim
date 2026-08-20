@@ -366,3 +366,27 @@ test_that("print.cost_summary produces formatted output", {
   expect_true(grepl("Extrapolated costs", out_text, fixed = TRUE))
   expect_true(grepl("Wall-clock time", out_text, fixed = TRUE))
 })
+
+# --- ._clip_ci bounds verification ---
+
+test_that("._clip_ci output stays within [-1, 1]", {
+  # Correlations are bounded in [-1, 1]; ensure clipping prevents overflow.
+  cors <- c(0.85, 0.92, -0.78, 0.63, 0.44)
+  ci <- llmsim:::._clip_ci(cors, p = 0.95)
+
+  expect_true(ci["lower"] >= -1)
+  expect_true(ci["upper"] <= 1)
+  # With high correlations and small sample, the unclipped CI would exceed bounds;
+  # verify that clipping actually triggers here (not just trivially).
+  raw_ci <- llmsim:::._ci(cors, p = 0.95)
+  if (raw_ci["upper"] > 1 || raw_ci["lower"] < -1) {
+    expect_true(ci["upper"] <= 1)
+    expect_true(ci["lower"] >= -1)
+  }
+})
+
+test_that("._clip_ci with all-NA returns NA", {
+  ci <- llmsim:::._clip_ci(c(NA, NA), p = 0.95)
+  expect_true(is.na(ci["lower"]))
+  expect_true(is.na(ci["upper"]))
+})

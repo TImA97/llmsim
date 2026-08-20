@@ -17,9 +17,15 @@
 #'   default) `NA`s are removed from `x` before the call, so `fun` can be a
 #'   plain one-argument function such as `mean`, `sd`, or
 #'   `function(x) median(x)`. A one-sided formula is also accepted (e.g.
-#'   `~ median(x)` or `~ quantile(x, probs = c(0.25, 0.5, 0.75))`). If `fun`
-#'   returns a single value per group, SE and CI are also computed. If it
-#'   returns a vector (multi-value), separate columns are created per value
+#'   `~ median(x)` or `~ quantile(x, probs = c(0.25, 0.5, 0.75))`). When using
+#'   a formula, `x` is the sole argument passed to the body; bare names like
+#'   `mean`, `sd` resolve through R's lexical scope (parent frames), so local
+#'   variables defined inside the function that calls \code{aggregate_simulation}
+#'   are not accessible.
+#'   When \code{na_rm = TRUE}, NAs are stripped before evaluation, so any
+#'   \code{na.rm} argument inside the formula is unnecessary (the values arrive
+#'   clean). If `fun` returns a single value per group, SE and CI are also computed.
+#'   If it returns a vector (multi-value), separate columns are created per value
 #'   position; SE/CI are computed per position (analytically by default, or
 #'   via bootstrap when \code{boot = TRUE}).
 #' @param na_rm Logical. When `TRUE` (default), `NA` values are removed from
@@ -116,6 +122,15 @@ aggregate_simulation <- function(sim_result,
     stop("ci_lower_bound must be less than ci_upper_bound when both are specified.", call. = FALSE)
   }
 
+  # Catch contradictory flag combination before running bootstrap work that produces no output.
+  if (is.null(ci_level) && boot) {
+    warning(
+      "ci_level = NULL with boot = TRUE: bootstrap will be skipped ",
+      "(no CI to compute). Set ci_level for a numeric value, or set boot = FALSE.",
+      call. = FALSE
+    )
+  }
+
   # Capture the original expression label before ._ensure_function converts it
   fun_label <- deparse1(substitute(fun), width.cutoff = 500L)
 
@@ -157,6 +172,16 @@ aggregate_simulation <- function(sim_result,
   # Identify content columns
   if (is.null(cols)) {
     factor_col_names <- ._get_factor_col_names(meta, data)
+    # Validate that metadata-reported factor names actually exist in the data.
+    # The helper uses a heuristic to detect combined-sim structure; this guards
+    # against silent mismatches where returned names don't match actual columns.
+    missing_factors <- setdiff(factor_col_names, names(data))
+    if (length(missing_factors) > 0) {
+      warning("Factor columns from metadata not found in result data: ",
+              paste(missing_factors, collapse = ", "),
+              ". They will be ignored.", call. = FALSE)
+      factor_col_names <- intersect(factor_col_names, names(data))
+    }
     content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names))
     content_cols <- content_cols[sapply(content_cols, function(col) is.numeric(data[[col]]))]
   } else {
@@ -177,9 +202,33 @@ aggregate_simulation <- function(sim_result,
     stop("No numeric content columns found to aggregate.")
   }
 
+  # Validate that every selected content column actually exists in the data.
+  missing_content <- setdiff(content_cols, names(data))
+  if (length(missing_content) > 0) {
+    stop("Content columns not found in sim_result data: ",
+         paste(missing_content, collapse = ", "))
+  }
+
   # Test fun on a sample to determine if it returns scalar or vector
   multi_info <- ._is_multi_value_fun(fun, data, content_cols, na_rm)
   is_multi   <- multi_info$is_multi
+
+  # Warn if no column had enough observations to test multi-value behavior.
+  # The helper silently falls back to scalar in that case; surface the decision.
+  has_tested <- FALSE
+  for (col in content_cols) {
+    if (sum(!is.na(data[[col]])) >= 5) {
+      has_tested <- TRUE
+      break
+    }
+  }
+  if (!has_tested && !multi_info$is_multi) {
+    warning(
+      "No column had enough non-NA values to test multi-value behavior. ",
+      "Falling back to scalar aggregation.",
+      call. = FALSE
+    )
+  }
 
   # Split data by groups
   split_list <- dplyr::group_split(
@@ -199,7 +248,7 @@ aggregate_simulation <- function(sim_result,
       if (is_multi) {
         n_vals    <- multi_info$n_values
         raw_names <- multi_info$names
-        suffixes  <- if (!is.null(raw_names)) {
+        suffixes <- if (!is.null(raw_names) && any(nzchar(raw_names))) {
           paste0(".", ._sanitize_name(raw_names))
         } else {
           paste0(".", seq_len(n_vals))
@@ -247,11 +296,11 @@ aggregate_simulation <- function(sim_result,
   result <- as.data.frame(dplyr::bind_rows(results))
 
   # Attach metadata
-  fun_name <- fun_label
   attr(result, "aggregate_metadata") <- list(
     group_by       = group_by,
     cols           = content_cols,
-    fun_name       = fun_name,
+    fun_name       = ._fun_clean_name(fun_label),
+    fun_expression = fun_label,
     ci_level       = ci_level,
     is_multi_value = multi_info$is_multi,
     n_values       = multi_info$n_values,
@@ -357,6 +406,12 @@ aggregate_simulation <- function(sim_result,
 #' @keywords internal
 ._compute_boot_ci <- function(boot_stats, ci_level,
                               ci_lower_bound = NULL, ci_upper_bound = NULL) {
+  valid_n <- sum(is.finite(boot_stats))
+  if (valid_n < 2) {
+    # Match ._compute_analytical_ci behavior: return NA instead of zero-width CI.
+    clipped <- ._clip_ci_bounds(NA_real_, NA_real_, ci_lower_bound, ci_upper_bound)
+    return(list(se = NA_real_, ci_lower = clipped$lower, ci_upper = clipped$upper))
+  }
   se_val  <- stats::sd(boot_stats, na.rm = TRUE)
   alpha   <- 1 - ci_level
   boot_ci <- stats::quantile(boot_stats, probs = c(alpha / 2, 1 - alpha / 2), na.rm = TRUE)
@@ -396,6 +451,15 @@ aggregate_simulation <- function(sim_result,
     FUN.VALUE = numeric(1)
   )
   boot_stats
+}
+
+#' Produce a clean function name from a deparse() output
+#' @keywords internal
+._fun_clean_name <- function(fun_label) {
+  # Strip ~ prefix from formula deparsing; strip "base::" qualifier.
+  out <- sub("^~", "", fun_label)
+  out <- sub("^base::", "", out)
+  out
 }
 
 #' Sanitize a name for use as a column suffix

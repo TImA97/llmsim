@@ -156,7 +156,7 @@ test_that("NA handling with na_rm = TRUE", {
   sim$data$rating[1] <- NA
   sim$data$rating[2] <- NA
 
-  result <- aggregate_simulation(sim, na_rm = TRUE)
+  result <- suppressWarnings(aggregate_simulation(sim, na_rm = TRUE))
 
   expect_true(all(!is.infinite(result$rating_agg)))
 })
@@ -413,8 +413,10 @@ test_that("fun_name metadata captures formula deparsed", {
     "Analytical SE/CI assumes fun = mean"
   )
   meta <- attr(result, "aggregate_metadata")
-  # deparse1 drops the space after ~ in formula deparsing.
-  expect_true(grepl("^~median\\(x\\)$", meta$fun_name))
+  # fun_name is cleaned: ~ prefix stripped by ._fun_clean_name.
+  expect_equal(meta$fun_name, "median(x)")
+  # Raw expression preserved for debugging.
+  expect_true(grepl("^~", meta$fun_expression))
 })
 
 test_that("ci_level = 0 is rejected (strict lower bound)", {
@@ -492,7 +494,7 @@ test_that("non-numeric cols emits a warning and is dropped", {
   sim$data$model_name <- paste0("model_", sim$data$model)
 
   expect_warning(aggregate_simulation(sim, cols = c("rating", "model_name")),
-                 "Non-numeric columns silently dropped")
+                 "Non-numeric columns dropped from aggregation")
 
   result <- suppressWarnings(aggregate_simulation(sim, cols = c("rating", "model_name")))
   # Only rating was aggregated; model_name is excluded.

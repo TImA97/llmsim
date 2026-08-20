@@ -33,9 +33,15 @@ as \code{fun(x)}, where \code{x} is the group's values. When \code{na_rm = TRUE}
 default) \code{NA}s are removed from \code{x} before the call, so \code{fun} can be a
 plain one-argument function such as \code{mean}, \code{sd}, or
 \code{function(x) median(x)}. A one-sided formula is also accepted (e.g.
-\code{~ median(x)} or \code{~ quantile(x, probs = c(0.25, 0.5, 0.75))}). If \code{fun}
-returns a single value per group, SE and CI are also computed. If it
-returns a vector (multi-value), separate columns are created per value
+\code{~ median(x)} or \code{~ quantile(x, probs = c(0.25, 0.5, 0.75))}). When using
+a formula, \code{x} is the sole argument passed to the body; bare names like
+\code{mean}, \code{sd} resolve through R's lexical scope (parent frames), so local
+variables defined inside the function that calls \code{aggregate_simulation}
+are not accessible.
+When \code{na_rm = TRUE}, NAs are stripped before evaluation, so any
+\code{na.rm} argument inside the formula is unnecessary (the values arrive
+clean). If \code{fun} returns a single value per group, SE and CI are also computed.
+If it returns a vector (multi-value), separate columns are created per value
 position; SE/CI are computed per position (analytically by default, or
 via bootstrap when \code{boot = TRUE}).}
 

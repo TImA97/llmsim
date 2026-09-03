@@ -297,6 +297,32 @@ test_that("._slim_factor_levels still slims long factor levels", {
   expect_true(all(grepl("^example_", result$result_df$example)))
 })
 
+test_that("._slim_factor_levels treats NULL and 0 as disabling slimming", {
+  df <- data.frame(
+    model = "m1",
+    item_id = 1:2,
+    iteration = 1:2,
+    system_prompt = "test",
+    temperature = 0.7,
+    condition_id = 1:2,
+    number_of_retries = 0,
+    seed = 42L,
+    example = c("short", paste("very long level text that exceeds limit ", 1))
+  )
+  factors <- list(example = df$example)
+  factor_labels <- list(example = c("example_1", "example_2"))
+
+  # NULL disables slimming (previously crashed: "argument is of length zero")
+  res_null <- llmsim:::._slim_factor_levels(df, factors, factor_labels, max_text_length = NULL)
+  expect_equal(res_null$result_df$example, df$example)
+  expect_identical(res_null$factor_mappings, list())
+
+  # 0 also disables slimming
+  res_zero <- llmsim:::._slim_factor_levels(df, factors, factor_labels, max_text_length = 0)
+  expect_equal(res_zero$result_df$example, df$example)
+  expect_identical(res_zero$factor_mappings, list())
+})
+
 ## Chained combine: session_info flattening
 
 test_that("chained combine produces flat session_info", {

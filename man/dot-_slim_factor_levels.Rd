@@ -16,7 +16,8 @@
 \code{sim_design$metadata$factor_labels}.}
 
 \item{max_text_length}{Integer. Factor levels whose unique values exceed
-this character count will be ID'd. Set to \code{0} to disable.}
+this character count will be ID'd. Set to \code{NULL} (or \code{0}) to
+disable.}
 }
 \value{
 A list with \code{result_df} (the slimmed data frame) and

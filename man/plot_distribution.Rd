@@ -36,9 +36,9 @@ Produces a histogram with a frequency polygon overlay for a schema-derived colum
 }
 \examples{
 \dontrun{
-  res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-                        factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", iterations = 2)
+  design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+                          factors = list(style = c("formal")), models = "llama3")
+  res <- llm_simulation(design, provider = "ollama", iterations = 2)
   plot_distribution(res)
   plot_distribution(res, facet_by = "model")
 }

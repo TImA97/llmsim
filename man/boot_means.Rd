@@ -42,9 +42,9 @@ raw bootstrap estimates that can be correlated with criterion data.
 }
 \examples{
 \dontrun{
-  res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-                        factors = list(style = c("formal")),
-                        models = "llama3", provider = "ollama", iterations = 50)
+  design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+                          factors = list(style = c("formal")), models = "llama3")
+  res <- llm_simulation(design, provider = "ollama", iterations = 50)
   boot_means(res, llm_col = "rating",
              n_iter = c(1, 5, 10, 25, 50), seed = 42)
 }

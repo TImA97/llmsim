@@ -455,9 +455,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 2)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
 #'   cost_summary(res)
 #'   cost_summary(res, extrapolate = c(3, 10, 20))
 #' }

@@ -5,7 +5,7 @@
 \title{Join Simulation Results with Criterion Data}
 \usage{
 join_criterion(
-  sim_results,
+  sim_result,
   criterion,
   key_col,
   add_cols = NULL,
@@ -13,7 +13,7 @@ join_criterion(
 )
 }
 \arguments{
-\item{sim_results}{A \code{sim_result} object.}
+\item{sim_result}{A \code{sim_result} object.}
 
 \item{criterion}{A data frame containing criterion / reference data.
 Must contain a column matching \code{key_col} whose values correspond
@@ -52,14 +52,13 @@ to the item text.
 }
 \examples{
 \dontrun{
-  res <- llm_simulation(
+  design <- create_design(
     prompt = "Rate {{item}}",
     items = c("Apple", "Banana"),
     factors = list(style = c("formal")),
-    models = "llama3",
-    provider = "ollama",
-    iterations = 2
+    models = "llama3"
   )
+  res <- llm_simulation(design, provider = "ollama", iterations = 2)
 
   crit <- data.frame(
     fruit = c("Apple", "Banana"),

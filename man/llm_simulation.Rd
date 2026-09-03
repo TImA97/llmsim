@@ -93,10 +93,10 @@ between retries. Subsequent delays double each attempt, capped at
 \item{backoff_max}{Numeric. Maximum backoff delay in seconds. Default \code{60}.}
 
 \item{max_text_length}{Integer. Factor levels whose text exceeds this
-character count will be replaced with short IDs (e.g. \code{fa_example_1})
+character count will be replaced with short IDs (e.g. \code{example_1})
 in the result data frame to keep checkpoints lean. The text <-> ID
-mapping is stored in the result metadata. Set to \code{0} to disable.
-Default \code{20}.}
+mapping is stored in the result metadata. Set to \code{NULL} (or \code{0}) to
+disable slimming. Default \code{20}.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
 the simulation and print informational messages. Set to \code{FALSE} for

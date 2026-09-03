@@ -93,14 +93,13 @@ interval for each numeric content column.
 }
 \examples{
 \dontrun{
-  res <- llm_simulation(
+  design <- create_design(
     prompt = "Rate {{item}}",
     items = c("A", "B", "C"),
     factors = list(style = c("formal", "informal")),
-    models = "llama3",
-    provider = "ollama",
-    iterations = 5
+    models = "llama3"
   )
+  res <- llm_simulation(design, provider = "ollama", iterations = 5)
 
   # Per-item mean ratings
   aggregate_simulation(res)

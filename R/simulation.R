@@ -1,3 +1,39 @@
+#' Warn on ... arguments that look like typos of llm_simulation() parameters
+#'
+#' `llm_simulation()` accepts `...` so that provider-specific options can be
+#' forwarded to `ellmer`. A mistyped `llm_simulation()` argument (e.g.
+#' `n_iter` instead of `iterations`) would otherwise be silently swallowed by
+#' `...`. This helper warns when a named `...` argument is a close edit
+#' (Levenshtein distance <= 2) of a real parameter name.
+#'
+#' @param dots The `list(...)` of extra arguments.
+#' @param known_params Character vector of real parameter names.
+#'
+#' @keywords internal
+._check_dots <- function(dots, known_params) {
+  dot_names <- names(dots)
+  if (is.null(dot_names)) {
+    return(invisible(NULL))  # positional ... -> pass through untouched
+  }
+  dot_names <- dot_names[!is.na(dot_names) & dot_names != ""]
+  for (dn in dot_names) {
+    if (dn %in% known_params) next
+    dists <- vapply(
+      known_params,
+      function(kp) as.integer(utils::adist(dn, kp, fixed = TRUE)),
+      integer(1)
+    )
+    best <- which.min(dists)
+    if (dists[best] > 0 && dists[best] <= 2L) {
+      warning(sprintf(
+        "'%s' is not an argument of llm_simulation() but closely matches '%s'. ",
+        dn, known_params[best]
+      ), "Did you mean '", known_params[best], "'?", call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
 #' Run an LLM simulation study
 #'
 #' Accept a [create_design()] object describing what to run, along with
@@ -62,10 +98,10 @@
 #'   `backoff_max`. Default `30`.
 #' @param backoff_max Numeric. Maximum backoff delay in seconds. Default `60`.
 #' @param max_text_length Integer. Factor levels whose text exceeds this
-#'   character count will be replaced with short IDs (e.g. `fa_example_1`)
+#'   character count will be replaced with short IDs (e.g. `example_1`)
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
-#'   mapping is stored in the result metadata. Set to `0` to disable.
-#'   Default `20`.
+#'   mapping is stored in the result metadata. Set to `NULL` (or `0`) to
+#'   disable slimming. Default `20`.
 #' @param verbose Logical. If `TRUE` (default), show a progress bar during
 #'   the simulation and print informational messages. Set to `FALSE` for
 #'   silent execution.
@@ -137,6 +173,19 @@ llm_simulation <- function(design,
   if (!inherits(design, "sim_design")) {
     stop("design must be a sim_design object created by create_design().", call. = FALSE)
   }
+
+  # Validate max_text_length: NULL (or 0) disables factor-level slimming,
+  # otherwise it must be a single non-negative integer (integer-valued
+  # doubles like 20 are accepted; assertInt enforces length 1).
+  if (!is.null(max_text_length)) {
+    checkmate::assertInt(max_text_length, lower = 0,
+                         .var.name = "max_text_length")
+  }
+
+  # Guard against typos of llm_simulation() arguments being swallowed by ...
+  dots <- list(...)
+  known_params <- setdiff(names(formals(llm_simulation)), "...")
+  ._check_dots(dots, known_params)
 
   # Extract design parameters
   prompt      <- design$metadata$prompt
@@ -536,7 +585,8 @@ llm_simulation <- function(design,
 #' @param factor_labels Named list of pre-generated factor labels from
 #'   \code{sim_design$metadata$factor_labels}.
 #' @param max_text_length Integer. Factor levels whose unique values exceed
-#'   this character count will be ID'd. Set to \code{0} to disable.
+#'   this character count will be ID'd. Set to \code{NULL} (or \code{0}) to
+#'   disable.
 #'
 #' @return A list with \code{result_df} (the slimmed data frame) and
 #'   \code{factor_mappings} (named list of data frames with `id` and `level` columns
@@ -544,7 +594,7 @@ llm_simulation <- function(design,
 #'
 #' @keywords internal
 ._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20) {
-  if (max_text_length <= 0 || nrow(result_df) == 0) {
+  if (is.null(max_text_length) || max_text_length <= 0 || nrow(result_df) == 0) {
     return(list(result_df = result_df, factor_mappings = list()))
   }
 

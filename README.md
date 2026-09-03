@@ -30,7 +30,7 @@ design <- create_design(
 
 llm_simulation(
   design = design,
-  n_iter = 3,
+  iterations = 3,
   provider = "ollama",
   response_schema = ellmer::type_object(
     rating = ellmer::type_integer("Rating")
@@ -53,7 +53,7 @@ Do not pass `api_key` directly when mixing providers in a single run — all ext
 - **Items** -- the stimuli (words, phrases, sentences, etc.) to rate
 - **Factors** -- a named list where each element is a vector of level values. Each list element becomes a factor column crossed with all others
 - **Models** -- one or more model names (as recognized by your LLM backend)
-- **Iterations** -- independent repetitions of the full design via `n_iter`
+- **Iterations** -- independent repetitions of the full design via `iterations`
 
 Every combination is called once per iteration. For example, 9 items x 4 factor levels x 2 models x 5 iterations = 360 LLM calls.
 
@@ -183,7 +183,7 @@ plot_distribution(
 ### Correlation Plot
 
 ```r
-plot_correlation(
+plot_correlations(
   combined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -202,8 +202,8 @@ For long runs, enable checkpointing to resume after interruptions:
 
 ```r
 results <- llm_simulation(
-  prompt = "...", items = my_items, models = my_models,
-  n_iter = 50,
+  design = design,
+  iterations = 50,
   checkpoint_dir = "my_checkpoint/",
   checkpoint_interval = 10,
   cleanup_on_success = TRUE
@@ -223,7 +223,7 @@ repro_pack(results, path = "my_results.tar.gz")
 loaded <- read_repro_pack("my_results.tar.gz")
 
 # Re-run with different iteration count
-reproduced <- replicate_llmsim(loaded, n_iter = 10)
+reproduced <- replicate_llmsim(loaded, iterations = 10)
 ```
 
 The archive contains the results data, call arguments, seeds, session info, and the prompt template.
@@ -281,14 +281,19 @@ factors <- list(
   )
 )
 
-# --- Run simulation ---
-results <- llm_simulation(
+# --- Build design ---
+design <- create_design(
   prompt = prompt,
   items = expressions,
   factors = factors,
   models = c("gemma3:4b", "llama3.1:8b"),
-  system_prompt = "",
-  n_iter = 5,
+  system_prompt = ""
+)
+
+# --- Run simulation ---
+results <- llm_simulation(
+  design = design,
+  iterations = 5,
   response_schema = ellmer::type_object(
     rating = ellmer::type_integer("Rating")
   ),
@@ -339,7 +344,7 @@ plot_distribution(
   bin_width = 1
 )
 
-plot_correlation(
+plot_correlations(
   combined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -352,7 +357,7 @@ repro_pack(results, path = "my_results.tar.gz")
 
 # Reload and re-run with different iteration count
 loaded <- read_repro_pack("my_results.tar.gz")
-reproduced <- replicate_llmsim(loaded, n_iter = 10)
+reproduced <- replicate_llmsim(loaded, iterations = 10)
 ```
 
 ## Currently Supported

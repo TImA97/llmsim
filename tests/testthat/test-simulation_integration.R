@@ -283,6 +283,55 @@ test_that("factor slimming uses vector element names as IDs when available", {
   expect_true(all(nchar(map$level) > 20))
 })
 
+test_that("llm_simulation validates max_text_length", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("a", "b"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
+  # Negative, non-numeric, and non-integer values are rejected.
+  # Validation fires before any LLM call, so no mock is needed.
+  expect_error(
+    llmsim::llm_simulation(design, iterations = 1, max_text_length = -1),
+    "max_text_length"
+  )
+  expect_error(
+    llmsim::llm_simulation(design, iterations = 1, max_text_length = "foo"),
+    "max_text_length"
+  )
+  expect_error(
+    llmsim::llm_simulation(design, iterations = 1, max_text_length = 2.5),
+    "max_text_length"
+  )
+})
+
+test_that("._check_dots warns on near-miss argument typos", {
+  known <- c("design", "iterations", "provider", "host_url", "response_schema",
+             "seeds", "checkpoint_dir", "checkpoint_interval", "cleanup_on_success",
+             "max_retries", "backoff_base", "backoff_max", "max_text_length",
+             "verbose", "show_errors", "ellmer_params", "delay")
+
+  # One-edit typos of real params should warn and suggest the right name
+  expect_warning(
+    llmsim:::._check_dots(list(iteratons = 5), known),
+    "iterations"
+  )
+  expect_warning(
+    llmsim:::._check_dots(list(providr = "ollama"), known),
+    "provider"
+  )
+
+  # A legitimate provider option (far from any param) must NOT warn
+  expect_warning(llmsim:::._check_dots(list(api_key = "x"), known), regexp = NA)
+
+  # Positional (unnamed) dots pass through silently
+  expect_warning(llmsim:::._check_dots(list(1, 2), known), regexp = NA)
+})
+
 test_that("checkpoint contains call_args for resume", {
   ckpt_dir <- tempfile("sim_ckpt")
 

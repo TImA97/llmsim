@@ -88,9 +88,9 @@
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 10)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 10)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
@@ -174,9 +174,9 @@ compute_correlations <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 10)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 10)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
@@ -239,9 +239,9 @@ compute_errors <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 50)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 50)
 #'   boot_means(res, llm_col = "rating",
 #'              n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
@@ -358,9 +358,9 @@ boot_means <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 50)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 50)
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
@@ -540,9 +540,9 @@ boot_correlations <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                         factors = list(style = c("formal")),
-#'                         models = "llama3", provider = "ollama", iterations = 2)
+#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
+#'                           factors = list(style = c("formal")), models = "llama3")
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
 #'   missingness_report(res)
 #' }
 missingness_report <- function(sim_result,
@@ -603,7 +603,7 @@ missingness_report <- function(sim_result,
 #' the user specifies which column of the criterion data corresponds
 #' to the item text.
 #'
-#' @param sim_results A `sim_result` object.
+#' @param sim_result A `sim_result` object.
 #' @param criterion A data frame containing criterion / reference data.
 #'   Must contain a column matching `key_col` whose values correspond
 #'   to the item text from the simulation.
@@ -632,14 +632,13 @@ missingness_report <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   res <- llm_simulation(
+#'   design <- create_design(
 #'     prompt = "Rate {{item}}",
 #'     items = c("Apple", "Banana"),
 #'     factors = list(style = c("formal")),
-#'     models = "llama3",
-#'     provider = "ollama",
-#'     iterations = 2
+#'     models = "llama3"
 #'   )
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
 #'
 #'   crit <- data.frame(
 #'     fruit = c("Apple", "Banana"),
@@ -650,9 +649,9 @@ missingness_report <- function(sim_result,
 #'
 #'   joined <- join_criterion(res, crit, key_col = "fruit")
 #' }
-join_criterion <- function(sim_results, criterion, key_col, add_cols = NULL,
+join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
                            drop_unmatched = TRUE) {
-  checkmate::assertClass(sim_results, "sim_result")
+  checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertDataFrame(criterion)
   checkmate::assertCharacter(key_col, len = 1, any.missing = FALSE)
   checkmate::assertLogical(drop_unmatched, len = 1, any.missing = FALSE)
@@ -681,8 +680,8 @@ join_criterion <- function(sim_results, criterion, key_col, add_cols = NULL,
   crit <- criterion[, c(key_col, add_cols), drop = FALSE]
 
   # Retrieve simulation data and items vector
-  data  <- sim_results$data
-  items <- sim_results$metadata$call_args$items
+  data  <- sim_result$data
+  items <- sim_result$metadata$call_args$items
 
   # Validate item_id: no NAs, and all values in range
   if (anyNA(data$item_id)) {
@@ -746,10 +745,10 @@ join_criterion <- function(sim_results, criterion, key_col, add_cols = NULL,
     NULL
   }
 
-  # Update sim_results
-  sim_results$data                             <- joined
-  sim_results$metadata$criterion_cols          <- crit_join_cols
-  sim_results$metadata$criterion_col_renames   <- rename_df
+  # Update sim_result
+  sim_result$data                             <- joined
+  sim_result$metadata$criterion_cols          <- crit_join_cols
+  sim_result$metadata$criterion_col_renames   <- rename_df
 
-  sim_results
+  sim_result
 }

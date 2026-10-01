@@ -22,6 +22,7 @@ llm_simulation(
   show_errors = FALSE,
   ellmer_params = NULL,
   delay = 0,
+  track_energy = "auto",
   ...
 )
 }
@@ -118,6 +119,23 @@ Default \code{NULL}.}
 calls, across all models. Useful for avoiding rate limits on
 local or cloud providers. Default \code{0} (no delay).}
 
+\item{track_energy}{Character scalar controlling per-call energy
+consumption tracking (via the Python \code{codecarbon} package, accessed
+through \code{reticulate}):
+\itemize{
+\item \code{"auto"} (default): track only when inference is local (e.g.
+\code{provider} is \code{"ollama"}, \code{"lmstudio"}, \code{"openai_compatible"}, or
+\code{host_url} points at localhost / a private network). Skipped for
+commercial providers, where inference runs on remote servers.
+\item \code{"on"}: always track, even for commercial providers (only the
+local hardware overhead is measured).
+\item \code{"off"}: never track.
+When tracking is active each result row gains an \code{energy_kwh} column
+(kWh consumed by that call's window). Tracking degrades gracefully:
+if \code{reticulate} or \code{codecarbon} is unavailable, a warning is emitted
+and \code{energy_kwh} is \code{NA}.
+}}
+
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,
 headers, or extra request body parameters.}
@@ -128,7 +146,7 @@ A \code{sim_result} S3 object containing a \code{data} element
 \code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{temperature},
 \code{condition_id}, \code{number_of_retries}, \code{iteration_start_time}, \code{duration_ms},
 \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason},
-\code{seed}, plus dynamic columns from \code{response_schema}) and a \code{metadata}
+\code{seed}, \code{energy_kwh}, plus dynamic columns from \code{response_schema}) and a \code{metadata}
 element with the original call, call arguments, call argument hash,
 condition grid, seeds, timing, environment, and factor slimming mappings.
 }

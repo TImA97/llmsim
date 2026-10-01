@@ -111,6 +111,7 @@ extend_simulation <- function(sim_result,
     backoff_max     = call_args$backoff_max,
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
+    track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
     verbose         = verbose
   )
 

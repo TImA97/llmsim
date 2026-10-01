@@ -118,6 +118,20 @@
 #' @param delay Numeric >= 0. Seconds to sleep between successive LLM
 #'   calls, across all models. Useful for avoiding rate limits on
 #'   local or cloud providers. Default `0` (no delay).
+#' @param track_energy Character scalar controlling per-call energy
+#'   consumption tracking (via the Python `codecarbon` package, accessed
+#'   through `reticulate`):
+#'   - `"auto"` (default): track only when inference is local (e.g.
+#'     `provider` is `"ollama"`, `"lmstudio"`, `"openai_compatible"`, or
+#'     `host_url` points at localhost / a private network). Skipped for
+#'     commercial providers, where inference runs on remote servers.
+#'   - `"on"`: always track, even for commercial providers (only the
+#'     local hardware overhead is measured).
+#'   - `"off"`: never track.
+#'   When tracking is active each result row gains an `energy_kwh` column
+#'   (kWh consumed by that call's window). Tracking degrades gracefully:
+#'   if `reticulate` or `codecarbon` is unavailable, a warning is emitted
+#'   and `energy_kwh` is `NA`.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -127,7 +141,7 @@
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
 #'   `condition_id`, `number_of_retries`, `iteration_start_time`, `duration_ms`,
 #'   `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`,
-#'   `seed`, plus dynamic columns from `response_schema`) and a \code{metadata}
+#'   `seed`, `energy_kwh`, plus dynamic columns from `response_schema`) and a \code{metadata}
 #'   element with the original call, call arguments, call argument hash,
 #'   condition grid, seeds, timing, environment, and factor slimming mappings.
 #'
@@ -165,9 +179,10 @@ llm_simulation <- function(design,
                            max_text_length = 20,
                            verbose = TRUE,
                            show_errors = FALSE,
-                           ellmer_params = NULL,
-                           delay = 0,
-                           ...) {
+                            ellmer_params = NULL,
+                            delay = 0,
+                            track_energy = "auto",
+                            ...) {
 
   # Validate design object
   if (!inherits(design, "sim_design")) {
@@ -227,11 +242,16 @@ llm_simulation <- function(design,
     backoff_base    = backoff_base,
     backoff_max     = backoff_max,
     ellmer_params   = ellmer_params,
-    delay           = delay
+    delay           = delay,
+    track_energy    = track_energy
   )
 
   # Hash of call args -- stored in checkpoint for resume validation.
+  # track_energy is excluded: it does not affect the LLM calls themselves
+  # (only measurement), and excluding it keeps the hash backward-compatible
+  # with checkpoints created before track_energy was tracked.
   call_args_for_hash <- call_args
+  call_args_for_hash$track_energy <- NULL
   call_args_for_hash$response_schema <- ._describe_response_schema(call_args_for_hash$response_schema)
   call_args_hash <- digest::digest(call_args_for_hash)
 
@@ -268,6 +288,41 @@ llm_simulation <- function(design,
 
   sim_start_time <- Sys.time()
 
+  # Optional per-call energy consumption tracking (codecarbon via reticulate).
+  # "auto" (default) tracks only for local inference; "on" forces tracking;
+  # "off" disables. Degrades gracefully when reticulate/codecarbon is missing.
+  # We only *warn* about unavailability when the user explicitly requested it
+  # (track_energy = "on"); when the "auto" default resolves to tracking but the
+  # dependency is absent, we silently skip so it does not noise up every local
+  # run / test.
+  tracker <- NULL
+  energy_explicit <- tolower(trimws(as.character(track_energy))) %in% c("on", "true", "yes")
+  do_energy <- ._resolve_track_energy(track_energy, provider, host_url)
+  if (do_energy) {
+    if (._emissions_available()) {
+      tracker <- tryCatch(
+        ._start_emissions_tracker(._create_emissions_tracker()),
+        error = function(e) NULL
+      )
+      if (is.null(tracker)) {
+        if (energy_explicit) {
+          warning("Energy tracking requested, but codecarbon failed to start. Continuing without energy tracking.",
+                  call. = FALSE)
+        }
+      } else {
+        on.exit(._stop_emissions_tracker(tracker), add = TRUE)
+        if (!._is_local_inference(provider, host_url)) {
+          message("Energy tracking is enabled, but provider '", provider,
+                  "' targets remote inference; codecarbon only measures local hardware overhead.",
+                  call. = FALSE)
+        }
+      }
+    } else if (energy_explicit) {
+      warning("Energy tracking requested, but the 'reticulate' or 'codecarbon' package is unavailable. Continuing without energy tracking.",
+              call. = FALSE)
+    }
+  }
+
   # Run simulation loop (wrapped for error-time checkpoint save)
   result_df <- ._run_simulation_loop(
     tasks = tasks,
@@ -293,8 +348,25 @@ llm_simulation <- function(design,
     delay = delay,
     verbose = verbose,
     show_errors = show_errors,
+    tracker = tracker,
     ...
   )
+
+  # Defensive probe: if energy tracking was active and at least one call
+  # actually ran, but no per-call energy was recorded, warn. This surfaces a
+  # codecarbon version whose per-task API (start_task/stop_task) does not
+  # expose energy, which would otherwise silently yield all-NA energy_kwh.
+  if (!is.null(tracker) && "energy_kwh" %in% names(result_df) && nrow(result_df) > 0L &&
+      any(is.finite(result_df[["duration_ms"]])) &&
+      all(is.na(result_df[["energy_kwh"]]))) {
+    warning(
+      "Energy tracking was active, but no per-call energy was recorded ",
+      "(all energy_kwh values are NA). Your installed codecarbon version may ",
+      "not expose per-task energy via stop_task(). Check the codecarbon API, ",
+      "or set track_energy = 'off' to disable tracking.",
+      call. = FALSE
+    )
+  }
 
   # Slim long factor levels to short IDs
   slim_out <- ._slim_factor_levels(result_df, factors, factor_labels, max_text_length)
@@ -343,6 +415,7 @@ llm_simulation <- function(design,
                                   delay,
                                   verbose,
                                   show_errors,
+                                  tracker = NULL,
                                   ...) {
 
   total_calls <- nrow(tasks)
@@ -420,6 +493,7 @@ llm_simulation <- function(design,
           backoff_max = backoff_max,
           ellmer_params = ellmer_params,
           show_errors = show_errors,
+          tracker = tracker,
           ...
         )
 
@@ -499,6 +573,7 @@ llm_simulation <- function(design,
                               max_retries, backoff_base, backoff_max,
                               ellmer_params,
                               show_errors,
+                              tracker = NULL,
                               ...) {
 
   call_start <- Sys.time()
@@ -526,8 +601,12 @@ llm_simulation <- function(design,
     ...
   )
 
-  llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
-                                      max_retries, backoff_base, backoff_max)
+  measured <- ._measure_call_energy(tracker, function() {
+    ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
+                          max_retries, backoff_base, backoff_max)
+  })
+  energy_kwh <- measured$energy_kwh
+  llm_result <- measured$result
 
   if (show_errors && !is.na(llm_result$metadata$failure_reason)) {
     message(sprintf("[ERROR] model=%s, item_id=%d, iteration=%d: %s",
@@ -546,6 +625,7 @@ llm_simulation <- function(design,
     failure_reason       = llm_result$metadata$failure_reason,
     number_of_retries    = llm_result$metadata$number_of_retries,
     seed                 = seed,
+    energy_kwh           = energy_kwh,
     stringsAsFactors = FALSE
   )
 

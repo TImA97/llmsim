@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_llmsim()`, `combine_simulations()`, `repro_pack()`, `cost_summary()`, and the `delay` parameter.
+This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_simulation()`, `combine_simulations()`, `repro_pack()`, `cost_summary()`, and the `delay` parameter.
 
 *This vignette assumes familiarity with the basics covered in the "Getting Started" vignette.*
 
@@ -302,11 +302,11 @@ When loading a pack created with a different version of `llmsim`, a warning is i
 
 ## Replicating Simulations
 
-Function `replicate_llmsim()` re-runs a simulation from a `sim_result` object with a different iteration count:
+Function `replicate_simulation()` re-runs a simulation from a `sim_result` object with a different iteration count:
 
 ```{r, eval = FALSE}
 # Original had iterations = 2, re-run with iterations = 10
-replicated <- replicate_llmsim(results, iterations = 10)
+replicated <- replicate_simulation(results, iterations = 10)
 ```
 
 Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Use it when you want to compare different iteration counts or verify reproducibility under the same conditions.

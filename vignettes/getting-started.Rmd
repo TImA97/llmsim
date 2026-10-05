@@ -355,7 +355,7 @@ repro_pack(results, path = "my_simulation.tar.gz")
 loaded <- read_repro_pack("my_simulation.tar.gz")
 ```
 
-The archive contains the results data frame, call configuration, seeds, session information, and the prompt template. See the **Advanced Features** vignette for details on `replicate_llmsim()`, `extend_simulation()`, and `combine_simulations()`.
+The archive contains the results data frame, call configuration, seeds, session information, and the prompt template. See the **Advanced Features** vignette for details on `replicate_simulation()`, `extend_simulation()`, and `combine_simulations()`.
 
 ## Missingness Report
 

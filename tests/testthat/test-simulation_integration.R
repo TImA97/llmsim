@@ -703,6 +703,72 @@ test_that("number_of_retries reflects retry count", {
   expect_true(any(result$data$number_of_retries > 0))
 })
 
+# The real ._dispatch_with_retry() must compute number_of_retries itself.
+# The mock below deliberately omits number_of_retries from its metadata, so
+# the column can only appear if the real retry logic wrote it.
+test_that("real retry path sets number_of_retries for first-attempt failures", {
+  call_counter <- 0
+
+  mock_dispatch_flaky <- function(chat_handle, prompt, response_schema) {
+    call_counter <<- call_counter + 1
+    # First call fails with a retryable error, second succeeds
+    if (call_counter == 1) {
+      list(
+        parsed = NULL,
+        metadata = list(
+          duration_ms = NA,
+          tokens_in = NA,
+          tokens_out = NA,
+          cost_usd = NA,
+          failure_reason = "rate limit exceeded"
+        )
+      )
+    } else {
+      list(
+        parsed = list(rating = 4L),
+        metadata = list(
+          duration_ms = 30,
+          tokens_in = 15L,
+          tokens_out = 5L,
+          cost_usd = 0.0002,
+          failure_reason = NA
+        )
+      )
+    }
+  }
+
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = "x",
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate.",
+    temperature = 0.5
+  )
+
+  result <- run_with_mock(
+    mock_dispatch_flaky,
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design          = design,
+        iterations = 1,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
+        max_retries     = 2,
+        backoff_base    = 0,
+        backoff_max     = 0,
+        response_schema = response_schema
+      )
+    }
+  )
+
+  # The call failed once, then succeeded on retry attempt 1: the real
+  # ._dispatch_with_retry() must have written number_of_retries = 1
+  expect_true("number_of_retries" %in% names(result$data))
+  expect_equal(result$data$number_of_retries, 1)
+})
+
 # --- checkpoint resume hash validation ---
 
 test_that("checkpoint resume errors on mismatched call_args", {

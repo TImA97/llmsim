@@ -4,12 +4,12 @@
 \alias{repro_pack}
 \title{Create a reproducibility bundle}
 \usage{
-repro_pack(sim_result, save)
+repro_pack(sim_result, path)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{save}{Path for the output tarball (must end in \code{.tar.gz}).}
+\item{path}{Path for the output tarball (must end in \code{.tar.gz}).}
 }
 \value{
 Path to the created tarball, invisibly.

@@ -266,3 +266,65 @@ test_that("resume preserves previously completed results in final output", {
   expect_setequal(result$data$rating, c(4L, 5L))
 })
 
+test_that("checkpoint_dir = NULL performs no checkpointing", {
+  save_counter <- 0
+  orig_save <- llmsim:::._save_checkpoint
+  assignInNamespace("._save_checkpoint", function(...) {
+    save_counter <<- save_counter + 1
+    orig_save(...)
+  }, ns = "llmsim")
+  withr::defer(assignInNamespace("._save_checkpoint", orig_save, ns = "llmsim"))
+
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B"),
+    factors = list(),
+    models = "llama3",
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
+
+  response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
+
+  mock_dispatch <- function(chat_handle, prompt, response_schema) {
+    list(
+      parsed = list(rating = 5L),
+      metadata = list(
+        duration_ms = 60L, tokens_in = 22L, tokens_out = 6L,
+        cost_usd = 0.0003, failure_reason = NA
+      )
+    )
+  }
+
+  orig_dispatch <- llmsim:::._dispatch_llm
+  assignInNamespace("._dispatch_llm", mock_dispatch, ns = "llmsim")
+  withr::defer(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"))
+
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._create_chat_handle",
+                    function(...) function(messages) NULL, ns = "llmsim")
+  withr::defer(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"))
+
+  # Run with checkpoint_dir = NULL (no checkpointing)
+  result <- llmsim::llm_simulation(
+    design = design,
+    iterations = 1,
+    provider = "ollama",
+    host_url = "http://localhost:11434",
+    response_schema = response_schema,
+    verbose = FALSE,
+    checkpoint_dir = NULL,
+    max_retries = 0,
+    backoff_base = 30,
+    backoff_max = 60
+  )
+
+  # Should complete normally with 2 rows
+  expect_equal(nrow(result$data), 2L)
+
+  # _save_checkpoint should NOT have been called
+  expect_equal(save_counter, 0L)
+})
+

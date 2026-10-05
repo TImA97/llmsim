@@ -4,17 +4,13 @@
 \alias{missingness_report}
 \title{Missingness Report for Simulation Results}
 \usage{
-missingness_report(sim_result, group_by = NULL, groups = NULL, threshold = 0.1)
+missingness_report(sim_result, group_by = NULL, threshold = 0.1)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object.}
 
-\item{group_by}{Character vector of column names to group by (alias for
-\code{groups}, kept for consistency with other analysis functions). Default
-\code{NULL}.}
-
-\item{groups}{Character vector of column names to group by.
-Default: \code{NULL}, which auto-detects as \code{"model"} plus all factor
+\item{group_by}{Character vector of column names to group by.
+Default \code{NULL}, which auto-detects as \code{"model"} plus all factor
 columns from the design (columns that are neither metadata nor
 schema-derived).}
 
@@ -27,7 +23,7 @@ A data frame with columns: grouping columns, \code{n}, \code{n_na},
 }
 \description{
 Computes the NA rate for schema-derived columns grouped by model and
-any factor columns supplied via \code{groups}. Flags combinations where
+any factor columns supplied via \code{group_by}. Flags combinations where
 the NA rate exceeds \code{threshold}.
 }
 \examples{

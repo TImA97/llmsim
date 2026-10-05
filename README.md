@@ -223,7 +223,7 @@ repro_pack(results, path = "my_results.tar.gz")
 loaded <- read_repro_pack("my_results.tar.gz")
 
 # Re-run with different iteration count
-reproduced <- replicate_llmsim(loaded, iterations = 10)
+reproduced <- replicate_simulation(loaded, iterations = 10)
 ```
 
 The archive contains the results data, call arguments, seeds, session info, and the prompt template.
@@ -357,7 +357,7 @@ repro_pack(results, path = "my_results.tar.gz")
 
 # Reload and re-run with different iteration count
 loaded <- read_repro_pack("my_results.tar.gz")
-reproduced <- replicate_llmsim(loaded, iterations = 10)
+reproduced <- replicate_simulation(loaded, iterations = 10)
 ```
 
 ## Currently Supported

@@ -7,7 +7,7 @@
 ._result_meta_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                         "model", "condition_id", "number_of_retries",
                         "iteration_start_time", "duration_ms",
-                        "tokens_in", "tokens_out", "cost_usd",
+                        "tokens_in", "tokens_out", "cost_usd", "energy_kwh",
                         "failure_reason", "seed")
 
 #' Standard error helper

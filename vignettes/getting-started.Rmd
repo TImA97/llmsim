@@ -149,9 +149,9 @@ Key arguments:
 - **`host_url`** — The server URL (default for Ollama is `http://localhost:11434`)
 - **`response_schema`** — An `ellmer::type_object()` that defines the structure the LLM should return. Schema fields become columns in your results
 - **`checkpoint_dir`** — Directory for saving partial results. If the run is interrupted, you can resume from where it left off
-- **`checkpoint_interval`** — How often (in calls) to save a checkpoint (default: 10)
+- **`checkpoint_interval`** — How often (in calls) to save a checkpoint (default: 50)
 - **`cleanup_on_success`** — Whether to delete checkpoint files after a successful run (default: `TRUE`)
-- **`max_text_length`** — Maximum character length for factor level text in results. Longer text is replaced with short IDs (e.g. `example_1`) to keep results and checkpoints compact. Set to `NULL` to disable
+- **`max_text_length`** — Maximum character length for factor level text in results. Longer text is replaced with short IDs (e.g. `example_1`) to keep results and checkpoints compact. Set to `NULL` (or `0`) to disable
 
 Checkpointing (`checkpoint_dir`) saves partial results to disk periodically. If the run is interrupted, you can resume from where it left off. Checkpoints are cleaned up automatically on success unless `cleanup_on_success = FALSE`.
 
@@ -178,6 +178,26 @@ cost_summary(results)
 cost_summary(results, group_by = c("model", "example"))
 cost_summary(results, extrapolate = c(3, 10, 20))
 ```
+
+## Aggregate Results
+
+This answers the question: *what do the LLM ratings look like when grouped by item, model, or condition?* The `aggregate_simulation()` function computes a per-group summary statistic for every numeric schema column — the mean by default — together with its standard error, confidence interval, and the count of non-missing observations.
+
+```{r, eval = FALSE}
+# Per-item mean with SE and 95% CI
+aggregate_simulation(results)
+
+# Group by model and the example factor
+aggregate_simulation(results, group_by = c("model", "example"))
+
+# A non-mean statistic (use the bootstrap for a valid SE/CI)
+aggregate_simulation(results, fun = median, boot = TRUE)
+
+# Keep the CI within the 1-9 rating scale
+aggregate_simulation(results, ci_lower_bound = 1, ci_upper_bound = 9)
+```
+
+For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise). **`ci_lower_bound`** and **`ci_upper_bound`** clip the CI to the natural range of your scale.
 
 ## Join Criterion Data
 
@@ -234,7 +254,7 @@ errors <- compute_errors(
 errors
 ```
 
-## Aggregation Analysis
+## Bootstrap Stability Analysis
 
 This answers the question: *how many items do I need for stable correlations?* The `boot_correlations()` function estimates how correlation changes as a function of the number of averaged iterations. It repeatedly draws random subsamples of different sizes, computes mean ratings for the items across the selected subsamples, and then computes correlations with a criterion:
 
@@ -279,8 +299,6 @@ When `boot_df` is provided, `boot_correlations()` derives `n_iter` and `repetiti
 
 Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes.
 
-### Distribution of Ratings
-
 ```{r, eval = FALSE}
 plot_distribution(
   joined,
@@ -313,7 +331,7 @@ plot_correlations(
 Displays how correlation stabilizes as more items are included in the analysis. Use this to determine whether your study has enough items for reliable estimates — if the curve plateaus early, you likely have sufficient data.
 
 ```{r, eval = FALSE}
-plot_boot_correlationss(
+plot_boot_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -397,5 +415,3 @@ The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — i
 ## References
 
 Martínez, G., Molero, J.D., González, S. et al. Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. Behav Res 57, 5 (2025). https://doi.org/10.3758/s13428-024-02515-z
-
-```

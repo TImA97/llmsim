@@ -552,16 +552,26 @@ missingness_report <- function(sim_result,
 
   data <- sim_result[["data"]]
 
-  content_cols <- setdiff(names(data), ._result_meta_cols)
+  # Identify the design's factor columns so we can separate them from the
+  # schema-derived content columns. NA rates are computed over content columns
+  # only, and the default grouping is "model" + the factor columns.
+  factor_names <- ._get_factor_col_names(sim_result[["metadata"]], data)
+  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_names))
   if (length(content_cols) == 0) {
     stop("No schema-derived columns found in the result data.")
   }
 
   # Default grouping: model + factor columns (not metadata, not content)
+<<<<<<< HEAD
   if (is.null(group_by)) {
     factor_cols <- setdiff(names(data), c(._result_meta_cols, content_cols))
     group_by <- unique(c("model", factor_cols))
     group_by <- group_by[group_by %in% names(data)]
+=======
+  if (is.null(groups)) {
+    groups <- unique(c("model", factor_names))
+    groups <- groups[groups %in% names(data)]
+>>>>>>> 2199094bd0b552f547db2e0b0105f082fcb277bb
   }
 
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)

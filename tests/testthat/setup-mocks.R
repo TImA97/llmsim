@@ -1,5 +1,9 @@
 # Shared mock fixtures for LLM dispatch tests
 
+# Disable real codecarbon/reticulate energy tracking during tests so the suite
+# does not spin up a Python interpreter / CarbonTracker (slow + flaky).
+Sys.setenv(LLMSIM_DISABLE_ENERGY = "true")
+
 mock_dispatch_success <- function() {
   list(
     parsed = list(rating = 5L),

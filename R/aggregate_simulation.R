@@ -315,13 +315,13 @@ aggregate_simulation <- function(sim_result,
 #' Resolve "item" alias to "item_id" column name
 #' @keywords internal
 ._resolve_item_alias <- function(group_by, data) {
-  resolved <- group_by
-  for (i in seq_along(resolved)) {
-    if (resolved[i] == "item" && "item_id" %in% names(data)) {
-      resolved[i] <- "item_id"
+  ._resolved <- group_by
+  for (i in seq_along(._resolved)) {
+    if (._resolved[i] == "item" && "item_id" %in% names(data)) {
+      ._resolved[i] <- "item_id"
     }
   }
-  resolved
+  ._resolved
 }
 
 

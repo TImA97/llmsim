@@ -1,4 +1,4 @@
-# --- repro_pack / read_repro_pack / replicate_llmsim ---
+# --- repro_pack / read_repro_pack / replicate_simulation ---
 
 # Mocking infrastructure (mirrored from test-join_criterion.R)
 response_schema <- ellmer::type_object(
@@ -259,14 +259,14 @@ test_that("warn_version_mismatch does not warn on matching version", {
   expect_silent(llmsim:::warn_version_mismatch(res))
 })
 
-# ---- replicate_llmsim ----
+# ---- replicate_simulation ----
 
-test_that("replicate_llmsim re-runs with new iterations", {
+test_that("replicate_simulation re-runs with new iterations", {
   res <- mock_sim_result()
   original_iterations <- res$metadata$call_args$iterations
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L, confidence = 2L)), {
-    reprod <- llmsim::replicate_llmsim(res, iterations = 2, verbose = FALSE)
+    reprod <- llmsim::replicate_simulation(res, iterations = 2, verbose = FALSE)
   })
 
   expect_s3_class(reprod, "sim_result")
@@ -278,24 +278,24 @@ test_that("replicate_llmsim re-runs with new iterations", {
   expect_equal(reprod$metadata$call_args$models, res$metadata$call_args$models)
 })
 
-test_that("replicate_llmsim errors on invalid iterations", {
+test_that("replicate_simulation errors on invalid iterations", {
   res <- mock_sim_result()
-  expect_error(llmsim::replicate_llmsim(res, iterations = 0))
-  expect_error(llmsim::replicate_llmsim(res, iterations = -1))
+  expect_error(llmsim::replicate_simulation(res, iterations = 0))
+  expect_error(llmsim::replicate_simulation(res, iterations = -1))
 })
 
-test_that("replicate_llmsim errors on non-sim_result input", {
+test_that("replicate_simulation errors on non-sim_result input", {
   expect_error(
-    llmsim::replicate_llmsim(data.frame(x = 1), iterations = 2)
+    llmsim::replicate_simulation(data.frame(x = 1), iterations = 2)
   )
 })
 
-test_that("replicate_llmsim errors on combined sim_result", {
+test_that("replicate_simulation errors on combined sim_result", {
   res <- mock_sim_result()
   res2 <- mock_sim_result()
   combined <- llmsim::combine_simulations(res, res2)
   expect_error(
-    llmsim::replicate_llmsim(combined, iterations = 2),
+    llmsim::replicate_simulation(combined, iterations = 2),
     "combined"
   )
 })

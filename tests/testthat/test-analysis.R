@@ -121,13 +121,13 @@ test_that("missingness_report with all-success has no flags", {
 
 test_that("missingness_report respects custom groups", {
   res <- mock_sim_result()
-  rpt <- llmsim::missingness_report(res, groups = c("model", "style"))
+  rpt <- llmsim::missingness_report(res, group_by = c("model", "style"))
   expect_true("style" %in% names(rpt))
 })
 
 test_that("missingness_report errors on bad groups", {
   res <- mock_sim_result()
-  expect_error(llmsim::missingness_report(res, groups = "nonexistent_col"))
+  expect_error(llmsim::missingness_report(res, group_by = "nonexistent_col"))
 })
 
 test_that("missingness_report errors on non-sim_result input", {

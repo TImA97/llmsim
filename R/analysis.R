@@ -519,15 +519,12 @@ boot_correlations <- function(sim_result,
 #' Missingness Report for Simulation Results
 #'
 #' Computes the NA rate for schema-derived columns grouped by model and
-#' any factor columns supplied via `groups`. Flags combinations where
+#' any factor columns supplied via `group_by`. Flags combinations where
 #' the NA rate exceeds `threshold`.
 #'
 #' @param sim_result A `sim_result` object.
-#' @param group_by Character vector of column names to group by (alias for
-#'   `groups`, kept for consistency with other analysis functions). Default
-#'   `NULL`.
-#' @param groups Character vector of column names to group by.
-#'   Default: `NULL`, which auto-detects as `"model"` plus all factor
+#' @param group_by Character vector of column names to group by.
+#'   Default `NULL`, which auto-detects as `"model"` plus all factor
 #'   columns from the design (columns that are neither metadata nor
 #'   schema-derived).
 #' @param threshold Numeric in `[0, 1]`. Combinations with NA rate above
@@ -547,16 +544,10 @@ boot_correlations <- function(sim_result,
 #' }
 missingness_report <- function(sim_result,
                                group_by = NULL,
-                               groups = NULL,
                                threshold = 0.1) {
 
-  # Accept either parameter name for consistency with peer functions
-  if (!is.null(group_by)) {
-    checkmate::assert_character(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
-    groups <- group_by
-  }
-
   checkmate::assertClass(sim_result, "sim_result")
+  checkmate::assertCharacter(group_by, null.ok = TRUE, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertNumeric(threshold, lower = 0, upper = 1, len = 1)
 
   data <- sim_result[["data"]]
@@ -567,16 +558,16 @@ missingness_report <- function(sim_result,
   }
 
   # Default grouping: model + factor columns (not metadata, not content)
-  if (is.null(groups)) {
+  if (is.null(group_by)) {
     factor_cols <- setdiff(names(data), c(._result_meta_cols, content_cols))
-    groups <- unique(c("model", factor_cols))
-    groups <- groups[groups %in% names(data)]
+    group_by <- unique(c("model", factor_cols))
+    group_by <- group_by[group_by %in% names(data)]
   }
 
-  checkmate::assertCharacter(groups, min.len = 1, unique = TRUE)
-  if (!all(groups %in% names(data))) {
-    stop("groups columns must exist in the result data: ",
-         paste(setdiff(groups, names(data)), collapse = ", "))
+  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)
+  if (!all(group_by %in% names(data))) {
+    stop("group_by columns must exist in the result data: ",
+         paste(setdiff(group_by, names(data)), collapse = ", "))
   }
 
   # Per-row NA count across all schema-derived columns
@@ -584,7 +575,7 @@ missingness_report <- function(sim_result,
 
   data |>
     dplyr::mutate(na_count = na_count) |>
-    dplyr::group_by(dplyr::across(dplyr::all_of(groups))) |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
     dplyr::summarise(
       n = dplyr::n(),
       n_na = sum(na_count > 0),

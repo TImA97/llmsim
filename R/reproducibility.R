@@ -13,7 +13,7 @@
 #' @return A \code{sim_result} object from the re-run.
 #'
 #' @export
-replicate_llmsim <- function(sim_result, iterations, verbose = TRUE) {
+replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(iterations, lower = 1)
   checkmate::assertLogical(verbose, len = 1)
@@ -62,17 +62,17 @@ replicate_llmsim <- function(sim_result, iterations, verbose = TRUE) {
 #' of the response schema), seeds, session info, and the prompt template.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
-#' @param save Path for the output tarball (must end in `.tar.gz`).
+#' @param path Path for the output tarball (must end in `.tar.gz`).
 #'
 #' @return Path to the created tarball, invisibly.
 #'
 #' @importFrom utils capture.output
 #' @export
-repro_pack <- function(sim_result, save) {
+repro_pack <- function(sim_result, path) {
   checkmate::assertClass(sim_result, "sim_result")
-  checkmate::assertCharacter(save, len = 1)
-  if (!grepl("\\.tar\\.gz$", save)) {
-    stop("save paths must end in '.tar.gz'", call. = FALSE)
+  checkmate::assertCharacter(path, len = 1)
+  if (!grepl("\\.tar\\.gz$", path)) {
+    stop("path must end in '.tar.gz'", call. = FALSE)
   }
 
   meta <- sim_result$metadata
@@ -142,15 +142,15 @@ repro_pack <- function(sim_result, save) {
 
   # Resolve to absolute path before setwd() — relative paths would be written
   # into the temp dir and deleted on cleanup
-  path <- path.expand(save)
-  if (!grepl("^/", path) && !grepl("^[A-Za-z]:[/\\\\]", path)) {
-    path <- file.path(getwd(), path)
+  bundle_path <- path.expand(path)
+  if (!grepl("^/", bundle_path) && !grepl("^[A-Za-z]:[/\\\\]", bundle_path)) {
+    bundle_path <- file.path(getwd(), path)
   }
 
   # Create the tarball (use relative path so extraction works portably)
   owd <- setwd(tmp)
   on.exit(setwd(owd), add = TRUE)
-  utils::tar(tarfile = path, files = ".", compression = "gzip")
+  utils::tar(tarfile = bundle_path, files = ".", compression = "gzip")
 
   invisible(path)
 }

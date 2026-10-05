@@ -562,16 +562,10 @@ missingness_report <- function(sim_result,
   }
 
   # Default grouping: model + factor columns (not metadata, not content)
-<<<<<<< HEAD
   if (is.null(group_by)) {
     factor_cols <- setdiff(names(data), c(._result_meta_cols, content_cols))
     group_by <- unique(c("model", factor_cols))
     group_by <- group_by[group_by %in% names(data)]
-=======
-  if (is.null(groups)) {
-    groups <- unique(c("model", factor_names))
-    groups <- groups[groups %in% names(data)]
->>>>>>> 2199094bd0b552f547db2e0b0105f082fcb277bb
   }
 
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)

@@ -139,8 +139,7 @@ test_that("resume preserves previously completed results in final output", {
     items = c("A", "B"),
     factors = list(),
     models = "llama3",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   response_schema <- ellmer::type_object(
@@ -155,7 +154,6 @@ test_that("resume preserves previously completed results in final output", {
   design_factors <- design$metadata$factors
   design_models <- design$metadata$models
   design_sysprompt <- design$metadata$system_prompt
-  design_temp <- design$metadata$temperature
 
   provider <- "ollama"
   host_url <- "http://localhost:11434"
@@ -177,7 +175,6 @@ test_that("resume preserves previously completed results in final output", {
     host_url = host_url,
     system_prompt = design_sysprompt,
     iterations = iterations,
-    temperature = design_temp,
     response_schema = response_schema,
     seeds = seeds_val,
     max_text_length = max_text_length,
@@ -280,8 +277,7 @@ test_that("checkpoint_dir = NULL performs no checkpointing", {
     items = c("A", "B"),
     factors = list(),
     models = "llama3",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   response_schema <- ellmer::type_object(

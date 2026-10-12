@@ -29,7 +29,7 @@ llm_simulation(
 \arguments{
 \item{design}{A sim_design object created by \code{\link[=create_design]{create_design()}}.
 It describes the prompt template, stimuli items, models, system
-prompts, experimental factors, and temperature settings.}
+prompts, and experimental factors.}
 
 \item{iterations}{Integer >= 1. Number of iterations per condition x item
 combination. Increasing \code{iterations} allows estimating convergence and
@@ -111,8 +111,9 @@ that fails. Default \code{FALSE} — failures are silently recorded in
 to \code{ellmer::params()} for each LLM call (e.g., \code{max_tokens}, \code{top_p},
 \code{stop}). A single unnamed list applies to all models. A named list
 dispatches per-model: each name must match a model in the design.
-\code{temperature} and \code{seed} are always controlled by the condition grid
-and per-call generation, and will override any values here.
+\code{seed} is always controlled by per-call seed generation and cannot
+be set here. \code{temperature} may be set here (globally or per model)
+and is validated to lie in \verb{[0, 2]}.
 Default \code{NULL}.}
 
 \item{delay}{Numeric >= 0. Seconds to sleep between successive LLM
@@ -172,8 +173,7 @@ design <- create_design(
   items = c("Item A", "Item B", "Item C"),
   models = c("llama3", "mistral"),
   system_prompt = "You are a helpful rater.",
-  factors = list(style = c("formal", "informal")),
-  temperature = 0.7
+  factors = list(style = c("formal", "informal"))
 )
 result <- llm_simulation(design, iterations = 2, provider = "ollama")
 }

@@ -17,7 +17,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 }
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -43,8 +43,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
     items = c("A", "B"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
@@ -157,15 +156,15 @@ test_that("extend_simulation applies new models parameter", {
   expect_equal(nrow(extended$data), 6)
 })
 
-# ---- Parameter override: changing temperature ----
+# ---- Parameter override: changing ellmer_params (temperature) ----
 
-test_that("extend_simulation applies new temperature parameter", {
+test_that("extend_simulation applies new ellmer_params", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     extended <- llmsim::extend_simulation(
       original,
-      temperature = 0.2,
+      ellmer_params = list(temperature = 0.2),
       iterations = 1,
       verbose = FALSE
     )
@@ -174,9 +173,9 @@ test_that("extend_simulation applies new temperature parameter", {
   # Extended portion should have temperature = 0.2
   ext_rows <- extended$data[extended$data$simulation_id == "simulation_2", ]
   expect_true(all(ext_rows$temperature == 0.2))
-  # Original portion should still have temperature = 0.7
+  # Original portion was run without ellmer_params -> temperature is NA
   orig_rows <- extended$data[extended$data$simulation_id == "simulation_1", ]
-  expect_true(all(orig_rows$temperature == 0.7))
+  expect_true(all(is.na(orig_rows$temperature)))
 })
 
 # ---- Column mismatch: different response_schema uses force_join ----

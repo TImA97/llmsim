@@ -19,7 +19,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 
 # Default mock chat handle: matches the real ._create_chat_handle signature
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -50,8 +50,7 @@ test_that("full pipeline returns sim_result with correct row count", {
     items = items,
     factors = factors,
     models = models,
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   result <- run_with_mock(
@@ -129,8 +128,7 @@ test_that("mixed success/error rows have correct NA pattern", {
     items = c("x", "y"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate items.",
-    temperature = 0.7
+    system_prompt = "Rate items."
   )
 
   result <- run_with_mock(mock_dispatch, {
@@ -174,8 +172,7 @@ test_that("factor slimming replaces long levels with IDs", {
     items = "single item",
     factors = long_factors,
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -217,8 +214,7 @@ test_that("factor slimming handles empty string factor levels without producing 
     items = "single item",
     factors = factors_with_empty,
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -255,8 +251,7 @@ test_that("factor slimming uses vector element names as IDs when available", {
     items = "single item",
     factors = named_factors,
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -289,8 +284,7 @@ test_that("llm_simulation validates max_text_length", {
     items = c("a", "b"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   # Negative, non-numeric, and non-integer values are rejected.
@@ -340,8 +334,7 @@ test_that("checkpoint contains call_args for resume", {
     items = c("a", "b"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -394,8 +387,7 @@ test_that("input validation errors propagate from llm_simulation", {
       items = "x",
       factors = list(item = "override"),
       models = "m1",
-      system_prompt = "Rate.",
-      temperature = 1
+      system_prompt = "Rate."
     ),
     "conflict with reserved"
   )
@@ -407,8 +399,7 @@ test_that("input validation errors propagate from llm_simulation", {
       items = "x",
       factors = list(),
       models = "m1",
-      system_prompt = "Rate.",
-      temperature = 1
+      system_prompt = "Rate."
     ),
     "not defined in factors"
   )
@@ -420,8 +411,7 @@ test_that("sim_result $ accessor works for columns and internals", {
     items = c("p", "q"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -454,8 +444,7 @@ test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
     items = c("a", "b"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -490,8 +479,7 @@ test_that("vector system_prompt is crossed correctly", {
     items = items,
     factors = list(),
     models = models,
-    system_prompt = sys_prompts,
-    temperature = 0.5
+    system_prompt = sys_prompts
   )
 
   result <- run_with_mock(
@@ -521,8 +509,7 @@ test_that("model name with '/' is accepted and stored as-is", {
     items = "x",
     factors = list(),
     models = "vertex/gemini-1.5",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -551,8 +538,7 @@ test_that("item_id is integer in results", {
     items = c("alpha", "beta", "gamma"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -575,14 +561,41 @@ test_that("item_id is integer in results", {
 
 # --- temperature column ---
 
-test_that("temperature column exists and matches passed value", {
+test_that("temperature column reflects ellmer_params value", {
   design <- llmsim::create_design(
     prompt = "Rate {{item}}.",
     items = "x",
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.9
+    system_prompt = "Rate."
+  )
+
+  result <- run_with_mock(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design          = design,
+        iterations = 2,
+        provider        = "ollama",
+        host_url        = "http://localhost:11434",
+        response_schema = response_schema,
+        ellmer_params   = list(temperature = 0.9)
+      )
+    }
+  )
+
+  expect_true("temperature" %in% names(result$data))
+  expect_true(all(result$data$temperature == 0.9))
+})
+
+test_that("temperature column is NA when not set in ellmer_params", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = "x",
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -600,7 +613,7 @@ test_that("temperature column exists and matches passed value", {
   )
 
   expect_true("temperature" %in% names(result$data))
-  expect_true(all(result$data$temperature == 0.9))
+  expect_true(all(is.na(result$data$temperature)))
 })
 
 # --- condition_id column ---
@@ -615,8 +628,7 @@ test_that("condition_id exists and maps to condition grid", {
     items = items,
     factors = factors,
     models = models,
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -678,8 +690,7 @@ test_that("number_of_retries reflects retry count", {
     items = "x",
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -742,8 +753,7 @@ test_that("real retry path sets number_of_retries for first-attempt failures", {
     items = "x",
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   result <- run_with_mock(
@@ -779,8 +789,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
     items = c("a", "b"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   # First run: create checkpoint
@@ -810,8 +819,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
     items = c("x", "y", "z"),  # changed
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 
   expect_error(
@@ -845,8 +853,7 @@ test_that("create_design returns sim_design object", {
     items = c("a", "b", "c"),
     factors = list(style = c("formal", "informal")),
     models = c("m1", "m2"),
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   expect_s3_class(design, "sim_design")
@@ -864,8 +871,7 @@ test_that("create_design validates input", {
       items = "x",
       factors = list(),
       models = "m1",
-      system_prompt = "Rate.",
-      temperature = 1
+      system_prompt = "Rate."
     ),
     "not defined in factors"
   )

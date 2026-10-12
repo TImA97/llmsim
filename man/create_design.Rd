@@ -4,14 +4,7 @@
 \alias{create_design}
 \title{Create a simulation design object}
 \usage{
-create_design(
-  prompt,
-  items,
-  models,
-  system_prompt,
-  factors = list(),
-  temperature = 1
-)
+create_design(prompt, items, models, system_prompt, factors = list())
 }
 \arguments{
 \item{prompt}{A character string specifying the prompt structure, a
@@ -30,9 +23,6 @@ substituted for \code{item} in the prompt during the simulation loop.}
 
 \item{factors}{A named list where each name is a placeholder and each
 value is a character vector of levels.}
-
-\item{temperature}{Numeric scalar in \verb{[0, 2]} controlling output
-randomness. Default \code{1}.}
 }
 \value{
 A \code{sim_design} S3 object containing a \code{design} data frame
@@ -41,7 +31,7 @@ original arguments.
 }
 \description{
 Describes WHAT to run: the prompt template, stimuli items, models,
-system prompts, experimental factors, and temperature settings.
+system prompts, and experimental factors.
 This object is passed to \code{\link[=llm_simulation]{llm_simulation()}} which adds the HOW
 (iterations, provider, checkpoint settings, etc.).
 }
@@ -52,8 +42,7 @@ design <- create_design(
   items = c("Item A", "Item B", "Item C"),
   models = c("llama3", "mistral"),
   system_prompt = "You are a helpful rater.",
-  factors = list(style = c("formal", "informal")),
-  temperature = 0.7
+  factors = list(style = c("formal", "informal"))
 )
 print(design)
 show_prompts(design)

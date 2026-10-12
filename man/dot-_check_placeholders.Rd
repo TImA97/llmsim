@@ -2,7 +2,7 @@
 % Please edit documentation in R/validation.R
 \name{._check_placeholders}
 \alias{._check_placeholders}
-\title{Check that all prompt placeholders are covered by factors or reserved keys}
+\title{Check that all prompt placeholders are covered by factors or built-in keys}
 \usage{
 ._check_placeholders(template, factors)
 }
@@ -15,6 +15,6 @@
 \code{invisible(NULL)} on success; raises an error on unknown placeholders.
 }
 \description{
-Check that all prompt placeholders are covered by factors or reserved keys
+Check that all prompt placeholders are covered by factors or built-in keys
 }
 \keyword{internal}

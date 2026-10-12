@@ -10,7 +10,6 @@
   host_url,
   system_prompt,
   seed,
-  temperature = 1,
   ellmer_params = NULL,
   ...
 )
@@ -30,16 +29,15 @@ to the underlying provider function.}
 \item{system_prompt}{Character vector of system instructions.}
 
 \item{seed}{Numeric scalar for reproducible sampling.}
-
-\item{temperature}{Numeric scalar in \verb{[0, 2]}.}
 }
 \value{
 An ellmer Chat R6 object ready to receive prompts.
 }
 \description{
 Uses \code{ellmer::chat()} as the generic interface. The \code{host_url} is passed
-as \code{base_url} to the provider function via \code{...}. Seed and temperature
-are set through \code{ellmer::params()}.
+as \code{base_url} to the provider function via \code{...}. The seed is always
+set by llmsim via \code{ellmer::params()}; a \code{temperature} supplied through
+\code{ellmer_params} is respected.
 }
 \details{
 Provider \code{"lmstudio"} is mapped to \code{ellmer::chat_openai_compatible()} and

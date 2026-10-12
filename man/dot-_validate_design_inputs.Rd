@@ -4,14 +4,7 @@
 \alias{._validate_design_inputs}
 \title{Validate sim_design inputs}
 \usage{
-._validate_design_inputs(
-  template,
-  items,
-  models,
-  system_prompt,
-  factors,
-  temperature
-)
+._validate_design_inputs(template, items, models, system_prompt, factors)
 }
 \arguments{
 \item{template}{A resolved prompt template string.}
@@ -23,14 +16,12 @@
 \item{system_prompt}{Character vector of system prompts.}
 
 \item{factors}{Named list of factor levels.}
-
-\item{temperature}{Numeric vector of temperature values.}
 }
 \value{
 \code{invisible(NULL)} on success; raises an error on invalid input.
 }
 \description{
-Checks that the prompt template, items, models, system prompts, factors,
-and temperature are well-formed before building the design grid.
+Checks that the prompt template, items, models, system prompts, and
+factors are well-formed before building the design grid.
 }
 \keyword{internal}

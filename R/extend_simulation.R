@@ -1,8 +1,8 @@
 #' Extend a simulation with modified parameters
 #'
 #' Take an existing [llm_simulation()] result and re-run the simulation
-#' with modified parameters (e.g., more items, different temperature,
-#' extra iterations) while preserving all original settings (provider,
+#' with modified parameters (e.g., more items, different sampling
+#' parameters, extra iterations) while preserving all original settings (provider,
 #' host URL, retry configuration). The new results are combined with
 #' the original via [combine_simulations()] and returned as a single
 #' `sim_result` object with a `simulation_id` column distinguishing
@@ -24,8 +24,6 @@
 #'   If `NULL`, the system prompt(s) from the base run are preserved.
 #' @param factors Optional named list of experimental factors.
 #'   If `NULL`, the factors from the base run are preserved.
-#' @param temperature Optional numeric vector of temperature levels.
-#'   If `NULL`, the temperature(s) from the base run are preserved.
 #' @param iterations Optional integer >= 1. Number of iterations for the
 #'   extended run. If `NULL`, the `iterations` from the base run is preserved.
 #' @param response_schema Optional ellmer `type_object`. If `NULL`,
@@ -57,7 +55,6 @@ extend_simulation <- function(sim_result,
                               models = NULL,
                               system_prompt = NULL,
                               factors = NULL,
-                              temperature = NULL,
                               iterations = NULL,
                               response_schema = NULL,
                               ellmer_params = NULL,
@@ -80,7 +77,6 @@ extend_simulation <- function(sim_result,
   if (!is.null(models)) call_args$models <- models
   if (!is.null(system_prompt)) call_args$system_prompt <- system_prompt
   if (!is.null(factors)) call_args$factors <- factors
-  if (!is.null(temperature)) call_args$temperature <- temperature
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
 
@@ -93,8 +89,7 @@ extend_simulation <- function(sim_result,
     items         = call_args$items,
     models        = call_args$models,
     system_prompt = call_args$system_prompt,
-    factors       = call_args$factors,
-    temperature   = call_args$temperature
+    factors       = call_args$factors
   )
 
   # Run new simulation (preserve provider, host_url, retry settings)

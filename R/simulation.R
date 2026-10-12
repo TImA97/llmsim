@@ -45,7 +45,7 @@
 #'
 #' @param design A sim_design object created by [create_design()].
 #'   It describes the prompt template, stimuli items, models, system
-#'   prompts, experimental factors, and temperature settings.
+#'   prompts, and experimental factors.
 #' @param iterations Integer >= 1. Number of iterations per condition x item
 #'   combination. Increasing `iterations` allows estimating convergence and
 #'   reducing variance across runs.
@@ -112,8 +112,9 @@
 #'   to `ellmer::params()` for each LLM call (e.g., `max_tokens`, `top_p`,
 #'   `stop`). A single unnamed list applies to all models. A named list
 #'   dispatches per-model: each name must match a model in the design.
-#'   `temperature` and `seed` are always controlled by the condition grid
-#'   and per-call generation, and will override any values here.
+#'   `seed` is always controlled by per-call seed generation and cannot
+#'   be set here. `temperature` may be set here (globally or per model)
+#'   and is validated to lie in `[0, 2]`.
 #'   Default `NULL`.
 #' @param delay Numeric >= 0. Seconds to sleep between successive LLM
 #'   calls, across all models. Useful for avoiding rate limits on
@@ -157,8 +158,7 @@
 #'   items = c("Item A", "Item B", "Item C"),
 #'   models = c("llama3", "mistral"),
 #'   system_prompt = "You are a helpful rater.",
-#'   factors = list(style = c("formal", "informal")),
-#'   temperature = 0.7
+#'   factors = list(style = c("formal", "informal"))
 #' )
 #' result <- llm_simulation(design, iterations = 2, provider = "ollama")
 #' }
@@ -212,7 +212,7 @@ llm_simulation <- function(design,
   ._validate_simulation_inputs(prompt, items, factors,
                                design$metadata$models, provider,
                                host_url, design$metadata$system_prompt,
-                               iterations, design$metadata$temperature,
+                               iterations,
                                response_schema, seeds, ellmer_params,
                                delay)
 
@@ -234,7 +234,6 @@ llm_simulation <- function(design,
     host_url        = host_url,
     system_prompt   = design$metadata$system_prompt,
     iterations          = iterations,
-    temperature     = design$metadata$temperature,
     response_schema = response_schema,
     seeds           = seeds,
     max_text_length = max_text_length,
@@ -596,7 +595,6 @@ llm_simulation <- function(design,
     host_url = host_url,
     system_prompt = condition$system_prompt,
     seed = seed,
-    temperature = condition$temperature,
     ellmer_params = resolved_params,
     ...
   )
@@ -616,7 +614,15 @@ llm_simulation <- function(design,
                     llm_result$metadata$failure_reason))
   }
 
+  temperature_val <- if (is.list(resolved_params) &&
+                         "temperature" %in% names(resolved_params)) {
+    resolved_params[["temperature"]]
+  } else {
+    NA_real_
+  }
+
   base_row <- data.frame(
+    temperature          = temperature_val,
     iteration_start_time = call_start,
     duration_ms          = llm_result$metadata$duration_ms,
     tokens_in            = llm_result$metadata$tokens_in,

@@ -30,7 +30,7 @@ make_mock_checkpoint <- function(call_args, call_args_hash) {
 
 # Helper: compute the same hash that llm_simulation would compute
 compute_hash <- function(prompt, items, factors, models, system_prompt,
-                          iterations, temperature, response_schema,
+                          iterations, response_schema,
                           provider, host_url, seeds, max_text_length,
                           max_retries, backoff_base, backoff_max,
                           ellmer_params, delay) {
@@ -43,7 +43,6 @@ compute_hash <- function(prompt, items, factors, models, system_prompt,
     host_url = host_url,
     system_prompt = system_prompt,
     iterations = iterations,
-    temperature = temperature,
     response_schema = response_schema,
     seeds = seeds,
     max_text_length = max_text_length,
@@ -101,7 +100,7 @@ test_that("continue_simulation propagates hash mismatch error", {
     call_args_hash = "wrong_hash",
     call_args = list(prompt = "x", items = "y", factors = list(),
                      models = "m", provider = "p", host_url = "u",
-                     system_prompt = "s", iterations = 1, temperature = 1,
+                     system_prompt = "s", iterations = 1,
                      response_schema = ellmer::type_object(rating = ellmer::type_integer("R")),
                      seeds = NULL, max_text_length = 20, max_retries = 3,
                      backoff_base = 30, backoff_max = 60,
@@ -126,7 +125,6 @@ test_that("continue_simulation successfully resumes from checkpoint", {
   factors <- list()
   models <- "llama3"
   system_prompt <- "You are a rater."
-  temperature <- 0.7
 
   response_schema <- ellmer::type_object(
     rating = ellmer::type_integer("Rating")
@@ -135,7 +133,7 @@ test_that("continue_simulation successfully resumes from checkpoint", {
   # Compute the hash that llm_simulation would use
   call_args_hash <- compute_hash(
     prompt = prompt, items = items, factors = factors, models = models,
-    system_prompt = system_prompt, iterations = 1, temperature = temperature,
+    system_prompt = system_prompt, iterations = 1,
     response_schema = response_schema, provider = "ollama",
     host_url = "http://localhost:11434", seeds = NULL,
     max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
@@ -152,7 +150,6 @@ test_that("continue_simulation successfully resumes from checkpoint", {
     host_url = "http://localhost:11434",
     system_prompt = system_prompt,
     iterations = 1,
-    temperature = temperature,
     response_schema = response_schema,
     seeds = NULL,
     max_text_length = 20,
@@ -232,13 +229,12 @@ test_that("continue_simulation with cleanup_on_success = TRUE removes checkpoint
   factors <- list()
   models <- "llama3"
   system_prompt <- "You are a rater."
-  temperature <- 0.7
   response_schema <- ellmer::type_object(rating = ellmer::type_integer("Rating"))
 
   call_args <- list(
     prompt = prompt, items = items, factors = factors, models = models,
     provider = "ollama", host_url = "http://localhost:11434",
-    system_prompt = system_prompt, iterations = 1, temperature = temperature,
+    system_prompt = system_prompt, iterations = 1,
     response_schema = response_schema, seeds = NULL,
     max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
     ellmer_params = NULL, delay = 0
@@ -253,7 +249,7 @@ test_that("continue_simulation with cleanup_on_success = TRUE removes checkpoint
   ckpt <- list(
     results = data.frame(
       model = "llama3", system_prompt = system_prompt, item_id = 1L,
-      iteration = 1L, temperature = temperature, condition_id = 1L,
+      iteration = 1L, temperature = 0.7, condition_id = 1L,
       number_of_retries = 0L, iteration_start_time = Sys.time(),
       duration_ms = 50L, tokens_in = 20L, tokens_out = 8L,
       cost_usd = 0.0005, failure_reason = NA, seed = 100L, rating = 4L,
@@ -321,13 +317,12 @@ test_that("continue_simulation allows overriding checkpoint_interval, verbose, s
   factors <- list()
   models <- "llama3"
   system_prompt <- "You are a rater."
-  temperature <- 0.7
   response_schema <- ellmer::type_object(rating = ellmer::type_integer("Rating"))
 
   call_args <- list(
     prompt = prompt, items = items, factors = factors, models = models,
     provider = "ollama", host_url = "http://localhost:11434",
-    system_prompt = system_prompt, iterations = 1, temperature = temperature,
+    system_prompt = system_prompt, iterations = 1,
     response_schema = response_schema, seeds = NULL,
     max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
     ellmer_params = NULL, delay = 0
@@ -391,13 +386,12 @@ test_that("continue_simulation returns full result when checkpoint is already co
   factors <- list()
   models <- "llama3"
   system_prompt <- "You are a rater."
-  temperature <- 0.7
   response_schema <- ellmer::type_object(rating = ellmer::type_integer("Rating"))
 
   call_args <- list(
     prompt = prompt, items = items, factors = factors, models = models,
     provider = "ollama", host_url = "http://localhost:11434",
-    system_prompt = system_prompt, iterations = 1, temperature = temperature,
+    system_prompt = system_prompt, iterations = 1,
     response_schema = response_schema, seeds = NULL,
     max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
     ellmer_params = NULL, delay = 0
@@ -411,7 +405,7 @@ test_that("continue_simulation returns full result when checkpoint is already co
   ckpt <- list(
     results = data.frame(
       model = "llama3", system_prompt = system_prompt, item_id = 1L,
-      iteration = 1L, temperature = temperature, condition_id = 1L,
+      iteration = 1L, temperature = 0.7, condition_id = 1L,
       number_of_retries = 0L, iteration_start_time = Sys.time(),
       duration_ms = 50L, tokens_in = 20L, tokens_out = 8L,
       cost_usd = 0.0005, failure_reason = NA, seed = 100L, rating = 4L,

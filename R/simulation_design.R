@@ -1,7 +1,7 @@
 #' Create a simulation design object
 #'
 #' Describes WHAT to run: the prompt template, stimuli items, models,
-#' system prompts, experimental factors, and temperature settings.
+#' system prompts, and experimental factors.
 #' This object is passed to [llm_simulation()] which adds the HOW
 #' (iterations, provider, checkpoint settings, etc.).
 #'
@@ -17,8 +17,6 @@
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
 #'   value is a character vector of levels.
-#' @param temperature Numeric scalar in `[0, 2]` controlling output
-#'   randomness. Default `1`.
 #'
 #' @return A `sim_design` S3 object containing a `design` data frame
 #'   (one row per unique condition) and a `metadata` list with the
@@ -31,34 +29,32 @@
 #'   items = c("Item A", "Item B", "Item C"),
 #'   models = c("llama3", "mistral"),
 #'   system_prompt = "You are a helpful rater.",
-#'   factors = list(style = c("formal", "informal")),
-#'   temperature = 0.7
+#'   factors = list(style = c("formal", "informal"))
 #' )
 #' print(design)
 #' show_prompts(design)
 #' }
 #'
 #' @export
-create_design <- function(prompt, items, models, system_prompt, factors = list(), temperature = 1) {
+create_design <- function(prompt, items, models, system_prompt, factors = list()) {
   prompt <- ._resolve_prompt(prompt)
 
   # Validate design-level inputs
-  ._validate_design_inputs(prompt, items, models, system_prompt, factors, temperature)
+  ._validate_design_inputs(prompt, items, models, system_prompt, factors)
 
-  ._build_simulation_design(prompt, items, models, system_prompt, factors, temperature)
+  ._build_simulation_design(prompt, items, models, system_prompt, factors)
 }
 
 #' Validate sim_design inputs
 #'
-#' Checks that the prompt template, items, models, system prompts, factors,
-#' and temperature are well-formed before building the design grid.
+#' Checks that the prompt template, items, models, system prompts, and
+#' factors are well-formed before building the design grid.
 #'
 #' @param template A resolved prompt template string.
 #' @param items Character vector of stimuli.
 #' @param models Character vector of model names.
 #' @param system_prompt Character vector of system prompts.
 #' @param factors Named list of factor levels.
-#' @param temperature Numeric vector of temperature values.
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
@@ -67,15 +63,12 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
                                      items,
                                      models,
                                      system_prompt,
-                                     factors,
-                                     temperature) {
+                                     factors) {
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
   checkmate::assertList(factors, min.len = 0, names = "named")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
-  checkmate::assertNumeric(temperature, any.missing = FALSE)
-
   ._check_reserved_keys(factors)
   ._check_placeholders(template, factors)
 
@@ -89,13 +82,12 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #' @param models A character vector of model names.
 #' @param system_prompt A character vector of system prompts.
 #' @param factors A named list of factor levels.
-#' @param temperature A numeric vector of temperature levels.
 #'
 #' @return A sim_design S3 object
 #'
 #' @keywords internal
-._build_simulation_design <- function(prompt, items, models, system_prompt, factors, temperature) {
-  design_grid <- ._build_condition_grid(items, models, system_prompt, factors, temperature)
+._build_simulation_design <- function(prompt, items, models, system_prompt, factors) {
+  design_grid <- ._build_condition_grid(items, models, system_prompt, factors)
 
   # Pre-generate factor labels at design time so print() and slimming share
   # the same authoritative source. Uses provided names when available,
@@ -119,8 +111,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
         models            = models,
         system_prompt     = system_prompt,
         factors           = factors,
-        factor_labels    = factor_labels,
-        temperature       = temperature
+        factor_labels    = factor_labels
       )
     ),
     class = "sim_design"
@@ -138,7 +129,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'
 #' @return A data frame with one row per condition. Columns include all
 #'   original design columns (`condition_id`, `item_id`, `system_prompt`,
-#'   `temperature`, factor columns, `model`), plus `item_text` and
+#'   factor columns, `model`), plus `item_text` and
 #'   optionally `filled_prompt`.
 #'
 #' @examples
@@ -228,7 +219,6 @@ print.sim_design <- function(x, max_labels = 10, ...) {
   cat(sprintf("  Models:                %s\n", paste(meta$models, collapse = ", ")))
   cat(sprintf("  Items:                 %d\n", length(meta$items)))
   cat(sprintf("  System Prompts:        %d\n", length(meta$system_prompt)))
-  cat(sprintf("  Temperature Settings:  %d\n", length(meta$temperature)))
 
   cat("  Factors: \n")
   labels <- meta$factor_labels
@@ -294,28 +284,25 @@ show_prompts.sim_design <- function(x, ...) {
 
 #' Build a condition grid from experimental factors and models
 #'
-#' Crosses all factor levels together with the model names, system
-#' prompts, and temperature levels into a data frame where each row
-#' is one unique condition.
+#' Crosses all factor levels together with the model names and system
+#' prompts into a data frame where each row is one unique condition.
 #' @param items Character vector of stimuli to rate. Each item is
 #'   substituted for `item` in the prompt during the simulation loop.
 #' @param models A character vector of model names.
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
 #'   value is a character vector of levels.
-#' @param temperature A numeric vector of temperature levels to test.
 #'
 #' @return A data frame with one row per condition, including `condition_id`,
-#'   `model`, `system_prompt`, `temperature`, and `item_id` (integer index into
+#'   `model`, `system_prompt`, and `item_id` (integer index into
 #'   the items vector) columns.
 #'
 #' @keywords internal
-._build_condition_grid <- function(items, models, system_prompt, factors, temperature) {
+._build_condition_grid <- function(items, models, system_prompt, factors) {
   all_factors <- c(
     list(
       item_id = seq_along(items),
-      system_prompt = system_prompt,
-      temperature = temperature
+      system_prompt = system_prompt
     ),
     factors,
     list(model = models) # models should be the last factor in the resulting grid

@@ -4,7 +4,7 @@
 \alias{._build_condition_grid}
 \title{Build a condition grid from experimental factors and models}
 \usage{
-._build_condition_grid(items, models, system_prompt, factors, temperature)
+._build_condition_grid(items, models, system_prompt, factors)
 }
 \arguments{
 \item{items}{Character vector of stimuli to rate. Each item is
@@ -16,17 +16,14 @@ substituted for \code{item} in the prompt during the simulation loop.}
 
 \item{factors}{A named list where each name is a placeholder and each
 value is a character vector of levels.}
-
-\item{temperature}{A numeric vector of temperature levels to test.}
 }
 \value{
 A data frame with one row per condition, including \code{condition_id},
-\code{model}, \code{system_prompt}, \code{temperature}, and \code{item_id} (integer index into
+\code{model}, \code{system_prompt}, and \code{item_id} (integer index into
 the items vector) columns.
 }
 \description{
-Crosses all factor levels together with the model names, system
-prompts, and temperature levels into a data frame where each row
-is one unique condition.
+Crosses all factor levels together with the model names and system
+prompts into a data frame where each row is one unique condition.
 }
 \keyword{internal}

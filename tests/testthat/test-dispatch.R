@@ -47,8 +47,7 @@ test_that("lmstudio provider maps to openai_compatible and adds /v1 to host_url"
     model = "qwen/model_name",
     host_url = "http://127.0.0.1:1234",
     system_prompt = "",
-    seed = 42,
-    temperature = 1
+    seed = 42
   )
 
   expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
@@ -67,8 +66,7 @@ test_that("lmstudio provider does not duplicate /v1 if already present", {
     model = "qwen/model_name",
     host_url = "http://127.0.0.1:1234/v1",
     system_prompt = "",
-    seed = 42,
-    temperature = 1
+    seed = 42
   )
 
   expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
@@ -87,8 +85,7 @@ test_that("non-lmstudio providers pass through unchanged", {
     model = "gemma3:4b",
     host_url = "http://localhost:11434",
     system_prompt = "",
-    seed = 42,
-    temperature = 1
+    seed = 42
   )
 
   expect_equal(handle$name, "ollama/gemma3:4b")

@@ -16,7 +16,7 @@
   invisible(NULL)
 }
 
-#' Check that all prompt placeholders are covered by factors or reserved keys
+#' Check that all prompt placeholders are covered by factors or built-in keys
 #'
 #' @param template A resolved prompt template string.
 #' @param factors A named list of factor vectors.
@@ -26,7 +26,7 @@
 #' @keywords internal
 ._check_placeholders <- function(template, factors) {
   placeholders <- ._extract_placeholders(template)
-  unknown <- setdiff(placeholders, c(._reserved_keys, names(factors)))
+  unknown <- setdiff(placeholders, c("item", "model", "system_prompt", names(factors)))
   if (length(unknown) > 0) {
     stop("Prompt contains placeholders not defined in factors: ",
          paste(unknown, collapse = ", "), call. = FALSE)
@@ -52,6 +52,59 @@
   has_names && values_are_lists
 }
 
+#' Validate temperature value(s) in ellmer_params
+#'
+#' `temperature` is accepted in `ellmer_params` (globally or per model);
+#' it should be numeric and lie in `[0, 2]`. Values outside this range
+#' only trigger a warning — the value is passed through to the backend,
+#' which may clamp or reject it.
+#'
+#' @param ellmer_params A list (or `NULL`) of ellmer parameters.
+#'
+#' @return `invisible(NULL)`; warns if a temperature value is outside
+#'   `[0, 2]`.
+#'
+#' @keywords internal
+._validate_ellmer_params_temperature <- function(ellmer_params) {
+  if (is.null(ellmer_params) || !is.list(ellmer_params)) {
+    return(invisible(NULL))
+  }
+  if (._is_per_model_params(ellmer_params)) {
+    for (pl in ellmer_params) {
+      ._check_temperature_range(pl, "ellmer_params (per-model)")
+    }
+  } else {
+    ._check_temperature_range(ellmer_params, "ellmer_params")
+  }
+  invisible(NULL)
+}
+
+#' Warn if a temperature parameter, if present, is outside `[0, 2]`
+#'
+#' The range `[0, 2]` covers most backends, but some accept a wider
+#' range, so an out-of-range value warns instead of erroring.
+#'
+#' @param params A named list of ellmer parameters.
+#' @param context A character scalar describing where the params came from
+#'   (used in the warning message).
+#'
+#' @return `invisible(NULL)`; warns if a temperature value is outside `[0, 2]`.
+#'
+#' @keywords internal
+._check_temperature_range <- function(params, context) {
+  if (is.null(params) || !is.list(params) || !("temperature" %in% names(params))) {
+    return(invisible(NULL))
+  }
+  temp <- params[["temperature"]]
+  if (!is.numeric(temp) || any(is.na(temp)) || any(temp < 0) || any(temp > 2)) {
+    warning("temperature in ", context, " should be numeric and in [0, 2]; got: ",
+            paste(temp, collapse = ", "),
+            ". This value may be clamped or rejected by the backend.",
+            call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' Validate inputs to llm_simulation()
 #'
 #' Performs type checking, reserved-key clash detection, placeholder
@@ -63,7 +116,7 @@
 #'
 #' @param template A resolved prompt template (character scalar).
 #' @param items,factors,models,provider,host_url,system_prompt,
-#'   iterations,temperature,response_schema,seeds,ellmer_params See [llm_simulation()].
+#'   iterations,response_schema,seeds,ellmer_params See [llm_simulation()].
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
@@ -76,7 +129,6 @@
                                          host_url,
                                          system_prompt,
                                          iterations,
-                                         temperature,
                                          response_schema = NULL,
                                          seeds = NULL,
                                          ellmer_params = NULL,
@@ -90,7 +142,6 @@
   checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(iterations, lower = 1)
-  checkmate::assertNumeric(temperature, len = 1, lower = 0, upper = 2, any.missing = FALSE)
   checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)
 
   # response_schema: NULL or ellmer type_object
@@ -123,16 +174,20 @@
                paste(unknown, collapse = ", "), call. = FALSE)
         }
       }
-      has_temp_or_seed <- any(c("temperature", "seed") %in% names(ellmer_params))
+      # temperature is accepted (globally or per model); out-of-range values only warn
+      ._validate_ellmer_params_temperature(ellmer_params)
+
+      # seed is always overridden by per-call seed generation -- warn
+      has_seed <- "seed" %in% names(ellmer_params)
       if (is_per_model) {
-        has_temp_or_seed <- has_temp_or_seed || any(vapply(
-          ellmer_params, function(pl) any(c("temperature", "seed") %in% names(pl)),
+        has_seed <- has_seed || any(vapply(
+          ellmer_params, function(pl) "seed" %in% names(pl),
           logical(1)
         ))
       }
-      if (has_temp_or_seed) {
-        message("Note: ellmer_params contains 'temperature' or 'seed' which will be ",
-                "overridden by the condition grid and per-call seed generation.")
+      if (has_seed) {
+        message("Note: ellmer_params contains 'seed' which will be ",
+                "overridden by per-call seed generation.")
       }
     }
   }

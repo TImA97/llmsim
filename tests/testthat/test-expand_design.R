@@ -3,8 +3,7 @@ design <- create_design(
   items = c("happy day", "dark cloud", "bright smile"),
   models = c("model_a", "model_b"),
   system_prompt = "You are a rater.",
-  factors = list(example = c("", "Examples: vacation is 5.")),
-  temperature = 1
+  factors = list(example = c("", "Examples: vacation is 5."))
 )
 
 test_that("expand_design returns correct number of rows", {

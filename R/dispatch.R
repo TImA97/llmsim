@@ -1,8 +1,9 @@
 #' Create an ellmer chat handle for a provider + model combination
 #'
 #' Uses `ellmer::chat()` as the generic interface. The `host_url` is passed
-#' as `base_url` to the provider function via `...`. Seed and temperature
-#' are set through `ellmer::params()`.
+#' as `base_url` to the provider function via `...`. The seed is always
+#' set by llmsim via `ellmer::params()`; a `temperature` supplied through
+#' `ellmer_params` is respected.
 #'
 #' Provider `"lmstudio"` is mapped to `ellmer::chat_openai_compatible()` and
 #' the `host_url` is ensured to end with `/v1`.
@@ -22,13 +23,12 @@
 #'   to the underlying provider function.
 #' @param system_prompt Character vector of system instructions.
 #' @param seed Numeric scalar for reproducible sampling.
-#' @param temperature Numeric scalar in `[0, 2]`.
 #'
 #' @return An ellmer Chat R6 object ready to receive prompts.
 #'
 #' @keywords internal
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
-                                 temperature = 1, ellmer_params = NULL, ...) {
+                                 ellmer_params = NULL, ...) {
   # Map lmstudio provider to openai_compatible (ellmer's chat_openai_compatible)
   # and ensure host_url ends with /v1
   ellmer_provider <- provider
@@ -48,13 +48,13 @@
     chat_name <- paste0(ellmer_provider, "/", model)
   }
 
-  # Merge ellmer_params with seed and temperature (seed/temperature always win)
-  if (!is.null(ellmer_params)) {
-    ellmer_params$temperature <- NULL
-    ellmer_params$seed <- NULL
-    all_params <- c(list(seed = seed, temperature = temperature), ellmer_params)
+  # Merge ellmer_params with the per-call seed (seed always wins; a
+  # temperature supplied through ellmer_params is respected)
+  if (is.null(ellmer_params)) {
+    all_params <- list(seed = seed)
   } else {
-    all_params <- list(seed = seed, temperature = temperature)
+    ellmer_params$seed <- NULL
+    all_params <- c(list(seed = seed), ellmer_params)
   }
   ellmer::chat(
     chat_name,

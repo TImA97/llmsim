@@ -16,7 +16,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 }
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ellmer_params = NULL, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -43,8 +43,7 @@ test_that("delay defaults to 0", {
     items = c("A", "B"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 4L)), {
     result <- llmsim::llm_simulation(
@@ -65,8 +64,7 @@ test_that("delay must be non-negative", {
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   expect_error(
     llmsim::llm_simulation(
@@ -90,8 +88,7 @@ test_that("delay is stored in call_args", {
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     result <- llmsim::llm_simulation(
@@ -115,8 +112,7 @@ test_that("._apply_delay is called with the delay value per call", {
     items = c("A", "B"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   sleep_calls <- list()
@@ -151,8 +147,7 @@ test_that("._apply_delay receives 0 when delay defaults to 0", {
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   sleep_calls <- list()

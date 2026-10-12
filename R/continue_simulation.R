@@ -86,8 +86,7 @@ continue_simulation <- function(checkpoint_dir,
     items         = call_args$items,
     models        = call_args$models,
     system_prompt = call_args$system_prompt,
-    factors       = call_args$factors,
-    temperature   = call_args$temperature
+    factors       = call_args$factors
   )
 
   # Run resumed simulation - all original arguments come from the checkpoint

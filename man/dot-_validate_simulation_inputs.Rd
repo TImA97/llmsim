@@ -13,7 +13,6 @@
   host_url,
   system_prompt,
   iterations,
-  temperature,
   response_schema = NULL,
   seeds = NULL,
   ellmer_params = NULL,
@@ -23,7 +22,7 @@
 \arguments{
 \item{template}{A resolved prompt template (character scalar).}
 
-\item{items, factors, models, provider, host_url, system_prompt, }{iterations,temperature,response_schema,seeds,ellmer_params See \code{\link[=llm_simulation]{llm_simulation()}}.}
+\item{items, factors, models, provider, host_url, system_prompt, }{iterations,response_schema,seeds,ellmer_params See \code{\link[=llm_simulation]{llm_simulation()}}.}
 }
 \value{
 \code{invisible(NULL)} on success; raises an error on invalid input.

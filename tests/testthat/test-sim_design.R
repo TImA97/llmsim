@@ -5,8 +5,7 @@ context <- list(
   items = c("happy day", "dark cloud", "bright smile"),
   models = c("model_a", "model_b"),
   system_prompt = "You are a rater.",
-  factors = list(example = c("", "Examples: vacation is 5.")),
-  temperature = 1
+  factors = list(example = c("", "Examples: vacation is 5."))
 )
 
 ## create_design
@@ -17,8 +16,7 @@ test_that("create_design returns a sim_design object", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expect_s3_class(design, "sim_design")
 })
@@ -29,11 +27,10 @@ test_that("create_design design element is a data frame with expected columns", 
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expect_true(is.data.frame(design$design))
-  expect_true(all(c("condition_id", "item_id", "system_prompt", "temperature", "example", "model") %in% names(design$design)))
+  expect_true(all(c("condition_id", "item_id", "system_prompt", "example", "model") %in% names(design$design)))
 })
 
 test_that("create_design metadata stores original inputs", {
@@ -42,28 +39,24 @@ test_that("create_design metadata stores original inputs", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expect_equal(design$metadata$items, context$items)
   expect_equal(design$metadata$models, context$models)
-  expect_equal(design$metadata$temperature, context$temperature)
   expect_equal(design$metadata$factors, context$factors)
 })
 
-test_that("create_design row count equals models x items x system_prompts x temps x factor levels", {
+test_that("create_design row count equals models x items x system_prompts x factor levels", {
   design <- create_design(
     prompt = context$prompt,
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expected <- length(context$models) *
     length(context$items) *
     length(context$system_prompt) *
-    length(context$temperature) *
     length(context$factors$example)
   expect_equal(nrow(design$design), expected)
 })
@@ -97,8 +90,7 @@ test_that("create_design accepts empty factors list", {
     items = context$items,
     models = "model_a",
     system_prompt = "You are a rater.",
-    factors = list(),
-    temperature = 0.5
+    factors = list()
   )
   expect_s3_class(design, "sim_design")
   expect_equal(nrow(design$design), length(context$items))
@@ -112,8 +104,7 @@ test_that("print.sim_design outputs expected text", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   out <- capture.output(print(design))
   expect_true(any(grepl("sim_design object", out)))
@@ -128,8 +119,7 @@ test_that("$.sim_design accesses design and metadata elements", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expect_true(is.data.frame(design$design))
   expect_true(is.list(design$metadata))
@@ -141,8 +131,7 @@ test_that("$.sim_design accesses design columns directly", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   expect_true(is.character(design$model))
   expect_true(is.numeric(design$item_id))
@@ -156,8 +145,7 @@ test_that("show_prompts returns character vector of length nrow(design)", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   prompts <- show_prompts(design)
   expect_true(is.character(prompts))
@@ -170,8 +158,7 @@ test_that("show_prompts resolves item placeholder", {
     items = context$items,
     models = context$models,
     system_prompt = context$system_prompt,
-    factors = context$factors,
-    temperature = context$temperature
+    factors = context$factors
   )
   prompts <- show_prompts(design)
   for (item in context$items) {
@@ -179,7 +166,7 @@ test_that("show_prompts resolves item placeholder", {
   }
 })
 
-## Multiple system prompts and temperatures
+## Multiple system prompts
 
 test_that("create_design crosses multiple system prompts", {
   design <- create_design(
@@ -187,20 +174,7 @@ test_that("create_design crosses multiple system prompts", {
     items = context$items,
     models = "model_a",
     system_prompt = c("Be formal.", "Be casual."),
-    factors = list(),
-    temperature = 0.5
-  )
-  expect_equal(nrow(design$design), length(context$items) * 2)
-})
-
-test_that("create_design crosses multiple temperatures", {
-  design <- create_design(
-    prompt = "Rate {{item}}.",
-    items = context$items,
-    models = "model_a",
-    system_prompt = "You are a rater.",
-    factors = list(),
-    temperature = c(0.5, 1.0)
+    factors = list()
   )
   expect_equal(nrow(design$design), length(context$items) * 2)
 })

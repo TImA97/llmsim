@@ -34,8 +34,7 @@ replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
     items         = call_args$items,
     models        = call_args$models,
     system_prompt = call_args$system_prompt,
-    factors       = call_args$factors,
-    temperature   = call_args$temperature
+    factors       = call_args$factors
   )
 
   llm_simulation(
@@ -103,7 +102,7 @@ repro_pack <- function(sim_result, path) {
       provider      = meta$call_args$provider,
       host_url      = meta$call_args$host_url,
       system_prompt = meta$call_args$system_prompt,
-      temperature   = meta$call_args$temperature,
+      ellmer_params = meta$call_args$ellmer_params,
       iterations    = meta$call_args$iterations,
       seeds         = meta$call_args$seeds,
       response_schema = ._describe_response_schema(meta$call_args$response_schema)

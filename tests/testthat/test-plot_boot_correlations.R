@@ -6,7 +6,7 @@ response_schema_plot <- ellmer::type_object(
 )
 
 default_mock_chat_pa <- function(provider, model, host_url, system_prompt, seed,
-                                 temperature, ...) {
+                                 ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -46,8 +46,7 @@ mock_sim_result_pa <- function() {
     items = c("A", "B", "C", "D", "E", "F", "G", "H"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock_pa(mock_dispatch_varying_pa(), {
     llmsim::llm_simulation(

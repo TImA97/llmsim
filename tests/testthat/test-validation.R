@@ -9,8 +9,7 @@ test_that("accepts valid inputs silently", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "You are helpful.",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     )
   )
 })
@@ -26,8 +25,7 @@ test_that("accepts empty factors list when only {{item}} placeholder used", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "Be helpful.",
-      iterations = 1L,
-      temperature = 0.7
+      iterations = 1L
     )
   )
 })
@@ -42,8 +40,7 @@ test_that("rejects empty template", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "length >= 1"
   )
@@ -59,8 +56,7 @@ test_that("rejects empty items", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "length >= 1"
   )
@@ -76,8 +72,7 @@ test_that("rejects items with NA", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "missing values"
   )
@@ -93,8 +88,7 @@ test_that("rejects factor names that clash with reserved keys", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "conflict with reserved keys"
   )
@@ -110,8 +104,7 @@ test_that("rejects unknown placeholders in template", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "not defined in factors"
   )
@@ -127,8 +120,7 @@ test_that("rejects iterations less than 1", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 0L,
-      temperature = 1
+      iterations = 0L
     ),
     "not >= 1"
   )
@@ -144,42 +136,9 @@ test_that("rejects non-integer n_iter", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1.5,
-      temperature = 1
+      iterations = 1.5
     ),
     "type"
-  )
-})
-
-test_that("rejects temperature outside [0, 2]", {
-  expect_error(
-    llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
-      factors = list(),
-      models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
-      system_prompt = "p",
-      iterations = 1L,
-      temperature = 3
-    ),
-    "not <= 2"
-  )
-
-  expect_error(
-    llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
-      factors = list(),
-      models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
-      system_prompt = "p",
-      iterations = 1L,
-      temperature = -0.5
-    ),
-    "not >= 0"
   )
 })
 
@@ -193,8 +152,7 @@ test_that("rejects unnamed factors list", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "Must have names"
   )
@@ -210,8 +168,7 @@ test_that("rejects empty system_prompt", {
       provider = "ollama",
       host_url = "http://localhost:11434",
       system_prompt = character(0),
-      iterations = 1L,
-      temperature = 1
+      iterations = 1L
     ),
     "length >= 1"
   )
@@ -228,7 +185,6 @@ test_that("rejects non-numeric seeds", {
       host_url = "http://localhost:11434",
       system_prompt = "p",
       iterations = 1L,
-      temperature = 1,
       seeds = c("a", "b")
     ),
     "Must be of type"
@@ -246,7 +202,6 @@ test_that("rejects seeds with NA values", {
       host_url = "http://localhost:11434",
       system_prompt = "p",
       iterations = 1L,
-      temperature = 1,
       seeds = c(1, NA)
     ),
     "missing values"
@@ -264,7 +219,6 @@ test_that("accepts NULL seeds and response_schema", {
       host_url = "http://localhost:11434",
       system_prompt = "p",
       iterations = 1L,
-      temperature = 1,
       response_schema = NULL,
       seeds = NULL
     )

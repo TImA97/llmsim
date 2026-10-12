@@ -16,8 +16,8 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
   force(sim_call)
 }
 
-default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ellmer_params = NULL, ...) {
+default_mock_chat <- function(provider, model, host_url, system_prompt,
+                              seed, ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -42,8 +42,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
     items = c("A", "B"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
@@ -74,8 +73,7 @@ test_that("unnamed ellmer_params is accepted and stored in call_args", {
     items = c("A", "B"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     result <- llmsim::llm_simulation(
@@ -101,8 +99,7 @@ test_that("named ellmer_params dispatches per model", {
     items = c("A"),
     factors = list(),
     models = c("m1", "m2"),
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     result <- llmsim::llm_simulation(
@@ -132,8 +129,7 @@ test_that("ellmer_params errors on unknown model name", {
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   expect_error(
     llmsim::llm_simulation(
@@ -157,8 +153,7 @@ test_that("ellmer_params named list can cover only some models", {
     items = c("A"),
     factors = list(),
     models = c("m1", "m2"),
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     result <- llmsim::llm_simulation(
@@ -177,46 +172,70 @@ test_that("ellmer_params named list can cover only some models", {
   expect_false("m2" %in% names(ca))
 })
 
-# ---- Warning when ellmer_params contains temperature or seed ----
+# ---- temperature in ellmer_params ----
 
-test_that("ellmer_params warns when containing temperature or seed", {
+test_that("ellmer_params can set temperature globally", {
   design <- llmsim::create_design(
     prompt = "Rate {{item}}.",
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    expect_message(
-      llmsim::llm_simulation(
-        verbose = FALSE,
-        design = design,
-        iterations = 1,
-        provider = "ollama",
-        host_url = "http://localhost:11434",
-        response_schema = response_schema,
-        ellmer_params = list(temperature = 1.0, top_p = 0.9)
-      ),
-      "temperature"
+    result <- llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design,
+      iterations = 1,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema,
+      ellmer_params = list(temperature = 1.0, top_p = 0.9)
     )
   })
+  expect_s3_class(result, "sim_result")
+  expect_true(all(result$data$temperature == 1.0))
 })
 
-# ---- ellmer_params must be a list ----
+test_that("ellmer_params can set temperature per model", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A"),
+    factors = list(),
+    models = c("m1", "m2"),
+    system_prompt = "You are a rater."
+  )
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    result <- llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design,
+      iterations = 1,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema,
+      ellmer_params = list(
+        m1 = list(temperature = 0.5),
+        m2 = list(temperature = 1.5)
+      )
+    )
+  })
+  expect_s3_class(result, "sim_result")
+  expect_true(all(result$data[result$data$model == "m1", ]$temperature == 0.5))
+  expect_true(all(result$data[result$data$model == "m2", ]$temperature == 1.5))
+})
 
-test_that("ellmer_params per-model list warns when sub-list contains temperature", {
+test_that("ellmer_params temperature outside [0, 2] warns and is passed through", {
   design <- llmsim::create_design(
     prompt = "Rate {{item}}.",
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
-  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
-    expect_message(
+  # Out-of-range temperature warns (no longer errors); the value is still
+  # recorded and passed to the backend, which decides on clamping/rejection.
+  result <- expect_warning(
+    run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
       llmsim::llm_simulation(
         verbose = FALSE,
         design = design,
@@ -224,11 +243,13 @@ test_that("ellmer_params per-model list warns when sub-list contains temperature
         provider = "ollama",
         host_url = "http://localhost:11434",
         response_schema = response_schema,
-        ellmer_params = list(m1 = list(temperature = 0.5, top_p = 0.9))
-      ),
-      "temperature"
-    )
-  })
+        ellmer_params = list(temperature = 3)
+      )
+    }),
+    "in \\Q[0, 2]\\E"
+  )
+  expect_s3_class(result, "sim_result")
+  expect_true(all(result$data$temperature == 3))
 })
 
 test_that("ellmer_params errors when not a list", {
@@ -237,8 +258,7 @@ test_that("ellmer_params errors when not a list", {
     items = c("A"),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   expect_error(
     llmsim::llm_simulation(

@@ -63,8 +63,7 @@ design <- create_design(
   items = items,
   models = c("gemma3:4b", "llama3.1:8b"),
   system_prompt = "",
-  factors = factors,
-  temperature = 1
+  factors = factors
 )
 
 schema <- ellmer::type_object(
@@ -151,7 +150,7 @@ Failed calls that exhaust all retries are recorded in the results with `NA` valu
 
 ## Per-Model Parameters
 
-Different models often require different configuration. The `ellmer_params` argument accepts a named list where each name corresponds to a model, allowing you to specify per-model parameters. Any parameter accepted by the underlying `ellmer` chat handle can be passed this way. Common parameters include `json`, `max_tokens`, and `stop`.
+Different models often require different configuration. The `ellmer_params` argument accepts a named list where each name corresponds to a model, allowing you to specify per-model parameters. Any parameter accepted by the underlying `ellmer` chat handle can be passed this way. Common parameters include `temperature`, `json`, `max_tokens`, and `stop`.
 
 ```{r, eval = FALSE}
 # Different max_tokens for each model
@@ -172,7 +171,7 @@ results <- llm_simulation(
 
 If `ellmer_params` is a single list (not named by model), it applies to all models uniformly.
 
-Note that `temperature` and `seeds` specified in `ellmer_params` are always overridden by the design-level `temperature` argument and the simulation-level seed generation, respectively.
+`temperature` is accepted in `ellmer_params` (globally or per model) and should be numeric and in `[0, 2]`; it is recorded in the `temperature` column of the results. An out-of-range value only triggers a warning — it is passed through to the backend, which may clamp or reject it. Note that `seed` specified in `ellmer_params` is always overridden by the simulation-level seed generation.
 
 ## Response Schema Customization
 
@@ -235,7 +234,7 @@ extended <- extend_simulation(results, iterations = 10)
 extended <- extend_simulation(results, items = c(items, "new item 1", "new item 2"))
 
 # Extend with a different temperature
-extended <- extend_simulation(results, temperature = 0.5)
+extended <- extend_simulation(results, ellmer_params = list(temperature = 0.5))
 
 # Extend with additional models
 extended <- extend_simulation(results, models = c("gemma3:4b", "llama3.1:8b", "mistral"))
@@ -251,18 +250,19 @@ Function `combine_simulations()` merges two or more `sim_result` objects into a 
 
 ```{r, eval = FALSE}
 # Example: combine results from separate runs
-# Build separate designs with different models / temperatures
+# Run the same design with different models / temperatures
 design_a <- create_design(prompt = prompt, items = items,
                           models = "gemma3:4b", system_prompt = "")
 design_b <- create_design(prompt = prompt, items = items,
-                          models = "gemma3:4b", system_prompt = "", temperature = 0.5)
+                          models = "gemma3:4b", system_prompt = "")
 design_c <- create_design(prompt = prompt, items = items,
                           models = "mistral", system_prompt = "")
 
 results_a <- llm_simulation(design_a, iterations = 2, provider = "ollama",
                             host_url = "http://localhost:11434", response_schema = schema)
 results_b <- llm_simulation(design_b, iterations = 2, provider = "ollama",
-                            host_url = "http://localhost:11434", response_schema = schema)
+                            host_url = "http://localhost:11434", response_schema = schema,
+                            ellmer_params = list(temperature = 0.5))
 results_c <- llm_simulation(design_c, iterations = 2, provider = "ollama",
                             host_url = "http://localhost:11434", response_schema = schema)
 
@@ -438,8 +438,7 @@ design_mixed <- create_design(
   items = items,
   models = c("ollama/gemma3:4b", "openai/gpt-4.1-nano"),
   system_prompt = "",
-  factors = factors,
-  temperature = 1
+  factors = factors
 )
 
 results <- llm_simulation(
@@ -484,6 +483,6 @@ results <- llm_simulation(
 
 Each LLM call gets a unique seed, ensuring reproducibility. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in reproducibility packs.
 
-You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of unique combinations of model × system_prompt × temperature × item × factor_level, multiplied by `iterations`. If you pass `NULL` (the default), the package generates random seeds automatically.
+You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of unique combinations of model × system_prompt × item × factor_level, multiplied by `iterations`. If you pass `NULL` (the default), the package generates random seeds automatically.
 
 ```

@@ -16,7 +16,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 }
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -46,8 +46,7 @@ build_joined <- function() {
     items = c("A", "B", "C", "D", "E", "F", "G", "H"),
     models = "llama3",
     system_prompt = "You are a rater.",
-    factors = list(style = c("formal", "informal")),
-    temperature = 0.7
+    factors = list(style = c("formal", "informal"))
   )
   res <- run_with_mock(mock_dispatch_varying(), {
     llmsim::llm_simulation(

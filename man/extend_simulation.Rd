@@ -11,7 +11,6 @@ extend_simulation(
   models = NULL,
   system_prompt = NULL,
   factors = NULL,
-  temperature = NULL,
   iterations = NULL,
   response_schema = NULL,
   ellmer_params = NULL,
@@ -41,9 +40,6 @@ If \code{NULL}, the system prompt(s) from the base run are preserved.}
 \item{factors}{Optional named list of experimental factors.
 If \code{NULL}, the factors from the base run are preserved.}
 
-\item{temperature}{Optional numeric vector of temperature levels.
-If \code{NULL}, the temperature(s) from the base run are preserved.}
-
 \item{iterations}{Optional integer >= 1. Number of iterations for the
 extended run. If \code{NULL}, the \code{iterations} from the base run is preserved.}
 
@@ -67,8 +63,8 @@ receives the next numerical ID.
 }
 \description{
 Take an existing \code{\link[=llm_simulation]{llm_simulation()}} result and re-run the simulation
-with modified parameters (e.g., more items, different temperature,
-extra iterations) while preserving all original settings (provider,
+with modified parameters (e.g., more items, different sampling
+parameters, extra iterations) while preserving all original settings (provider,
 host URL, retry configuration). The new results are combined with
 the original via \code{\link[=combine_simulations]{combine_simulations()}} and returned as a single
 \code{sim_result} object with a \code{simulation_id} column distinguishing

@@ -18,7 +18,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 }
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -69,8 +69,7 @@ mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 
     items = c("A", "B"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   run_with_mock(dispatch_fn, {
     llmsim::llm_simulation(
@@ -428,8 +427,7 @@ test_that("print.cost_summary stays aligned with long group labels", {
     items = c("A", "B"),
     factors = list(style = c("formal", "informal")),
     models = long_model,
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
   result <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L, confidence = 3L)), {
     llmsim::llm_simulation(

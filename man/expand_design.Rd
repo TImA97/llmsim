@@ -15,7 +15,7 @@ column with the complete prompt after placeholder substitution.}
 \value{
 A data frame with one row per condition. Columns include all
 original design columns (\code{condition_id}, \code{item_id}, \code{system_prompt},
-\code{temperature}, factor columns, \code{model}), plus \code{item_text} and
+factor columns, \code{model}), plus \code{item_text} and
 optionally \code{filled_prompt}.
 }
 \description{

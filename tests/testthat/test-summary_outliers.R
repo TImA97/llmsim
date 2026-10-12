@@ -17,7 +17,7 @@ run_with_mock <- function(mock_dispatch_fn, sim_call,
 }
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -67,8 +67,7 @@ build_sim_with_outliers <- function() {
     items = paste0("item_", seq_len(n_items)),
     factors = list(),
     models = "m1",
-    system_prompt = "You are a rater.",
-    temperature = 0.7
+    system_prompt = "You are a rater."
   )
 
   run_with_mock(dispatch_with_outlier(list(rating = 3L)), {

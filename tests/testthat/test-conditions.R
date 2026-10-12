@@ -3,10 +3,9 @@ test_that("returns correct dimensions with single factor", {
     items = c("Q1", "Q2"),
     models = c("a", "b"),
     system_prompt = c("prompt1"),
-    factors = list(example = c("x", "y")),
-    temperature = c(1)
+    factors = list(example = c("x", "y"))
   )
-  expect_equal(nrow(grid), 8) # 2 items x 2 models x 1 prompt x 2 examples x 1 temp
+  expect_equal(nrow(grid), 8) # 2 items x 2 models x 1 prompt x 2 examples
 })
 
 
@@ -15,10 +14,9 @@ test_that("returns correct dimensions with multiple factors", {
     items = c("Q1"),
     models = c("a", "b"),
     system_prompt = c("p1", "p2"),
-    factors = list(example = c("x", "y"), scale = c("0-100", "1-9")),
-    temperature = c(0.7, 1.0)
+    factors = list(example = c("x", "y"), scale = c("0-100", "1-9"))
   )
-  expect_equal(nrow(grid), 32) # 2 x 2 x 2 x 2 x 2
+  expect_equal(nrow(grid), 16) # 2 models x 2 prompts x 2 examples x 2 scales
 })
 
 test_that("returns correct dimensions with empty factors", {
@@ -26,10 +24,9 @@ test_that("returns correct dimensions with empty factors", {
     items = c("Q1"),
     models = c("a", "b"),
     system_prompt = c("p1"),
-    factors = list(),
-    temperature = c(1)
+    factors = list()
   )
-  expect_equal(nrow(grid), 2) # 2 models x 1 prompt x 1 temp
+  expect_equal(nrow(grid), 2) # 2 models x 1 prompt
 })
 
 test_that("contains all expected column names", {
@@ -37,10 +34,9 @@ test_that("contains all expected column names", {
     items = c("Q1"),
     models = c("a"),
     system_prompt = c("p1"),
-    factors = list(example = c("x"), scale = c("s")),
-    temperature = c(1)
+    factors = list(example = c("x"), scale = c("s"))
   )
-  expect_true(all(c("condition_id", "item_id", "model", "system_prompt", "temperature", "example", "scale") %in% names(grid)))
+  expect_true(all(c("condition_id", "item_id", "model", "system_prompt", "example", "scale") %in% names(grid)))
   # iteration is NOT in the base grid (added inline in the simulation loop)
   expect_false("iteration" %in% names(grid))
 })
@@ -50,8 +46,7 @@ test_that("contains all factor levels in output", {
     items = c("Q1"),
     models = c("m1", "m2"),
     system_prompt = c("p1"),
-    factors = list(example = c("x", "y")),
-    temperature = c(1)
+    factors = list(example = c("x", "y"))
   )
   expect_true(all(c("m1", "m2") %in% grid$model))
   expect_true(all(c("x", "y") %in% grid$example))
@@ -62,8 +57,7 @@ test_that("returns data.frame type", {
     items = c("Q1"),
     models = c("a"),
     system_prompt = c("p1"),
-    factors = list(),
-    temperature = c(1)
+    factors = list()
   )
   expect_true(is.data.frame(grid))
 })
@@ -102,7 +96,7 @@ test_that("extend grid preserves all base columns", {
     item_id = c(1, 2),
     model = c("a", "b"),
     system_prompt = c("p1", "p1"),
-    temperature = c(0.7, 0.7),
+    style = c("f", "i"),
     stringsAsFactors = FALSE
   )
   extended <- llmsim:::._extend_grid_with_iterations(base, iterations = 2)

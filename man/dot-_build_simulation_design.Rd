@@ -4,14 +4,7 @@
 \alias{._build_simulation_design}
 \title{Construct a sim_design object (internal)}
 \usage{
-._build_simulation_design(
-  prompt,
-  items,
-  models,
-  system_prompt,
-  factors,
-  temperature
-)
+._build_simulation_design(prompt, items, models, system_prompt, factors)
 }
 \arguments{
 \item{prompt}{A resolved prompt template string.}
@@ -23,8 +16,6 @@
 \item{system_prompt}{A character vector of system prompts.}
 
 \item{factors}{A named list of factor levels.}
-
-\item{temperature}{A numeric vector of temperature levels.}
 }
 \value{
 A sim_design S3 object

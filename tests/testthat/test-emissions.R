@@ -8,7 +8,7 @@ response_schema <- ellmer::type_object(
 # --- mock chat handle + dispatch (mirrors test-simulation_integration.R) ---
 
 default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
-                              temperature, ...) {
+                              ellmer_params = NULL, ...) {
   function(messages) NULL
 }
 
@@ -71,8 +71,7 @@ make_design <- function() {
     items = c("x", "y"),
     factors = list(),
     models = "m1",
-    system_prompt = "Rate.",
-    temperature = 0.5
+    system_prompt = "Rate."
   )
 }
 

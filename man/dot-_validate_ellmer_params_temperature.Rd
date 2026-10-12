@@ -10,11 +10,13 @@
 \item{ellmer_params}{A list (or \code{NULL}) of ellmer parameters.}
 }
 \value{
-\code{invisible(NULL)} on success; raises an error if a temperature
-value is outside \verb{[0, 2]}.
+\code{invisible(NULL)}; warns if a temperature value is outside
+\verb{[0, 2]}.
 }
 \description{
-\code{temperature} is accepted in \code{ellmer_params} (globally or per model)
-but must be numeric and lie in \verb{[0, 2]}.
+\code{temperature} is accepted in \code{ellmer_params} (globally or per model);
+it should be numeric and lie in \verb{[0, 2]}. Values outside this range
+only trigger a warning — the value is passed through to the backend,
+which may clamp or reject it.
 }
 \keyword{internal}

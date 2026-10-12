@@ -367,6 +367,96 @@ test_that("print.cost_summary produces formatted output", {
   expect_true(grepl("Wall-clock time", out_text, fixed = TRUE))
 })
 
+# --- ._render_table (shared fixed-width table renderer) ---
+
+test_that("._render_table renders an aligned table", {
+  df <- data.frame(
+    label = c("short", "a-much-longer-label-that-exceeds-the-thirty-char-cap"),
+    value = c(1, 2),
+    cost = c(0.0005, NA),
+    stringsAsFactors = FALSE
+  )
+  lines <- llmsim:::._render_table(df, c("label", "value", "cost"))
+  # header + separator + 2 rows + separator
+  expect_equal(length(lines), 5)
+  # every line has the same width -> columns stay aligned
+  expect_true(all(nchar(lines) == nchar(lines[1])))
+})
+
+test_that("._render_table keeps the minimum label width for short labels", {
+  df <- data.frame(label = c("short"), value = c(1), stringsAsFactors = FALSE)
+  lines <- llmsim:::._render_table(df, c("label", "value"))
+  # default min label width is 20: "short" followed by at least 15 padding
+  # spaces plus the 2-space column separator
+  expect_true(grepl("^  short\\s{17,}", lines[3]))
+})
+
+test_that("._render_table truncates long labels with an ellipsis at the cap", {
+  long_label <- "a-much-longer-label-that-exceeds-the-thirty-char-cap"
+  df <- data.frame(label = c(long_label), value = c(1), stringsAsFactors = FALSE)
+  lines <- llmsim:::._render_table(df, c("label", "value"))
+  lab_field <- substr(lines[3], 3, 32) # label column: width 30, offset 2
+  expect_equal(nchar(lab_field), 30)
+  expect_true(grepl("\u2026$", lab_field))
+  expect_equal(substr(lab_field, 1, 29), substr(long_label, 1, 29))
+})
+
+test_that("._render_table respects custom width bounds", {
+  df <- data.frame(label = c("a-much-longer-label"), value = c(1), stringsAsFactors = FALSE)
+  lines <- llmsim:::._render_table(df, c("label", "value"),
+                                   min_label_width = 5, max_label_width = 10)
+  lab_field <- substr(lines[3], 3, 12)
+  expect_equal(nchar(lab_field), 10)
+  expect_true(grepl("\u2026$", lab_field))
+})
+
+test_that("._render_table prints NA values as NA", {
+  df <- data.frame(label = c("x"), value = NA, stringsAsFactors = FALSE)
+  lines <- llmsim:::._render_table(df, c("label", "value"))
+  expect_true(grepl("NA$", lines[3]))
+})
+
+test_that("._render_table errors on mismatched header length", {
+  df <- data.frame(label = c("x"), value = c(1), stringsAsFactors = FALSE)
+  expect_error(llmsim:::._render_table(df, c("a", "b", "c")))
+})
+
+test_that("print.cost_summary stays aligned with long group labels", {
+  long_model <- "meta-llama/Meta-Llama-3.1-70B-Instruct-FP8-huge"
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B"),
+    factors = list(style = c("formal", "informal")),
+    models = long_model,
+    system_prompt = "You are a rater.",
+    temperature = 0.7
+  )
+  result <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L, confidence = 3L)), {
+    llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      iterations = 1,
+      response_schema = response_schema
+    )
+  })
+  cs <- llmsim::cost_summary(result)
+  out <- capture.output(print(cs))
+  # Table lines are the ones indented by two spaces; group consecutive lines
+  # into blocks (one per printed table)
+  idx <- grep("^  \\S", out)
+  blocks <- split(idx, cumsum(c(TRUE, diff(idx) != 1L)))
+  expect_true(length(blocks) >= 2) # summary + extrapolation tables
+  for (block in blocks) {
+    lines <- out[block]
+    # All lines in a table have the same width -> alignment preserved
+    expect_true(all(nchar(lines) == nchar(lines[1])))
+  }
+  # The long model name is truncated with an ellipsis
+  expect_true(any(grepl("\u2026", out)))
+})
+
 # --- ._clip_ci bounds verification ---
 
 test_that("._clip_ci output stays within [-1, 1]", {

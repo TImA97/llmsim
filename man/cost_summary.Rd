@@ -22,8 +22,9 @@ A \code{cost_summary} list with elements:
 \itemize{
 \item \code{summary} — data frame with one row per group plus a Total row,
 columns: \code{n}, \code{n_with_cost}, \code{total_tokens_in}, \code{total_tokens_out},
-\code{total_cost_usd}, \code{mean_cost_usd}, \code{total_duration_s},
-\code{mean_duration_s}.
+\code{total_cost_usd}, \code{mean_cost_usd}, \code{total_energy_kwh},
+\code{mean_energy_kwh}, \code{total_duration_s}, \code{mean_duration_s}.
+Energy columns are \code{NA} when no energy was tracked.
 \item \code{extrapolation} — data frame with one row per extrapolation
 factor, same cost/time columns scaled by the factor. Omitted if
 \code{extrapolate = NULL}.

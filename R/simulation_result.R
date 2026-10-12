@@ -90,14 +90,24 @@ print.sim_result <- function(x, ...) {
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
 
+  has_energy <- "energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))
+
   if (is_combined) {
     n_sims <- length(meta$call_args)
     cat(sprintf("  Simulations: %d\n", n_sims))
     for (i in seq_len(n_sims)) {
       ca <- meta$call_args[[i]]
-      cat(sprintf("    sim %d: %d items, %d iterations, %d rows\n",
-                  i, length(ca$items), ca$iterations,
-                  sum(data$simulation_id == unique(data$simulation_id)[i])))
+      sim_mask <- data$simulation_id == unique(data$simulation_id)[i]
+      line <- sprintf("    sim %d: %d items, %d iterations, %d rows",
+                      i, length(ca$items), ca$iterations, sum(sim_mask))
+      if (has_energy && any(is.finite(data$energy_kwh[sim_mask]))) {
+        line <- paste0(line, sprintf(", %.4f kWh",
+                                     sum(data$energy_kwh[sim_mask], na.rm = TRUE)))
+      }
+      cat(line, "\n", sep = "")
+    }
+    if (has_energy) {
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
     }
     cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
     cat(sprintf("  Durations:  %s seconds\n",
@@ -106,14 +116,19 @@ print.sim_result <- function(x, ...) {
     n_items <- length(meta$call_args$items)
     n_iterations <- meta$call_args$iterations
     cat(sprintf("  Items:      %d\n", n_items))
-    cat("  Factors: \n")
     factors <- meta$call_args$factors
-    for (i in 1:seq_along(factors)) {
-      cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+    if (length(factors) > 0) {
+      cat("  Factors: \n")
+      for (i in seq_along(factors)) {
+        cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
+      }
     }
     cat(sprintf("  Iterations: %d\n", n_iterations))
     cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
     cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
+    if (has_energy) {
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
+    }
   }
 
   invisible(x)
@@ -298,6 +313,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
                   format(meta$end_time[[i]], "%H:%M:%S"),
                   meta$total_seconds[[i]]))
     }
+    if ("energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))) {
+      cat(sprintf("  Energy:    %.4f kWh total\n", sum(data$energy_kwh, na.rm = TRUE)))
+    }
   } else {
     cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
     cat(sprintf("  R:         %s\n", meta$r_version))
@@ -305,6 +323,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
                 format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
                 format(meta$end_time, "%H:%M:%S")))
     cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
+    if ("energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))) {
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
+    }
 
     n_items <- length(meta$call_args$items)
     n_iterations <- meta$call_args$iterations
@@ -444,8 +465,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'   \itemize{
 #'     \item `summary` — data frame with one row per group plus a Total row,
 #'       columns: `n`, `n_with_cost`, `total_tokens_in`, `total_tokens_out`,
-#'       `total_cost_usd`, `mean_cost_usd`, `total_duration_s`,
-#'       `mean_duration_s`.
+#'       `total_cost_usd`, `mean_cost_usd`, `total_energy_kwh`,
+#'       `mean_energy_kwh`, `total_duration_s`, `mean_duration_s`.
+#'       Energy columns are `NA` when no energy was tracked.
 #'     \item `extrapolation` — data frame with one row per extrapolation
 #'       factor, same cost/time columns scaled by the factor. Omitted if
 #'       `extrapolate = NULL`.
@@ -512,6 +534,8 @@ cost_summary <- function(sim_result,
     t_tokens_out <- safe_sum(sub$tokens_out)
     t_cost <- safe_sum(sub$cost_usd)
     m_cost <- safe_mean(sub$cost_usd)
+    t_energy <- if ("energy_kwh" %in% names(sub)) safe_sum(sub$energy_kwh) else NA_real_
+    m_energy <- if ("energy_kwh" %in% names(sub)) safe_mean(sub$energy_kwh) else NA_real_
     t_dur_ms <- safe_sum(sub$duration_ms)
     m_dur_ms <- safe_mean(sub$duration_ms)
 
@@ -523,6 +547,8 @@ cost_summary <- function(sim_result,
       total_tokens_out = t_tokens_out,
       total_cost_usd = t_cost,
       mean_cost_usd = m_cost,
+      total_energy_kwh = t_energy,
+      mean_energy_kwh = m_energy,
       total_duration_s = if (!is.na(t_dur_ms)) t_dur_ms / 1000 else NA_real_,
       mean_duration_s = if (!is.na(m_dur_ms)) m_dur_ms / 1000 else NA_real_,
       stringsAsFactors = FALSE
@@ -540,6 +566,8 @@ cost_summary <- function(sim_result,
     total_tokens_out = safe_sum(data$tokens_out),
     total_cost_usd = safe_sum(data$cost_usd),
     mean_cost_usd = safe_mean(data$cost_usd),
+    total_energy_kwh = if ("energy_kwh" %in% names(data)) safe_sum(data$energy_kwh) else NA_real_,
+    mean_energy_kwh = if ("energy_kwh" %in% names(data)) safe_mean(data$energy_kwh) else NA_real_,
     total_duration_s = safe_sum(data$duration_ms) / 1000,
     mean_duration_s = safe_mean(data$duration_ms) / 1000,
     stringsAsFactors = FALSE
@@ -561,6 +589,8 @@ cost_summary <- function(sim_result,
         total_tokens_out = if (!is.na(total_row$total_tokens_out)) total_row$total_tokens_out * fac else NA_real_,
         total_cost_usd = if (!is.na(total_row$total_cost_usd)) total_row$total_cost_usd * fac else NA_real_,
         mean_cost_usd = total_row$mean_cost_usd,
+        total_energy_kwh = if (!is.na(total_row$total_energy_kwh)) total_row$total_energy_kwh * fac else NA_real_,
+        mean_energy_kwh = total_row$mean_energy_kwh,
         total_duration_s = if (!is.na(total_row$total_duration_s)) total_row$total_duration_s * fac else NA_real_,
         mean_duration_s = total_row$mean_duration_s,
         stringsAsFactors = FALSE
@@ -576,6 +606,75 @@ cost_summary <- function(sim_result,
   result
 }
 
+#' Render a data frame as an aligned fixed-width text table
+#'
+#' The first column is treated as a label column: its display width is
+#' clamped to `[min_label_width, max_label_width]`, and values longer than
+#' `max_label_width` are truncated with a trailing ellipsis. All other
+#' columns are sized to their widest entry (header or value) and
+#' right-aligned; the label column is left-aligned.
+#'
+#' @param x A data frame whose first column holds the row labels.
+#' @param header Character vector of column headers (defaults to `names(x)`).
+#' @param min_label_width Minimum display width of the label column.
+#' @param max_label_width Maximum display width of the label column (longer
+#'   values are truncated with an ellipsis).
+#'
+#' @return Character vector of table lines: header, separator, one line per
+#'   row, separator.
+#'
+#' @keywords internal
+._render_table <- function(x, header = NULL,
+                           min_label_width = 20, max_label_width = 30) {
+  x <- as.data.frame(x, stringsAsFactors = FALSE)
+  if (ncol(x) < 1) stop("._render_table() requires at least one column", call. = FALSE)
+  if (is.null(header)) header <- names(x)
+  if (length(header) != ncol(x)) {
+    stop("header length must match the number of columns", call. = FALSE)
+  }
+
+  # Truncate row labels so they fit the cap (the ellipsis counts toward it)
+  lab <- as.character(x[[1]])
+  lab[is.na(lab)] <- "NA"
+  long <- nchar(lab) > max_label_width
+  if (any(long)) {
+    lab[long] <- paste0(substr(lab[long], 1, max_label_width - 1), "\u2026")
+  }
+
+  widths <- pmax(nchar(header),
+                 vapply(x, function(col) max(nchar(as.character(col), keepNA = FALSE), 0L), 0L))
+  widths[1] <- pmin(pmax(widths[1], min_label_width), max_label_width)
+
+  pad <- function(v, w, left) {
+    v <- as.character(v)
+    v[is.na(v)] <- "NA"
+    if (left) formatC(v, width = w, flag = "-") else formatC(v, width = w)
+  }
+
+  rest <- seq_len(ncol(x))[-1]
+  fmt_row <- function(vals) {
+    line <- pad(vals[[1]], widths[1], TRUE)
+    if (length(rest)) {
+      line <- paste0(line, "  ",
+                     paste(vapply(rest, function(j) pad(vals[[j]], widths[j], FALSE),
+                               character(1)),
+                           collapse = "  "))
+    }
+    paste0("  ", line)
+  }
+
+  header_vals <- as.list(as.character(header))
+  body <- lapply(seq_len(nrow(x)), function(i) {
+    vals <- as.list(x[i, , drop = FALSE])
+    vals[[1]] <- lab[i]
+    fmt_row(vals)
+  })
+
+  total_width <- 2L + sum(widths) + 2L * (ncol(x) - 1L)
+  sep_line <- strrep("-", total_width)
+  c(fmt_row(header_vals), sep_line, unlist(body, use.names = FALSE), sep_line)
+}
+
 #' Print a cost_summary object
 #'
 #' @param x A cost_summary object
@@ -587,44 +686,36 @@ cost_summary <- function(sim_result,
 print.cost_summary <- function(x, ...) {
   fmt_num <- scales::number_format()
 
-  fmt <- "  %-20s  %7d  %11d  %12s  %12s  %10s  %10s  %8s  %8s"
-  hdr <- "  %-20s  %7s  %11s  %12s  %12s  %10s  %10s  %8s  %8s"
-  sep_line <- strrep("-", 103)
+  header <- c("group", "n_calls", "n_with_cost", "tokens_in", "tokens_out",
+              "total_cost", "mean_cost", "total_energy", "mean_energy",
+              "total_dur", "mean_dur")
 
-  format_row <- function(df) {
-    lines <- character(nrow(df))
-    for (i in seq_len(nrow(df))) {
-      r <- df[i, ]
-      t_in <- if (is.na(r$total_tokens_in)) "NA" else fmt_num(r$total_tokens_in)
-      t_out <- if (is.na(r$total_tokens_out)) "NA" else fmt_num(r$total_tokens_out)
-      t_cost <- if (is.na(r$total_cost_usd)) "NA" else sprintf("$%.4f", r$total_cost_usd)
-      m_cost <- if (is.na(r$mean_cost_usd)) "NA" else sprintf("$%.4f", r$mean_cost_usd)
-      t_dur <- if (is.na(r$total_duration_s)) "NA" else sprintf("%.1fs", r$total_duration_s)
-      m_dur <- if (is.na(r$mean_duration_s)) "NA" else sprintf("%.1fs", r$mean_duration_s)
-      lines[i] <- sprintf(fmt,
-                          r$group, r$n, r$n_with_cost,
-                          t_in, t_out, t_cost, m_cost, t_dur, m_dur)
-    }
-    lines
+  display_df <- function(df, label_col) {
+    data.frame(
+      label = as.character(df[[label_col]]),
+      n_calls = df$n,
+      n_with_cost = df$n_with_cost,
+      tokens_in = ifelse(is.na(df$total_tokens_in), "NA", fmt_num(df$total_tokens_in)),
+      tokens_out = ifelse(is.na(df$total_tokens_out), "NA", fmt_num(df$total_tokens_out)),
+      total_cost = ifelse(is.na(df$total_cost_usd), "NA", sprintf("$%.4f", df$total_cost_usd)),
+      mean_cost = ifelse(is.na(df$mean_cost_usd), "NA", sprintf("$%.4f", df$mean_cost_usd)),
+      total_energy = ifelse(is.na(df$total_energy_kwh), "NA", sprintf("%.4fkWh", df$total_energy_kwh)),
+      mean_energy = ifelse(is.na(df$mean_energy_kwh), "NA", sprintf("%.4fkWh", df$mean_energy_kwh)),
+      total_dur = ifelse(is.na(df$total_duration_s), "NA", sprintf("%.1fs", df$total_duration_s)),
+      mean_dur = ifelse(is.na(df$mean_duration_s), "NA", sprintf("%.1fs", df$mean_duration_s)),
+      stringsAsFactors = FALSE
+    )
   }
 
   cat("Cost summary\n")
-  cat(sep_line, "\n", sep = "")
-  cat(sprintf(hdr,
-              "group", "n_calls", "n_with_cost", "tokens_in", "tokens_out",
-              "total_cost", "mean_cost", "total_dur", "mean_dur"), "\n")
-  cat(sep_line, "\n", sep = "")
-  cat(format_row(x$summary), sep = "\n")
+  cat(._render_table(display_df(x$summary, "group"), header), sep = "\n")
   cat("\n")
 
   if (!is.null(x$extrapolation)) {
     cat("Extrapolated costs (Total x factor)\n")
-    cat(sep_line, "\n", sep = "")
-    cat(sprintf(hdr,
-                "factor", "n_calls", "n_with_cost", "tokens_in", "tokens_out",
-                "total_cost", "mean_cost", "total_dur", "mean_dur"), "\n")
-    cat(sep_line, "\n", sep = "")
-    cat(format_row(x$extrapolation), sep = "\n")
+    extr_header <- header
+    extr_header[1] <- "factor"
+    cat(._render_table(display_df(x$extrapolation, "group"), extr_header), sep = "\n")
     cat("\n")
   }
 

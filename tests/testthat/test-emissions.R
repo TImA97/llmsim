@@ -367,3 +367,132 @@ test_that("on + remote provider emits a local-overhead message", {
 
   expect_true(all(result$data$energy_kwh == 0.001))
 })
+
+# --- A.1: energy surfaced in print / summary / cost_summary ---
+
+run_tracked_sim <- function(iterations = 2, per_call_kwh = 0.0021) {
+  design <- make_design()
+  run_sim(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design = design,
+        iterations = iterations,
+        provider = "ollama",
+        track_energy = "on",
+        response_schema = response_schema
+      )
+    },
+    emissions_available = TRUE,
+    fake_tracker = make_fake_tracker(per_call_kwh)
+  )
+}
+
+test_that("print.sim_result shows an Energy line when energy was tracked", {
+  result <- run_tracked_sim()
+  out <- capture.output(print(result))
+  expect_true(any(grepl("Energy:", out)))
+  expect_true(any(grepl("0.0084 kWh", out)), info = paste(out, collapse = "\n"))
+})
+
+test_that("print.sim_result omits the Energy line when energy is all NA", {
+  design <- make_design()
+  result <- run_sim(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design = design,
+        iterations = 1,
+        provider = "ollama",
+        track_energy = "off",
+        response_schema = response_schema
+      )
+    }
+  )
+  out <- capture.output(print(result))
+  expect_false(any(grepl("Energy:", out)))
+})
+
+test_that("summary.sim_result shows an Energy line when energy was tracked", {
+  result <- run_tracked_sim()
+  out <- capture.output(summary(result))
+  expect_true(any(grepl("Energy:", out)), info = paste(out, collapse = "\n"))
+})
+
+test_that("summary.sim_result omits the Energy line when energy is all NA", {
+  design <- make_design()
+  result <- run_sim(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design = design,
+        iterations = 1,
+        provider = "ollama",
+        track_energy = "off",
+        response_schema = response_schema
+      )
+    }
+  )
+  out <- capture.output(summary(result))
+  expect_false(any(grepl("Energy:", out)))
+})
+
+test_that("print.sim_result shows per-simulation energy for combined results", {
+  r1 <- run_tracked_sim(iterations = 1, per_call_kwh = 0.001)
+  r2 <- run_tracked_sim(iterations = 2, per_call_kwh = 0.002)
+  combined <- llmsim::combine_simulations(r1, r2)
+  out <- capture.output(print(combined))
+  # sim 1: 2 rows * 0.001; sim 2: 4 rows * 0.002; total 0.0100
+  expect_true(any(grepl("sim 1:.*0.0020 kWh", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("sim 2:.*0.0080 kWh", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("^  Energy:.*0.0100 kWh", out)), info = paste(out, collapse = "\n"))
+})
+
+test_that("cost_summary reports total and mean energy per group and total", {
+  result <- run_tracked_sim()
+  cs <- llmsim::cost_summary(result)
+  expect_true(all(c("total_energy_kwh", "mean_energy_kwh") %in% names(cs$summary)))
+  expect_true(all(cs$summary$mean_energy_kwh == 0.0021))
+  total <- cs$summary[cs$summary$group == "Total", ]
+  expect_equal(total$total_energy_kwh, 4 * 0.0021)
+  expect_equal(total$mean_energy_kwh, 0.0021)
+})
+
+test_that("cost_summary energy columns are NA when energy was not tracked", {
+  design <- make_design()
+  result <- run_sim(
+    mock_dispatch_always_ok(list(rating = 3L)),
+    {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design = design,
+        iterations = 1,
+        provider = "ollama",
+        track_energy = "off",
+        response_schema = response_schema
+      )
+    }
+  )
+  cs <- llmsim::cost_summary(result)
+  expect_true(all(is.na(cs$summary$total_energy_kwh)))
+  expect_true(all(is.na(cs$summary$mean_energy_kwh)))
+})
+
+test_that("cost_summary extrapolation scales total energy by the factor", {
+  result <- run_tracked_sim()
+  cs <- llmsim::cost_summary(result, extrapolate = 3)
+  expect_equal(cs$extrapolation$total_energy_kwh, 4 * 0.0021 * 3)
+  expect_equal(cs$extrapolation$mean_energy_kwh, 0.0021)
+})
+
+test_that("print.cost_summary shows the energy columns", {
+  result <- run_tracked_sim()
+  cs <- llmsim::cost_summary(result)
+  out <- capture.output(print(cs))
+  expect_true(any(grepl("total_energy", out)))
+  expect_true(any(grepl("mean_energy", out)))
+  expect_true(any(grepl("kWh", out)))
+})

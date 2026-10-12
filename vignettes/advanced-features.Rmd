@@ -337,6 +337,29 @@ The output includes:
 - An extrapolation table showing projected costs for scaled-up runs
 - Wall-clock execution time
 
+## Energy and Emissions Tracking
+
+Pass `track_energy = "on"` to measure per-call energy consumption with [codecarbon](https://github.com/mlco2/codecarbon) (requires a Python environment). Each result row gains an `energy_kwh` value (`NA` when not tracked), and the total appears in `print()`, `summary()`, and `cost_summary()`:
+
+```{r, eval = FALSE}
+results <- llm_simulation(design, iterations = 2, provider = "ollama",
+                          host_url = "http://localhost:11434",
+                          response_schema = schema,
+                          track_energy = "on")
+
+# Total energy in the print method
+results
+
+# Per-group energy columns in cost_summary
+cost_summary(results)
+```
+
+Notes:
+
+- `track_energy` accepts `"on"`, `"off"`, or `"auto"` (default). `"auto"` enables tracking only when the model runs locally (Ollama, LM Studio, or a local `openai_compatible` host), since energy attributed to remote inference includes network overhead that is not attributable to the call.
+- If codecarbon is unavailable, a warning is issued and `energy_kwh` is `NA`.
+- For remote providers with `track_energy = "on"`, a message notes that the measurement reflects local hardware overhead only (e.g., the R session), not the inference servers.
+
 ## Factor Level Slimming
 
 Long factor levels (e.g., multi-sentence system prompts) can make result data frames difficult to read and checkpoint files large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`).

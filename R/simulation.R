@@ -64,11 +64,12 @@
 #'
 #'   Any provider name recognized by `ellmer::chat()` is accepted.
 #' @param host_url Character scalar specifying the endpoint URL for the
-#'   provider. For `"ollama"` this is typically `"http://localhost:11434"`.
-#'   For `"openai_compatible"` servers the URL should point to the base of the
-#'   OpenAI-compatible API (e.g., `"http://your_url/v1"`). For cloud providers
-#'   the default is usually sufficient — leave as `NULL` to let `ellmer` use
-#'   its built-in default.
+#'   provider, or `NULL` (default). For `"ollama"` and `"lmstudio"`, `NULL`
+#'   resolves to `"http://localhost:11434"`. For `"openai_compatible"`
+#'   servers a URL is required: it should point to the base of the
+#'   OpenAI-compatible API (e.g., `"http://your_url/v1"`). For cloud
+#'   providers (`"openai"`, `"anthropic"`, ...) leave as `NULL` to let
+#'   `ellmer` use its built-in default endpoint.
 #' @param response_schema An ellmer `type_object` that defines the expected
 #'   structure of the LLM response. For example,
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to
@@ -77,7 +78,8 @@
 #' @param seeds Optional numeric vector of pre-generated seeds, one per
 #'   LLM call. The required length is
 #'   `nrow(design$design) * iterations`.
-#'   If `NULL`, seeds are drawn uniformly from `1:1e9` without replacement.
+#'   If `NULL`, seeds are drawn uniformly from the integer range `1` to
+#'   `1e9` without replacement.
 #'   The full seed array is stored in the results metadata for reproducibility.
 #' @param checkpoint_dir Optional directory path for saving intermediate
 #'   results during the simulation. When set, the function periodically
@@ -167,7 +169,7 @@
 llm_simulation <- function(design,
                            iterations,
                            provider = "ollama",
-                           host_url = "http://localhost:11434",
+                           host_url = NULL,
                            response_schema = NULL,
                            seeds = NULL,
                            checkpoint_dir = NULL,
@@ -215,6 +217,20 @@ llm_simulation <- function(design,
                                iterations,
                                response_schema, seeds, ellmer_params,
                                delay)
+
+  # Resolve a NULL host_url. For local inference providers (ollama,
+  # lmstudio) it defaults to the standard localhost endpoint. For
+  # commercial providers it stays NULL so ellmer uses its built-in
+  # default endpoint. openai_compatible requires an explicit URL.
+  if (is.null(host_url)) {
+    if (tolower(provider) %in% c("ollama", "lmstudio")) {
+      host_url <- "http://localhost:11434"
+    } else if (tolower(provider) == "openai_compatible") {
+      stop("host_url is required when provider is 'openai_compatible'.\n",
+           "Pass the base URL of your OpenAI-compatible server, e.g.\n",
+           "  host_url = 'http://localhost:1234/v1'.", call. = FALSE)
+    }
+  }
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
@@ -646,14 +662,16 @@ llm_simulation <- function(design,
 #'
 #' @param n The total number of seeds required.
 #' @param seeds Optional pre-generated seeds. If `NULL`, seeds are drawn
-#'   uniformly from `1:1e9` without replacement.
+#'   uniformly from the integer range `1` to `1e9` without replacement.
 #'
 #' @return A numeric vector of length `n`.
 #'
 #' @keywords internal
 ._generate_seeds <- function(n, seeds = NULL) {
   if (is.null(seeds)) {
-    sample(1:1e9, size = n, replace = FALSE)
+    # sample.int() samples directly from the range without materializing
+    # the full 1:1e9 vector (a ~4 GB allocation).
+    sample.int(1e9, size = n, replace = FALSE)
   } else {
     checkmate::assertNumeric(seeds, len = n, any.missing = FALSE)
     seeds

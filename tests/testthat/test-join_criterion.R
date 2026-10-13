@@ -245,3 +245,24 @@ test_that("join_criterion preserves original sim_result metadata", {
   expect_equal(joined$metadata$start_time, res$metadata$start_time)
   expect_equal(joined$metadata$seeds, res$metadata$seeds)
 })
+
+test_that("join_criterion rejects combined results with a clear error", {
+  # 2.2: item_id is only meaningful relative to each run's own items vector,
+  # so a combined result (simulation_id column) must not be joinable as a
+  # whole — the old code silently resolved items from the first run.
+  combined <- llmsim::combine_simulations(
+    mock_sim_result(), mock_sim_result(), names = c("a", "b")
+  )
+  expect_true("simulation_id" %in% names(combined$data))
+
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  expect_error(
+    llmsim::join_criterion(combined, crit, key_col = "item_text"),
+    "does not support combined"
+  )
+})

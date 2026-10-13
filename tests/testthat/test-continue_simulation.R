@@ -199,10 +199,7 @@ test_that("continue_simulation successfully resumes from checkpoint", {
     tmp_dir,
     checkpoint_interval = 1,
     cleanup_on_success = FALSE,
-    verbose = FALSE,
-    max_retries = 0,
-    backoff_base = 30,
-    backoff_max = 60
+    verbose = FALSE
   )
 
   # Must have BOTH the resumed row and the newly completed row
@@ -287,10 +284,7 @@ test_that("continue_simulation with cleanup_on_success = TRUE removes checkpoint
     tmp_dir,
     checkpoint_interval = 1,
     cleanup_on_success = TRUE,
-    verbose = FALSE,
-    max_retries = 0,
-    backoff_base = 30,
-    backoff_max = 60
+    verbose = FALSE
   )
 
   # Should return the completed result
@@ -362,10 +356,7 @@ test_that("continue_simulation allows overriding checkpoint_interval, verbose, s
     checkpoint_interval = 1,
     cleanup_on_success = FALSE,
     verbose = FALSE,        # override to FALSE
-    show_errors = TRUE,     # override to TRUE
-    max_retries = 0,
-    backoff_base = 30,
-    backoff_max = 60
+    show_errors = TRUE      # override to TRUE
   )
 
   expect_equal(nrow(result$data), 2L)
@@ -442,10 +433,7 @@ test_that("continue_simulation returns full result when checkpoint is already co
     tmp_dir,
     checkpoint_interval = 1,
     cleanup_on_success = FALSE,
-    verbose = FALSE,
-    max_retries = 0,
-    backoff_base = 30,
-    backoff_max = 60
+    verbose = FALSE
   )
 
   expect_equal(nrow(result$data), 1L)
@@ -453,4 +441,193 @@ test_that("continue_simulation returns full result when checkpoint is already co
 
   # No LLM calls should be made
   expect_equal(mock_dispatch_count, 0L)
+})
+
+# ------------------------------------------------------------------
+# ... handling: provider options are forwarded, retry params are ignored
+# ------------------------------------------------------------------
+
+test_that("continue_simulation forwards provider-specific ... arguments", {
+  # Regression: a non-empty ... used to be spliced with `!!!dots`, which is
+  # invalid base-R (triple negation) and broke the resumed run.
+  prompt <- "Rate {{item}}"
+  items <- c("A", "B")
+  factors <- list()
+  models <- "llama3"
+  system_prompt <- "You are a rater."
+
+  response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
+
+  call_args_hash <- compute_hash(
+    prompt = prompt, items = items, factors = factors, models = models,
+    system_prompt = system_prompt, iterations = 1,
+    response_schema = response_schema, provider = "ollama",
+    host_url = "http://localhost:11434", seeds = NULL,
+    max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
+    ellmer_params = NULL, delay = 0
+  )
+
+  call_args <- list(
+    prompt = prompt,
+    items = items,
+    factors = factors,
+    models = models,
+    provider = "ollama",
+    host_url = "http://localhost:11434",
+    system_prompt = system_prompt,
+    iterations = 1,
+    response_schema = response_schema,
+    seeds = NULL,
+    max_text_length = 20,
+    max_retries = 3,
+    backoff_base = 30,
+    backoff_max = 60,
+    ellmer_params = NULL,
+    delay = 0
+  )
+
+  tmp_dir <- tempfile("ckpt_dots")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
+  ckpt <- make_mock_checkpoint(call_args, call_args_hash)
+  saveRDS(ckpt, file.path(tmp_dir, "checkpoint.rds"))
+
+  mock_dispatch <- function(chat_handle, prompt, response_schema) {
+    list(
+      parsed = list(rating = 5L),
+      metadata = list(
+        duration_ms = 60L, tokens_in = 22L, tokens_out = 6L,
+        cost_usd = 0.0003, failure_reason = NA
+      )
+    )
+  }
+
+  # Capture the ... forwarded to the chat handle
+  captured <- new.env()
+  chat_mock <- function(provider, model, host_url, system_prompt, seed,
+                        ellmer_params = NULL, ...) {
+    captured$args <- list(...)
+    function(messages) NULL
+  }
+
+  orig_dispatch <- llmsim:::._dispatch_llm
+  assignInNamespace("._dispatch_llm", mock_dispatch, ns = "llmsim")
+  on.exit(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"), add = TRUE)
+
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._create_chat_handle", chat_mock, ns = "llmsim")
+  on.exit(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"), add = TRUE)
+
+  result <- continue_simulation(
+    tmp_dir,
+    cleanup_on_success = FALSE,
+    verbose = FALSE,
+    api_key = "test-key"
+  )
+
+  expect_s3_class(result, "sim_result")
+  expect_equal(nrow(result$data), 2L)
+  expect_equal(captured$args, list(api_key = "test-key"))
+})
+
+test_that("continue_simulation ignores retry parameters supplied via ...", {
+  # max_retries/backoff_base/backoff_max are part of the checkpoint's
+  # call-argument hash, so they must always come from the stored call_args.
+  # With checkpoint max_retries = 2 and a failing first dispatch, the resumed
+  # run must retry once and succeed — even when ... tries to override.
+  prompt <- "Rate {{item}}"
+  items <- c("A", "B")
+  factors <- list()
+  models <- "llama3"
+  system_prompt <- "You are a rater."
+
+  response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
+
+  # Checkpoint values: max_retries = 2, zero backoff so the test does not sleep
+  call_args_hash <- compute_hash(
+    prompt = prompt, items = items, factors = factors, models = models,
+    system_prompt = system_prompt, iterations = 1,
+    response_schema = response_schema, provider = "ollama",
+    host_url = "http://localhost:11434", seeds = NULL,
+    max_text_length = 20, max_retries = 2, backoff_base = 0, backoff_max = 0,
+    ellmer_params = NULL, delay = 0
+  )
+
+  call_args <- list(
+    prompt = prompt,
+    items = items,
+    factors = factors,
+    models = models,
+    provider = "ollama",
+    host_url = "http://localhost:11434",
+    system_prompt = system_prompt,
+    iterations = 1,
+    response_schema = response_schema,
+    seeds = NULL,
+    max_text_length = 20,
+    max_retries = 2,
+    backoff_base = 0,
+    backoff_max = 0,
+    ellmer_params = NULL,
+    delay = 0
+  )
+
+  tmp_dir <- tempfile("ckpt_retry")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
+  ckpt <- make_mock_checkpoint(call_args, call_args_hash)
+  saveRDS(ckpt, file.path(tmp_dir, "checkpoint.rds"))
+
+  dispatch_count <- 0L
+  mock_dispatch <- function(chat_handle, prompt, response_schema) {
+    dispatch_count <<- dispatch_count + 1L
+    if (dispatch_count == 1L) {
+      # First attempt fails with a retryable error
+      list(
+        parsed = NULL,
+        metadata = list(
+          duration_ms = NA, tokens_in = NA, tokens_out = NA,
+          cost_usd = NA, failure_reason = "connection refused"
+        )
+      )
+    } else {
+      list(
+        parsed = list(rating = 5L),
+        metadata = list(
+          duration_ms = 60L, tokens_in = 22L, tokens_out = 6L,
+          cost_usd = 0.0003, failure_reason = NA
+        )
+      )
+    }
+  }
+
+  orig_dispatch <- llmsim:::._dispatch_llm
+  assignInNamespace("._dispatch_llm", mock_dispatch, ns = "llmsim")
+  on.exit(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"), add = TRUE)
+
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._create_chat_handle",
+                    function(...) function(messages) NULL, ns = "llmsim")
+  on.exit(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"), add = TRUE)
+
+  # Attempt to override the retry parameters via ... — they must be ignored.
+  result <- continue_simulation(
+    tmp_dir,
+    cleanup_on_success = FALSE,
+    verbose = FALSE,
+    max_retries = 0,
+    backoff_base = 999,
+    backoff_max = 999
+  )
+
+  expect_s3_class(result, "sim_result")
+  # Two dispatches: the failed first attempt plus one successful retry,
+  # proving the checkpoint's max_retries = 2 (not the dots' 0) won.
+  expect_equal(dispatch_count, 2L)
+  expect_equal(result$data$rating[2L], 5L)
+  expect_equal(result$data$number_of_retries[2L], 1L)
 })

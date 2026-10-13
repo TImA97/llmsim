@@ -212,6 +212,18 @@ results <- llm_simulation(
 
 If the run is interrupted, re-running with the same `checkpoint_dir` will resume where it left off. The checkpoint validates that call arguments match — if they differ, the run will stop with an error rather than silently resume with mismatched parameters.
 
+You can also resume explicitly with `continue_simulation()`, which reads the checkpoint and reconstructs the original `llm_simulation()` call from the stored arguments:
+
+```r
+results <- continue_simulation("my_checkpoint/")
+
+# Provider options that are not stored in the checkpoint (e.g. API keys)
+# must be re-supplied via `...`:
+results <- continue_simulation("my_checkpoint/", api_key = "sk-...")
+```
+
+Note that `max_retries`, `backoff_base`, and `backoff_max` are always taken from the checkpoint (they are part of its call-argument hash), so they cannot be overridden through `...`.
+
 ### Reproducibility Packs
 
 Bundle results into a shareable archive:

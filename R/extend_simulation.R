@@ -116,7 +116,18 @@ extend_simulation <- function(sim_result,
   # simulation_id columns, so the original IDs are not overwritten.
   if ("simulation_id" %in% names(sim_result[["data"]])) {
     existing_ids <- unique(sim_result[["data"]]$simulation_id)
-    next_id <- max(as.integer(sub("simulation_", "", existing_ids))) + 1
+    # Only IDs of the form "simulation_<digits>" take part in the numeric
+    # sequence; custom names (e.g. from combine_simulations(names = ...))
+    # are ignored. Filter before as.integer() so non-matching names do not
+    # trigger a "NAs introduced by coercion" warning. If no numeric IDs
+    # exist, fall back to a count-based ID.
+    matches <- existing_ids[grepl("^simulation_\\d+$", existing_ids)]
+    numeric_ids <- as.integer(sub("^simulation_(\\d+)$", "\\1", matches))
+    if (length(numeric_ids) > 0) {
+      next_id <- max(numeric_ids) + 1L
+    } else {
+      next_id <- length(existing_ids) + 1L
+    }
     new_id <- paste0("simulation_", next_id)
   } else {
     new_id <- "simulation_2"

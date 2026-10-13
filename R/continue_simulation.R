@@ -23,6 +23,12 @@
 #'   request body parameters. These are deliberately NOT stored in checkpoints
 #'   and must be re-supplied here when resuming.
 #'
+#'   Note: `llm_simulation()` parameters cannot be overridden through `...`.
+#'   In particular, `max_retries`, `backoff_base`, and `backoff_max` are
+#'   always taken from the checkpoint: they are part of the checkpoint's
+#'   call-argument hash, so overriding them would invalidate the checkpoint.
+#'   Any such names supplied in `...` are dropped.
+#'
 #' @return A `sim_result` object identical to what [llm_simulation()] would
 #'   return for a fresh run with the same original arguments.
 #'
@@ -99,25 +105,28 @@ continue_simulation <- function(checkpoint_dir,
   dots <- list(...)
   dots <- dots[!names(dots) %in% llm_params]
 
-  llm_simulation(
-    design          = design,
-    iterations      = call_args$iterations,
-    provider        = call_args$provider,
-    host_url        = call_args$host_url,
-    response_schema = call_args$response_schema,
-    seeds           = call_args$seeds,
-    checkpoint_dir  = checkpoint_dir,
-    checkpoint_interval = checkpoint_interval,
-    cleanup_on_success = cleanup_on_success,
-    max_retries     = call_args$max_retries,
-    backoff_base    = call_args$backoff_base,
-    backoff_max     = call_args$backoff_max,
-    max_text_length = call_args$max_text_length,
-    ellmer_params   = call_args$ellmer_params,
-    delay           = call_args$delay,
-    track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
-    verbose         = verbose,
-    show_errors     = show_errors,
-    !!!dots
+  resumed_args <- c(
+    list(
+      design            = design,
+      iterations        = call_args$iterations,
+      provider          = call_args$provider,
+      host_url          = call_args$host_url,
+      response_schema   = call_args$response_schema,
+      seeds             = call_args$seeds,
+      checkpoint_dir    = checkpoint_dir,
+      checkpoint_interval = checkpoint_interval,
+      cleanup_on_success = cleanup_on_success,
+      max_retries       = call_args$max_retries,
+      backoff_base      = call_args$backoff_base,
+      backoff_max       = call_args$backoff_max,
+      max_text_length   = call_args$max_text_length,
+      ellmer_params     = call_args$ellmer_params,
+      delay             = call_args$delay,
+      track_energy      = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+      verbose           = verbose,
+      show_errors       = show_errors
+    ),
+    dots
   )
+  do.call(llm_simulation, resumed_args)
 }

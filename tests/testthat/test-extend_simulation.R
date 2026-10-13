@@ -355,3 +355,26 @@ test_that("print output after chained extend shows correct simulation count", {
   output <- capture.output(print(ext2))
   expect_true(any(grepl("Simulations: 3", output)))
 })
+
+test_that("extend_simulation derives next_id from custom-named combined results", {
+  # 1.3 regression: the old code computed next_id with
+  # sub("simulation_", "", existing_ids) + as.integer(), which produced
+  # "simulation_NA" when the existing IDs had custom names.
+  res_a <- mock_sim_result()
+  res_b <- mock_sim_result()
+  combined <- llmsim::combine_simulations(
+    res_a, res_b, names = c("batch_a", "batch_b")
+  )
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    extended <- llmsim::extend_simulation(
+      combined, iterations = 1, verbose = FALSE
+    )
+  })
+
+  # Custom names are preserved; the new run gets the next count-based ID.
+  expect_equal(
+    sort(unique(extended$data$simulation_id)),
+    c("batch_a", "batch_b", "simulation_3")
+  )
+})

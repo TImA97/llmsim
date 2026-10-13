@@ -224,3 +224,84 @@ test_that("accepts NULL seeds and response_schema", {
     )
   )
 })
+
+# ---- temperature scalar / range validation ----
+
+test_that("._check_temperature_range accepts an in-range scalar silently", {
+  expect_silent(llmsim:::._check_temperature_range(list(temperature = 0.5), "ctx"))
+  expect_silent(llmsim:::._check_temperature_range(list(temperature = 0), "ctx"))
+  expect_silent(llmsim:::._check_temperature_range(list(temperature = 2), "ctx"))
+  # No temperature at all: nothing to check.
+  expect_silent(llmsim:::._check_temperature_range(list(other = 1), "ctx"))
+  expect_silent(llmsim:::._check_temperature_range(NULL, "ctx"))
+})
+
+test_that("._check_temperature_range errors on a vector temperature", {
+  # A vector would recycle into the result row and corrupt columns,
+  # so it must be rejected outright (1.2).
+  expect_error(
+    llmsim:::._check_temperature_range(list(temperature = c(0.2, 0.7)), "ctx"),
+    "must be a single numeric value"
+  )
+  # Non-numeric vectors are rejected too.
+  expect_error(
+    llmsim:::._check_temperature_range(list(temperature = c("low", "high")), "ctx"),
+    "must be a single numeric value"
+  )
+})
+
+test_that("._check_temperature_range warns on an out-of-range scalar", {
+  expect_warning(
+    llmsim:::._check_temperature_range(list(temperature = 3.5), "ctx"),
+    "in \\[0, 2\\]"
+  )
+  expect_warning(
+    llmsim:::._check_temperature_range(list(temperature = -0.1), "ctx"),
+    "in \\[0, 2\\]"
+  )
+  # NA is not in range either.
+  expect_warning(
+    llmsim:::._check_temperature_range(list(temperature = NA), "ctx"),
+    "in \\[0, 2\\]"
+  )
+})
+
+test_that("._validate_ellmer_params_temperature handles global and per-model", {
+  # Global vector: error.
+  expect_error(
+    llmsim:::._validate_ellmer_params_temperature(list(temperature = c(0.1, 0.2))),
+    "must be a single numeric value"
+  )
+  # Per-model vector: error.
+  expect_error(
+    llmsim:::._validate_ellmer_params_temperature(list(m1 = list(temperature = c(0.1, 0.2)))),
+    "must be a single numeric value"
+  )
+  # Global and per-model scalars: fine.
+  expect_silent(
+    llmsim:::._validate_ellmer_params_temperature(list(temperature = 0.5))
+  )
+  expect_silent(
+    llmsim:::._validate_ellmer_params_temperature(list(m1 = list(temperature = 1.5)))
+  )
+  # NULL / no temperature: fine.
+  expect_silent(llmsim:::._validate_ellmer_params_temperature(NULL))
+  expect_silent(llmsim:::._validate_ellmer_params_temperature(list(max_tokens = 100)))
+})
+
+test_that("._validate_simulation_inputs rejects vector temperature end-to-end", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
+      template = "Rate {{item}}.",
+      items = c("A"),
+      factors = list(),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      system_prompt = "p",
+      iterations = 1L,
+      ellmer_params = list(temperature = c(0.1, 0.2))
+    ),
+    "must be a single numeric value"
+  )
+})

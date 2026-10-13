@@ -72,6 +72,20 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   ._check_reserved_keys(factors)
   ._check_placeholders(template, factors)
 
+  # Factor levels must be unique within each factor. Duplicated levels would
+  # collapse onto the first match during slimming (match(value, levels)) while
+  # factor_labels assigns distinct IDs, producing inconsistent result rows.
+  for (nm in names(factors)) {
+    lv <- factors[[nm]]
+    dups <- lv[duplicated(lv)]
+    if (length(dups) > 0) {
+      stop(sprintf(
+        "Factor '%s' contains duplicated levels: %s. Levels must be unique.",
+        nm, paste(dups, collapse = ", ")
+      ), call. = FALSE)
+    }
+  }
+
   invisible(NULL)
 }
 

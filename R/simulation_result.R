@@ -85,8 +85,20 @@ print.sim_result <- function(x, ...) {
 
   is_combined <- "simulation_id" %in% names(data)
 
+  # Number of conditions: count unique condition_ids. For combined results
+  # the same condition can legitimately appear in several simulated runs,
+  # so count per simulation and sum.
+  if (is_combined) {
+    n_conditions <- sum(vapply(split(data, data$simulation_id),
+                               function(sub) length(unique(sub$condition_id)),
+                               numeric(1)))
+  } else {
+    n_conditions <- length(unique(data$condition_id))
+  }
+
   cat("sim_result object\n")
-  cat(sprintf("  Number of conditions: %d\n", n_rows))
+  cat(sprintf("  Number of conditions: %d\n", n_conditions))
+  cat(sprintf("  Rows:       %d\n", n_rows))
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
 

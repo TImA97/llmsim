@@ -443,7 +443,7 @@ plot_distribution <- function(sim_result,
     p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[facet_by]]))
   }
 
-  p
+  p + theme_simulation()
 }
 #' Default theme for llmsim plots
 #'

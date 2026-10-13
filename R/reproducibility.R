@@ -2,8 +2,8 @@
 #'
 #' Extracts the original call arguments from a \code{sim_result} object's
 #' metadata and re-runs [llm_simulation()] with a new \code{iterations} value.
-#' Checkpoint-related arguments are cleared to avoid hitting stale files,
-#' and \code{seeds} is reset to \code{NULL} since the original seed length
+#' The re-run is a fresh run: no \code{checkpoint_dir} is passed, and
+#' \code{seeds} is reset to \code{NULL} since the original seed length
 #' won't match the new design grid.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
@@ -23,7 +23,7 @@ replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
     stop("Cannot reproduce a combined sim_result. Please select a specific simulation to reproduce.", call. = FALSE)
   }
 
-  warn_version_mismatch(sim_result)
+  ._warn_version_mismatch(sim_result)
 
   ## extract model parameters from meta-data
   call_args <- sim_result$metadata$call_args
@@ -91,7 +91,7 @@ repro_pack <- function(sim_result, path) {
   if (is_combined) {
     config <- list(combined = TRUE, n_sims = length(meta$call_args))
     # session_info is a list of sessionInfo objects for combined results
-    sess_texts <- lapply(meta$session_info, function(si) capture.output(si))
+    sess_texts <- lapply(meta$session_info, ._render_session_info)
     sess_text  <- unlist(sess_texts, recursive = FALSE)
   } else {
     config <- list(
@@ -107,7 +107,7 @@ repro_pack <- function(sim_result, path) {
       seeds         = meta$call_args$seeds,
       response_schema = ._describe_response_schema(meta$call_args$response_schema)
     )
-    sess_text <- capture.output(meta$session_info)
+    sess_text <- ._render_session_info(meta$session_info)
   }
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)
@@ -183,7 +183,7 @@ read_repro_pack <- function(path) {
   # Load the sim_result object
   obj <- readRDS(file.path(tmp, "sim_result.rds"))
   checkmate::assertClass(obj, "sim_result")
-  warn_version_mismatch(obj)
+  ._warn_version_mismatch(obj)
 
   obj
 }
@@ -193,7 +193,7 @@ read_repro_pack <- function(path) {
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #'
 #' @keywords internal
-warn_version_mismatch <- function(sim_result) {
+._warn_version_mismatch <- function(sim_result) {
   stored_ver <- sim_result$metadata$package_version
   current_ver <- as.character(utils::packageVersion("llmsim"))
 
@@ -218,6 +218,22 @@ warn_version_mismatch <- function(sim_result) {
       )
     }
   }
+}
+
+#' Render a sessionInfo object to its printed text form
+#'
+#' Explicitly re-asserts the \code{"sessionInfo"} class and calls
+#' \code{print()} so that \code{print.sessionInfo()} is always dispatched
+#' deterministically (rather than relying on auto-print of a bare object
+#' reference), and captures the resulting text.
+#'
+#' @param si A \code{sessionInfo} object (a list).
+#'
+#' @return A character vector of the printed session info lines.
+#'
+#' @keywords internal
+._render_session_info <- function(si) {
+  capture.output(print(structure(si, class = "sessionInfo")))
 }
 
 #' Extract a JSON-serializable description of an ellmer type_object

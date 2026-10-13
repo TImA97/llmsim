@@ -55,14 +55,15 @@
 #' Validate temperature value(s) in ellmer_params
 #'
 #' `temperature` is accepted in `ellmer_params` (globally or per model);
-#' it should be numeric and lie in `[0, 2]`. Values outside this range
-#' only trigger a warning — the value is passed through to the backend,
-#' which may clamp or reject it.
+#' it must be a single numeric value in `[0, 2]`. A vector of length > 1
+#' is an error, since it would recycle into the result row and corrupt the
+#' data. A scalar outside this range only triggers a warning — the value is
+#' passed through to the backend, which may clamp or reject it.
 #'
 #' @param ellmer_params A list (or `NULL`) of ellmer parameters.
 #'
-#' @return `invisible(NULL)`; warns if a temperature value is outside
-#'   `[0, 2]`.
+#' @return `invisible(NULL)`; errors if a temperature is a vector of
+#'   length > 1, warns if a scalar temperature is outside `[0, 2]`.
 #'
 #' @keywords internal
 ._validate_ellmer_params_temperature <- function(ellmer_params) {
@@ -79,10 +80,12 @@
   invisible(NULL)
 }
 
-#' Warn if a temperature parameter, if present, is outside `[0, 2]`
+#' Validate that a temperature parameter, if present, is a scalar in `[0, 2]`
 #'
-#' The range `[0, 2]` covers most backends, but some accept a wider
-#' range, so an out-of-range value warns instead of erroring.
+#' `temperature` must be a single value: a vector recycles into the result
+#' row and silently duplicates columns, so a vector of length > 1 errors.
+#' The range `[0, 2]` covers most backends, but some accept a wider range,
+#' so an out-of-range scalar warns instead of erroring.
 #'
 #' @param params A named list of ellmer parameters.
 #' @param context A character scalar describing where the params came from
@@ -96,6 +99,15 @@
     return(invisible(NULL))
   }
   temp <- params[["temperature"]]
+  # temperature must be a scalar: a vector recycles into the result row and
+  # silently duplicates/corrupts columns, so reject it outright.
+  if (length(temp) > 1) {
+    stop("temperature in ", context, " must be a single numeric value; got a ",
+         length(temp), "-element vector (", paste(temp, collapse = ", "), "). ",
+         "Supply one temperature per call, or set per-model temperatures ",
+         "via per-model ellmer_params.",
+         call. = FALSE)
+  }
   if (!is.numeric(temp) || any(is.na(temp)) || any(temp < 0) || any(temp > 2)) {
     warning("temperature in ", context, " should be numeric and in [0, 2]; got: ",
             paste(temp, collapse = ", "),
@@ -139,7 +151,9 @@
   checkmate::assertList(factors, min.len = 0, names = "named")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
-  checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
+  if (!is.null(host_url)) {
+    checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
+  }
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(iterations, lower = 1)
   checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)

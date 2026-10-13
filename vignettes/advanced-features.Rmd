@@ -121,6 +121,19 @@ results <- llm_simulation(
 
 Note: The arguments must match exactly. If the hash validation fails, check that you haven't accidentally changed any parameter (including the order of factor levels or the items vector).
 
+**Resuming with `continue_simulation()`:** As an alternative to re-running `llm_simulation()`, you can resume directly from a checkpoint directory with `continue_simulation()`. It reads the stored call arguments and reconstructs the original run, so you do not need to re-supply the design, provider, or other arguments:
+
+```{r, eval = FALSE}
+# After interrupting the run above, resume in the same or a new R session:
+results <- continue_simulation("my_checkpoint_dir")
+
+# Provider-specific options that are not stored in the checkpoint
+# (e.g. API keys) must be re-supplied via `...`:
+results <- continue_simulation("my_checkpoint_dir", api_key = "sk-...")
+```
+
+`continue_simulation()` deliberately does not accept overrides for `max_retries`, `backoff_base`, or `backoff_max`: these are part of the checkpoint's call-argument hash, so they are always taken from the stored checkpoint. Any such names supplied through `...` are dropped.
+
 ## Retry Configuration
 
 LLM API calls can fail for transient reasons -- network timeouts, rate limits, or server errors. The package includes built-in retry logic with exponential backoff:

@@ -2,7 +2,7 @@
 % Please edit documentation in R/validation.R
 \name{._check_temperature_range}
 \alias{._check_temperature_range}
-\title{Warn if a temperature parameter, if present, is outside \verb{[0, 2]}}
+\title{Validate that a temperature parameter, if present, is a scalar in \verb{[0, 2]}}
 \usage{
 ._check_temperature_range(params, context)
 }
@@ -16,7 +16,9 @@
 \code{invisible(NULL)}; warns if a temperature value is outside \verb{[0, 2]}.
 }
 \description{
-The range \verb{[0, 2]} covers most backends, but some accept a wider
-range, so an out-of-range value warns instead of erroring.
+\code{temperature} must be a single value: a vector recycles into the result
+row and silently duplicates columns, so a vector of length > 1 errors.
+The range \verb{[0, 2]} covers most backends, but some accept a wider range,
+so an out-of-range scalar warns instead of erroring.
 }
 \keyword{internal}

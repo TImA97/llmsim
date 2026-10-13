@@ -249,13 +249,13 @@ test_that("read_repro_pack errors on non-tar.gz path", {
 test_that("warn_version_mismatch warns on version difference", {
   res <- mock_sim_result()
   res$metadata$package_version <- "0.0.0.1"
-  expect_warning(llmsim:::warn_version_mismatch(res))
+  expect_warning(llmsim:::._warn_version_mismatch(res))
 })
 
 test_that("warn_version_mismatch does not warn on matching version", {
   res <- mock_sim_result()
   # metadata already has the current package version from mock_sim_result
-  expect_silent(llmsim:::warn_version_mismatch(res))
+  expect_silent(llmsim:::._warn_version_mismatch(res))
 })
 
 # ---- replicate_simulation ----
@@ -336,7 +336,7 @@ test_that("warn_version_mismatch handles combined result package_version list", 
   combined <- llmsim::combine_simulations(res, res2)
 
   # combined package_version is a list of two current versions — should not warn
-  expect_silent(llmsim:::warn_version_mismatch(combined))
+  expect_silent(llmsim:::._warn_version_mismatch(combined))
 })
 
 test_that("warn_version_mismatch warns when one combined version differs", {
@@ -345,5 +345,5 @@ test_that("warn_version_mismatch warns when one combined version differs", {
   res2$metadata$package_version <- "0.0.0.1"
   combined <- llmsim::combine_simulations(res, res2)
 
-  expect_warning(llmsim:::warn_version_mismatch(combined))
+  expect_warning(llmsim:::._warn_version_mismatch(combined))
 })

@@ -109,7 +109,17 @@ compute_correlations <- function(sim_result,
 
   ## Split data into varied factors (except items)
   data <- sim_result[["data"]]
-  factor_names <- sim_result$metadata$call_args$factors |> names()
+  if ("simulation_id" %in% names(data)) {
+    # Combined result: call_args is a list of per-run arg lists, so take the
+    # union of factor names across all simulated runs.
+    factor_names <- unique(unlist(
+      lapply(sim_result$metadata$call_args,
+             function(ca) names(ca$factors)),
+      use.names = FALSE
+    ))
+  } else {
+    factor_names <- names(sim_result$metadata$call_args$factors)
+  }
   varied_factors <- c("iteration", "model", factor_names, "system_prompt", "temperature")
 
   split_list <- dplyr::group_split(
@@ -653,6 +663,15 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 
   if (!key_col %in% names(criterion)) {
     stop("key_col '", key_col, "' not found in criterion data.")
+  }
+
+  # Combined results cannot be joined as a whole: item_id is only meaningful
+  # relative to each simulation's own items vector, and a combined result
+  # stores one items vector per run in metadata$call_args.
+  if ("simulation_id" %in% names(sim_result[["data"]])) {
+    stop("join_criterion() does not support combined sim_result objects ",
+         "(the data contains a 'simulation_id' column). Join each simulated ",
+         "run separately, e.g. by splitting the data on 'simulation_id'.")
   }
 
   # Determine which criterion columns to carry through

@@ -23,7 +23,8 @@
 treated as a complete \code{"provider/model"} string and the \code{provider}
 argument is ignored.}
 
-\item{host_url}{Character scalar endpoint URL. Passed as \code{base_url}
+\item{host_url}{Character scalar endpoint URL, or \code{NULL} to use the
+provider's built-in endpoint. When non-NULL, passed as \code{base_url}
 to the underlying provider function.}
 
 \item{system_prompt}{Character vector of system instructions.}

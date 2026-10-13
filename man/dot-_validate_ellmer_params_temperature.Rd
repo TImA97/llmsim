@@ -10,13 +10,14 @@
 \item{ellmer_params}{A list (or \code{NULL}) of ellmer parameters.}
 }
 \value{
-\code{invisible(NULL)}; warns if a temperature value is outside
-\verb{[0, 2]}.
+\code{invisible(NULL)}; errors if a temperature is a vector of
+length > 1, warns if a scalar temperature is outside \verb{[0, 2]}.
 }
 \description{
 \code{temperature} is accepted in \code{ellmer_params} (globally or per model);
-it should be numeric and lie in \verb{[0, 2]}. Values outside this range
-only trigger a warning — the value is passed through to the backend,
-which may clamp or reject it.
+it must be a single numeric value in \verb{[0, 2]}. A vector of length > 1
+is an error, since it would recycle into the result row and corrupt the
+data. A scalar outside this range only triggers a warning — the value is
+passed through to the backend, which may clamp or reject it.
 }
 \keyword{internal}

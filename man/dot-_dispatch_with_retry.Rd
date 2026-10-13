@@ -9,7 +9,7 @@
   prompt,
   response_schema,
   max_retries = 3,
-  backoff_base = 1,
+  backoff_base = 30,
   backoff_max = 60
 )
 }

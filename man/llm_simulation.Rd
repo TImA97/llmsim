@@ -8,7 +8,7 @@ llm_simulation(
   design,
   iterations,
   provider = "ollama",
-  host_url = "http://localhost:11434",
+  host_url = NULL,
   response_schema = NULL,
   seeds = NULL,
   checkpoint_dir = NULL,
@@ -51,11 +51,12 @@ internally and automatically appends \verb{/v1} to the host URL if missing.
 Any provider name recognized by \code{ellmer::chat()} is accepted.}
 
 \item{host_url}{Character scalar specifying the endpoint URL for the
-provider. For \code{"ollama"} this is typically \code{"http://localhost:11434"}.
-For \code{"openai_compatible"} servers the URL should point to the base of the
-OpenAI-compatible API (e.g., \code{"http://your_url/v1"}). For cloud providers
-the default is usually sufficient — leave as \code{NULL} to let \code{ellmer} use
-its built-in default.}
+provider, or \code{NULL} (default). For \code{"ollama"} and \code{"lmstudio"}, \code{NULL}
+resolves to \code{"http://localhost:11434"}. For \code{"openai_compatible"}
+servers a URL is required: it should point to the base of the
+OpenAI-compatible API (e.g., \code{"http://your_url/v1"}). For cloud
+providers (\code{"openai"}, \code{"anthropic"}, ...) leave as \code{NULL} to let
+\code{ellmer} use its built-in default endpoint.}
 
 \item{response_schema}{An ellmer \code{type_object} that defines the expected
 structure of the LLM response. For example,
@@ -66,7 +67,8 @@ return a single integer rating. If \code{NULL}, defaults to
 \item{seeds}{Optional numeric vector of pre-generated seeds, one per
 LLM call. The required length is
 \code{nrow(design$design) * iterations}.
-If \code{NULL}, seeds are drawn uniformly from \code{1:1e9} without replacement.
+If \code{NULL}, seeds are drawn uniformly from the integer range \code{1} to
+\code{1e9} without replacement.
 The full seed array is stored in the results metadata for reproducibility.}
 
 \item{checkpoint_dir}{Optional directory path for saving intermediate

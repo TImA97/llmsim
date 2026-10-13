@@ -887,3 +887,99 @@ test_that("llm_simulation requires sim_design object", {
     "sim_design"
   )
 })
+
+test_that("host_url defaults to NULL and is resolved per provider", {
+  # ollama/lmstudio: NULL resolves to the standard localhost endpoint
+  design_local <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A"),
+    factors = list(),
+    models = "llama3",
+    system_prompt = "Rate."
+  )
+
+  res_ollama <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L)), {
+    llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design_local,
+      iterations = 1,
+      provider = "ollama",
+      response_schema = response_schema
+    )
+  })
+  expect_equal(res_ollama$metadata$call_args$host_url, "http://localhost:11434")
+
+  # commercial providers: NULL stays NULL so ellmer uses its built-in endpoint
+  design_cloud <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A"),
+    factors = list(),
+    models = "gpt-4o",
+    system_prompt = "Rate."
+  )
+
+  res_openai <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L)), {
+    llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design_cloud,
+      iterations = 1,
+      provider = "openai",
+      response_schema = response_schema
+    )
+  })
+  expect_null(res_openai$metadata$call_args$host_url)
+})
+
+test_that("openai_compatible without host_url raises a clear error", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate."
+  )
+
+  expect_error(
+    run_with_mock(mock_dispatch_always_ok(list(rating = 4L)), {
+      llmsim::llm_simulation(
+        verbose = FALSE,
+        design = design,
+        iterations = 1,
+        provider = "openai_compatible",
+        response_schema = response_schema
+      )
+    }),
+    "host_url is required"
+  )
+})
+
+test_that("print.sim_result reports the true condition count and row count (2.1)", {
+  # 2 items x 1 model x 2 iterations -> 4 rows but only 2 conditions.
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A", "B"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "Rate."
+  )
+
+  res <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L)), {
+    llmsim::llm_simulation(
+      verbose = FALSE,
+      design = design,
+      iterations = 2,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema
+    )
+  })
+  expect_equal(nrow(res$data), 4)
+  expect_equal(length(unique(res$data$condition_id)), 2)
+
+  out <- capture.output(print(res))
+  txt <- paste(out, collapse = "\n")
+  expect_true(grepl("Number of conditions: 2", txt, fixed = TRUE))
+  expect_true(grepl("Rows:       4", txt, fixed = TRUE))
+  # The old buggy output (row count under the conditions label) is gone.
+  expect_false(grepl("Number of conditions: 4", txt, fixed = TRUE))
+})

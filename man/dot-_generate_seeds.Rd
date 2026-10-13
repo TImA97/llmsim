@@ -10,7 +10,7 @@
 \item{n}{The total number of seeds required.}
 
 \item{seeds}{Optional pre-generated seeds. If \code{NULL}, seeds are drawn
-uniformly from \code{1:1e9} without replacement.}
+uniformly from the integer range \code{1} to \code{1e9} without replacement.}
 }
 \value{
 A numeric vector of length \code{n}.

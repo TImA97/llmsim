@@ -19,7 +19,8 @@
 #' @param model Character scalar model name. If it contains a `/`, it is
 #'   treated as a complete `"provider/model"` string and the `provider`
 #'   argument is ignored.
-#' @param host_url Character scalar endpoint URL. Passed as `base_url`
+#' @param host_url Character scalar endpoint URL, or `NULL` to use the
+#'   provider's built-in endpoint. When non-NULL, passed as `base_url`
 #'   to the underlying provider function.
 #' @param system_prompt Character vector of system instructions.
 #' @param seed Numeric scalar for reproducible sampling.
@@ -36,9 +37,20 @@
 
   if (provider == "lmstudio") {
     ellmer_provider <- "openai_compatible"
+    if (is.null(host_url_resolved)) {
+      stop("host_url is required when provider is 'lmstudio'.\n",
+           "Pass the base URL of your LM Studio server, e.g.\n",
+           "  host_url = 'http://localhost:1234'.", call. = FALSE)
+    }
     if (!endsWith(host_url_resolved, "/v1")) {
       host_url_resolved <- paste0(host_url_resolved, "/v1")
     }
+  }
+
+  if (provider == "openai_compatible" && is.null(host_url_resolved)) {
+    stop("host_url is required when provider is 'openai_compatible'.\n",
+         "Pass the base URL of your OpenAI-compatible server, e.g.\n",
+         "  host_url = 'http://localhost:1234/v1'.", call. = FALSE)
   }
 
   # If model already contains "/", treat it as a full "provider/model" name
@@ -56,13 +68,24 @@
     ellmer_params$seed <- NULL
     all_params <- c(list(seed = seed), ellmer_params)
   }
-  ellmer::chat(
-    chat_name,
-    system_prompt = system_prompt,
-    params = do.call(ellmer::params, all_params),
-    base_url = host_url_resolved,
-    ...
-  )
+  # Only forward base_url when set; otherwise let ellmer use the
+  # provider's built-in endpoint (e.g. commercial APIs).
+  if (is.null(host_url_resolved)) {
+    ellmer::chat(
+      chat_name,
+      system_prompt = system_prompt,
+      params = do.call(ellmer::params, all_params),
+      ...
+    )
+  } else {
+    ellmer::chat(
+      chat_name,
+      system_prompt = system_prompt,
+      params = do.call(ellmer::params, all_params),
+      base_url = host_url_resolved,
+      ...
+    )
+  }
 }
 
 #' Dispatch a prompt to an LLM and return a standardized result
@@ -187,7 +210,7 @@
 #'
 #' @keywords internal
 ._dispatch_with_retry <- function(chat_handle, prompt, response_schema,
-                                  max_retries = 3, backoff_base = 1,
+                                  max_retries = 3, backoff_base = 30,
                                   backoff_max = 60) {
   result <- ._dispatch_llm(chat_handle, prompt, response_schema)
 

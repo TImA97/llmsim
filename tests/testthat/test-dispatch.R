@@ -91,3 +91,59 @@ test_that("non-lmstudio providers pass through unchanged", {
   expect_equal(handle$name, "ollama/gemma3:4b")
   expect_equal(handle$base_url, "http://localhost:11434")
 })
+
+test_that("._create_chat_handle omits base_url when host_url is NULL", {
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt = NULL, params = NULL,
+                    base_url = "NOT_PASSED", ...) {
+      structure(list(name = name, base_url = base_url), class = "mock_chat")
+    },
+    .package = "ellmer"
+  )
+
+  # Commercial provider with NULL host_url: base_url must not be forwarded
+  handle <- llmsim:::._create_chat_handle(
+    provider = "openai",
+    model = "gpt-4o",
+    host_url = NULL,
+    system_prompt = "",
+    seed = 42
+  )
+  expect_equal(handle$base_url, "NOT_PASSED")
+
+  # An explicit host_url is still forwarded
+  handle2 <- llmsim:::._create_chat_handle(
+    provider = "ollama",
+    model = "llama3",
+    host_url = "http://localhost:11434",
+    system_prompt = "",
+    seed = 42
+  )
+  expect_equal(handle2$base_url, "http://localhost:11434")
+})
+
+test_that("lmstudio without host_url raises a clear error", {
+  expect_error(
+    llmsim:::._create_chat_handle(
+      provider = "lmstudio",
+      model = "qwen/model_name",
+      host_url = NULL,
+      system_prompt = "",
+      seed = 42
+    ),
+    "host_url is required"
+  )
+})
+
+test_that("openai_compatible without host_url raises a clear error", {
+  expect_error(
+    llmsim:::._create_chat_handle(
+      provider = "openai_compatible",
+      model = "m1",
+      host_url = NULL,
+      system_prompt = "",
+      seed = 42
+    ),
+    "host_url is required"
+  )
+})

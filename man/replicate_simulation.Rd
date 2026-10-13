@@ -19,7 +19,7 @@ A \code{sim_result} object from the re-run.
 \description{
 Extracts the original call arguments from a \code{sim_result} object's
 metadata and re-runs \code{\link[=llm_simulation]{llm_simulation()}} with a new \code{iterations} value.
-Checkpoint-related arguments are cleared to avoid hitting stale files,
-and \code{seeds} is reset to \code{NULL} since the original seed length
+The re-run is a fresh run: no \code{checkpoint_dir} is passed, and
+\code{seeds} is reset to \code{NULL} since the original seed length
 won't match the new design grid.
 }

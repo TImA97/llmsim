@@ -35,7 +35,13 @@ that fails. Default \code{FALSE} — failures are silently recorded in
 \item{...}{Additional arguments passed to \code{\link[ellmer:chat]{ellmer::chat()}}. Use these to
 supply provider-specific options like API keys, headers, or extra
 request body parameters. These are deliberately NOT stored in checkpoints
-and must be re-supplied here when resuming.}
+and must be re-supplied here when resuming.
+
+Note: \code{llm_simulation()} parameters cannot be overridden through \code{...}.
+In particular, \code{max_retries}, \code{backoff_base}, and \code{backoff_max} are
+always taken from the checkpoint: they are part of the checkpoint's
+call-argument hash, so overriding them would invalidate the checkpoint.
+Any such names supplied in \code{...} are dropped.}
 }
 \value{
 A \code{sim_result} object identical to what \code{\link[=llm_simulation]{llm_simulation()}} would

@@ -131,6 +131,8 @@ combined <- join_criterion(
 
 This appends criterion columns to the simulation data, matched on item text.
 
+It also works on combined results (e.g. from `combine_simulations()` or `extend_simulation()`): each row is matched using the items vector of its own simulated run, so different runs may use different item sets.
+
 ### Computing Correlations
 
 ```r

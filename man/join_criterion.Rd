@@ -13,7 +13,9 @@ join_criterion(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A \code{sim_result} object, either a single simulated run
+or a combined result (with a \code{simulation_id} column). For combined
+results, each row is matched using the items vector of its own run.}
 
 \item{criterion}{A data frame containing criterion / reference data.
 Must contain a column matching \code{key_col} whose values correspond
@@ -49,6 +51,12 @@ Matches rows of a criterion data frame against the items stored in a
 columns appended. The join is performed on the item text;
 the user specifies which column of the criterion data corresponds
 to the item text.
+}
+\details{
+Combined results (e.g. from \code{\link[=combine_simulations]{combine_simulations()}} or
+\code{\link[=extend_simulation]{extend_simulation()}}) are supported: each row's item text is resolved
+from the items vector of its own simulated run, so different runs may
+use different item sets.
 }
 \examples{
 \dontrun{

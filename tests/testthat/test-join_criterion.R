@@ -37,10 +37,11 @@ mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
   }
 }
 
-mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
+mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L)),
+                            items = c("A", "B")) {
   design <- llmsim::create_design(
     prompt = "Rate {{item}}",
-    items = c("A", "B"),
+    items = items,
     factors = list(style = c("formal", "informal")),
     models = "llama3",
     system_prompt = "You are a rater."
@@ -246,10 +247,12 @@ test_that("join_criterion preserves original sim_result metadata", {
   expect_equal(joined$metadata$seeds, res$metadata$seeds)
 })
 
-test_that("join_criterion rejects combined results with a clear error", {
-  # 2.2: item_id is only meaningful relative to each run's own items vector,
-  # so a combined result (simulation_id column) must not be joinable as a
-  # whole — the old code silently resolved items from the first run.
+# --- Combined results (2.2 — option b: per-simulation join) ---
+# item_id is only meaningful relative to each run's own items vector, so a
+# combined result (simulation_id column) is joined by resolving each row's
+# item text from that run's stored call_args.
+
+test_that("join_criterion joins combined results (identical items across runs)", {
   combined <- llmsim::combine_simulations(
     mock_sim_result(), mock_sim_result(), names = c("a", "b")
   )
@@ -261,8 +264,160 @@ test_that("join_criterion rejects combined results with a clear error", {
     stringsAsFactors = FALSE
   )
 
-  expect_error(
-    llmsim::join_criterion(combined, crit, key_col = "item_text"),
-    "does not support combined"
+  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text")
+
+  expect_s3_class(joined, "sim_result")
+  # All rows kept (every item matches the criterion)
+  expect_equal(nrow(joined$data), nrow(combined$data))
+  # Criterion column added and tracked in metadata
+  expect_true("gold_rating" %in% names(joined$data))
+  expect_true("gold_rating" %in% joined$metadata$criterion_cols)
+  # Each run's rows resolved against its own items vector
+  expect_true(all(joined$data$gold_rating[joined$data$item_id == 1] == 4.2))
+  expect_true(all(joined$data$gold_rating[joined$data$item_id == 2] == 3.1))
+  # Per-run call_args preserved
+  expect_equal(length(joined$metadata$call_args), 2L)
+})
+
+test_that("join_criterion resolves items per run when item sets differ", {
+  res_a <- mock_sim_result(items = c("A", "B"))
+  res_b <- mock_sim_result(items = c("C", "D"))
+  combined <- llmsim::combine_simulations(res_a, res_b, names = c("a", "b"))
+
+  crit <- data.frame(
+    item_text = c("A", "B", "C", "D"),
+    gold_rating = c(1.1, 2.2, 3.3, 4.4),
+    stringsAsFactors = FALSE
   )
+
+  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text")
+
+  expect_equal(nrow(joined$data), nrow(combined$data))
+  a_rows <- joined$data$simulation_id == "a"
+  b_rows <- joined$data$simulation_id == "b"
+  # Run "a": item_id 1 -> "A" -> 1.1, item_id 2 -> "B" -> 2.2
+  expect_true(all(joined$data$gold_rating[a_rows & joined$data$item_id == 1] == 1.1))
+  expect_true(all(joined$data$gold_rating[a_rows & joined$data$item_id == 2] == 2.2))
+  # Run "b": item_id 1 -> "C" -> 3.3, item_id 2 -> "D" -> 4.4
+  expect_true(all(joined$data$gold_rating[b_rows & joined$data$item_id == 1] == 3.3))
+  expect_true(all(joined$data$gold_rating[b_rows & joined$data$item_id == 2] == 4.4))
+})
+
+test_that("join_criterion drops unmatched runs' rows when drop_unmatched = TRUE", {
+  res_a <- mock_sim_result(items = c("A", "B"))
+  res_b <- mock_sim_result(items = c("C", "D"))
+  combined <- llmsim::combine_simulations(res_a, res_b, names = c("a", "b"))
+
+  # Criterion covers only run "a"'s items
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(1.1, 2.2),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text")
+
+  expect_equal(nrow(joined$data), nrow(res_a$data))
+  expect_true(all(joined$data$simulation_id == "a"))
+})
+
+test_that("join_criterion keeps unmatched runs' rows (NA-filled) when drop_unmatched = FALSE", {
+  res_a <- mock_sim_result(items = c("A", "B"))
+  res_b <- mock_sim_result(items = c("C", "D"))
+  combined <- llmsim::combine_simulations(res_a, res_b, names = c("a", "b"))
+
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(1.1, 2.2),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text",
+                                   drop_unmatched = FALSE)
+
+  expect_equal(nrow(joined$data), nrow(combined$data))
+  b_rows <- joined$data$simulation_id == "b"
+  expect_true(any(b_rows))
+  expect_true(all(is.na(joined$data$gold_rating[b_rows])))
+  a_rows <- joined$data$simulation_id == "a"
+  expect_true(all(!is.na(joined$data$gold_rating[a_rows])))
+})
+
+test_that("join_criterion suffixes duplicate column names on combined results", {
+  combined <- llmsim::combine_simulations(
+    mock_sim_result(), mock_sim_result(), names = c("a", "b")
+  )
+  # 'style' exists in both the results and the criterion
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    style = c("gold_formal", "gold_informal"),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text")
+
+  expect_true("style" %in% names(joined$data))
+  expect_true("style.criterion" %in% names(joined$data))
+  expect_true("style.criterion" %in% joined$metadata$criterion_cols)
+})
+
+test_that("join_criterion errors name the offending run for bad item_ids", {
+  combined <- llmsim::combine_simulations(
+    mock_sim_result(), mock_sim_result(), names = c("a", "b")
+  )
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  # Out of range in run "a" (first rows belong to run "a")
+  bad <- combined
+  bad$data$item_id[1] <- 99
+  expect_error(
+    llmsim::join_criterion(bad, crit, key_col = "item_text"),
+    "simulation 'a'"
+  )
+
+  # NA in run "a"
+  bad_na <- combined
+  bad_na$data$item_id[1] <- NA
+  expect_error(
+    llmsim::join_criterion(bad_na, crit, key_col = "item_text"),
+    "simulation 'a'"
+  )
+})
+
+test_that("join_criterion errors on combined results whose call_args cannot be mapped", {
+  combined <- llmsim::combine_simulations(
+    mock_sim_result(), mock_sim_result(), names = c("a", "b")
+  )
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  # Malformed: fewer call_args entries than distinct simulation IDs
+  bad <- combined
+  bad$metadata$call_args <- combined$metadata$call_args[1:1]
+  expect_error(
+    llmsim::join_criterion(bad, crit, key_col = "item_text"),
+    "cannot map"
+  )
+})
+
+test_that("join_criterion handles a single-run result carrying a simulation_id column", {
+  res <- mock_sim_result()
+  res$data$simulation_id <- "only"
+  crit <- data.frame(
+    item_text = c("A", "B"),
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+
+  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
+
+  expect_equal(nrow(joined$data), nrow(res$data))
+  expect_true("gold_rating" %in% names(joined$data))
 })

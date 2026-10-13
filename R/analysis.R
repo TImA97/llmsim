@@ -600,6 +600,86 @@ missingness_report <- function(sim_result,
     dplyr::arrange(dplyr::desc(na_rate))
 }
 
+#' Resolve per-run items vectors in a combined sim_result
+#'
+#' A combined `sim_result` (from [combine_simulations()] or
+#' [extend_simulation()]) stores one argument list per simulated run in
+#' `metadata$call_args` — a flat list whose order matches the order in
+#' which `simulation_id` values first appear in the data. This helper maps
+#' each `simulation_id` to the `items` vector of its own run.
+#'
+#' If the stored `call_args` list is named, the mapping is done by name
+#' (robust to reordering or subsetting of the data). Otherwise the mapping
+#' is positional and requires that the number of distinct `simulation_id`
+#' values equals the number of stored `call_args` entries; a mismatch (for
+#' example when two combined results share the same simulation IDs) results
+#' in a clear error rather than a silently mis-resolved join.
+#'
+#' @param sim_result A `sim_result` object whose data contains a
+#'   `simulation_id` column (combined result).
+#'
+#' @return A named list mapping each `simulation_id` value to the character
+#'   vector of items used by that run.
+#'
+#' @keywords internal
+._resolve_items_by_sim_id <- function(sim_result) {
+  data      <- sim_result$data
+  call_args <- sim_result[["metadata"]][["call_args"]]
+
+  sim_ids <- unique(data$simulation_id)
+
+  if (is.null(call_args) || !is.list(call_args) || length(call_args) == 0) {
+    stop("Cannot join criterion data: the combined result does not store ",
+         "per-run call_args in its metadata.")
+  }
+
+  # A single-run call_args object (one argument list) rather than a list of
+  # per-run argument lists: only resolvable when there is exactly one
+  # simulation ID in the data.
+  all_per_run <- all(vapply(call_args, is.list, logical(1)))
+  if (!all_per_run) {
+    if (is.null(call_args$items)) {
+      stop("Cannot join criterion data: the call_args stored in the combined ",
+           "result metadata do not look like per-run argument lists.")
+    }
+    if (length(sim_ids) != 1L) {
+      stop("Cannot join criterion data: the data contains ", length(sim_ids),
+           " distinct simulation_id values but the metadata stores a single ",
+           "run's call_args.")
+    }
+    return(stats::setNames(list(call_args$items), sim_ids))
+  }
+
+  for (i in seq_along(call_args)) {
+    if (is.null(call_args[[i]]$items)) {
+      stop("Cannot join criterion data: entry ", i,
+           " of the stored call_args in the combined result metadata has ",
+           "no 'items' entry.")
+    }
+  }
+
+  # Named call_args: map by name (robust to reordering/subsetting of data).
+  if (!is.null(names(call_args)) && all(sim_ids %in% names(call_args))) {
+    items_by_id <- stats::setNames(
+      lapply(call_args, `[[`, "items"),
+      names(call_args)
+    )
+    return(items_by_id[sim_ids])
+  }
+
+  # Unnamed: positional mapping — the order of the flattened call_args list
+  # matches the first-appearance order of simulation_id values in the data
+  # (combine_simulations() concatenates data and metadata in the same order).
+  if (length(sim_ids) != length(call_args)) {
+    stop("Cannot join criterion data: the combined result has ",
+         length(sim_ids), " distinct simulation_id values but ",
+         length(call_args), " stored call_args entries; cannot map each run ",
+         "to its items vector.")
+  }
+
+  stats::setNames(lapply(call_args, `[[`, "items"), sim_ids)
+}
+
 #' Join Simulation Results with Criterion Data
 #'
 #' Matches rows of a criterion data frame against the items stored in a
@@ -608,7 +688,14 @@ missingness_report <- function(sim_result,
 #' the user specifies which column of the criterion data corresponds
 #' to the item text.
 #'
-#' @param sim_result A `sim_result` object.
+#' Combined results (e.g. from [combine_simulations()] or
+#' [extend_simulation()]) are supported: each row's item text is resolved
+#' from the items vector of its own simulated run, so different runs may
+#' use different item sets.
+#'
+#' @param sim_result A `sim_result` object, either a single simulated run
+#'   or a combined result (with a `simulation_id` column). For combined
+#'   results, each row is matched using the items vector of its own run.
 #' @param criterion A data frame containing criterion / reference data.
 #'   Must contain a column matching `key_col` whose values correspond
 #'   to the item text from the simulation.
@@ -665,15 +752,6 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
     stop("key_col '", key_col, "' not found in criterion data.")
   }
 
-  # Combined results cannot be joined as a whole: item_id is only meaningful
-  # relative to each simulation's own items vector, and a combined result
-  # stores one items vector per run in metadata$call_args.
-  if ("simulation_id" %in% names(sim_result[["data"]])) {
-    stop("join_criterion() does not support combined sim_result objects ",
-         "(the data contains a 'simulation_id' column). Join each simulated ",
-         "run separately, e.g. by splitting the data on 'simulation_id'.")
-  }
-
   # Determine which criterion columns to carry through
   if (is.null(add_cols)) {
     add_cols <- setdiff(names(criterion), key_col)
@@ -693,29 +771,71 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   # Select relevant criterion columns
   crit <- criterion[, c(key_col, add_cols), drop = FALSE]
 
-  # Retrieve simulation data and items vector
-  data  <- sim_result$data
-  items <- sim_result$metadata$call_args$items
+  # Retrieve simulation data
+  data <- sim_result$data
 
-  # Validate item_id: no NAs, and all values in range
-  if (anyNA(data$item_id)) {
-    stop("item_id contains NA values.")
-  }
-  if (any(data$item_id < 1 | data$item_id > length(items))) {
-    stop("item_id values in simulation data are out of range for the items vector.")
-  }
+  if ("simulation_id" %in% names(data)) {
+    # Combined result: item_id is only meaningful relative to each run's
+    # own items vector, so resolve the item text per row using each run's
+    # stored call_args (see ._resolve_items_by_sim_id()).
+    items_by_id <- ._resolve_items_by_sim_id(sim_result)
 
-  # Warn if items has duplicates — join will fan out rows
-  if (anyDuplicated(items)) {
-    warning("Duplicate values in the items vector; the join may produce duplicate rows.")
-  }
+    # Per-run validation of item_id
+    for (id in names(items_by_id)) {
+      items_vec <- items_by_id[[id]]
+      sub_idx   <- which(data$simulation_id == id)
+      sub_ids   <- data$item_id[sub_idx]
+      if (anyNA(sub_ids)) {
+        stop("item_id contains NA values in simulation '", id, "'.")
+      }
+      if (any(sub_ids %% 1 != 0)) {
+        stop("item_id values must be whole numbers in simulation '", id, "'.")
+      }
+      if (any(sub_ids < 1 | sub_ids > length(items_vec))) {
+        stop("item_id values in simulation '", id, "' are out of range for ",
+             "its items vector (", length(items_vec), " item(s)).")
+      }
+      if (anyDuplicated(items_vec)) {
+        warning("Duplicate values in the items vector of simulation '", id,
+                "'; the join may produce duplicate rows.")
+      }
+    }
 
-  # Build item_id -> item_text lookup table
-  item_lookup <- data.frame(
-    item_id   = seq_along(items),
-    item_text = items,
-    stringsAsFactors = FALSE
-  )
+    # Per-row item text, preserving the original row order
+    item_text <- character(nrow(data))
+    for (id in names(items_by_id)) {
+      idx <- which(data$simulation_id == id)
+      item_text[idx] <- items_by_id[[id]][data$item_id[idx]]
+    }
+
+    with_text <- data
+    with_text$item_text <- item_text
+  } else {
+    # Single-run result
+    items <- sim_result$metadata$call_args$items
+
+    # Validate item_id: no NAs, and all values in range
+    if (anyNA(data$item_id)) {
+      stop("item_id contains NA values.")
+    }
+    if (any(data$item_id < 1 | data$item_id > length(items))) {
+      stop("item_id values in simulation data are out of range for the items vector.")
+    }
+
+    # Warn if items has duplicates — join will fan out rows
+    if (anyDuplicated(items)) {
+      warning("Duplicate values in the items vector; the join may produce duplicate rows.")
+    }
+
+    # Build item_id -> item_text lookup table
+    item_lookup <- data.frame(
+      item_id   = seq_along(items),
+      item_text = items,
+      stringsAsFactors = FALSE
+    )
+
+    with_text <- dplyr::left_join(data, item_lookup, by = "item_id")
+  }
 
   # Detect and rename criterion columns that clash with simulation columns.
   # key_col is excluded because it is consumed by the join and never lands in
@@ -731,10 +851,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
       rename_map[colnames(crit)[colnames(crit) %in% dup_cols]]
   }
 
-  # Step 1: attach item_text to the simulation data
-  with_text <- dplyr::left_join(data, item_lookup, by = "item_id")
-
-  # Step 2: join criterion on item_text == key_col
+  # Join criterion on item_text == key_col
   join_by_vec <- stats::setNames(key_col, "item_text")
   if (drop_unmatched) {
     joined <- dplyr::inner_join(with_text, crit, by = join_by_vec)

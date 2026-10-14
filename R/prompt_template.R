@@ -22,6 +22,8 @@
 #' Extract placeholder names from a prompt template
 #'
 #' Returns the unique identifier names inside `{{...}}` markers.
+#' Whitespace around the name is trimmed, so `{{ item }}` is recognized
+#' as the placeholder `item`.
 #'
 #' @param template A single character string containing `{{placeholder}}` markers.
 #'
@@ -30,7 +32,7 @@
 #' @keywords internal
 ._extract_placeholders <- function(template) {
   full <- unique(regmatches(template, gregexpr("\\{\\{([^}]+)\\}\\}", template))[[1]])
-  gsub("\\{\\{(.+)\\}\\}", "\\1", full)
+  unique(trimws(gsub("\\{\\{(.+)\\}\\}", "\\1", full)))
 }
 
 #' Fill placeholders in a prompt template

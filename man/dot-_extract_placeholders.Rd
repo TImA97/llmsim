@@ -14,5 +14,7 @@ A character vector of placeholder names, or \code{character(0)} if none.
 }
 \description{
 Returns the unique identifier names inside \code{{{...}}} markers.
+Whitespace around the name is trimmed, so \code{{{ item }}} is recognized
+as the placeholder \code{item}.
 }
 \keyword{internal}

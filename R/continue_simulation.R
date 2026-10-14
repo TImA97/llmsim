@@ -27,7 +27,10 @@
 #'   In particular, `max_retries`, `backoff_base`, and `backoff_max` are
 #'   always taken from the checkpoint: they are part of the checkpoint's
 #'   call-argument hash, so overriding them would invalidate the checkpoint.
-#'   Any such names supplied in `...` are dropped.
+#'   Any such names supplied in `...` are dropped with a warning naming them,
+#'   and names that closely resemble an `llm_simulation()` parameter
+#'   (likely typos) trigger a warning before being forwarded to
+#'   `ellmer::chat()`.
 #'
 #' @return A `sim_result` object identical to what [llm_simulation()] would
 #'   return for a fresh run with the same original arguments.
@@ -103,7 +106,16 @@ continue_simulation <- function(checkpoint_dir,
                   "max_retries", "backoff_base", "backoff_max", "max_text_length",
                   "verbose", "show_errors", "ellmer_params", "delay", "track_energy")
   dots <- list(...)
+  dropped <- names(dots)[names(dots) %in% llm_params]
+  if (length(dropped) > 0) {
+    warning("Argument(s) matching llm_simulation() parameters were dropped ",
+            "(these values are taken from the checkpoint, not from ...): ",
+            paste(dropped, collapse = ", "), call. = FALSE)
+  }
   dots <- dots[!names(dots) %in% llm_params]
+  # Warn on near-miss typos of llm_simulation() parameters that would
+  # otherwise be silently forwarded to ellmer::chat()
+  ._check_dots(dots, llm_params)
 
   resumed_args <- c(
     list(

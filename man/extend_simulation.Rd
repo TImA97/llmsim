@@ -14,6 +14,9 @@ extend_simulation(
   iterations = NULL,
   response_schema = NULL,
   ellmer_params = NULL,
+  checkpoint_dir = NULL,
+  checkpoint_interval = 50,
+  cleanup_on_success = TRUE,
   verbose = TRUE
 )
 }
@@ -50,6 +53,17 @@ the response schema from the base run is preserved.}
 the ellmer chat handle. If \code{NULL}, the settings from the base run
 are preserved.}
 
+\item{checkpoint_dir}{Optional directory path for saving intermediate
+results of the \emph{extended} run, as in \code{\link[=llm_simulation]{llm_simulation()}}. When set, an
+interrupted extension can be resumed without re-running completed calls.}
+
+\item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
+between checkpoint saves. Default \code{50}.}
+
+\item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
+directory is removed after a successful extension completion. When
+\code{FALSE}, the checkpoint is retained for audit purposes.}
+
 \item{verbose}{Logical. If \code{TRUE} (default), show a progress bar
 during the extended simulation. Set to \code{FALSE} for silent execution.}
 }
@@ -69,6 +83,19 @@ host URL, retry configuration). The new results are combined with
 the original via \code{\link[=combine_simulations]{combine_simulations()}} and returned as a single
 \code{sim_result} object with a \code{simulation_id} column distinguishing
 the two runs.
+}
+\details{
+The extended run inherits the provider, \code{host_url}, retry, and backoff
+settings from the base run. Set \code{checkpoint_dir} so that an interrupted
+extension does not lose the new results: calling \code{\link[=extend_simulation]{extend_simulation()}}
+again with the same arguments and the same \code{checkpoint_dir} resumes the
+extended run from where it stopped.
+
+ellmer-specific \code{...} arguments of the original call (e.g. explicit
+\code{credentials}) are \strong{not} forwarded. This is rarely a problem in
+practice: \code{ellmer} reads provider API keys from environment variables
+(e.g. \code{OPENAI_API_KEY}) at call time, so the extended run picks up
+whatever the current environment provides.
 }
 \examples{
 \dontrun{

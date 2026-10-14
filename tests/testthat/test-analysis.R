@@ -478,3 +478,85 @@ test_that("._clip_ci with all-NA returns NA", {
   expect_true(is.na(ci["lower"]))
   expect_true(is.na(ci["upper"]))
 })
+
+# --- compute_correlations: NA sub-groups must not poison aggregate means ---
+
+fake_sim_result_for_cor <- function(data) {
+  structure(
+    list(
+      data = data,
+      metadata = list(
+        criterion_cols = "gold_rating",
+        call_args = list(factors = list(style = c("formal", "informal")))
+      )
+    ),
+    class = "sim_result"
+  )
+}
+
+cor_subgroup <- function(model, iteration, style, rating, gold) {
+  data.frame(
+    model = model,
+    iteration = iteration,
+    style = style,
+    system_prompt = "You are a rater.",
+    temperature = 0.7,
+    rating = rating,
+    gold_rating = gold,
+    stringsAsFactors = FALSE
+  )
+}
+
+test_that("compute_correlations ignores sub-groups below min_n in aggregate means", {
+  # Model m1 has 4 sub-groups (iteration x style):
+  #   (1, formal):   r =  1   (6 complete pairs)
+  #   (1, informal): only 2 complete pairs < min_n = 3 -> NA sub-group
+  #   (2, formal):   r = -1   (6 complete pairs)
+  #   (2, informal): r = 0.6  (6 complete pairs)
+  data <- dplyr::bind_rows(
+    cor_subgroup("m1", 1L, "formal",   1:6, 1:6),
+    cor_subgroup("m1", 1L, "informal", 1:6, c(1, 2, NA, NA, NA, NA)),
+    cor_subgroup("m1", 2L, "formal",   1:6, 6:1),
+    cor_subgroup("m1", 2L, "informal", 1:6, c(2, 4, 1, 5, 3, 6))
+  )
+  res <- fake_sim_result_for_cor(data)
+
+  out <- llmsim::compute_correlations(
+    res, llm_col = "rating", criterion_col = "gold_rating",
+    group_by = "model", min_n = 3
+  )
+
+  expect_equal(nrow(out), 1L)
+  expect_equal(out$model, "m1")
+  # The aggregate must be the mean of the three valid sub-groups, not NA.
+  expected_cor <- mean(c(
+    stats::cor(1:6, 1:6),
+    stats::cor(1:6, 6:1),
+    stats::cor(1:6, c(2, 4, 1, 5, 3, 6))
+  ))
+  expect_equal(out$cor, expected_cor)
+  expect_false(is.na(out$cor_lb_mean))
+  expect_false(is.na(out$cor_ub_mean))
+  expect_false(is.na(out$cor_mcse_ci_lb))
+  expect_false(is.na(out$cor_mcse_ci_ub))
+})
+
+test_that("compute_correlations returns NA when every sub-group is below min_n", {
+  data <- dplyr::bind_rows(
+    cor_subgroup("m2", 1L, "formal", 1:6, c(1, 2, NA, NA, NA, NA)),   # 2 complete -> NA
+    cor_subgroup("m2", 2L, "formal", 1:6, c(NA, NA, 3, NA, NA, NA))  # 1 complete -> NA
+  )
+  res <- fake_sim_result_for_cor(data)
+
+  out <- llmsim::compute_correlations(
+    res, llm_col = "rating", criterion_col = "gold_rating",
+    group_by = "model", min_n = 3
+  )
+
+  expect_equal(nrow(out), 1L)
+  expect_true(is.na(out$cor))
+  expect_true(is.na(out$cor_lb_mean))
+  expect_true(is.na(out$cor_ub_mean))
+  expect_true(is.na(out$cor_mcse_ci_lb))
+  expect_true(is.na(out$cor_mcse_ci_ub))
+})

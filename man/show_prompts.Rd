@@ -15,7 +15,9 @@ show_prompts(x, ...)
 \item{...}{Unused}
 }
 \value{
-The object (invisibly)
+A character vector of resolved prompts, one per condition row
+of the design (i.e., one per model x system prompt x factor-level
+combination). The object itself is not modified.
 }
 \description{
 Show all resolved prompts for a sim_design object

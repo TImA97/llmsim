@@ -36,6 +36,31 @@
   }
 }
 
+#' Resolve the criterion column, auto-selecting when not supplied
+#'
+#' Internal helper shared by [plot_boot_correlations()] and
+#' [plot_correlations()]: if `criterion_col` is `NULL`, the first column
+#' recorded in `metadata$criterion_cols` (by [join_criterion()]) is used and
+#' a message is emitted. Errors if no criterion columns are present.
+#'
+#' @param sim_result A `sim_result` object.
+#' @param criterion_col Character scalar naming the criterion column, or `NULL`.
+#'
+#' @return A single non-`NULL` character scalar.
+#'
+#' @keywords internal
+._resolve_criterion_col <- function(sim_result, criterion_col) {
+  if (is.null(criterion_col)) {
+    crit_cols <- sim_result$metadata$criterion_cols
+    if (is.null(crit_cols) || length(crit_cols) == 0) {
+      stop("No criterion columns found. Have you run join_criterion() yet?")
+    }
+    criterion_col <- crit_cols[1]
+    message("Auto-selected criterion column: ", criterion_col)
+  }
+  criterion_col
+}
+
 #' Plot Bootstrapped Correlation Aggregation Curve
 #'
 #' Shows how the correlation between LLM and criterion ratings improves
@@ -105,15 +130,8 @@ plot_boot_correlations <- function(
     text_size          = 18,
     legend_position    = "bottom"
 ) {
-  # Auto-pick criterion column when multiple exist and none specified
-  if (is.null(criterion_col)) {
-    crit_cols <- sim_result$metadata$criterion_cols
-    if (is.null(crit_cols) || length(crit_cols) == 0) {
-      stop("No criterion columns found. Have you run join_criterion() yet?")
-    }
-    criterion_col <- crit_cols[1]
-    message("Auto-selected criterion column: ", criterion_col)
-  }
+  # Auto-pick criterion column when none specified
+  criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
 
   # Validate inputs
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
@@ -219,10 +237,13 @@ plot_boot_correlations <- function(
 #' @param llm_col Character scalar naming the schema-derived column with LLM
 #'   ratings (e.g. `"rating"`).
 #' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`).
+#'   correlate against (e.g. `"gold_rating"`). If `NULL` (default), the first
+#'   criterion column (from [join_criterion()]) is auto-selected.
 #' @param group_by Character vector of column names to group by for correlation
-#'   computation. Default `c("model")`. Must be a subset of `facet_by` or equal
-#'   to `facet_by` for a one-to-one mapping between groups and facet panels.
+#'   computation. Default `c("model")`. For a one-to-one mapping between
+#'   groups and facet panels, include all `group_by` columns in `facet_by`.
+#'   If a `group_by` column is absent from `facet_by`, several groups will
+#'   share a single facet panel (one point per group).
 #' @param facet_by Character vector of column names to facet the plot by.
 #'   Default equals `group_by`. If you pass additional columns here beyond
 #'   `group_by`, each facet panel will show multiple points.
@@ -253,7 +274,7 @@ plot_boot_correlations <- function(
 plot_correlations <- function(
     sim_result,
     llm_col,
-    criterion_col,
+    criterion_col = NULL,
     group_by           = c("model"),
     facet_by           = NULL,
     color_by           = "model",
@@ -272,6 +293,9 @@ plot_correlations <- function(
     text_size          = 18,
     legend_position    = "bottom"
 ) {
+  # Auto-pick criterion column when none specified
+  criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
+
   # Check whether input is valid
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)

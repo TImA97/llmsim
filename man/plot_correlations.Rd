@@ -7,7 +7,7 @@
 plot_correlations(
   sim_result,
   llm_col,
-  criterion_col,
+  criterion_col = NULL,
   group_by = c("model"),
   facet_by = NULL,
   color_by = "model",
@@ -34,11 +34,14 @@ plot_correlations(
 ratings (e.g. \code{"rating"}).}
 
 \item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}).}
+correlate against (e.g. \code{"gold_rating"}). If \code{NULL} (default), the first
+criterion column (from \code{\link[=join_criterion]{join_criterion()}}) is auto-selected.}
 
 \item{group_by}{Character vector of column names to group by for correlation
-computation. Default \code{c("model")}. Must be a subset of \code{facet_by} or equal
-to \code{facet_by} for a one-to-one mapping between groups and facet panels.}
+computation. Default \code{c("model")}. For a one-to-one mapping between
+groups and facet panels, include all \code{group_by} columns in \code{facet_by}.
+If a \code{group_by} column is absent from \code{facet_by}, several groups will
+share a single facet panel (one point per group).}
 
 \item{facet_by}{Character vector of column names to facet the plot by.
 Default equals \code{group_by}. If you pass additional columns here beyond

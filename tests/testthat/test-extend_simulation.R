@@ -378,3 +378,65 @@ test_that("extend_simulation derives next_id from custom-named combined results"
     c("batch_a", "batch_b", "simulation_3")
   )
 })
+
+# ---- Checkpointing of the extended run ----
+
+test_that("extend_simulation checkpoints the extended run when checkpoint_dir is set", {
+  original <- mock_sim_result()
+  ckpt_dir <- tempfile("extend_ckpt")
+  on.exit(unlink(ckpt_dir, recursive = TRUE))
+
+  extended <- run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    llmsim::extend_simulation(
+      original,
+      iterations = 2,
+      verbose = FALSE,
+      checkpoint_dir = ckpt_dir,
+      checkpoint_interval = 1,
+      cleanup_on_success = FALSE
+    )
+  })
+
+  # A checkpoint of the extended run was written and retained
+  expect_true(file.exists(file.path(ckpt_dir, "checkpoint.rds")))
+  # And the combined result is complete
+  expect_equal(nrow(extended$data), 6L)
+})
+
+test_that("re-running extend_simulation with the same checkpoint resumes without new calls", {
+  original <- mock_sim_result()
+  ckpt_dir <- tempfile("extend_ckpt_resume")
+  on.exit(unlink(ckpt_dir, recursive = TRUE))
+
+  dispatch_count <- 0L
+  counting_dispatch <- function() {
+    base_fn <- mock_dispatch_always_ok(list(rating = 5L))
+    function(chat_handle, prompt, response_schema) {
+      dispatch_count <<- dispatch_count + 1L
+      base_fn(chat_handle, prompt, response_schema)
+    }
+  }
+
+  ext_args <- list(
+    iterations = 2, verbose = FALSE,
+    checkpoint_dir = ckpt_dir, checkpoint_interval = 1,
+    cleanup_on_success = FALSE
+  )
+
+  run_with_mock(counting_dispatch(), {
+    extended1 <- do.call(llmsim::extend_simulation,
+                         c(list(original), ext_args))
+  })
+  first_count <- dispatch_count
+  expect_true(first_count > 0L)
+
+  # Same arguments + same checkpoint_dir: the extended run is already
+  # complete, so the resume must not dispatch a single new call.
+  dispatch_count <- 0L
+  run_with_mock(counting_dispatch(), {
+    extended2 <- do.call(llmsim::extend_simulation,
+                         c(list(original), ext_args))
+  })
+  expect_equal(dispatch_count, 0L)
+  expect_equal(nrow(extended2$data), nrow(extended1$data))
+})

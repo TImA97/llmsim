@@ -20,7 +20,10 @@ threshold. Default \code{10}.}
 \item{...}{Unused}
 }
 \value{
-The object (invisibly)
+After printing the summary, returns invisibly a list with
+elements \code{data} (the simulation results data frame, with outliers
+removed when \code{remove_outliers = TRUE}) and \code{metadata} (the result
+metadata).
 }
 \description{
 Summarize a sim_result object

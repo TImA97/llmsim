@@ -64,12 +64,13 @@
 #'
 #'   Any provider name recognized by `ellmer::chat()` is accepted.
 #' @param host_url Character scalar specifying the endpoint URL for the
-#'   provider, or `NULL` (default). For `"ollama"` and `"lmstudio"`, `NULL`
-#'   resolves to `"http://localhost:11434"`. For `"openai_compatible"`
-#'   servers a URL is required: it should point to the base of the
-#'   OpenAI-compatible API (e.g., `"http://your_url/v1"`). For cloud
-#'   providers (`"openai"`, `"anthropic"`, ...) leave as `NULL` to let
-#'   `ellmer` use its built-in default endpoint.
+#'   provider, or `NULL` (default). For `"ollama"`, `NULL` resolves to
+#'   `"http://localhost:11434"`; for `"lmstudio"` it resolves to
+#'   `"http://localhost:1234"` (LM Studio's default port). For
+#'   `"openai_compatible"` servers a URL is required: it should point to
+#'   the base of the OpenAI-compatible API (e.g., `"http://your_url/v1"`).
+#'   For cloud providers (`"openai"`, `"anthropic"`, ...) leave as `NULL`
+#'   to let `ellmer` use its built-in default endpoint.
 #' @param response_schema An ellmer `type_object` that defines the expected
 #'   structure of the LLM response. For example,
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to
@@ -181,10 +182,10 @@ llm_simulation <- function(design,
                            max_text_length = 20,
                            verbose = TRUE,
                            show_errors = FALSE,
-                            ellmer_params = NULL,
-                            delay = 0,
-                            track_energy = "auto",
-                            ...) {
+                           ellmer_params = NULL,
+                           delay = 0,
+                           track_energy = "auto",
+                           ...) {
 
   # Validate design object
   if (!inherits(design, "sim_design")) {
@@ -219,12 +220,15 @@ llm_simulation <- function(design,
                                delay)
 
   # Resolve a NULL host_url. For local inference providers (ollama,
-  # lmstudio) it defaults to the standard localhost endpoint. For
+  # lmstudio) it defaults to the standard localhost endpoint (ollama on
+  # port 11434, LM Studio on its default port 1234). For
   # commercial providers it stays NULL so ellmer uses its built-in
   # default endpoint. openai_compatible requires an explicit URL.
   if (is.null(host_url)) {
-    if (tolower(provider) %in% c("ollama", "lmstudio")) {
+    if (tolower(provider) == "ollama") {
       host_url <- "http://localhost:11434"
+    } else if (tolower(provider) == "lmstudio") {
+      host_url <- "http://localhost:1234"
     } else if (tolower(provider) == "openai_compatible") {
       stop("host_url is required when provider is 'openai_compatible'.\n",
            "Pass the base URL of your OpenAI-compatible server, e.g.\n",

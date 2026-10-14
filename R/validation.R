@@ -26,7 +26,25 @@
 #' @keywords internal
 ._check_placeholders <- function(template, factors) {
   placeholders <- ._extract_placeholders(template)
-  unknown <- setdiff(placeholders, c("item", "model", "system_prompt", names(factors)))
+
+  # Braces containing only whitespace (e.g. "{{ }}") are not valid.
+  if (any(!nzchar(placeholders))) {
+    stop("Prompt contains an empty placeholder (e.g. '{{ }}'). ",
+         "Every {{...}} marker needs a placeholder name.", call. = FALSE)
+  }
+
+  fillable_keys <- c("item", "model", "system_prompt")
+  unknown <- setdiff(placeholders, c(fillable_keys, names(factors)))
+
+  # Reserved but not fillable (e.g. temperature): give a targeted error
+  # instead of the generic "not defined in factors" message.
+  reserved_unknown <- intersect(unknown, setdiff(._reserved_keys, fillable_keys))
+  if (length(reserved_unknown) > 0) {
+    stop("Prompt placeholder(s) ", paste(reserved_unknown, collapse = ", "),
+         " use reserved names. These are result columns managed by the ",
+         "simulation and cannot be filled from factors.", call. = FALSE)
+  }
+  unknown <- setdiff(unknown, reserved_unknown)
   if (length(unknown) > 0) {
     stop("Prompt contains placeholders not defined in factors: ",
          paste(unknown, collapse = ", "), call. = FALSE)

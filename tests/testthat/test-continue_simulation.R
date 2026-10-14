@@ -614,15 +614,28 @@ test_that("continue_simulation ignores retry parameters supplied via ...", {
                     function(...) function(messages) NULL, ns = "llmsim")
   on.exit(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"), add = TRUE)
 
-  # Attempt to override the retry parameters via ... — they must be ignored.
-  result <- continue_simulation(
-    tmp_dir,
-    cleanup_on_success = FALSE,
-    verbose = FALSE,
-    max_retries = 0,
-    backoff_base = 999,
-    backoff_max = 999
+  # Attempt to override the retry parameters via ... — they must be ignored,
+  # and the drop must be announced with a warning naming the arguments.
+  dropped_msgs <- character()
+  result <- withCallingHandlers(
+    continue_simulation(
+      tmp_dir,
+      cleanup_on_success = FALSE,
+      verbose = FALSE,
+      max_retries = 0,
+      backoff_base = 999,
+      backoff_max = 999
+    ),
+    warning = function(w) {
+      dropped_msgs <<- c(dropped_msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
   )
+  dropped_msg <- paste(dropped_msgs, collapse = "\n")
+  expect_match(dropped_msg, "were dropped")
+  expect_match(dropped_msg, "max_retries")
+  expect_match(dropped_msg, "backoff_base")
+  expect_match(dropped_msg, "backoff_max")
 
   expect_s3_class(result, "sim_result")
   # Two dispatches: the failed first attempt plus one successful retry,
@@ -630,4 +643,84 @@ test_that("continue_simulation ignores retry parameters supplied via ...", {
   expect_equal(dispatch_count, 2L)
   expect_equal(result$data$rating[2L], 5L)
   expect_equal(result$data$number_of_retries[2L], 1L)
+})
+
+test_that("continue_simulation warns on ... typos of llm_simulation() parameters", {
+  # Same checkpoint setup as the successful resume test: 2 items, 1 of 2 done.
+  prompt <- "Rate {{item}}"
+  items <- c("A", "B")
+  factors <- list()
+  models <- "llama3"
+  system_prompt <- "You are a rater."
+  response_schema <- ellmer::type_object(rating = ellmer::type_integer("Rating"))
+
+  call_args_hash <- compute_hash(
+    prompt = prompt, items = items, factors = factors, models = models,
+    system_prompt = system_prompt, iterations = 1,
+    response_schema = response_schema, provider = "ollama",
+    host_url = "http://localhost:11434", seeds = NULL,
+    max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
+    ellmer_params = NULL, delay = 0
+  )
+  call_args <- list(
+    prompt = prompt, items = items, factors = factors, models = models,
+    provider = "ollama", host_url = "http://localhost:11434",
+    system_prompt = system_prompt, iterations = 1,
+    response_schema = response_schema, seeds = NULL,
+    max_text_length = 20, max_retries = 3, backoff_base = 30, backoff_max = 60,
+    ellmer_params = NULL, delay = 0
+  )
+
+  tmp_dir <- tempfile("ckpt_typo")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
+  ckpt <- make_mock_checkpoint(call_args, call_args_hash)
+  saveRDS(ckpt, file.path(tmp_dir, "checkpoint.rds"))
+
+  # Capture what reaches the chat-handle layer (i.e. what llm_simulation
+  # would forward to ellmer::chat via ...).
+  captured_dots <- new.env()
+  orig_dispatch <- llmsim:::._dispatch_llm
+  assignInNamespace("._dispatch_llm",
+                    function(chat_handle, prompt, response_schema) {
+                      list(
+                        parsed = list(rating = 5L),
+                        metadata = list(duration_ms = 50L, tokens_in = 1L,
+                                        tokens_out = 1L, cost_usd = 0,
+                                        failure_reason = NA)
+                      )
+                    }, ns = "llmsim")
+  on.exit(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"), add = TRUE)
+
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._create_chat_handle",
+                    function(provider, model, host_url, system_prompt, seed,
+                             ellmer_params = NULL, ...) {
+                      captured_dots$extra <- list(...)
+                      function(messages) NULL
+                    }, ns = "llmsim")
+  on.exit(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"), add = TRUE)
+
+  # 'iteratins' is a typo of 'iterations' (edit distance 1): it must warn
+  # but still be forwarded to ellmer::chat().
+  typo_msgs <- character()
+  result <- withCallingHandlers(
+    continue_simulation(
+      tmp_dir,
+      cleanup_on_success = FALSE,
+      verbose = FALSE,
+      iteratins = 1
+    ),
+    warning = function(w) {
+      typo_msgs <<- c(typo_msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_s3_class(result, "sim_result")
+  expect_equal(nrow(result$data), 2L)
+  expect_match(paste(typo_msgs, collapse = "\n"),
+               "Did you mean 'iterations'")
+
+  # The typo name is not dropped: it reaches the chat-handle layer.
+  expect_true("iteratins" %in% names(captured_dots$extra))
 })

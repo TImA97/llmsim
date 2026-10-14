@@ -463,7 +463,7 @@ results <- llm_simulation(
 )
 ```
 
-Note that when `provider = "lmstudio"` and a model name contains `/`, the code prepends `"openai_compatible/"` to the model path. This means slash-based model names work differently for `lmstudio` than for other providers. The same applies when using `"openai_compatible"` directly with a model containing `/` — in that case the model is used as-is.
+Note: whenever a model name contains `/`, it is used as-is as a complete `"provider/model"` string and the `provider` argument is ignored — the behavior is identical for every provider, including `"lmstudio"` and `"openai_compatible"`. Since `"lmstudio"` is mapped to ellmer's `"openai_compatible"` chat type internally, the slash prefix for LM Studio models must be `"openai_compatible/"` (e.g. `"openai_compatible/qwen-2.5-7b-instruct"`).
 
 ## Theme Customization
 

@@ -33,6 +33,27 @@
 #' @param ellmer_params Optional list of additional arguments passed to
 #'   the ellmer chat handle. If `NULL`, the settings from the base run
 #'   are preserved.
+#' @param checkpoint_dir Optional directory path for saving intermediate
+#'   results of the *extended* run, as in [llm_simulation()]. When set, an
+#'   interrupted extension can be resumed without re-running completed calls.
+#' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
+#'   between checkpoint saves. Default `50`.
+#' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
+#'   directory is removed after a successful extension completion. When
+#'   `FALSE`, the checkpoint is retained for audit purposes.
+#'
+#' @details
+#' The extended run inherits the provider, `host_url`, retry, and backoff
+#' settings from the base run. Set `checkpoint_dir` so that an interrupted
+#' extension does not lose the new results: calling [extend_simulation()]
+#' again with the same arguments and the same `checkpoint_dir` resumes the
+#' extended run from where it stopped.
+#'
+#' ellmer-specific `...` arguments of the original call (e.g. explicit
+#' `credentials`) are **not** forwarded. This is rarely a problem in
+#' practice: `ellmer` reads provider API keys from environment variables
+#' (e.g. `OPENAI_API_KEY`) at call time, so the extended run picks up
+#' whatever the current environment provides.
 #'
 #' @return A `sim_result` object combining the original and extended
 #'   results. The `data` element includes a `simulation_id` column
@@ -58,6 +79,9 @@ extend_simulation <- function(sim_result,
                               iterations = NULL,
                               response_schema = NULL,
                               ellmer_params = NULL,
+                              checkpoint_dir = NULL,
+                              checkpoint_interval = 50,
+                              cleanup_on_success = TRUE,
                               verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
 
@@ -107,6 +131,9 @@ extend_simulation <- function(sim_result,
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
     track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+    checkpoint_dir    = checkpoint_dir,
+    checkpoint_interval = checkpoint_interval,
+    cleanup_on_success  = cleanup_on_success,
     verbose         = verbose
   )
 

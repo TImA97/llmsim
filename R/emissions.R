@@ -1,5 +1,5 @@
 # Energy consumption tracking via the Python `codecarbon` package
-# (accessed through `reticulate`). See package_todo.md section 4.5.
+# (accessed through `reticulate`).
 #
 # All functions here are internal (`._` prefix). Energy tracking is optional
 # and degrades gracefully: if `reticulate` or `codecarbon` is unavailable,

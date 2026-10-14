@@ -218,29 +218,39 @@ print.sim_result <- function(x, ...) {
   if (nrow(stats_df) == 0) return(invisible(NULL))
 
   has_level <- "level" %in% names(stats_df)
-  col_name <- if (has_level) stats_df$column[1] else stats_df$column[1]
   col_width <- max(nchar(as.character(stats_df$column)), 10)
   level_width <- if (has_level) max(nchar(as.character(stats_df$level)), 6) else 0
+
+  # Fixed widths per numeric column so the table stays aligned regardless
+  # of value magnitude (e.g. a 4-digit mean).
+  fmt <- function(v) sprintf("%.2f", v)
+  num_w <- list(
+    mean = max(nchar(vapply(stats_df$mean, fmt, character(1))), nchar("mean")),
+    med  = max(nchar(vapply(stats_df$median, fmt, character(1))), nchar("med")),
+    sd   = max(nchar(vapply(stats_df$sd, fmt, character(1))), nchar("sd")),
+    se   = max(nchar(vapply(stats_df$se, fmt, character(1))), nchar("se"))
+  )
+  ci_texts <- paste0("[", fmt(stats_df$ci_lower), ", ", fmt(stats_df$ci_upper), "]")
+  ci_w <- max(nchar(ci_texts), nchar("95% CI"))
 
   header_parts <- c(format("column", width = col_width))
   if (has_level) header_parts <- c(header_parts, format("level", width = level_width))
   header <- paste0(indent, paste(header_parts, collapse = "  "),
-                   "  mean   med    sd    se   95% CI")
+                   sprintf("  %*s %*s %*s %*s %*s",
+                           num_w$mean, "mean", num_w$med, "med",
+                           num_w$sd, "sd", num_w$se, "se", ci_w, "95% CI"))
   cat(header, "\n")
 
   for (i in seq_len(nrow(stats_df))) {
     row <- stats_df[i, ]
-    ci_range <- paste0("[", sprintf("%.2f", row$ci_lower), ", ",
-                       sprintf("%.2f", row$ci_upper), "]")
     line_parts <- format(as.character(row$column), width = col_width)
     if (has_level) line_parts <- c(line_parts, format(as.character(row$level), width = level_width))
     line <- paste0(
       indent, paste(line_parts, collapse = "  "),
-      "  ", sprintf("%.2f", row$mean),
-      "  ", sprintf("%.2f", row$median),
-      "  ", sprintf("%.2f", row$sd),
-      "  ", sprintf("%.2f", row$se),
-      "  ", ci_range
+      sprintf("  %*s %*s %*s %*s %*s",
+              num_w$mean, fmt(row$mean), num_w$med, fmt(row$median),
+              num_w$sd, fmt(row$sd), num_w$se, fmt(row$se),
+              ci_w, ci_texts[i])
     )
     cat(line, "\n")
   }
@@ -299,7 +309,10 @@ print.sim_result <- function(x, ...) {
 #'   threshold. Default `10`.
 #' @param ... Unused
 #'
-#' @return The object (invisibly)
+#' @return After printing the summary, returns invisibly a list with
+#'   elements `data` (the simulation results data frame, with outliers
+#'   removed when `remove_outliers = TRUE`) and `metadata` (the result
+#'   metadata).
 #'
 #' @export
 summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) {

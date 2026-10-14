@@ -8,15 +8,22 @@
 #' @param prompt A character string specifying the prompt structure, a
 #'   character vector (concatenated into one string), or a path to a
 #'   `.md` / `.txt` file containing the prompt. Placeholders use double
-#'   braces, e.g. `item`, `scale`, `example`. The `item`
+#'   braces, e.g. `{{item}}`, `{{scale}}`, `{{example}}`. The `item`
 #'   placeholder is reserved and is automatically filled from the
-#'   `items` argument.
+#'   `items` argument; `model` and `system_prompt` are filled from the
+#'   design. Any other placeholder must be defined in `factors`.
 #' @param items Character vector of stimuli to rate. Each item is
 #'   substituted for `item` in the prompt during the simulation loop.
 #' @param models A character vector of model names.
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
-#'   value is a character vector of levels.
+#'   value is a character vector of levels. The names `item`, `model`,
+#'   `system_prompt`, and `temperature` are reserved (they collide with
+#'   built-in result columns) and cannot be used as factor names. Note
+#'   that `temperature` is *not* a fillable placeholder — it is a
+#'   per-call result column set by the simulation (via `ellmer_params`),
+#'   so `{{temperature}}` is neither a valid factor nor a valid
+#'   placeholder.
 #'
 #' @return A `sim_design` S3 object containing a `design` data frame
 #'   (one row per unique condition) and a `metadata` list with the
@@ -229,20 +236,32 @@ print.sim_design <- function(x, max_labels = 10, ...) {
   n_cols <- ncol(design)
 
   cat("sim_design object\n")
-  cat(sprintf("  Number of conditions:  %d\n", n_rows))
-  cat(sprintf("  Models:                %s\n", paste(meta$models, collapse = ", ")))
-  cat(sprintf("  Items:                 %d\n", length(meta$items)))
-  cat(sprintf("  System Prompts:        %d\n", length(meta$system_prompt)))
+  summary_lines <- list(
+    c("Number of conditions", n_rows),
+    c("Models", paste(meta$models, collapse = ", ")),
+    c("Items", length(meta$items)),
+    c("System Prompts", length(meta$system_prompt))
+  )
+  # Pad the labels so the values line up, even with long model lists.
+  label_w <- max(vapply(summary_lines, function(l) nchar(l[1]), integer(1)))
+  for (line in summary_lines) {
+    cat(sprintf("  %-*s: %s\n", label_w, line[1], line[2]))
+  }
 
   cat("  Factors: \n")
   labels <- meta$factor_labels
-  for (i in seq_along(labels)) {
-    nm <- names(labels)[i]
-    lbls <- labels[[i]]
-    if (length(lbls) <= max_labels) {
-      cat(sprintf("      %s:      %d levels: %s\n", nm, length(lbls), paste(lbls, collapse = ", ")))
-    } else {
-      cat(sprintf("      %s:      %d levels: %s...\n", nm, length(lbls), paste(lbls[1:max_labels], collapse = ", ")))
+  if (length(labels) > 0) {
+    # Pad factor names so the "levels" values line up.
+    name_w <- max(vapply(names(labels), nchar, integer(1)))
+    for (i in seq_along(labels)) {
+      nm <- names(labels)[i]
+      lbls <- labels[[i]]
+      if (length(lbls) <= max_labels) {
+        levels_txt <- paste(lbls, collapse = ", ")
+      } else {
+        levels_txt <- paste0(paste(lbls[1:max_labels], collapse = ", "), "...")
+      }
+      cat(sprintf("      %-*s: %d levels: %s\n", name_w, nm, length(lbls), levels_txt))
     }
   }
 
@@ -264,7 +283,9 @@ show_prompts <- function(x, ...) {
 #' @param x A sim_design object
 #' @param ... Unused
 #'
-#' @return The object (invisibly)
+#' @return A character vector of resolved prompts, one per condition row
+#'   of the design (i.e., one per model x system prompt x factor-level
+#'   combination). The object itself is not modified.
 #'
 #' @export
 show_prompts.sim_design <- function(x, ...) {

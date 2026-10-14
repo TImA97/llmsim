@@ -10,9 +10,10 @@ create_design(prompt, items, models, system_prompt, factors = list())
 \item{prompt}{A character string specifying the prompt structure, a
 character vector (concatenated into one string), or a path to a
 \code{.md} / \code{.txt} file containing the prompt. Placeholders use double
-braces, e.g. \code{item}, \code{scale}, \code{example}. The \code{item}
+braces, e.g. \code{{{item}}}, \code{{{scale}}}, \code{{{example}}}. The \code{item}
 placeholder is reserved and is automatically filled from the
-\code{items} argument.}
+\code{items} argument; \code{model} and \code{system_prompt} are filled from the
+design. Any other placeholder must be defined in \code{factors}.}
 
 \item{items}{Character vector of stimuli to rate. Each item is
 substituted for \code{item} in the prompt during the simulation loop.}
@@ -22,7 +23,13 @@ substituted for \code{item} in the prompt during the simulation loop.}
 \item{system_prompt}{A character vector of one or more system prompts.}
 
 \item{factors}{A named list where each name is a placeholder and each
-value is a character vector of levels.}
+value is a character vector of levels. The names \code{item}, \code{model},
+\code{system_prompt}, and \code{temperature} are reserved (they collide with
+built-in result columns) and cannot be used as factor names. Note
+that \code{temperature} is \emph{not} a fillable placeholder — it is a
+per-call result column set by the simulation (via \code{ellmer_params}),
+so \code{{{temperature}}} is neither a valid factor nor a valid
+placeholder.}
 }
 \value{
 A \code{sim_design} S3 object containing a \code{design} data frame

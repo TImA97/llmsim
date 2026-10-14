@@ -51,12 +51,13 @@ internally and automatically appends \verb{/v1} to the host URL if missing.
 Any provider name recognized by \code{ellmer::chat()} is accepted.}
 
 \item{host_url}{Character scalar specifying the endpoint URL for the
-provider, or \code{NULL} (default). For \code{"ollama"} and \code{"lmstudio"}, \code{NULL}
-resolves to \code{"http://localhost:11434"}. For \code{"openai_compatible"}
-servers a URL is required: it should point to the base of the
-OpenAI-compatible API (e.g., \code{"http://your_url/v1"}). For cloud
-providers (\code{"openai"}, \code{"anthropic"}, ...) leave as \code{NULL} to let
-\code{ellmer} use its built-in default endpoint.}
+provider, or \code{NULL} (default). For \code{"ollama"}, \code{NULL} resolves to
+\code{"http://localhost:11434"}; for \code{"lmstudio"} it resolves to
+\code{"http://localhost:1234"} (LM Studio's default port). For
+\code{"openai_compatible"} servers a URL is required: it should point to
+the base of the OpenAI-compatible API (e.g., \code{"http://your_url/v1"}).
+For cloud providers (\code{"openai"}, \code{"anthropic"}, ...) leave as \code{NULL}
+to let \code{ellmer} use its built-in default endpoint.}
 
 \item{response_schema}{An ellmer \code{type_object} that defines the expected
 structure of the LLM response. For example,

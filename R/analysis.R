@@ -82,7 +82,9 @@
 #' @return A data frame with columns: the grouping columns, `cor` (mean correlation),
 #'   `cor_lb_mean`, `cor_ub_mean` (mean CI bounds), and
 #'   `cor_mcse_ci_lb`, `cor_mcse_ci_ub` (MCSE confidence interval for the
-#'   mean correlation).
+#'   mean correlation). Sub-groups that fall below `min_n` complete pairs
+#'   contribute `NA` and are excluded from the aggregated means; a group
+#'   where every sub-group is `NA` returns `NA`.
 #'
 #' @export
 #'
@@ -158,12 +160,15 @@ compute_correlations <- function(sim_result,
   raw_correlations <- dplyr::bind_rows(results)
 
   ## compute average correlation and confidence bounds for all combinations of grouping factors
+  ## Sub-groups with too few complete pairs (correlation = NA) are ignored
+  ## in the aggregated means, consistent with the MCSE bounds below. Groups
+  ## where *all* sub-groups are NA remain NA.
   raw_correlations |>
     dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
     dplyr::summarize(
-      cor = mean(correlation),
-      cor_lb_mean = mean(cor_lb),
-      cor_ub_mean = mean(cor_ub),
+      cor = if (all(is.na(correlation))) NA_real_ else mean(correlation, na.rm = TRUE),
+      cor_lb_mean = if (all(is.na(cor_lb))) NA_real_ else mean(cor_lb, na.rm = TRUE),
+      cor_ub_mean = if (all(is.na(cor_ub))) NA_real_ else mean(cor_ub, na.rm = TRUE),
       cor_mcse_ci_lb = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "lower"),
       cor_mcse_ci_ub = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "upper")
     )

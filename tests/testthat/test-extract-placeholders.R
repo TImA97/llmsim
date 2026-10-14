@@ -21,3 +21,39 @@ test_that("handles multi-line templates", {
   result <- llmsim:::._extract_placeholders(tmpl)
   expect_equal(sort(result), c("a", "b", "c"))
 })
+
+test_that("whitespace around placeholder names is trimmed", {
+  expect_equal(llmsim:::._extract_placeholders("{{ item }}"), "item")
+  expect_equal(llmsim:::._extract_placeholders("Rate {{ scale }} now."), "scale")
+  expect_equal(llmsim:::._extract_placeholders("{{item}} and {{ item }}"), "item")
+  expect_equal(sort(llmsim:::._extract_placeholders("{{ a }} {{b}}")), c("a", "b"))
+})
+
+test_that("trimmed placeholders pass placeholder validation", {
+  expect_null(llmsim:::._check_placeholders("Rate {{ style }}.", list(style = c("a", "b"))))
+  expect_error(
+    llmsim:::._check_placeholders("Rate {{ style }}.", list(other = "x")),
+    "style"
+  )
+})
+
+test_that("reserved-but-not-fillable placeholders get a targeted error", {
+  expect_error(
+    llmsim:::._check_placeholders("Temp: {{temperature}}.", list(style = c("a"))),
+    "reserved"
+  )
+})
+
+test_that("unknown non-reserved placeholders keep the generic error", {
+  expect_error(
+    llmsim:::._check_placeholders("Rate {{ scale }}.", list(style = c("a"))),
+    "not defined in factors"
+  )
+})
+
+test_that("empty (whitespace-only) braces are rejected", {
+  expect_error(
+    llmsim:::._check_placeholders("Rate {{ }}.", list(style = c("a"))),
+    "empty placeholder"
+  )
+})

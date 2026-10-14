@@ -41,7 +41,10 @@ Note: \code{llm_simulation()} parameters cannot be overridden through \code{...}
 In particular, \code{max_retries}, \code{backoff_base}, and \code{backoff_max} are
 always taken from the checkpoint: they are part of the checkpoint's
 call-argument hash, so overriding them would invalidate the checkpoint.
-Any such names supplied in \code{...} are dropped.}
+Any such names supplied in \code{...} are dropped with a warning naming them,
+and names that closely resemble an \code{llm_simulation()} parameter
+(likely typos) trigger a warning before being forwarded to
+\code{ellmer::chat()}.}
 }
 \value{
 A \code{sim_result} object identical to what \code{\link[=llm_simulation]{llm_simulation()}} would

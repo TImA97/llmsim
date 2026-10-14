@@ -35,7 +35,9 @@ correlation. Below this, returns \code{NA}. Default \code{3}.}
 A data frame with columns: the grouping columns, \code{cor} (mean correlation),
 \code{cor_lb_mean}, \code{cor_ub_mean} (mean CI bounds), and
 \code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub} (MCSE confidence interval for the
-mean correlation).
+mean correlation). Sub-groups that fall below \code{min_n} complete pairs
+contribute \code{NA} and are excluded from the aggregated means; a group
+where every sub-group is \code{NA} returns \code{NA}.
 }
 \description{
 Groups the simulation data by experimental factors, computes per-group

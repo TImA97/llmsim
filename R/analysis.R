@@ -240,6 +240,14 @@ compute_errors <- function(sim_result,
 #' combination and computes the per-item mean. This produces the
 #' raw bootstrap estimates that can be correlated with criterion data.
 #'
+#' @details
+#' For combined results (with a `simulation_id` column), `item_id` is
+#' pooled across runs, so all runs must have used identical items in
+#' identical order — otherwise an error is raised. The common
+#' [extend_simulation()] workflow (same items, more iterations) is
+#' unaffected; combining runs with *different* item sets requires
+#' analyzing each run separately.
+#'
 #' @inheritParams compute_correlations
 #' @param n_iter Integer vector of sample sizes to evaluate.
 #'   Default `c(1, 5, 10, 25, 50, 100)`.
@@ -286,6 +294,10 @@ boot_means <- function(sim_result,
   if (length(missing_grp) > 0) {
     stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
   }
+
+  # item_id is only meaningful within each run's own items vector: refuse
+  # to pool rows of runs that used different item sets.
+  ._assert_identical_item_sets(sim_result, "boot_means()")
 
   # Filter to rows with non-NA llm_col
   data <- data[!is.na(data[[llm_col]]), ]
@@ -353,6 +365,8 @@ boot_means <- function(sim_result,
 #'
 #' @inheritParams boot_means
 #' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
+#'   For combined results, all runs must have used identical items in
+#'   identical order (see [boot_means()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
 #'   ratings (e.g. `"rating"`). Required when `boot_df = NULL`; ignored when
 #'   `boot_df` is provided.
@@ -427,6 +441,11 @@ boot_correlations <- function(sim_result,
     if (length(missing_grp) > 0) {
       stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
     }
+
+    # item_id is only meaningful within each run's own items vector: refuse
+    # to pool rows of runs that used different item sets. (The boot_df = NULL
+    # path is covered by the check inside boot_means().)
+    ._assert_identical_item_sets(sim_result, "boot_correlations()")
 
     # Validate llm_col when boot_df is provided externally
     if (!is.null(llm_col) && !llm_col %in% names(data_check)) {
@@ -683,6 +702,48 @@ missingness_report <- function(sim_result,
   }
 
   stats::setNames(lapply(call_args, `[[`, "items"), sim_ids)
+}
+
+#' Assert that all runs of a combined sim_result use identical item vectors
+#'
+#' `item_id` is an index into each run's own `items` vector. Analyses that
+#' group or sample on the raw `item_id` column across the runs of a
+#' combined result ([boot_means()], [boot_correlations()], and
+#' [aggregate_simulation()] with `group_by` containing `"item"` /
+#' `"item_id"`) are only meaningful when every run used the *same* items
+#' in the *same* order — otherwise "item 1" of run A and "item 1" of run B
+#' are different stimuli and would be pooled silently. This helper detects
+#' that situation and stops with a clear error. Single runs (no
+#' `simulation_id` column) are always accepted.
+#'
+#' @param sim_result A `sim_result` object.
+#' @param what Character scalar naming the calling function (used in the
+#'   error message).
+#'
+#' @return `invisible(NULL)`; errors when the runs use different item
+#'   vectors.
+#'
+#' @keywords internal
+._assert_identical_item_sets <- function(sim_result, what) {
+  data <- sim_result[["data"]]
+  if (!("simulation_id" %in% names(data))) {
+    return(invisible(NULL))
+  }
+
+  items_by_id <- ._resolve_items_by_sim_id(sim_result)
+  first_id    <- names(items_by_id)[1]
+  reference   <- items_by_id[[first_id]]
+  for (id in names(items_by_id)) {
+    if (!identical(items_by_id[[id]], reference)) {
+      stop(what, " cannot run on this combined result: the runs use ",
+           "different item sets, but item_id is only meaningful relative ",
+           "to each run's own items vector (e.g. item 1 of run '", first_id,
+           "' and item 1 of run '", id, "' would be pooled as the same ",
+           "item). Run ", what, " on each run separately, or combine only ",
+           "runs that used identical items in identical order.", call. = FALSE)
+    }
+  }
+  invisible(NULL)
 }
 
 #' Join Simulation Results with Criterion Data

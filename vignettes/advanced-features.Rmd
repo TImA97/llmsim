@@ -286,9 +286,9 @@ summary(combined)
 
 Each original result is tagged with a `simulation_id` column so you can trace which run produced which row. The metadata is merged, preserving call arguments, seeds, and timing information from all inputs.
 
-Combined results can be combined again -- the function handles chained combinations by recursively flattening nested structures.
+Combined results can be combined again -- the function handles chained combinations by recursively flattening nested structures. New runs always receive unique `simulation_id` values: the automatic `"simulation_<n>"` sequence continues over the IDs already present in all inputs (and an input whose IDs collide with an earlier input's is renumbered), so a combined result never contains duplicate `simulation_id` values.
 
-If the individual results have incompatible columns (e.g., different response schemas), use `force_join = TRUE` to perform a full join. Missing columns are filled with `NA`.
+If the individual results have incompatible columns (e.g., different response schemas), use `force_join = TRUE` to perform a full join. Missing columns are filled with `NA`. Note that the managed `simulation_id` column itself is not part of this comparison, so combining a fresh result with an already-combined one works without `force_join`.
 
 ## Reproducibility Packs
 

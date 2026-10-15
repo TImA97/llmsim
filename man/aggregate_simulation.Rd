@@ -23,7 +23,11 @@ aggregate_simulation(
 \item{group_by}{Character vector of column names to group by.
 Default \code{c("item")} which resolves to the \code{"item_id"} column.
 Accepts \code{"item"} as an alias for \code{"item_id"}. When \code{NULL} or \code{""},
-returns the raw result data frame without aggregation (passthrough).}
+returns the raw result data frame without aggregation (passthrough).
+When grouping by \code{item}/\code{item_id} on a combined result, all runs must
+have used identical items in identical order (otherwise an error is
+raised, since \code{item_id} is only meaningful relative to each run's own
+items vector).}
 
 \item{cols}{Character vector of content columns to aggregate.
 Default \code{NULL} which uses all numeric schema-derived columns.}

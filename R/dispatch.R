@@ -123,15 +123,27 @@
     end_time <- Sys.time()
 
     tokens_df <- chat_handle$get_tokens()
-    last_row <- tokens_df[nrow(tokens_df), ]
+    # A provider response without a tracked assistant turn yields a 0-row
+    # usage table. Without this guard the data.frame construction below
+    # fails and a successful call would be mis-recorded as a failure.
+    if (nrow(tokens_df) == 0) {
+      tokens_in  <- NA_integer_
+      tokens_out <- NA_integer_
+      cost_usd   <- NA_real_
+    } else {
+      last_row <- tokens_df[nrow(tokens_df), ]
+      tokens_in  <- as.integer(last_row$input)
+      tokens_out <- as.integer(last_row$output)
+      cost_usd   <- as.numeric(last_row$cost)
+    }
 
     list(
       parsed = output,
       metadata = list(
         duration_ms   = as.numeric(difftime(end_time, start_time, units = "secs")) * 1000,
-        tokens_in     = as.integer(last_row$input),
-        tokens_out    = as.integer(last_row$output),
-        cost_usd      = as.numeric(last_row$cost),
+        tokens_in     = tokens_in,
+        tokens_out    = tokens_out,
+        cost_usd      = cost_usd,
         failure_reason = NA
       )
     )

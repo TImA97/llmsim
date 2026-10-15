@@ -10,6 +10,10 @@
 #'   Default `c("item")` which resolves to the `"item_id"` column.
 #'   Accepts `"item"` as an alias for `"item_id"`. When `NULL` or `""`,
 #'   returns the raw result data frame without aggregation (passthrough).
+#'   When grouping by `item`/`item_id` on a combined result, all runs must
+#'   have used identical items in identical order (otherwise an error is
+#'   raised, since `item_id` is only meaningful relative to each run's own
+#'   items vector).
 #' @param cols Character vector of content columns to aggregate.
 #'   Default `NULL` which uses all numeric schema-derived columns.
 #' @param fun A function applied to each group (default `mean`). It is called
@@ -165,6 +169,12 @@ aggregate_simulation <- function(sim_result,
          paste(missing_grp, collapse = ", "))
   }
 
+  # Grouping by item on a combined result pools item_id across runs; only
+  # valid when every run used identical items in identical order.
+  if ("item_id" %in% group_by) {
+    ._assert_identical_item_sets(sim_result, "aggregate_simulation()")
+  }
+
   # Validate fun is a function or formula
   fun <- ._ensure_function(fun)
 
@@ -251,6 +261,13 @@ aggregate_simulation <- function(sim_result,
           paste0(".", ._sanitize_name(raw_names))
         } else {
           paste0(".", seq_len(n_vals))
+        }
+
+        # All-NA group: ._call_fun() returns a scalar NA; expand it to one
+        # value per position so the per-position indexing below does not
+        # warn on out-of-bounds subscripts.
+        if (length(agg_val) == 1 && is.na(agg_val)) {
+          agg_val <- rep(NA_real_, n_vals)
         }
 
         boot_matrix <- if (boot && !is.null(ci_level)) {
@@ -343,9 +360,15 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Call fun on a vector, removing NAs first when na_rm is TRUE
+#'
+#' When `na_rm = TRUE` and the group's values are all NA, the (NA-stripped)
+#' input is empty. Calling `fun` on a zero-length vector would return `NaN`
+#' (plus a warning) on R >= 4.4, so return `NA_real_` instead and skip the
+#' call.
 #' @keywords internal
 ._call_fun <- function(vals, fun, na_rm) {
   if (na_rm) vals <- vals[!is.na(vals)]
+  if (length(vals) == 0) return(NA_real_)
   fun(vals)
 }
 

@@ -387,3 +387,111 @@ test_that("chained combine produces flat condition_grid metadata", {
     expect_true(is.data.frame(cg[[i]]))
   }
 })
+
+## B2/B9 regression: collision-free simulation_id in chained combines
+
+test_that("chained combine produces unique simulation_ids without force_join (B2)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  # Previously: required force_join = TRUE (simulation_id compared as a
+  # regular column) and produced a duplicate "simulation_2".
+  abc <- combine_simulations(combine_simulations(a, b), c)
+  expect_equal(sort(unique(abc[["data"]]$simulation_id)),
+               paste0("simulation_", 1:3))
+  expect_equal(length(abc[["metadata"]]$call_args), 3)
+})
+
+test_that("combining a fresh result with a combined result works without force_join (B2)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_simulations(a, b)
+  # c (fresh) + ab (combined): only column difference is simulation_id
+  cab <- combine_simulations(c, ab)
+  expect_equal(length(unique(cab[["data"]]$simulation_id)), 3)
+  # Auto names continue the numeric sequence across ALL inputs
+  expect_true("simulation_3" %in% unique(cab[["data"]]$simulation_id))
+  expect_true(all(c("simulation_1", "simulation_2") %in%
+                    unique(cab[["data"]]$simulation_id)))
+})
+
+test_that("symmetric combine renumbers the second combined input (B2)", {
+  a <- make_mock_sim("m1", 2)
+  b <- make_mock_sim("m2", 2)
+  c <- make_mock_sim("m3", 2)
+  d <- make_mock_sim("m4", 2)
+  abcd <- combine_simulations(combine_simulations(a, b),
+                              combine_simulations(c, d))
+  # First input keeps its IDs; the second input's overlapping sequence
+  # is shifted to continue after them.
+  expect_equal(sort(unique(abcd[["data"]]$simulation_id)),
+               paste0("simulation_", 1:4))
+  expect_equal(length(abcd[["metadata"]]$call_args), 4)
+})
+
+test_that("simulation_ids metadata maps one-to-one to flattened call_args (B2)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  abc <- combine_simulations(combine_simulations(a, b), c)
+  expect_equal(abc[["metadata"]]$simulation_ids,
+               list("simulation_1", "simulation_2", "simulation_3"))
+
+  # Per-sim rows in print() must sum to the total row count (previously
+  # one row mapped to a phantom NA simulation_id).
+  out <- capture.output(print(abc))
+  lines <- grep("sim [0-9]+:", out, value = TRUE)
+  expect_length(lines, 3)
+  row_counts <- as.integer(sub(".*iterations, ", "", sub(" rows$", "", lines)))
+  expect_equal(sum(row_counts), nrow(abc[["data"]]))
+})
+
+test_that("list input mixing fresh and combined results continues the sequence (B2)", {
+  a <- make_mock_sim("m1", 2)
+  b <- make_mock_sim("m2", 2)
+  x <- make_mock_sim("mx", 2)
+  y <- make_mock_sim("my", 2)
+  ab <- combine_simulations(a, b)
+  all4 <- combine_simulations(list(x, ab, y))
+  expect_equal(sort(unique(all4[["data"]]$simulation_id)),
+               paste0("simulation_", 1:4))
+})
+
+test_that("names applies only to inputs without simulation_id (B9)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  ab <- combine_simulations(a, b)
+  # Only c is fresh, so names must have length 1 (previously it had to
+  # have length 2 and the entry for ab was silently ignored).
+  expect_error(combine_simulations(c, ab, names = c("x", "y")),
+               "Must have length 1")
+  renamed <- combine_simulations(c, ab, names = "myrun")
+  expect_true("myrun" %in% unique(renamed[["data"]]$simulation_id))
+  # Existing IDs of the combined input are preserved
+  expect_true(all(c("simulation_1", "simulation_2") %in%
+                    unique(renamed[["data"]]$simulation_id)))
+})
+
+test_that("an explicit user name keeps priority; the other input is shifted (B2)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  # c (fresh) keeps the user-assigned ID; the combined input's sequence
+  # is shifted to stay unique.
+  f <- combine_simulations(c, combine_simulations(a, b),
+                           names = "simulation_2")
+  expect_equal(sort(unique(f[["data"]]$simulation_id)),
+               paste0("simulation_", 2:4))
+})
+
+test_that("colliding custom names between two combined inputs error clearly (B2)", {
+  a <- make_mock_sim("m1", 3)
+  b <- make_mock_sim("m2", 3)
+  c <- make_mock_sim("m3", 3)
+  d <- make_mock_sim("m4", 3)
+  ab <- combine_simulations(a, b, names = c("batch_a", "batch_b"))
+  cd <- combine_simulations(c, d, names = c("batch_a", "batch_c"))
+  expect_error(combine_simulations(ab, cd), "custom simulation_id")
+})

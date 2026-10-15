@@ -319,6 +319,23 @@ test_that("cost_summary respects custom group_by", {
   expect_equal(nrow(cs$summary), 3)
 })
 
+test_that("cost_summary with NA group keys counts each group correctly (B4)", {
+  res <- mock_sim_result()
+  # temperature is NA by default (no ellmer_params); set some rows to a
+  # value so the table mixes NA and non-NA group keys.
+  res$data$temperature <- c(0.5, 0.5, NA, NA)
+  cs <- llmsim::cost_summary(res, group_by = "temperature")
+
+  # Groups in first-appearance order: 0.5, NA, then Total
+  expect_equal(nrow(cs$summary), 3)
+  expect_equal(cs$summary$group, c("0.5", "NA", "Total"))
+  # The NA group counts exactly its NA rows; previously the NA mask
+  # inflated groups (every group counted all rows on some R versions).
+  expect_equal(cs$summary$n, c(2L, 2L, 4L))
+  non_total <- cs$summary[cs$summary$group != "Total", ]
+  expect_equal(sum(non_total$n), cs$summary$n[cs$summary$group == "Total"])
+})
+
 test_that("cost_summary errors on non-sim_result input", {
   expect_error(llmsim::cost_summary(data.frame(x = 1)))
 })

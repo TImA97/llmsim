@@ -440,3 +440,32 @@ test_that("re-running extend_simulation with the same checkpoint resumes without
   expect_equal(dispatch_count, 0L)
   expect_equal(nrow(extended2$data), nrow(extended1$data))
 })
+
+# ---- B2 regression: extend on top of a chained combine ----
+
+test_that("extend_simulation on a chained combine keeps all simulation_ids unique (B2)", {
+  original <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext1 <- llmsim::extend_simulation(original, iterations = 1, verbose = FALSE)
+  })
+
+  # Extend the already-combined result once more. Previously the new run
+  # collided with an existing simulation_id (duplicate IDs in the data).
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+    ext2 <- llmsim::extend_simulation(ext1, iterations = 1, verbose = FALSE)
+  })
+
+  expect_equal(sort(unique(ext2$data$simulation_id)),
+               paste0("simulation_", 1:3))
+  expect_equal(length(ext2$metadata$call_args), 3)
+  # The explicit per-run mapping is stored and aligned with call_args
+  expect_equal(ext2$metadata$simulation_ids,
+               list("simulation_1", "simulation_2", "simulation_3"))
+  # print() must map each run to exactly its own rows
+  out <- capture.output(print(ext2))
+  lines <- grep("sim [0-9]+:", out, value = TRUE)
+  expect_length(lines, 3)
+  row_counts <- as.integer(sub(".*iterations, ", "", sub(" rows$", "", lines)))
+  expect_equal(sum(row_counts), nrow(ext2$data))
+})

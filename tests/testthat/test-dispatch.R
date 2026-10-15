@@ -34,6 +34,25 @@ test_that("returns a list with the expected structure", {
   expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason"))
 })
 
+test_that("a 0-row get_tokens() records success with NA usage (B7)", {
+  # A provider response without a tracked assistant turn yields an empty
+  # usage table. Previously the success path crashed building the
+  # result row and the call was mis-recorded as a failure.
+  handle <- mock_chat_handle(success = TRUE)
+  handle$get_tokens <- function() {
+    data.frame(input = integer(0), output = integer(0), cost = numeric(0))
+  }
+
+  result <- llmsim:::._dispatch_llm(handle, "Rate this", NULL)
+
+  expect_true(!is.null(result$parsed))
+  expect_equal(result$parsed$rating, 5L)
+  expect_true(is.na(result$metadata$tokens_in))
+  expect_true(is.na(result$metadata$tokens_out))
+  expect_true(is.na(result$metadata$cost_usd))
+  expect_true(is.na(result$metadata$failure_reason))
+})
+
 test_that("lmstudio provider maps to openai_compatible and adds /v1 to host_url", {
   testthat::local_mocked_bindings(
     chat = function(name, system_prompt, params, base_url, ...) {

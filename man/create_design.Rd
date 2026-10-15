@@ -23,13 +23,17 @@ substituted for \code{item} in the prompt during the simulation loop.}
 \item{system_prompt}{A character vector of one or more system prompts.}
 
 \item{factors}{A named list where each name is a placeholder and each
-value is a character vector of levels. The names \code{item}, \code{model},
-\code{system_prompt}, and \code{temperature} are reserved (they collide with
-built-in result columns) and cannot be used as factor names. Note
-that \code{temperature} is \emph{not} a fillable placeholder — it is a
-per-call result column set by the simulation (via \code{ellmer_params}),
-so \code{{{temperature}}} is neither a valid factor nor a valid
-placeholder.}
+value is a character vector of levels. Factor names must not collide
+with any built-in condition-grid or result column — \code{item},
+\code{condition_id}, \code{simulation_id}, \code{model}, \code{system_prompt},
+\code{temperature}, \code{item_id}, \code{iteration}, \code{number_of_retries},
+\code{iteration_start_time}, \code{duration_ms}, \code{tokens_in}, \code{tokens_out},
+\code{cost_usd}, \code{energy_kwh}, \code{failure_reason}, and \code{seed} are reserved
+(they collide with managed result columns) and cannot be used as
+factor names. Note that \code{temperature} is \emph{not} a fillable placeholder
+— it is a per-call result column set by the simulation (via
+\code{ellmer_params}), so \code{{{temperature}}} is neither a valid factor nor
+a valid placeholder.}
 }
 \value{
 A \code{sim_design} S3 object containing a \code{design} data frame

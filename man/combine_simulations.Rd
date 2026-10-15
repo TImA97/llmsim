@@ -12,10 +12,20 @@ single \code{list} of \code{sim_result} objects (\code{combine_simulations(list(
 
 \item{force_join}{Logical. If \code{FALSE} (default), error when input sims
 have different column sets. If \code{TRUE}, include all unique columns from
-all inputs — missing columns are filled with \code{NA}.}
+all inputs — missing columns are filled with \code{NA}. The managed
+\code{simulation_id} column is excluded from this comparison: an input that
+already carries a \code{simulation_id} (from a prior
+\code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}) can therefore be
+combined with a fresh result without \code{force_join = TRUE}.}
 
-\item{names}{Character vector of simulation IDs. If \code{NULL} (default),
-auto-generated as \code{"simulation_1"}, \code{"simulation_2"}, etc.}
+\item{names}{Character vector of simulation IDs \strong{for the inputs that do
+not already carry a \code{simulation_id} column}. If \code{NULL} (default),
+auto-generated as \code{"simulation_1"}, \code{"simulation_2"}, etc. — for
+chained combines the numeric sequence continues over the existing
+\code{"simulation_<n>"} IDs found in all inputs, so combined results never
+contain duplicate \code{simulation_id} values. If supplied, its length must
+equal the number of inputs \emph{without} a \code{simulation_id} column; names
+are applied to those inputs in the order they are passed.}
 }
 \value{
 A \code{sim_result} object with combined data and list-based metadata.

@@ -200,6 +200,24 @@ llm_simulation <- function(design,
                          .var.name = "max_text_length")
   }
 
+  # Entry validation for run-control arguments. Without these, invalid
+  # values (e.g. checkpoint_interval = NULL, max_retries = -1) fail
+  # mid-run with cryptic errors or are silently accepted.
+  checkmate::assertInt(checkpoint_interval, lower = 1,
+                       .var.name = "checkpoint_interval")
+  checkmate::assertInt(max_retries, lower = 0,
+                       .var.name = "max_retries")
+  checkmate::assertNumeric(backoff_base, len = 1, lower = 0,
+                           .var.name = "backoff_base")
+  checkmate::assertNumeric(backoff_max, len = 1, lower = 0,
+                           .var.name = "backoff_max")
+  checkmate::assertLogical(cleanup_on_success, len = 1,
+                           .var.name = "cleanup_on_success")
+  checkmate::assertLogical(verbose, len = 1, .var.name = "verbose")
+  checkmate::assertLogical(show_errors, len = 1, .var.name = "show_errors")
+  checkmate::assertChoice(track_energy, c("auto", "on", "off"),
+                          .var.name = "track_energy")
+
   # Guard against typos of llm_simulation() arguments being swallowed by ...
   dots <- list(...)
   known_params <- setdiff(names(formals(llm_simulation)), "...")
@@ -461,6 +479,13 @@ llm_simulation <- function(design,
 
   # Progress bar created lazily at first model transition
   pb <- NULL
+
+  # The error handler below references the loop index `t` to save a
+  # checkpoint. Initialize it (to the next call to be run) so that an
+  # error raised before the first loop iteration has started cannot make
+  # the handler itself fail with "object 't' not found", masking the
+  # original error and losing the checkpoint save.
+  t <- result_count + 1L
 
   withCallingHandlers(
     {

@@ -17,13 +17,17 @@
 #' @param models A character vector of model names.
 #' @param system_prompt A character vector of one or more system prompts.
 #' @param factors A named list where each name is a placeholder and each
-#'   value is a character vector of levels. The names `item`, `model`,
-#'   `system_prompt`, and `temperature` are reserved (they collide with
-#'   built-in result columns) and cannot be used as factor names. Note
-#'   that `temperature` is *not* a fillable placeholder — it is a
-#'   per-call result column set by the simulation (via `ellmer_params`),
-#'   so `{{temperature}}` is neither a valid factor nor a valid
-#'   placeholder.
+#'   value is a character vector of levels. Factor names must not collide
+#'   with any built-in condition-grid or result column — `item`,
+#'   `condition_id`, `simulation_id`, `model`, `system_prompt`,
+#'   `temperature`, `item_id`, `iteration`, `number_of_retries`,
+#'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
+#'   `cost_usd`, `energy_kwh`, `failure_reason`, and `seed` are reserved
+#'   (they collide with managed result columns) and cannot be used as
+#'   factor names. Note that `temperature` is *not* a fillable placeholder
+#'   — it is a per-call result column set by the simulation (via
+#'   `ellmer_params`), so `{{temperature}}` is neither a valid factor nor
+#'   a valid placeholder.
 #'
 #' @return A `sim_design` S3 object containing a `design` data frame
 #'   (one row per unique condition) and a `metadata` list with the

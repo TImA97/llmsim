@@ -983,3 +983,75 @@ test_that("print.sim_result reports the true condition count and row count (2.1)
   # The old buggy output (row count under the conditions label) is gone.
   expect_false(grepl("Number of conditions: 4", txt, fixed = TRUE))
 })
+
+## B6 regression: run-control arguments are validated at entry
+
+test_that("llm_simulation validates run-control arguments at entry (B6)", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = c("A"),
+    factors = list(),
+    models = "m1",
+    system_prompt = "p"
+  )
+  base <- list(
+    design = design, verbose = FALSE, iterations = 1,
+    provider = "ollama", host_url = "http://localhost:11434",
+    response_schema = response_schema
+  )
+
+  # checkpoint_interval = NULL previously failed mid-run (with
+  # checkpoint_dir set) or was silently accepted
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(checkpoint_dir = tempdir(),
+                         checkpoint_interval = NULL))),
+    "checkpoint_interval"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(checkpoint_interval = 0))),
+    "checkpoint_interval"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(max_retries = -1))),
+    "max_retries"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(max_retries = "3"))),
+    "max_retries"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(backoff_base = -5))),
+    "backoff_base"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(backoff_max = "10"))),
+    "backoff_max"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(cleanup_on_success = "yes"))),
+    "cleanup_on_success"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(verbose = "yes"))),
+    "verbose"
+  )
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(show_errors = "yes"))),
+    "show_errors"
+  )
+  # track_energy = "bogus" previously fell back to "auto" silently
+  expect_error(
+    do.call(llmsim::llm_simulation,
+            c(base, list(track_energy = "bogus"))),
+    "track_energy"
+  )
+})

@@ -107,9 +107,20 @@ print.sim_result <- function(x, ...) {
   if (is_combined) {
     n_sims <- length(meta$call_args)
     cat(sprintf("  Simulations: %d\n", n_sims))
-    for (i in seq_len(n_sims)) {
+
+    # Map each stored call_args entry to its simulation_id explicitly
+    # (metadata$simulation_ids is one-to-one with call_args, set by
+    # combine_simulations()). Pre-fix combined objects lack the field —
+    # fall back to first-appearance order, the same positional invariant
+    # the flattened call_args list follows.
+    sim_ids <- meta$simulation_ids
+    if (is.null(sim_ids) || length(sim_ids) != n_sims) {
+      sim_ids <- as.list(unique(data$simulation_id))
+    }
+    n_lines <- min(n_sims, length(sim_ids))
+    for (i in seq_len(n_lines)) {
       ca <- meta$call_args[[i]]
-      sim_mask <- data$simulation_id == unique(data$simulation_id)[i]
+      sim_mask <- data$simulation_id == sim_ids[[i]]
       line <- sprintf("    sim %d: %d items, %d iterations, %d rows",
                       i, length(ca$items), ca$iterations, sum(sim_mask))
       if (has_energy && any(is.finite(data$energy_kwh[sim_mask]))) {
@@ -544,8 +555,18 @@ cost_summary <- function(sim_result,
   # Build summary table
   summary_list <- lapply(seq_len(nrow(groups)), function(i) {
     grp <- groups[i, ]
+    # Build an NA-free logical mask. Two NA hazards are handled:
+    #  1. NA group keys: `data[[col]] == NA` yields NA (not TRUE) for NA
+    #     rows, so NA keys need an explicit is.na() match.
+    #  2. NA data values in non-NA groups: `NA == 0.5` is NA, and
+    #     subsetting a data frame with a logical mask containing NAs
+    #     inserts phantom all-NA rows (R >= 4.6), silently inflating the
+    #     group's n.
+    # With NA-free masks, each group counts exactly its own rows and the
+    # per-group n values always sum to the Total row.
     mask <- mapply(function(col, val) {
-      data[[col]] == val
+      x <- data[[col]]
+      if (is.na(val)) is.na(x) else !is.na(x) & (x == val)
     }, group_by, grp, SIMPLIFY = FALSE)
     mask <- Reduce(`&`, mask)
     sub <- data[mask, , drop = FALSE]

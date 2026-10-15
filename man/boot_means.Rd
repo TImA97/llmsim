@@ -40,6 +40,14 @@ For each \code{n_iter} value, repeatedly draws \code{n_iter} ratings
 combination and computes the per-item mean. This produces the
 raw bootstrap estimates that can be correlated with criterion data.
 }
+\details{
+For combined results (with a \code{simulation_id} column), \code{item_id} is
+pooled across runs, so all runs must have used identical items in
+identical order — otherwise an error is raised. The common
+\code{\link[=extend_simulation]{extend_simulation()}} workflow (same items, more iterations) is
+unaffected; combining runs with \emph{different} item sets requires
+analyzing each run separately.
+}
 \examples{
 \dontrun{
   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),

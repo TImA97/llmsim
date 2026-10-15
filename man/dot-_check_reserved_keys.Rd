@@ -13,6 +13,8 @@
 \code{invisible(NULL)} on success; raises an error on clash.
 }
 \description{
-Check for reserved-key clashes in factor names
+Rejects factor names that collide with any built-in condition-grid or
+result column (\code{item}, \code{condition_id}, \code{simulation_id}, and every
+column in \link{._result_meta_cols}).
 }
 \keyword{internal}

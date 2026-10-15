@@ -466,7 +466,7 @@ test_that("t-based CI brackets the aggregated value", {
 
 test_that("combined sim_result excludes factor columns from content", {
   sim_a <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 2)
-  sim_b <- build_test_sim(n_items = 4, n_models = 1, n_iter = 2, n_factors = 2)
+  sim_b <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 2)
 
   combined <- combine_simulations(sim_a, sim_b)
 
@@ -500,4 +500,78 @@ test_that("non-numeric cols emits a warning and is dropped", {
   # Only rating was aggregated; model_name is excluded.
   expect_true("rating_agg" %in% names(result))
   expect_false("model_name" %in% names(result))
+})
+
+## B5 regression: all-NA groups must aggregate to NA (not NaN) without warnings
+
+test_that("all-NA group yields NA aggregation, not NaN, without warnings (B5)", {
+  sim <- build_test_sim(n_items = 2, n_models = 1, n_iter = 5, n_factors = 1)
+  # Make one group entirely NA (previously: mean(numeric(0)) -> NaN +
+  # "no non-missing arguments to mean" warning)
+  sim$data$rating[sim$data$item_id == 2] <- NA
+
+  warns <- character(0)
+  result <- withCallingHandlers(
+    aggregate_simulation(sim, group_by = "item"),
+    warning = function(w) {
+      warns <<- c(warns, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+
+  expect_length(warns, 0)
+  expect_true(all(is.na(result$rating_agg[result$item_id == 2])))
+  expect_false(any(is.nan(result$rating_agg)))
+  # The populated group is unaffected
+  expect_true(all(is.finite(result$rating_agg[result$item_id == 1])))
+})
+
+test_that("multi-value fun on an all-NA group yields NA without warnings (B5)", {
+  sim <- build_test_sim(n_items = 2, n_models = 1, n_iter = 5, n_factors = 1)
+  sim$data$rating[sim$data$item_id == 2] <- NA
+
+  warns <- character(0)
+  result <- withCallingHandlers(
+    aggregate_simulation(
+      sim, group_by = "item",
+      fun = function(x) stats::quantile(x, probs = c(0.25, 0.5, 0.75), names = FALSE)
+    ),
+    warning = function(w) {
+      warns <<- c(warns, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+
+  # The "analytical SE/CI assumes fun = mean" notice is expected for a
+  # non-mean fun; the B5 bugs were the zero-length warning
+  # ("no non-missing arguments") and "subscript out of bounds".
+  expect_false(any(grepl("no non-missing arguments", warns)))
+  expect_false(any(grepl("subscript out of bounds", warns)))
+  agg_cols <- grep("^rating_agg", names(result), value = TRUE)
+  expect_length(agg_cols, 3)
+  expect_true(all(is.na(result[agg_cols][result$item_id == 2, ])))
+  expect_false(any(is.nan(unlist(result[agg_cols]))))
+})
+
+## B3 regression: item grouping across runs with different item sets
+
+test_that("aggregate_simulation by item on differing-item-set combine errors (B3)", {
+  sim_a <- build_test_sim(n_items = 2, n_models = 1, n_iter = 3, n_factors = 1)
+  sim_b <- build_test_sim(n_items = 3, n_models = 1, n_iter = 3, n_factors = 1)
+  combined <- combine_simulations(sim_a, sim_b)
+
+  # "item 1" of run A and "item 1" of run B are different stimuli:
+  # pooling them must be rejected, not silently computed.
+  expect_error(aggregate_simulation(combined), "different item sets")
+
+  # Grouping by a non-item column is unaffected.
+  expect_s3_class(aggregate_simulation(combined, group_by = "model"),
+                  "data.frame")
+
+  # Identical item sets (same order) still work.
+  sim_c <- build_test_sim(n_items = 2, n_models = 1, n_iter = 3, n_factors = 1)
+  expect_s3_class(
+    aggregate_simulation(combine_simulations(sim_a, sim_c)),
+    "data.frame"
+  )
 })

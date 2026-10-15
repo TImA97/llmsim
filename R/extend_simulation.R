@@ -141,7 +141,8 @@ extend_simulation <- function(sim_result,
   # has simulation_id (from a prior extend_simulation), the new run
   # gets the next numerical ID. combine_simulations preserves existing
   # simulation_id columns, so the original IDs are not overwritten.
-  if ("simulation_id" %in% names(sim_result[["data"]])) {
+  base_has_ids <- "simulation_id" %in% names(sim_result[["data"]])
+  if (base_has_ids) {
     existing_ids <- unique(sim_result[["data"]]$simulation_id)
     # Only IDs of the form "simulation_<digits>" take part in the numeric
     # sequence; custom names (e.g. from combine_simulations(names = ...))
@@ -161,10 +162,15 @@ extend_simulation <- function(sim_result,
   }
   new_result$data$simulation_id <- new_id
 
+  # The new run already carries its simulation_id; only the base result
+  # (when fresh) still needs one. Under combine_simulations()'s names
+  # semantics, `names` applies only to inputs lacking a simulation_id.
+  base_names <- if (base_has_ids) NULL else "simulation_1"
+
   combine_simulations(
     sim_result,
     new_result,
     force_join = TRUE,
-    names = c("simulation_1", new_id)
+    names = base_names
   )
 }

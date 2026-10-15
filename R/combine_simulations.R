@@ -8,9 +8,19 @@
 #'   single `list` of `sim_result` objects (`combine_simulations(list(a, b))`).
 #' @param force_join Logical. If `FALSE` (default), error when input sims
 #'   have different column sets. If `TRUE`, include all unique columns from
-#'   all inputs — missing columns are filled with `NA`.
-#' @param names Character vector of simulation IDs. If `NULL` (default),
-#'   auto-generated as `"simulation_1"`, `"simulation_2"`, etc.
+#'   all inputs — missing columns are filled with `NA`. The managed
+#'   `simulation_id` column is excluded from this comparison: an input that
+#'   already carries a `simulation_id` (from a prior
+#'   [combine_simulations()] or [extend_simulation()]) can therefore be
+#'   combined with a fresh result without `force_join = TRUE`.
+#' @param names Character vector of simulation IDs **for the inputs that do
+#'   not already carry a `simulation_id` column**. If `NULL` (default),
+#'   auto-generated as `"simulation_1"`, `"simulation_2"`, etc. — for
+#'   chained combines the numeric sequence continues over the existing
+#'   `"simulation_<n>"` IDs found in all inputs, so combined results never
+#'   contain duplicate `simulation_id` values. If supplied, its length must
+#'   equal the number of inputs *without* a `simulation_id` column; names
+#'   are applied to those inputs in the order they are passed.
 #'
 #' @return A `sim_result` object with combined data and list-based metadata.
 #' @export
@@ -39,15 +49,96 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 
   n_sims <- length(sims)
 
-  # Generate simulation IDs
+  # Which inputs already carry a simulation_id (from a prior
+  # combine_simulations() or extend_simulation())?
+  has_sim_id <- vapply(sims,
+                       function(s) "simulation_id" %in% names(s[["data"]]),
+                       logical(1))
+  n_new <- sum(!has_sim_id)
+
+  # Generate simulation IDs for the inputs that do not already carry one.
+  # Auto names continue the numeric sequence over the "simulation_<n>" IDs
+  # already present in *all* inputs, so chained combines never produce
+  # duplicate simulation_id values.
   if (is.null(names)) {
-    names <- paste0("simulation_", seq_len(n_sims))
+    if (n_new > 0) {
+      existing <- unlist(lapply(sims[has_sim_id],
+                                function(s) unique(s[["data"]]$simulation_id)))
+      existing <- existing[grepl("^simulation_\\d+$", existing)]
+      nums <- as.integer(sub("^simulation_(\\d+)$", "\\1", existing))
+      next_id <- if (length(nums) > 0) max(nums) + 1L else 1L
+      names <- paste0("simulation_", seq(next_id, length.out = n_new))
+    } else {
+      names <- character(0)
+    }
   } else {
-    checkmate::assertCharacter(names, len = n_sims, any.missing = FALSE)
+    checkmate::assertCharacter(names, len = n_new, any.missing = FALSE)
   }
 
-  # Extract and compare columns
-  cols <- lapply(sims, function(s) names(s[["data"]]))
+  # Add simulation_id and bind data.
+  # If an input already has simulation_id (from a prior combine), preserve
+  # it — unless it collides with IDs already assigned by an earlier input
+  # (e.g. combining two independently combined results), in which case the
+  # later input's numeric "simulation_<n>" sequence is re-based so it
+  # continues after the IDs used so far. The first input that used an ID
+  # always keeps it.
+  new_idx <- 1L
+  data_frames <- vector("list", n_sims)
+  input_sim_ids <- vector("list", n_sims)
+  input_labels <- character(n_sims)
+  used_ids <- character(0)
+  for (i in seq_len(n_sims)) {
+    df <- sims[[i]][["data"]]
+    if (has_sim_id[i]) {
+      # Per-run IDs for this input, aligned with its (flattened) call_args.
+      # Fixed combines store them explicitly; pre-fix objects fall back to
+      # first-appearance order in the data (the same invariant the
+      # flattened call_args list follows).
+      s_meta <- sims[[i]][["metadata"]]
+      if (!is.null(s_meta$simulation_ids)) {
+        run_ids <- s_meta$simulation_ids
+      } else {
+        run_ids <- as.list(df$simulation_id[!duplicated(df$simulation_id)])
+      }
+      if (length(intersect(unique(df$simulation_id), used_ids)) > 0) {
+        all_ids <- unique(c(unique(df$simulation_id), unlist(run_ids)))
+        new_ids <- ._shift_sim_ids(all_ids, used_ids)
+        id_map <- stats::setNames(new_ids, all_ids)
+        df$simulation_id <- unname(id_map[df$simulation_id])
+        run_ids <- lapply(run_ids, function(id) unname(id_map[id]))
+      }
+      data_frames[[i]] <- df
+      input_sim_ids[[i]] <- run_ids
+      input_labels[i] <- paste0("<combined: ", paste(unique(df$simulation_id), collapse = ", "), ">")
+      used_ids <- c(used_ids, unique(df$simulation_id))
+    } else {
+      assigned <- names[new_idx]
+      new_idx <- new_idx + 1L
+      if (assigned %in% used_ids) {
+        stop("The simulation_id '", assigned, "' (from names) is already ",
+             "used by another input. Use a distinct name.", call. = FALSE)
+      }
+      df$simulation_id <- assigned
+      data_frames[[i]] <- df
+      input_sim_ids[[i]] <- list(assigned)
+      input_labels[i] <- assigned
+      used_ids <- c(used_ids, assigned)
+    }
+  }
+
+  # Defensive net: no duplicate simulation_id values may survive.
+  all_assigned <- unlist(lapply(data_frames, function(d) unique(d$simulation_id)))
+  dup_ids <- all_assigned[duplicated(all_assigned)]
+  if (length(dup_ids) > 0) {
+    stop("Combining would produce duplicate simulation_id value(s): ",
+         paste(unique(dup_ids), collapse = ", "), ". This should not happen; ",
+         "please report it as a bug.", call. = FALSE)
+  }
+
+  # Extract and compare columns. The managed simulation_id column is
+  # excluded: it is owned by combine_simulations() itself, so combining a
+  # fresh result with an already-combined one must not require force_join.
+  cols <- lapply(sims, function(s) setdiff(names(s[["data"]]), "simulation_id"))
   all_cols <- unique(unlist(cols))
   unique_sets <- unique(lapply(cols, sort))
 
@@ -57,7 +148,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
       missing <- setdiff(all_cols, cols[[i]])
       if (length(missing) > 0) {
         missing_info <- c(missing_info,
-          paste0("  ", names[i], ": missing ", paste(missing, collapse = ", ")))
+          paste0("  ", input_labels[i], ": missing ", paste(missing, collapse = ", ")))
       }
     }
     stop(
@@ -67,19 +158,6 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
       call. = FALSE
     )
   }
-
-  # Add simulation_id and bind data
-  # If an input already has simulation_id (from a prior combine), preserve it.
-  data_frames <- lapply(seq_len(n_sims), function(i) {
-    df <- sims[[i]][["data"]]
-    if ("simulation_id" %in% names(df)) {
-      # Already combined before — keep existing IDs
-      df
-    } else {
-      df$simulation_id <- names[i]
-      df
-    }
-  })
 
   combined_data <- dplyr::bind_rows(data_frames)
 
@@ -101,6 +179,13 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     factor_labels     = lapply(metas, `[[`, "factor_labels"),
     factor_mappings   = lapply(metas, `[[`, "factor_mappings")
   )
+
+  # Explicit per-run simulation_id mapping: a flat list aligned one-to-one
+  # with the (flattened) call_args list, i.e. the i-th entry is the
+  # simulation_id of the run described by the i-th call_args entry. This
+  # removes the positional invariant "i-th call_args <-> i-th first-
+  # appearance simulation_id" from consumers such as print.sim_result().
+  combined_metadata$simulation_ids <- do.call(c, input_sim_ids)
 
   # Flatten metadata fields that should be flat lists of scalars.
   # When an input sim_result is itself a prior combine_simulations() result,
@@ -247,4 +332,52 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     ),
     class = "sim_result"
   )
+}
+
+#' Renumber an input's existing simulation_id values to avoid collisions
+#'
+#' Used when an input that already carries a `simulation_id` column is
+#' combined with earlier inputs that used the same IDs (e.g. two
+#' independently combined results both using `"simulation_1"`,
+#' `"simulation_2"`). Numeric `"simulation_<n>"` IDs are shifted as a
+#' block so they continue after the largest numeric ID used so far; the
+#' first input to use an ID always keeps it. Custom (non-numeric) IDs are
+#' preserved, but a collision on a custom ID is an error — there is no
+#' unambiguous way to renumber user-chosen names.
+#'
+#' @param ids Character vector of ID values to renumber (e.g. an input's
+#'   unique data IDs plus its per-run metadata IDs).
+#' @param used_ids Character vector of IDs already assigned by earlier
+#'   inputs.
+#'
+#' @return A character vector of the same length as `ids` with the
+#'   renumbered values (same positions).
+#'
+#' @keywords internal
+._shift_sim_ids <- function(ids, used_ids) {
+  if (length(intersect(ids, used_ids)) == 0) {
+    return(ids)
+  }
+  num_pat  <- "^simulation_(\\d+)$"
+  is_num   <- grepl(num_pat, ids)
+  # A colliding custom name cannot be renumbered safely.
+  custom_collide <- intersect(ids[!is_num], used_ids)
+  if (length(custom_collide) > 0) {
+    stop("Cannot combine: the custom simulation_id value(s) ",
+         paste(unique(custom_collide), collapse = ", "),
+         " appear in multiple inputs. Recombine the inputs with distinct ",
+         "names (combine_simulations(names = ...)).", call. = FALSE)
+  }
+  nums      <- as.integer(sub(num_pat, "\\1", ids[is_num]))
+  used_nums <- as.integer(sub(num_pat, "\\1", used_ids[grepl(num_pat, used_ids)]))
+  max_used  <- if (length(used_nums) > 0) max(used_nums) else 0L
+  shift     <- max_used + 1L - min(nums)
+  new_ids   <- ids
+  new_ids[is_num] <- paste0("simulation_", nums + shift)
+  # Defensive: shift again if a pathological gap still leaves a collision.
+  while (any(new_ids %in% used_ids)) {
+    new_ids[is_num] <- paste0("simulation_",
+                              as.integer(sub(num_pat, "\\1", new_ids[is_num])) + 1L)
+  }
+  new_ids
 }

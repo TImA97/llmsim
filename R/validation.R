@@ -1,6 +1,17 @@
-._reserved_keys <- c("item", "model", "system_prompt", "temperature")
+# Factor names must not collide with any built-in grid or result column:
+# a collision would make expand.grid()/bind_rows() silently overwrite or
+# rename managed columns (e.g. a factor named `item_id` destroys the
+# integer item index column, `condition_id` disappears, and `iteration` /
+# `seed` / `number_of_retries` get dplyr `...N` suffixes). `._result_meta_cols`
+# is defined in simulation_result.R and lists all managed result columns.
+._reserved_keys <- unique(c("item", "simulation_id", "condition_id",
+                            ._result_meta_cols))
 
 #' Check for reserved-key clashes in factor names
+#'
+#' Rejects factor names that collide with any built-in condition-grid or
+#' result column (`item`, `condition_id`, `simulation_id`, and every
+#' column in [._result_meta_cols]).
 #'
 #' @param factors A named list of factor vectors.
 #'
@@ -10,8 +21,10 @@
 ._check_reserved_keys <- function(factors) {
   clashes <- intersect(names(factors), ._reserved_keys)
   if (length(clashes) > 0) {
-    stop("Factor names conflict with reserved keys: ",
-         paste(clashes, collapse = ", "), call. = FALSE)
+    stop("Factor name(s) ", paste(clashes, collapse = ", "),
+         " conflict with reserved (built-in) column name(s). ",
+         "Factor names cannot be: ",
+         paste(._reserved_keys, collapse = ", "), ".", call. = FALSE)
   }
   invisible(NULL)
 }

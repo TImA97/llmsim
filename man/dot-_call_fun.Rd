@@ -7,6 +7,9 @@
 ._call_fun(vals, fun, na_rm)
 }
 \description{
-Call fun on a vector, removing NAs first when na_rm is TRUE
+When \code{na_rm = TRUE} and the group's values are all NA, the (NA-stripped)
+input is empty. Calling \code{fun} on a zero-length vector would return \code{NaN}
+(plus a warning) on R >= 4.4, so return \code{NA_real_} instead and skip the
+call.
 }
 \keyword{internal}

@@ -90,7 +90,72 @@ test_that("rejects factor names that clash with reserved keys", {
       system_prompt = "p",
       iterations = 1L
     ),
-    "conflict with reserved keys"
+    "conflict with reserved"
+  )
+})
+
+# ---- B1 regression: factor names must not collide with ANY built-in column ----
+
+test_that("rejects factor names that clash with any built-in result column (B1)", {
+  for (bad_name in c("item_id", "condition_id", "iteration", "seed",
+                     "number_of_retries", "iteration_start_time", "duration_ms",
+                     "tokens_in", "tokens_out", "cost_usd", "energy_kwh",
+                     "failure_reason", "simulation_id")) {
+    expect_error(
+      llmsim:::._validate_simulation_inputs(
+        template = "Rate {{item}}.",
+        items = c("A"),
+        factors = setNames(list(c("x", "y")), bad_name),
+        models = c("m"),
+        provider = "ollama",
+        host_url = "http://localhost:11434",
+        system_prompt = "p",
+        iterations = 1L
+      ),
+      paste0(bad_name, " conflict with reserved")
+    )
+  }
+})
+
+test_that("error message lists the full reserved set (B1)", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
+      template = "Rate {{item}}.",
+      items = c("A"),
+      factors = list(item_id = c("x", "y")),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      system_prompt = "p",
+      iterations = 1L
+    ),
+    "Factor names cannot be: item, simulation_id, condition_id, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh, failure_reason, seed"
+  )
+})
+
+test_that("create_design rejects built-in-column factor names end-to-end (B1)", {
+  # Regression for the audit case: a factor named `item_id` used to
+  # destroy the integer item_id column (all-NA item indices).
+  expect_error(
+    llmsim::create_design(
+      prompt = "Rate {{item}}.",
+      items = c("x"),
+      factors = list(item_id = c("a", "b")),
+      models = "m1",
+      system_prompt = "p"
+    ),
+    "item_id conflict with reserved"
+  )
+  # A legitimate factor name still works.
+  expect_s3_class(
+    llmsim::create_design(
+      prompt = "Rate {{item}} in {{style}}.",
+      items = c("x"),
+      factors = list(style = c("a", "b")),
+      models = "m1",
+      system_prompt = "p"
+    ),
+    "sim_design"
   )
 })
 

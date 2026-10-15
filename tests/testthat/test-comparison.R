@@ -561,3 +561,87 @@ test_that("._clip_ci clips out-of-bounds CIs", {
   expect_true(is.na(ci["lower"]))
   expect_true(is.na(ci["upper"]))
 })
+
+## B3 regression: per-run item identity in combined results
+
+# Helper: hand-build a combined sim_result (2 runs, same model).
+# item_id is an index into each run's own items vector, so the two runs
+# can use different items.
+mock_combined_sim <- function(items_run1, items_run2,
+                              ratings_run1, ratings_run2,
+                              gold = NULL, iterations = 2L) {
+  make_run <- function(items, ratings, sim_id) {
+    n <- length(items)
+    data.frame(
+      model = "m1",
+      item_id = rep(seq_len(n), each = iterations),
+      iteration = rep(seq_len(iterations), n),
+      system_prompt = "p", temperature = NA_real_,
+      condition_id = rep(seq_len(n), each = iterations),
+      number_of_retries = 0L,
+      duration_ms = 50, tokens_in = 10L, tokens_out = 5L,
+      cost_usd = 0.0005, failure_reason = NA, seed = 1L,
+      rating = rep(ratings, each = iterations),
+      simulation_id = sim_id,
+      stringsAsFactors = FALSE
+    )
+  }
+  d1 <- make_run(items_run1, ratings_run1, "simulation_1")
+  d2 <- make_run(items_run2, ratings_run2, "simulation_2")
+  if (!is.null(gold)) {
+    stopifnot(length(gold) == length(items_run1))
+    d1$gold_rating <- rep(gold, each = iterations)
+    d2$gold_rating <- rep(gold, each = iterations)
+  }
+  metadata <- list(
+    call = quote(llm_simulation()),
+    call_args = list(
+      list(items = items_run1, iterations = iterations),
+      list(items = items_run2, iterations = iterations)
+    ),
+    simulation_ids = list("simulation_1", "simulation_2")
+  )
+  if (!is.null(gold)) {
+    # boot_correlations() requires criterion columns to be registered
+    # (normally done by join_criterion()).
+    metadata$criterion_cols <- "gold_rating"
+  }
+  structure(
+    list(data = rbind(d1, d2), metadata = metadata),
+    class = "sim_result"
+  )
+}
+
+test_that("boot_means errors on combined result with different item sets (B3)", {
+  res <- mock_combined_sim(c("A", "B"), c("C", "D"), c(1, 4), c(10, 13))
+  # Previously "item 1" pooled different stimuli from both runs silently.
+  expect_error(
+    boot_means(res, llm_col = "rating"),
+    "different item sets"
+  )
+})
+
+test_that("boot_means on combined result with identical item sets does not pool across runs (B3)", {
+  # Run 1: item 1 rated 1, item 2 rated 4.
+  # Run 2: item 1 rated 2, item 2 rated 3.
+  # Bootstrap means for item 1 must stay in [1, 2] and for item 2 in
+  # [3, 4] — outside those ranges would mean cross-run pooling.
+  res <- mock_combined_sim(c("A", "B"), c("A", "B"), c(1, 4), c(2, 3))
+  out <- boot_means(res, llm_col = "rating",
+                    n_iter = 2, repetitions = 5, seed = 42)
+  i1 <- out$boot_mean[out$item_id == 1]
+  i2 <- out$boot_mean[out$item_id == 2]
+  expect_true(length(i1) > 0)
+  expect_true(all(i1 >= 1 & i1 <= 2))
+  expect_true(length(i2) > 0)
+  expect_true(all(i2 >= 3 & i2 <= 4))
+})
+
+test_that("boot_correlations errors on combined result with different item sets (B3)", {
+  res <- mock_combined_sim(c("A", "B"), c("C", "D"), c(1, 4), c(10, 13),
+                           gold = c(5, 2))
+  expect_error(
+    boot_correlations(res, llm_col = "rating", criterion_col = "gold_rating"),
+    "different item sets"
+  )
+})

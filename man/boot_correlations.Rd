@@ -17,7 +17,9 @@ boot_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).
+For combined results, all runs must have used identical items in
+identical order (see \code{\link[=boot_means]{boot_means()}}).}
 
 \item{llm_col}{Character scalar naming the schema-derived column with LLM
 ratings (e.g. \code{"rating"}). Required when \code{boot_df = NULL}; ignored when

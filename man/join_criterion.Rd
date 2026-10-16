@@ -9,7 +9,9 @@ join_criterion(
   criterion,
   key_col,
   add_cols = NULL,
-  drop_unmatched = TRUE
+  drop_unmatched = TRUE,
+  by = "item_text",
+  items = NULL
 )
 }
 \arguments{
@@ -22,8 +24,9 @@ Must contain a column matching \code{key_col} whose values correspond
 to the item text from the simulation.}
 
 \item{key_col}{Character scalar naming the column in \code{criterion} that
-holds the item identifier for joining (e.g. the text column that
-matches the \code{items} vector used in the simulation).}
+holds the join key. With \code{by = "item_text"} (default) this column holds
+the item text; with \code{by = "item_id"} it holds the integer \code{item_id}
+index.}
 
 \item{add_cols}{Character vector of column names to include from the
 criterion data. If \code{NULL} (default), all columns except \code{key_col}
@@ -33,6 +36,22 @@ are added. Use this to exclude large / irrelevant columns.}
 rows that have no matching criterion row (inner-join behavior).
 If \code{FALSE}, keep all simulation rows and fill criterion columns
 with \code{NA} for unmatched items (left-join behavior).}
+
+\item{by}{Character scalar: how to join the criterion data.
+\itemize{
+\item \code{"item_text"} (default): join on the item text, as before. Requires
+the items vector (stored in the result, or supplied via \code{items}).
+\item \code{"item_id"}: join on the integer \code{item_id} index. This works even when
+the result's items have been stripped (\code{strip_items} /
+\code{\link[=remove_items]{remove_items()}}); the criterion \code{key_col} must then hold the
+\code{item_id} values (1-based, whole numbers).
+}}
+
+\item{items}{Optional character vector of item texts. Overrides the items
+stored in the result's metadata; supply it when the stored items were
+stripped and you still want to join on item text (\code{by = "item_text"}).
+For a combined result it is applied to every run. Ignored when
+\code{by = "item_id"}. Default \code{NULL} (use the stored items).}
 }
 \value{
 A \code{sim_result} object (same class as the input) with the
@@ -76,5 +95,14 @@ use different item sets.
   )
 
   joined <- join_criterion(res, crit, key_col = "fruit")
+
+  # Join on the integer item_id index instead of the item text. This works
+  # even when the result's items have been stripped (strip_items / remove_items).
+  crit_id <- data.frame(
+    item_id = 1:2,
+    gold_rating = c(4.2, 3.1),
+    stringsAsFactors = FALSE
+  )
+  joined_id <- join_criterion(res, crit_id, key_col = "item_id", by = "item_id")
 }
 }

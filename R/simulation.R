@@ -136,6 +136,24 @@
 #'   (kWh consumed by that call's window). Tracking degrades gracefully:
 #'   if `reticulate` or `codecarbon` is unavailable, a warning is emitted
 #'   and `energy_kwh` is `NA`.
+#' @param strip_items Logical. When `TRUE`, the returned \code{sim_result}
+#'   does not store the verbatim item-text vector: \code{call_args$items} is
+#'   set to \code{NULL} (the key is retained) and the item count is recorded
+#'   in \code{metadata$n_items}. Use this when the stimuli are confidential or
+#'   copyrighted and must not persist in a saved result, \code{.rds}, or
+#'   [repro_pack()] bundle. The integer \code{item_id} index is unaffected, so
+#'   [join_criterion()] with \code{by = "item_id"} still works; analyses that
+#'   need the text (default \code{join_criterion()}, [extend_simulation()],
+#'   [replicate_simulation()]) must supply the items separately. For a result
+#'   you already have, use [remove_items()]. Default \code{FALSE} (items are
+#'   stored, as before).
+#'
+#'   Note: a checkpoint created during the run (see \code{checkpoint_dir})
+#'   still contains the items, so \code{continue_simulation()} from that
+#'   checkpoint works regardless of this setting. The stored
+#'   \code{call_args_hash} is computed over the full (with-items) arguments,
+#'   so it intentionally differs from a hash recomputed on the redacted
+#'   object.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -185,6 +203,7 @@ llm_simulation <- function(design,
                            ellmer_params = NULL,
                            delay = 0,
                            track_energy = "auto",
+                           strip_items = FALSE,
                            ...) {
 
   # Validate design object
@@ -217,6 +236,8 @@ llm_simulation <- function(design,
   checkmate::assertLogical(show_errors, len = 1, .var.name = "show_errors")
   checkmate::assertChoice(track_energy, c("auto", "on", "off"),
                           .var.name = "track_energy")
+  checkmate::assertLogical(strip_items, len = 1,
+                           .var.name = "strip_items")
 
   # Guard against typos of llm_simulation() arguments being swallowed by ...
   dots <- list(...)
@@ -411,7 +432,7 @@ llm_simulation <- function(design,
   sim_end_time <- Sys.time()
 
   rownames(slim_out$result_df) <- 1:nrow(tasks)
-  ._build_simulation_result(
+  result <- ._build_simulation_result(
     data            = slim_out$result_df,
     call_args       = call_args,
     call_args_hash = call_args_hash,
@@ -422,6 +443,15 @@ llm_simulation <- function(design,
     start_time      = sim_start_time,
     end_time        = sim_end_time
   )
+
+  # Optionally redact the item-text vector from the result's metadata. This
+  # runs after the call_args_hash above (computed over the full with-items
+  # arguments), so the stored hash is the true run identity.
+  if (strip_items) {
+    result <- ._strip_result(result)
+  }
+
+  result
 }
 
 #' Apply inter-call delay

@@ -23,6 +23,7 @@ llm_simulation(
   ellmer_params = NULL,
   delay = 0,
   track_energy = "auto",
+  strip_items = FALSE,
   ...
 )
 }
@@ -139,6 +140,25 @@ When tracking is active each result row gains an \code{energy_kwh} column
 if \code{reticulate} or \code{codecarbon} is unavailable, a warning is emitted
 and \code{energy_kwh} is \code{NA}.
 }}
+
+\item{strip_items}{Logical. When \code{TRUE}, the returned \code{sim_result}
+does not store the verbatim item-text vector: \code{call_args$items} is
+set to \code{NULL} (the key is retained) and the item count is recorded
+in \code{metadata$n_items}. Use this when the stimuli are confidential or
+copyrighted and must not persist in a saved result, \code{.rds}, or
+\code{\link[=repro_pack]{repro_pack()}} bundle. The integer \code{item_id} index is unaffected, so
+\code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"} still works; analyses that
+need the text (default \code{join_criterion()}, \code{\link[=extend_simulation]{extend_simulation()}},
+\code{\link[=replicate_simulation]{replicate_simulation()}}) must supply the items separately. For a result
+you already have, use \code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are
+stored, as before).
+
+Note: a checkpoint created during the run (see \code{checkpoint_dir})
+still contains the items, so \code{continue_simulation()} from that
+checkpoint works regardless of this setting. The stored
+\code{call_args_hash} is computed over the full (with-items) arguments,
+so it intentionally differs from a hash recomputed on the redacted
+object.}
 
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,

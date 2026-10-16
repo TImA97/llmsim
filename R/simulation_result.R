@@ -57,6 +57,140 @@
 }
 
 
+#' Redact the stored item-text vector from a sim_result
+#'
+#' Replaces the verbatim item-text vector in `metadata$call_args$items` with
+#' `NULL` (the `items` key is retained so call-object detection in
+#' [combine_simulations()] and [aggregate_simulation()] keeps working) and
+#' records the original item count in `metadata$n_items`. The `data` frame is
+#' untouched — it only ever carries the integer `item_id` index, never the
+#' text. Idempotent: calling it again preserves the already-recorded count.
+#'
+#' @param sim_result A `sim_result` object.
+#'
+#' @return The modified `sim_result` (the input is not modified in place).
+#'
+#' @keywords internal
+._strip_result <- function(sim_result) {
+  checkmate::assertClass(sim_result, "sim_result")
+  meta <- sim_result$metadata
+  ca   <- meta$call_args
+  if (is.null(ca)) {
+    return(invisible(sim_result))
+  }
+
+  # A single-run result stores one call object; a combined result stores a
+  # list of call objects. Normalise to a list of call objects so one loop
+  # handles both. A call object is a list carrying an "items" key.
+  single    <- is.list(ca) && "items" %in% names(ca)
+  call_objs <- if (single) list(ca) else ca
+  if (length(call_objs) == 0) {
+    return(invisible(sim_result))
+  }
+
+  # Counts already recorded by a previous strip (idempotency), as a list.
+  old      <- meta$n_items
+  old_list <- if (is.null(old)) NULL else as.list(old)
+
+  n_vec <- vector("list", length(call_objs))
+  for (i in seq_along(call_objs)) {
+    obj <- call_objs[[i]]
+    if (!is.null(obj$items)) {
+      n_vec[[i]] <- length(obj$items)
+      obj["items"] <- list(NULL)      # keep the key, null the value
+      call_objs[[i]] <- obj
+    } else if (!is.null(old_list) && length(old_list) >= i && !is.null(old_list[[i]])) {
+      n_vec[[i]] <- old_list[[i]]     # preserve the prior count
+    }
+  }
+
+  if (single) {
+    sim_result$metadata$call_args <- call_objs[[1]]
+    sim_result$metadata$n_items   <- n_vec[[1]]
+  } else {
+    sim_result$metadata$call_args <- call_objs
+    sim_result$metadata$n_items   <- n_vec
+  }
+
+  invisible(sim_result)
+}
+
+
+#' Remove the stored item-text vector from a sim_result
+#'
+#' Redacts the verbatim item text (the `items` vector) from a \code{sim_result}
+#' object's metadata so that the stimuli cannot be recovered from the saved
+#' object, its \code{.rds} file, or a [repro_pack()] bundle. The integer
+#' \code{item_id} index is unaffected, so analyses keyed on \code{item_id}
+#' (e.g. [join_criterion()] with \code{by = "item_id"}) still work; analyses
+#' that need the item text (the default \code{join_criterion(by = "item_text")},
+#' [extend_simulation()], [replicate_simulation()]) will error unless the items
+#' are supplied separately.
+#'
+#' This is the post-hoc counterpart to [llm_simulation()]\code{ strip_items =
+#' TRUE}: prefer that argument when stripping the run you are about to do, and
+#' use this function to strip an already-built result (for example after
+#' [extend_simulation()] or [combine_simulations()]). Calling it more than
+#' once is a no-op.
+#'
+#' @param sim_result A \code{sim_result} object.
+#'
+#' @return A \code{sim_result} object with `metadata$call_args$items` set to
+#'   `NULL` (the key is retained) and `metadata$n_items` recording the original
+#'   item count. The input object is not modified in place.
+#'
+#' @examples
+#' \dontrun{
+#' res <- llm_simulation(design, iterations = 10, provider = "ollama")
+#' res <- remove_items(res)          # redact the stimuli before saving
+#' saveRDS(res, "res.rds")
+#' }
+#'
+#' @export
+remove_items <- function(sim_result) {
+  checkmate::assertClass(sim_result, "sim_result")
+  ._strip_result(sim_result)
+}
+
+
+#' Display an item count for a call_args entry, tolerating stripped items
+#'
+#' Used by [print.sim_result()] and [summary.sim_result()] so a redacted
+#' result shows the true count (from `metadata$n_items`) or `"(stripped)"`
+#' rather than the misleading `0` that `length(NULL)` would produce.
+#'
+#' @param meta The `metadata` list of a `sim_result`.
+#' @param i `NULL` for a single-run result, or the 1-based run index for a
+#'   combined result.
+#'
+#' @return A character string: the count if known, else `"(stripped)"`.
+#'
+#' @keywords internal
+._fmt_n_items <- function(meta, i = NULL) {
+  if (!is.null(i)) {
+    if (!is.null(meta$n_items) && length(meta$n_items) >= i &&
+        !is.null(meta$n_items[[i]])) {
+      return(as.character(meta$n_items[[i]]))
+    }
+    ca <- if (is.list(meta$call_args) && length(meta$call_args) >= i) {
+      meta$call_args[[i]]
+    } else NULL
+    if (!is.null(ca) && !is.null(ca$items)) {
+      return(as.character(length(ca$items)))
+    }
+    return("(stripped)")
+  }
+  # Single-run result
+  if (!is.null(meta$n_items)) {
+    return(as.character(meta$n_items))
+  }
+  if (!is.null(meta$call_args) && !is.null(meta$call_args$items)) {
+    return(as.character(length(meta$call_args$items)))
+  }
+  "(stripped)"
+}
+
+
 #' Print a sim_result object
 #'
 #' @param x A sim_result object
@@ -121,8 +255,8 @@ print.sim_result <- function(x, ...) {
     for (i in seq_len(n_lines)) {
       ca <- meta$call_args[[i]]
       sim_mask <- data$simulation_id == sim_ids[[i]]
-      line <- sprintf("    sim %d: %d items, %d iterations, %d rows",
-                      i, length(ca$items), ca$iterations, sum(sim_mask))
+      line <- sprintf("    sim %d: %s items, %d iterations, %d rows",
+                      i, ._fmt_n_items(meta, i), ca$iterations, sum(sim_mask))
       if (has_energy && any(is.finite(data$energy_kwh[sim_mask]))) {
         line <- paste0(line, sprintf(", %.4f kWh",
                                      sum(data$energy_kwh[sim_mask], na.rm = TRUE)))
@@ -136,9 +270,9 @@ print.sim_result <- function(x, ...) {
     cat(sprintf("  Durations:  %s seconds\n",
                 paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
   } else {
-    n_items <- length(meta$call_args$items)
+    n_items <- ._fmt_n_items(meta)
     n_iterations <- meta$call_args$iterations
-    cat(sprintf("  Items:      %d\n", n_items))
+    cat(sprintf("  Items:      %s\n", n_items))
     factors <- meta$call_args$factors
     if (length(factors) > 0) {
       cat("  Factors: \n")
@@ -363,9 +497,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
       cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
     }
 
-    n_items <- length(meta$call_args$items)
+    n_items <- ._fmt_n_items(meta)
     n_iterations <- meta$call_args$iterations
-    cat(sprintf("  Items:     %d\n", n_items))
+    cat(sprintf("  Items:     %s\n", n_items))
     cat(sprintf("  Iterations: %d\n", n_iterations))
     models <- sort(unique(data$model))
     cat(sprintf("  Models:    %s\n", paste(models, collapse = ", ")))

@@ -177,7 +177,8 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     r_version         = lapply(metas, `[[`, "r_version"),
     session_info      = lapply(metas, `[[`, "session_info"),
     factor_labels     = lapply(metas, `[[`, "factor_labels"),
-    factor_mappings   = lapply(metas, `[[`, "factor_mappings")
+    factor_mappings   = lapply(metas, `[[`, "factor_mappings"),
+    n_items           = lapply(metas, `[[`, "n_items")
   )
 
   # Explicit per-run simulation_id mapping: a flat list aligned one-to-one
@@ -308,6 +309,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
   combined_metadata$call              <- ._flatten_call(combined_metadata$call)
   combined_metadata$condition_grid    <- ._flatten_condition_grid(combined_metadata$condition_grid)
+  combined_metadata$n_items           <- ._flatten_metadata(combined_metadata$n_items)
 
   # Criterion columns: union of all criterion column names
   crit_cols <- lapply(metas, `[[`, "criterion_cols")

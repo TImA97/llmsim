@@ -18,6 +18,10 @@
 #' @param show_errors Logical. If `TRUE`, print a message for each LLM call
 #'   that fails. Default `FALSE` — failures are silently recorded in
 #'   `failure_reason` and can be inspected after the run.
+#' @param strip_items Optional logical. Whether the returned result should
+#'   have its item-text vector redacted (see [llm_simulation()]). If `NULL`
+#'   (default), the value stored in the checkpoint is inherited, so a run
+#'   started with `strip_items = TRUE` stays redacted after resuming.
 #' @param ... Additional arguments passed to [ellmer::chat()]. Use these to
 #'   supply provider-specific options like API keys, headers, or extra
 #'   request body parameters. These are deliberately NOT stored in checkpoints
@@ -51,6 +55,7 @@ continue_simulation <- function(checkpoint_dir,
                                 cleanup_on_success = TRUE,
                                 verbose = TRUE,
                                 show_errors = FALSE,
+                                strip_items = NULL,
                                 ...) {
 
   # Validate checkpoint_dir is a valid directory
@@ -78,6 +83,7 @@ continue_simulation <- function(checkpoint_dir,
   checkmate::assertLogical(cleanup_on_success)
   checkmate::assertLogical(verbose)
   checkmate::assertLogical(show_errors)
+  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
   # Check that call_args is present (checkpoint written by llm_simulation())
   if (is.null(checkpoint$call_args)) {
@@ -98,13 +104,17 @@ continue_simulation <- function(checkpoint_dir,
     factors       = call_args$factors
   )
 
+  # Redaction setting: inherit from the checkpoint unless the user overrides.
+  strip_items <- if (is.null(strip_items)) isTRUE(call_args$strip_items) else strip_items
+
   # Run resumed simulation - all original arguments come from the checkpoint
   # The existing llm_simulation() resume logic handles hash validation, seed restore, etc.
   # Filter out llm_simulation() parameters from ... to avoid duplicates
   llm_params <- c("design", "iterations", "provider", "host_url", "response_schema",
                   "seeds", "checkpoint_dir", "checkpoint_interval", "cleanup_on_success",
                   "max_retries", "backoff_base", "backoff_max", "max_text_length",
-                  "verbose", "show_errors", "ellmer_params", "delay", "track_energy")
+                  "verbose", "show_errors", "ellmer_params", "delay", "track_energy",
+                  "strip_items")
   dots <- list(...)
   dropped <- names(dots)[names(dots) %in% llm_params]
   if (length(dropped) > 0) {
@@ -135,6 +145,7 @@ continue_simulation <- function(checkpoint_dir,
       ellmer_params     = call_args$ellmer_params,
       delay             = call_args$delay,
       track_energy      = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+      strip_items       = strip_items,
       verbose           = verbose,
       show_errors       = show_errors
     ),

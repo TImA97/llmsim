@@ -10,6 +10,7 @@ continue_simulation(
   cleanup_on_success = TRUE,
   verbose = TRUE,
   show_errors = FALSE,
+  strip_items = NULL,
   ...
 )
 }
@@ -31,6 +32,12 @@ silent execution.}
 \item{show_errors}{Logical. If \code{TRUE}, print a message for each LLM call
 that fails. Default \code{FALSE} — failures are silently recorded in
 \code{failure_reason} and can be inspected after the run.}
+
+\item{strip_items}{Optional logical. Whether the returned result should
+have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}). If \code{NULL}
+(default), the value stored in the checkpoint is inherited, so a run
+started with \code{strip_items = TRUE} stays redacted after resuming. Checkpoints
+created before this setting was stored inherit \code{FALSE}.}
 
 \item{...}{Additional arguments passed to \code{\link[ellmer:chat]{ellmer::chat()}}. Use these to
 supply provider-specific options like API keys, headers, or extra

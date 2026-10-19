@@ -313,6 +313,34 @@ The archive contains:
 
 When loading a pack created with a different version of `llmsim`, a warning is issued about the version mismatch.
 
+## Redacting Item Text
+
+When the stimuli are confidential or copyrighted and must not persist in a saved result, `.rds` file, or reproducibility bundle, redact them with `strip_items = TRUE`:
+
+```{r, eval = FALSE}
+# Redact at run time: the returned sim_result no longer stores the item text
+results <- llm_simulation(design, iterations = 2, provider = "ollama",
+                          strip_items = TRUE)
+
+# Or redact an existing result post-hoc (idempotent)
+results <- remove_items(results)
+```
+
+Result rows only ever carry the integer `item_id` index, so the data itself is unaffected. The item count is recorded in `metadata$n_items` and shown by `print()` / `summary()`.
+
+What still works after redacting:
+
+- `join_criterion(by = "item_id")` and any `item_id`-keyed analysis
+- `aggregate_simulation()`, `boot_means()`, `boot_correlations()` on combined results with matching item counts
+- `repro_pack()` — it warns that the bundle is not reproducible without the items
+
+What requires supplying the items via their `items` argument:
+
+- `join_criterion()` with the default `by = "item_text"` (or `by = "item_text", items = ...`)
+- `extend_simulation(items = ...)` — a redacted base inherits redaction for the extended run, so the combined result stays item-analyzable
+- `replicate_simulation(items = ...)`
+- `continue_simulation()` needs no help: the checkpoint retains the items (and the `strip_items` setting), so resuming a redacted run keeps the redaction
+
 ## Replicating Simulations
 
 Function `replicate_simulation()` re-runs a simulation from a `sim_result` object with a different iteration count:

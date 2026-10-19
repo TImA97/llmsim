@@ -16,7 +16,10 @@ The modified \code{sim_result} (the input is not modified in place).
 Replaces the verbatim item-text vector in \code{metadata$call_args$items} with
 \code{NULL} (the \code{items} key is retained so call-object detection in
 \code{\link[=combine_simulations]{combine_simulations()}} and \code{\link[=aggregate_simulation]{aggregate_simulation()}} keeps working) and
-records the original item count in \code{metadata$n_items}. The \code{data} frame is
+records the original item count in \code{metadata$n_items}. The stored call
+(\code{metadata$call}) is also sanitized: an inline \code{create_design(...)} capture
+or a \code{do.call()} resume can embed the item text in the unevaluated call, so
+its \code{design} argument is replaced with a bare symbol. The \code{data} frame is
 untouched — it only ever carries the integer \code{item_id} index, never the
 text. Idempotent: calling it again preserves the already-recorded count.
 }

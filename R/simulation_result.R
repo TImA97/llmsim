@@ -62,7 +62,10 @@
 #' Replaces the verbatim item-text vector in `metadata$call_args$items` with
 #' `NULL` (the `items` key is retained so call-object detection in
 #' [combine_simulations()] and [aggregate_simulation()] keeps working) and
-#' records the original item count in `metadata$n_items`. The `data` frame is
+#' records the original item count in `metadata$n_items`. The stored call
+#' (`metadata$call`) is also sanitized: an inline `create_design(...)` capture
+#' or a `do.call()` resume can embed the item text in the unevaluated call, so
+#' its `design` argument is replaced with a bare symbol. The `data` frame is
 #' untouched — it only ever carries the integer `item_id` index, never the
 #' text. Idempotent: calling it again preserves the already-recorded count.
 #'
@@ -112,6 +115,23 @@
     sim_result$metadata$n_items   <- n_vec
   }
 
+  # The unevaluated call can itself embed the item text: match.call() captures
+  # a literally-typed inline create_design(...) and, for a do.call() resume
+  # (continue_simulation()), the evaluated design object. metadata$call is
+  # provenance only (never read programmatically), so replace the design
+  # argument with a bare symbol.
+  sanitize_call <- function(cl) {
+    if (is.call(cl) && !is.null(cl$design)) {
+      cl$design <- quote(design)
+    }
+    cl
+  }
+  if (is.call(meta$call)) {
+    sim_result$metadata$call <- sanitize_call(meta$call)
+  } else if (is.list(meta$call)) {
+    sim_result$metadata$call <- lapply(meta$call, sanitize_call)
+  }
+
   invisible(sim_result)
 }
 
@@ -120,12 +140,21 @@
 #'
 #' Redacts the verbatim item text (the `items` vector) from a \code{sim_result}
 #' object's metadata so that the stimuli cannot be recovered from the saved
-#' object, its \code{.rds} file, or a [repro_pack()] bundle. The integer
+#' object, its \code{.rds} file, or a [repro_pack()] bundle — including the
+#' stored call, which is sanitized because an inline \code{create_design()}
+#' capture or a \code{do.call()} resume can embed the items in the unevaluated
+#' call. The integer
 #' \code{item_id} index is unaffected, so analyses keyed on \code{item_id}
-#' (e.g. [join_criterion()] with \code{by = "item_id"}) still work; analyses
-#' that need the item text (the default \code{join_criterion(by = "item_text")},
-#' [extend_simulation()], [replicate_simulation()]) will error unless the items
-#' are supplied separately.
+#' (e.g. [join_criterion()] with \code{by = "item_id"}) still work. Analyses
+#' and re-runs that need the item text (the default
+#' \code{join_criterion(by = "item_text")}, [extend_simulation()],
+#' [replicate_simulation()]) error clearly on a redacted result and accept the
+#' stimuli via their \code{items} argument.
+#'
+#' Note: `metadata$call_args_hash` was computed over the full (with-items)
+#' call arguments, so it identifies the run, not the redacted object.
+#' Recomputing the hash from a redacted result's metadata will not reproduce
+#' it — do not treat such a mismatch as an error.
 #'
 #' This is the post-hoc counterpart to [llm_simulation()]\code{ strip_items =
 #' TRUE}: prefer that argument when stripping the run you are about to do, and

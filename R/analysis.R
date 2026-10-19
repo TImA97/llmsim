@@ -248,6 +248,12 @@ compute_errors <- function(sim_result,
 #' unaffected; combining runs with *different* item sets requires
 #' analyzing each run separately.
 #'
+#' This item-set check runs unconditionally, unlike
+#' [aggregate_simulation()], which verifies it only when `group_by`
+#' contains `item` / `item_id`: `boot_means()` resamples rows per item
+#' regardless of the grouping columns, so `group_by = "model"` on a
+#' combined result still touches the pooled `item_id`.
+#'
 #' @inheritParams compute_correlations
 #' @param n_iter Integer vector of sample sizes to evaluate.
 #'   Default `c(1, 5, 10, 25, 50, 100)`.
@@ -744,8 +750,8 @@ missingness_report <- function(sim_result,
            "runs cannot be verified to use identical items. Run ", what,
            " on each run separately.", call. = FALSE)
     }
-    ref <- counts[[1]]
-    if (any(!vapply(counts, function(x) identical(x, ref), logical(1)))) {
+    ref <- as.numeric(counts[[1]])
+    if (any(!vapply(counts, function(x) as.numeric(x) == ref, logical(1)))) {
       stop(what, " cannot run on this combined result: the runs have ",
            "different item counts (",
            paste(vapply(counts, as.character, character(1)), collapse = ", "),

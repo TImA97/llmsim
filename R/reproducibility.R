@@ -8,14 +8,20 @@
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #' @param iterations Integer >= 1. Number of iterations for the re-run.
+#' @param items Optional character vector of stimuli. If `NULL` (default),
+#'   the items stored in the result's metadata are used. Required when the
+#'   stored items are redacted (see [remove_items()] /
+#'   \code{llm_simulation(strip_items = TRUE)}): replication of a stripped
+#'   result errors unless the items are supplied here.
 #' @param verbose Logical. Show a progress bar during execution. Default `TRUE`.
 #'
 #' @return A \code{sim_result} object from the re-run.
 #'
 #' @export
-replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
+replicate_simulation <- function(sim_result, iterations, items = NULL, verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(iterations, lower = 1)
+  checkmate::assertCharacter(items, min.len = 1, null.ok = TRUE)
   checkmate::assertLogical(verbose, len = 1)
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
@@ -28,10 +34,18 @@ replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
   ## extract model parameters from meta-data
   call_args <- sim_result$metadata$call_args
 
+  ## items: an explicit override wins; a redacted (NULL) stored vector
+  ## requires the user to supply them
+  run_items <- if (!is.null(items)) items else call_args$items
+  if (is.null(run_items)) {
+    stop("Cannot replicate: the stored items are redacted (strip_items / remove_items).",
+         " Supply the original stimuli via the items argument.", call. = FALSE)
+  }
+
   ## reconstruct sim_design from stored call arguments
   design <- create_design(
     prompt        = call_args$prompt,
-    items         = call_args$items,
+    items         = run_items,
     models        = call_args$models,
     system_prompt = call_args$system_prompt,
     factors       = call_args$factors
@@ -61,6 +75,10 @@ replicate_simulation <- function(sim_result, iterations, verbose = TRUE) {
 #' the results data, call arguments (including a human-readable description
 #' of the response schema), seeds, session info, and the prompt template.
 #'
+#' If the items vector has been redacted (see [remove_items()] /
+#' \code{llm_simulation(strip_items = TRUE)}), a warning is issued: the
+#' bundle can no longer reconstruct the design without the items.
+#'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #' @param path Path for the output tarball (must end in `.tar.gz`).
 #'
@@ -78,6 +96,22 @@ repro_pack <- function(sim_result, path) {
   meta <- sim_result$metadata
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
+
+  # Redacted items: without the items vector the bundle cannot reconstruct
+  # the design, so make the non-reproducibility explicit instead of silent.
+  if (is_combined) {
+    n_stripped <- sum(vapply(meta$call_args, function(ca) is.null(ca$items), logical(1)))
+    if (n_stripped > 0) {
+      warning("Items are redacted in ", n_stripped, " of ", length(meta$call_args),
+              " run(s) of this combined result (strip_items / remove_items); ",
+              "this bundle will not be reproducible without supplying the items separately.",
+              call. = FALSE)
+    }
+  } else if (is.null(meta$call_args$items)) {
+    warning("Items are redacted in this result (strip_items / remove_items); ",
+            "this bundle will not be reproducible without supplying the items separately.",
+            call. = FALSE)
+  }
 
   # Create a staging directory
   tmp <- tempfile(pattern = "repro_pack_")

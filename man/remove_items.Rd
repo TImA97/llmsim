@@ -17,14 +17,23 @@ item count. The input object is not modified in place.
 \description{
 Redacts the verbatim item text (the \code{items} vector) from a \code{sim_result}
 object's metadata so that the stimuli cannot be recovered from the saved
-object, its \code{.rds} file, or a \code{\link[=repro_pack]{repro_pack()}} bundle. The integer
+object, its \code{.rds} file, or a \code{\link[=repro_pack]{repro_pack()}} bundle — including the
+stored call, which is sanitized because an inline \code{create_design()}
+capture or a \code{do.call()} resume can embed the items in the unevaluated
+call. The integer
 \code{item_id} index is unaffected, so analyses keyed on \code{item_id}
-(e.g. \code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"}) still work; analyses
-that need the item text (the default \code{join_criterion(by = "item_text")},
-\code{\link[=extend_simulation]{extend_simulation()}}, \code{\link[=replicate_simulation]{replicate_simulation()}}) will error unless the items
-are supplied separately.
+(e.g. \code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"}) still work. Analyses
+and re-runs that need the item text (the default
+\code{join_criterion(by = "item_text")}, \code{\link[=extend_simulation]{extend_simulation()}},
+\code{\link[=replicate_simulation]{replicate_simulation()}}) error clearly on a redacted result and accept the
+stimuli via their \code{items} argument.
 }
 \details{
+Note: \code{metadata$call_args_hash} was computed over the full (with-items)
+call arguments, so it identifies the run, not the redacted object.
+Recomputing the hash from a redacted result's metadata will not reproduce
+it — do not treat such a mismatch as an error.
+
 This is the post-hoc counterpart to \code{\link[=llm_simulation]{llm_simulation()}}\code{ strip_items =
 TRUE}: prefer that argument when stripping the run you are about to do, and
 use this function to strip an already-built result (for example after

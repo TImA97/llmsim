@@ -4,12 +4,18 @@
 \alias{replicate_simulation}
 \title{Re-run a simulation with updated iteration count}
 \usage{
-replicate_simulation(sim_result, iterations, verbose = TRUE)
+replicate_simulation(sim_result, iterations, items = NULL, verbose = TRUE)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
 
 \item{iterations}{Integer >= 1. Number of iterations for the re-run.}
+
+\item{items}{Optional character vector of stimuli. If \code{NULL} (default),
+the items stored in the result's metadata are used. Required when the
+stored items are redacted (see \code{\link[=remove_items]{remove_items()}} /
+\code{llm_simulation(strip_items = TRUE)}): replication of a stripped
+result errors unless the items are supplied here.}
 
 \item{verbose}{Logical. Show a progress bar during execution. Default \code{TRUE}.}
 }

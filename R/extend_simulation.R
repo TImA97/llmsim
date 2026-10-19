@@ -33,6 +33,11 @@
 #' @param ellmer_params Optional list of additional arguments passed to
 #'   the ellmer chat handle. If `NULL`, the settings from the base run
 #'   are preserved.
+#' @param strip_items Optional logical. Whether the extended run's result
+#'   should have its item-text vector redacted (see [llm_simulation()]).
+#'   If `NULL` (default), the base run's state is inherited: extending a
+#'   redacted result keeps the combined result redacted, so item-level
+#'   analyses of the combined object keep working.
 #' @param checkpoint_dir Optional directory path for saving intermediate
 #'   results of the *extended* run, as in [llm_simulation()]. When set, an
 #'   interrupted extension can be resumed without re-running completed calls.
@@ -79,11 +84,13 @@ extend_simulation <- function(sim_result,
                               iterations = NULL,
                               response_schema = NULL,
                               ellmer_params = NULL,
+                              strip_items = NULL,
                               checkpoint_dir = NULL,
                               checkpoint_interval = 50,
                               cleanup_on_success = TRUE,
                               verbose = TRUE) {
   checkmate::assertClass(sim_result, "sim_result")
+  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
   # Extract call arguments from the most recent run.
   # After combine_simulations(), metadata$call_args is a list of lists —
@@ -95,6 +102,9 @@ extend_simulation <- function(sim_result,
     call_args <- raw_ca
   }
 
+  # Redaction state of the base run, detected before any items override
+  base_stripped <- is.null(call_args$items)
+
   # Update only parameters the user explicitly provided
   if (!is.null(prompt)) call_args$prompt <- prompt
   if (!is.null(items)) call_args$items <- items
@@ -103,6 +113,15 @@ extend_simulation <- function(sim_result,
   if (!is.null(factors)) call_args$factors <- factors
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
+
+  # A redacted base without user-supplied items is a dead end
+  if (is.null(call_args$items)) {
+    stop("Cannot extend: the base result's items are redacted (strip_items / remove_items).",
+         " Supply the original stimuli via the items argument.", call. = FALSE)
+  }
+
+  # Redaction: inherit the base run's state unless the user overrides
+  strip_items <- if (is.null(strip_items)) base_stripped else strip_items
 
   # iterations may also be updated
   new_iterations <- if (!is.null(iterations)) iterations else call_args$iterations
@@ -131,6 +150,7 @@ extend_simulation <- function(sim_result,
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
     track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+    strip_items     = strip_items,
     checkpoint_dir    = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
     cleanup_on_success  = cleanup_on_success,

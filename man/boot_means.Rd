@@ -47,6 +47,12 @@ identical order — otherwise an error is raised. The common
 \code{\link[=extend_simulation]{extend_simulation()}} workflow (same items, more iterations) is
 unaffected; combining runs with \emph{different} item sets requires
 analyzing each run separately.
+
+This item-set check runs unconditionally, unlike
+\code{\link[=aggregate_simulation]{aggregate_simulation()}}, which verifies it only when \code{group_by}
+contains \code{item} / \code{item_id}: \code{boot_means()} resamples rows per item
+regardless of the grouping columns, so \code{group_by = "model"} on a
+combined result still touches the pooled \code{item_id}.
 }
 \examples{
 \dontrun{

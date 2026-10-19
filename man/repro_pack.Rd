@@ -20,3 +20,8 @@ archive that can be shared or reloaded later. The archive contains
 the results data, call arguments (including a human-readable description
 of the response schema), seeds, session info, and the prompt template.
 }
+\details{
+If the items vector has been redacted (see \code{\link[=remove_items]{remove_items()}} /
+\code{llm_simulation(strip_items = TRUE)}), a warning is issued: the
+bundle can no longer reconstruct the design without the items.
+}

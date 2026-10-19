@@ -14,6 +14,7 @@ extend_simulation(
   iterations = NULL,
   response_schema = NULL,
   ellmer_params = NULL,
+  strip_items = NULL,
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
@@ -52,6 +53,12 @@ the response schema from the base run is preserved.}
 \item{ellmer_params}{Optional list of additional arguments passed to
 the ellmer chat handle. If \code{NULL}, the settings from the base run
 are preserved.}
+
+\item{strip_items}{Optional logical. Whether the extended run's result
+should have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}).
+If \code{NULL} (default), the base run's state is inherited: extending a
+redacted result keeps the combined result redacted, so item-level
+analyses of the combined object keep working.}
 
 \item{checkpoint_dir}{Optional directory path for saving intermediate
 results of the \emph{extended} run, as in \code{\link[=llm_simulation]{llm_simulation()}}. When set, an

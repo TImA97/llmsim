@@ -144,16 +144,20 @@
 #'   [repro_pack()] bundle. The integer \code{item_id} index is unaffected, so
 #'   [join_criterion()] with \code{by = "item_id"} still works; analyses that
 #'   need the text (default \code{join_criterion()}, [extend_simulation()],
-#'   [replicate_simulation()]) must supply the items separately. For a result
-#'   you already have, use [remove_items()]. Default \code{FALSE} (items are
-#'   stored, as before).
+#'   [replicate_simulation()]) must supply the items separately (both accept
+#'   an \code{items} argument). For a result you already have, use
+#'   [remove_items()]. Default \code{FALSE} (items are stored, as before).
 #'
-#'   Note: a checkpoint created during the run (see \code{checkpoint_dir})
-#'   still contains the items, so \code{continue_simulation()} from that
-#'   checkpoint works regardless of this setting. The stored
-#'   \code{call_args_hash} is computed over the full (with-items) arguments,
-#'   so it intentionally differs from a hash recomputed on the redacted
-#'   object.
+#'   Checkpoint interaction: the checkpoint created during the run (see
+#'   \code{checkpoint_dir}) still contains the items, so \code{continue_simulation()}
+#'   from that checkpoint works, and the setting itself is stored in the
+#'   checkpoint's call arguments — a resumed result keeps the redaction.
+#'
+#'   Hash invariant: \code{call_args_hash} is computed over the full
+#'   (with-items) call arguments, so it identifies the \emph{run}, not the
+#'   stored (redacted) object. Recomputing the hash from a redacted result's
+#'   metadata will not reproduce it — do not treat a mismatch this way as an
+#'   error.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -301,15 +305,20 @@ llm_simulation <- function(design,
     backoff_max     = backoff_max,
     ellmer_params   = ellmer_params,
     delay           = delay,
-    track_energy    = track_energy
+    track_energy    = track_energy,
+    strip_items     = strip_items
   )
 
   # Hash of call args -- stored in checkpoint for resume validation.
   # track_energy is excluded: it does not affect the LLM calls themselves
   # (only measurement), and excluding it keeps the hash backward-compatible
   # with checkpoints created before track_energy was tracked.
+  # strip_items is excluded the same way: it only affects what is stored in
+  # the returned result, not the calls themselves, so old checkpoints
+  # (without the field) stay resumable.
   call_args_for_hash <- call_args
   call_args_for_hash$track_energy <- NULL
+  call_args_for_hash$strip_items <- NULL
   call_args_for_hash$response_schema <- ._describe_response_schema(call_args_for_hash$response_schema)
   call_args_hash <- digest::digest(call_args_for_hash)
 

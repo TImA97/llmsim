@@ -149,16 +149,20 @@ copyrighted and must not persist in a saved result, \code{.rds}, or
 \code{\link[=repro_pack]{repro_pack()}} bundle. The integer \code{item_id} index is unaffected, so
 \code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"} still works; analyses that
 need the text (default \code{join_criterion()}, \code{\link[=extend_simulation]{extend_simulation()}},
-\code{\link[=replicate_simulation]{replicate_simulation()}}) must supply the items separately. For a result
-you already have, use \code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are
-stored, as before).
+\code{\link[=replicate_simulation]{replicate_simulation()}}) must supply the items separately (both accept
+an \code{items} argument). For a result you already have, use
+\code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are stored, as before).
 
-Note: a checkpoint created during the run (see \code{checkpoint_dir})
-still contains the items, so \code{continue_simulation()} from that
-checkpoint works regardless of this setting. The stored
-\code{call_args_hash} is computed over the full (with-items) arguments,
-so it intentionally differs from a hash recomputed on the redacted
-object.}
+Checkpoint interaction: the checkpoint created during the run (see
+\code{checkpoint_dir}) still contains the items, so \code{continue_simulation()}
+from that checkpoint works, and the setting itself is stored in the
+checkpoint's call arguments — a resumed result keeps the redaction.
+
+Hash invariant: \code{call_args_hash} is computed over the full
+(with-items) call arguments, so it identifies the \emph{run}, not the
+stored (redacted) object. Recomputing the hash from a redacted result's
+metadata will not reproduce it — do not treat a mismatch this way as an
+error.}
 
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,

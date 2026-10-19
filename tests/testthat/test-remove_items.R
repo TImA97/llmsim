@@ -208,3 +208,329 @@ test_that("._fmt_n_items reports count, stripped label, or NA gracefully", {
   bare$call_args$items <- NULL
   expect_equal(llmsim:::._fmt_n_items(bare), "(stripped)")
 })
+
+## --- Track C: workflows on stripped results (C.1-C.4) ---
+
+response_schema_strip <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating")
+)
+
+# Mock dispatch + chat handle around a call that returns a sim_result
+with_mock_dispatch <- function(sim_call) {
+  dispatch_fn <- function(chat_handle, prompt, response_schema) {
+    list(
+      parsed = list(rating = 4L),
+      metadata = list(
+        duration_ms = 50,
+        tokens_in = 20L,
+        tokens_out = 8L,
+        cost_usd = 0.0005,
+        failure_reason = NA
+      )
+    )
+  }
+  orig_dispatch <- llmsim:::._dispatch_llm
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._dispatch_llm", dispatch_fn, ns = "llmsim")
+  assignInNamespace("._create_chat_handle",
+                    function(provider, model, host_url, system_prompt, seed,
+                             ellmer_params = NULL, ...) function(messages) NULL,
+                    ns = "llmsim")
+  withr::defer(assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim"))
+  withr::defer(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"))
+  force(sim_call)
+}
+
+# Run a real (mocked) llm_simulation with a given strip_items setting
+run_strip_sim <- function(items, strip_items = TRUE) {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = items,
+    factors = list(),
+    models = "m1",
+    system_prompt = "You are a rater."
+  )
+  with_mock_dispatch({
+    llmsim::llm_simulation(
+      design = design,
+      iterations = 1,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema_strip,
+      strip_items = strip_items,
+      verbose = FALSE
+    )
+  })
+}
+
+## --- C.1: replicate_simulation on stripped results ---
+
+test_that("replicate_simulation errors informatively on a stripped result (C.1)", {
+  stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
+  expect_null(stripped$metadata$call_args$items)
+
+  expect_error(
+    llmsim::replicate_simulation(stripped, iterations = 2),
+    "redacted"
+  )
+})
+
+test_that("replicate_simulation accepts items for a stripped result (C.1)", {
+  stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
+
+  reprod <- with_mock_dispatch({
+    llmsim::replicate_simulation(
+      stripped,
+      iterations = 2,
+      items = c("A", "B"),
+      verbose = FALSE
+    )
+  })
+
+  expect_s3_class(reprod, "sim_result")
+  # 2 items x 1 model x 2 iterations
+  expect_equal(nrow(reprod$data), 4L)
+  expect_equal(reprod$metadata$call_args$items, c("A", "B"))
+})
+
+## --- C.2: strip_items persisted across checkpoint resume ---
+
+# Build a mock checkpoint (1 of 2 calls completed) with a given call_args
+make_strip_checkpoint <- function(call_args, tmp_dir) {
+  ca_hash <- call_args
+  ca_hash$track_energy <- NULL
+  ca_hash$strip_items <- NULL
+  ca_hash$response_schema <-
+    llmsim:::._describe_response_schema(call_args$response_schema)
+  ckpt <- list(
+    results = data.frame(
+      model = "m1",
+      system_prompt = "You are a rater.",
+      item_id = 1L,
+      iteration = 1L,
+      temperature = 0.7,
+      condition_id = 1L,
+      number_of_retries = 0L,
+      iteration_start_time = as.POSIXct("2026-01-01 00:00:00", tz = "UTC"),
+      duration_ms = 50L,
+      tokens_in = 20L,
+      tokens_out = 8L,
+      cost_usd = 0.0005,
+      failure_reason = NA,
+      seed = 100L,
+      rating = 4L,
+      stringsAsFactors = FALSE
+    ),
+    seed_array = c(100L, 200L),
+    seed_idx = 2,
+    call_args_hash = digest::digest(ca_hash),
+    call_args = call_args
+  )
+  dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
+  saveRDS(ckpt, file.path(tmp_dir, "checkpoint.rds"))
+}
+
+base_strip_call_args <- function(strip_items = TRUE) {
+  call_args <- list(
+    prompt = "Rate {{item}}.",
+    items = c("A", "B"),
+    factors = list(),
+    models = "m1",
+    provider = "ollama",
+    host_url = "http://localhost:11434",
+    system_prompt = "You are a rater.",
+    iterations = 1,
+    response_schema = response_schema_strip,
+    seeds = NULL,
+    max_text_length = 20,
+    max_retries = 3,
+    backoff_base = 30,
+    backoff_max = 60,
+    ellmer_params = NULL,
+    delay = 0,
+    track_energy = "auto"
+  )
+  if (strip_items) {
+    call_args$strip_items <- TRUE
+  }
+  call_args
+}
+
+test_that("continue_simulation keeps the redaction stored in the checkpoint (C.2)", {
+  tmp_dir <- tempfile("ckpt_strip_keep")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  make_strip_checkpoint(base_strip_call_args(strip_items = TRUE), tmp_dir)
+
+  result <- with_mock_dispatch({
+    llmsim::continue_simulation(
+      tmp_dir,
+      verbose = FALSE,
+      cleanup_on_success = FALSE
+    )
+  })
+
+  expect_equal(nrow(result$data), 2L)
+  # Redaction must be preserved in the resumed result
+  expect_null(result$metadata$call_args$items)
+  expect_equal(result$metadata$n_items, 2L)
+  # And the setting persists in the stored call arguments
+  expect_true(isTRUE(result$metadata$call_args$strip_items))
+  # The do.call() resume embeds the design object in the captured call:
+  # the strip must sanitize it (C.8)
+  expect_identical(result$metadata$call$design, quote(design))
+})
+
+test_that("continue_simulation strip_items = FALSE override restores items (C.2)", {
+  tmp_dir <- tempfile("ckpt_strip_off")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  make_strip_checkpoint(base_strip_call_args(strip_items = TRUE), tmp_dir)
+
+  result <- with_mock_dispatch({
+    llmsim::continue_simulation(
+      tmp_dir,
+      verbose = FALSE,
+      cleanup_on_success = FALSE,
+      strip_items = FALSE
+    )
+  })
+
+  expect_equal(result$metadata$call_args$items, c("A", "B"))
+})
+
+test_that("continue_simulation on a pre-redaction checkpoint keeps items (C.2 compat)", {
+  # Checkpoint without a strip_items field (created before the setting
+  # was stored): the resume must inherit FALSE and keep the items.
+  tmp_dir <- tempfile("ckpt_strip_legacy")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  make_strip_checkpoint(base_strip_call_args(strip_items = FALSE), tmp_dir)
+
+  result <- with_mock_dispatch({
+    llmsim::continue_simulation(
+      tmp_dir,
+      verbose = FALSE,
+      cleanup_on_success = FALSE
+    )
+  })
+
+  expect_equal(result$metadata$call_args$items, c("A", "B"))
+  expect_false(isTRUE(result$metadata$call_args$strip_items))
+})
+
+## --- C.3: extend_simulation on a stripped base ---
+
+test_that("extend_simulation errors informatively on a stripped base (C.3)", {
+  stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
+
+  expect_error(
+    llmsim::extend_simulation(stripped, iterations = 1, verbose = FALSE),
+    "redacted"
+  )
+})
+
+test_that("extend_simulation on a stripped base inherits the redaction (C.3)", {
+  stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
+
+  extended <- with_mock_dispatch({
+    llmsim::extend_simulation(
+      stripped,
+      items = c("A", "B"),
+      iterations = 1,
+      verbose = FALSE
+    )
+  })
+
+  expect_s3_class(extended, "sim_result")
+  # Both runs stripped: base untouched, extended run inherited the strip
+  expect_null(extended$metadata$call_args[[1]]$items)
+  expect_null(extended$metadata$call_args[[2]]$items)
+  # The combined result is item-level analyzable (both stripped, same counts)
+  expect_silent(
+    llmsim::boot_means(extended, llm_col = "rating", repetitions = 5, seed = 1)
+  )
+})
+
+## --- C.8: metadata$call can embed item text — sanitize it on strip ---
+
+test_that("strip_items sanitizes an inline design captured in metadata$call (C.8)", {
+  # match.call() captures a literally-typed inline create_design(...) including
+  # the item text; the strip must remove it from the stored call.
+  res <- with_mock_dispatch({
+    llmsim::llm_simulation(
+      create_design(prompt = "Rate {{item}}.",
+                    items = c("SECRETITEM", "Alpha"),
+                    factors = list(), models = "m1", system_prompt = "s"),
+      iterations = 1,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema_strip,
+      strip_items = TRUE,
+      verbose = FALSE
+    )
+  })
+
+  expect_null(res$metadata$call_args$items)
+  call_txt <- paste(deparse(res$metadata$call), collapse = " ")
+  expect_false(grepl("SECRETITEM", call_txt, fixed = TRUE))
+  # design argument replaced by a bare symbol
+  expect_identical(res$metadata$call$design, quote(design))
+})
+
+test_that("remove_items sanitizes an embedded design in metadata$call (C.8)", {
+  res <- with_mock_dispatch({
+    llmsim::llm_simulation(
+      create_design(prompt = "Rate {{item}}.",
+                    items = c("SECRETITEM", "Alpha"),
+                    factors = list(), models = "m1", system_prompt = "s"),
+      iterations = 1,
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      response_schema = response_schema_strip,
+      strip_items = FALSE,
+      verbose = FALSE
+    )
+  })
+
+  # Pre-condition: the inline capture embeds the item text
+  expect_true(grepl("SECRETITEM", paste(deparse(res$metadata$call), collapse = " "),
+                    fixed = TRUE))
+
+  stripped <- remove_items(res)
+  expect_false(grepl("SECRETITEM", paste(deparse(stripped$metadata$call), collapse = " "),
+                     fixed = TRUE))
+  expect_identical(stripped$metadata$call$design, quote(design))
+  # Still a call object: combine_simulations() flattening stays compatible
+  expect_true(is.call(stripped$metadata$call))
+})
+
+## --- C.4: repro_pack warns on redacted items ---
+
+test_that("repro_pack warns on a stripped result (C.4)", {
+  # Live (mock-dispatched) results so the call_args are complete
+  stripped <- remove_items(run_strip_sim(c("A", "B"), strip_items = FALSE))
+  tar_path <- file.path(tempfile("repro_strip_"), "stripped.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  expect_warning(llmsim::repro_pack(stripped, tar_path), "redacted")
+  expect_true(file.exists(tar_path))
+
+  # No redaction warning for an unstripped result
+  plain <- run_strip_sim(c("A", "B"), strip_items = FALSE)
+  expect_no_warning(llmsim::repro_pack(plain, tar_path))
+})
+
+test_that("repro_pack warns per redacted run on a combined result (C.4)", {
+  a <- run_strip_sim(c("A", "B"), strip_items = TRUE)
+  b <- run_strip_sim(c("A", "B"), strip_items = FALSE)
+  combined <- combine_simulations(a, b, names = c("A", "B"))
+
+  tar_path <- file.path(tempfile("repro_comb_"), "combined.tar.gz")
+  dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
+  on.exit(unlink(dirname(tar_path), recursive = TRUE))
+
+  expect_warning(llmsim::repro_pack(combined, tar_path), "1 of 2")
+
+  # Fully stripped combined: both runs counted
+  both <- combine_simulations(a, remove_items(b), names = c("A", "B"))
+  expect_warning(llmsim::repro_pack(both, tar_path), "2 of 2")
+})

@@ -78,7 +78,7 @@ schema <- ellmer::type_object(
 
 ## Checkpointing and Resume
 
-When you specify a `checkpoint_dir`, `llm_simulation()` saves partial results to disk after every `checkpoint_interval` calls (default 50). If the run is interrupted -- whether by a crash, timeout, or manual cancellation -- you can restart the R session and call `llm_simulation()` again with the same arguments and checkpoint directory. The package validates a hash of the call arguments and resumes from the interrupted position.
+When you specify a `checkpoint_dir`, `llm_simulation()` saves partial results to disk after every `checkpoint_interval` calls (default 50), and also when the run stops because of an error or a manual cancellation (Esc / Ctrl-C). If R itself crashes, the calls since the last periodic save are lost, so choose a smaller `checkpoint_interval` for slow or expensive calls. After an interruption, call `llm_simulation()` again with the same arguments and checkpoint directory (in the same or a new R session). The package validates a hash of the call arguments and resumes from the interrupted position.
 
 ```{r, eval = FALSE}
 results <- llm_simulation(
@@ -98,10 +98,11 @@ Setting `cleanup_on_success = FALSE` preserves the checkpoint file even after a 
 The checkpoint file stores:
 - All completed results (data frame)
 - The full seed array for reproducibility
-- The position of the next call to retry
+- The position of the next call to run
 - A hash of the original call arguments for consistency validation
+- The call arguments themselves (used by `continue_simulation()`); credentials such as API keys are never stored
 
-If you change any call argument (e.g., increase `iterations`) and try to resume from the same checkpoint, the hash validation will fail and the package will raise an error. Use `extend_simulation()` instead when you want to extend a completed run with new parameters.
+If you change a call argument that affects the calls (e.g., increase `iterations`) and try to resume from the same checkpoint, the hash validation will fail and the package will raise an error. Settings that only affect pacing or storage (`delay`, `max_text_length`, `track_energy`, `strip_items`) may be changed when resuming. Use `extend_simulation()` instead when you want to extend a completed run with new parameters.
 
 **Resuming after interrupt:** If you manually cancel a run (e.g., `Esc` or `Stop` in RStudio), you can resume by simply re-running `llm_simulation()` with the exact same arguments and checkpoint directory. The package will detect the checkpoint and continue from where it left off:
 
@@ -127,8 +128,8 @@ Note: The arguments must match exactly. If the hash validation fails, check that
 # After interrupting the run above, resume in the same or a new R session:
 results <- continue_simulation("my_checkpoint_dir")
 
-# Provider-specific options that are not stored in the checkpoint
-# (e.g. API keys) must be re-supplied via `...`:
+# Credentials passed via `...` (rather than environment variables) are
+# not stored in the checkpoint and must be re-supplied:
 results <- continue_simulation("my_checkpoint_dir", api_key = "sk-...")
 ```
 
@@ -152,24 +153,27 @@ results <- llm_simulation(
 ```
 
 - `max_retries` -- Maximum number of retry attempts per failed call (default 3)
-- `backoff_base` -- Base delay in seconds between retries (default 30)
+- `backoff_base` -- Delay in seconds before the first retry (default 5)
 - `backoff_max` -- Maximum delay cap in seconds (default 60)
 
-The backoff follows the pattern: `backoff_base`, `backoff_base * 2`, `backoff_base * 4`, ..., capped at `backoff_max`.
+The backoff follows the pattern: `backoff_base`, `backoff_base * 2`, `backoff_base * 4`, ..., capped at `backoff_max`. Each retry starts from a fresh conversation, so a failed attempt does not leak into the next one.
 
-Not all errors are retried. Transient errors (timeouts, rate limits, 5xx server errors, connection failures) are retried. Permanent errors (authentication failures, unknown model, invalid API key) fail immediately to avoid wasting time on misconfigurations.
+Not all errors are retried. Transient errors (timeouts, rate limits (HTTP 429), server errors (HTTP 5xx), overloaded servers, connection failures) are retried. Permanent errors (authentication failures, unknown model, invalid API key, bad requests) fail immediately to avoid wasting time on misconfigurations.
 
-Failed calls that exhaust all retries are recorded in the results with `NA` values and a `failure_reason` column describing the error. The simulation continues -- one failure doesn't stop the entire run.
+Failed calls that exhaust all retries are recorded in the results with `NA` values and a `failure_reason` column describing the error; `number_of_retries` records how many retries were made. The simulation continues -- one failure doesn't stop the entire run -- and a warning at the end summarizes the failures.
 
 ## Per-Model Parameters
 
-Different models often require different configuration. The `ellmer_params` argument accepts a named list where each name corresponds to a model, allowing you to specify per-model parameters. Any parameter accepted by the underlying `ellmer` chat handle can be passed this way. Common parameters include `temperature`, `json`, `max_tokens`, and `stop`.
+The `ellmer_params` argument passes sampling parameters to the model via `ellmer::params()`: `temperature`, `top_p`, `top_k`, `max_tokens`, `stop_sequences`, `reasoning_effort`, and others (see `?ellmer::params`). A name that looks like a typo of one of these (e.g. `tempreature`) is an error.
+
+Entries whose value is a plain value apply to all models. To set parameters for one model, add an entry named exactly like the model, whose value is a list; it overrides the global values for that model:
 
 ```{r, eval = FALSE}
-# Different max_tokens for each model
+# temperature 0.7 for all models; llama gets a larger token budget
 ellmer_params <- list(
-  gemma3_4b = list(max_tokens = 100),
-  llama3_1_8b = list(max_tokens = 500)
+  temperature = 0.7,
+  "gemma3:4b" = list(max_tokens = 100),
+  "llama3.1:8b" = list(max_tokens = 500)
 )
 
 results <- llm_simulation(
@@ -182,8 +186,6 @@ results <- llm_simulation(
 )
 ```
 
-If `ellmer_params` is a single list (not named by model), it applies to all models uniformly.
-
 `temperature` is accepted in `ellmer_params` (globally or per model) and should be numeric and in `[0, 2]`; it is recorded in the `temperature` column of the results. An out-of-range value only triggers a warning — it is passed through to the backend, which may clamp or reject it. Note that `seed` specified in `ellmer_params` is always overridden by the simulation-level seed generation.
 
 ## Response Schema Customization
@@ -194,12 +196,16 @@ The `response_schema` argument accepts an `ellmer::type_object()` with typed fie
 complex_schema <- ellmer::type_object(
   rating = ellmer::type_integer("Overall rating on a scale of 1 to 9"),
   confidence = ellmer::type_integer("Confidence in the rating, 1 to 5"),
-  reasoning = ellmer::type_character("Brief explanation for the rating"),
-  category = ellmer::type_character("Which emotional category best fits: negative, neutral, or positive")
+  reasoning = ellmer::type_string("Brief explanation for the rating"),
+  category = ellmer::type_enum(c("negative", "neutral", "positive"),
+                               "Emotional category that fits best"),
+  keywords = ellmer::type_array(ellmer::type_string(), "Words that drove the rating")
 )
 ```
 
-Schema fields become columns in the result data frame. If a model fails to return a field (e.g., because it doesn't follow the schema), the value is `NA`. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
+Schema fields become columns in the result data frame, with the declared type: integer, double, logical, or character (strings and enums). Array and object fields are stored as JSON text (e.g. `["grief","loss"]`); convert them with `jsonlite::fromJSON()` when needed. Fields marked `required = FALSE` are `NA` when the model leaves them out. If a model returns a value that cannot be converted to the declared type (e.g. `"seven"` for an integer), the value is `NA` and `failure_reason` explains why. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
+
+Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 
 ## The Delay Parameter
 
@@ -264,11 +270,11 @@ Function `combine_simulations()` merges two or more `sim_result` objects into a 
 ```{r, eval = FALSE}
 # Example: combine results from separate runs
 # Run the same design with different models / temperatures
-design_a <- create_design(prompt = prompt, items = items,
+design_a <- create_design(prompt = prompt, items = items, factors = factors,
                           models = "gemma3:4b", system_prompt = "")
-design_b <- create_design(prompt = prompt, items = items,
+design_b <- create_design(prompt = prompt, items = items, factors = factors,
                           models = "gemma3:4b", system_prompt = "")
-design_c <- create_design(prompt = prompt, items = items,
+design_c <- create_design(prompt = prompt, items = items, factors = factors,
                           models = "mistral", system_prompt = "")
 
 results_a <- llm_simulation(design_a, iterations = 2, provider = "ollama",
@@ -319,11 +325,11 @@ When the stimuli are confidential or copyrighted and must not persist in a saved
 
 ```{r, eval = FALSE}
 # Redact at run time: the returned sim_result no longer stores the item text
-results <- llm_simulation(design, iterations = 2, provider = "ollama",
-                          strip_items = TRUE)
+redacted <- llm_simulation(design, iterations = 2, provider = "ollama",
+                           response_schema = schema, strip_items = TRUE)
 
 # Or redact an existing result post-hoc (idempotent)
-results <- remove_items(results)
+redacted <- remove_items(results)
 ```
 
 Result rows only ever carry the integer `item_id` index, so the data itself is unaffected. The item count is recorded in `metadata$n_items` and shown by `print()` / `summary()`.
@@ -343,14 +349,17 @@ What requires supplying the items via their `items` argument:
 
 ## Replicating Simulations
 
-Function `replicate_simulation()` re-runs a simulation from a `sim_result` object with a different iteration count:
+Function `replicate_simulation()` re-runs a simulation from a `sim_result` object:
 
 ```{r, eval = FALSE}
-# Original had iterations = 2, re-run with iterations = 10
+# Same calls, same seeds: does the run reproduce?
+same <- replicate_simulation(results, seeds = "same")
+
+# New seeds and more iterations: do the conclusions hold?
 replicated <- replicate_simulation(results, iterations = 10)
 ```
 
-Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Use it when you want to compare different iteration counts or verify reproducibility under the same conditions.
+Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Credentials passed through `...` in the original run are not stored; pass them again (or use environment variables).
 
 The function extracts the original design from the `sim_result` metadata. A version mismatch warning is issued if the package version has changed since the original run.
 
@@ -403,7 +412,7 @@ Notes:
 
 ## Factor Level Slimming
 
-Long factor levels (e.g., multi-sentence system prompts) can make result data frames difficult to read and checkpoint files large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`).
+Long factor levels (e.g., multi-sentence instructions) can make result data frames difficult to read and checkpoint files large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`).
 
 When factor levels are provided as a **named vector**, those names are used as IDs instead of generating short identifiers. This lets you supply meaningful labels without the text-length penalty:
 
@@ -414,7 +423,8 @@ factors <- list(
     no_example = "",
     lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
     upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    both_anchors = paste(c("Examples of words...", "...gun, lover, and thrill."))
+    both_anchors = paste("Examples of words that would get a rating of 1 are grain, dull, and rest.",
+                         "Examples of words that would get a rating of 9 are gun, lover, and thrill.")
   )
 )
 ```
@@ -469,9 +479,9 @@ results <- llm_simulation(
 
 The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL if missing. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
-### Model names with slashes
+### Mixing providers
 
-Model names containing `/` are treated as full `"provider/model"` strings, overriding the `provider` argument. This lets you mix different providers in a single run:
+A model name can carry its provider as a prefix, `"provider/model"`, overriding the `provider` argument for that model. This lets you compare local and cloud models in a single run:
 
 ```{r, eval = FALSE}
 design_mixed <- create_design(
@@ -485,13 +495,42 @@ design_mixed <- create_design(
 results <- llm_simulation(
   design = design_mixed,
   iterations = 2,
-  provider = "ollama",
-  host_url = "http://localhost:11434",
-  response_schema = schema
+  response_schema = schema,
+  call_order = "random"
+)
+results$metadata$endpoints
+```
+
+A prefix only counts as a provider if it names an `ellmer` provider (`ollama`, `openai`, `anthropic`, `google_gemini`, `openrouter`, ..., or `lmstudio`). Other model names that contain `/`, such as LM Studio's `"qwen/qwen3-8b"` or OpenRouter's `"meta-llama/llama-3.1-8b-instruct"`, are passed to the `provider` as they are.
+
+A single `host_url` applies to the models of the default `provider` only; models with a different provider prefix use that provider's standard endpoint (Ollama: `OLLAMA_BASE_URL` or `http://localhost:11434`; LM Studio: `http://localhost:1234`; cloud providers: their public API). To send models to different servers, name the URLs by model:
+
+```{r, eval = FALSE}
+results <- llm_simulation(
+  design = design_mixed,
+  iterations = 2,
+  response_schema = schema,
+  host_url = c("ollama/gemma3:4b" = "http://gpu-server:11434")
 )
 ```
 
-Note: whenever a model name contains `/`, it is used as-is as a complete `"provider/model"` string and the `provider` argument is ignored — the behavior is identical for every provider, including `"lmstudio"` and `"openai_compatible"`. Since `"lmstudio"` is mapped to ellmer's `"openai_compatible"` chat type internally, the slash prefix for LM Studio models must be `"openai_compatible/"` (e.g. `"openai_compatible/qwen-2.5-7b-instruct"`).
+`results$metadata$endpoints` records the provider and URL used for each model. Set API keys through environment variables (e.g. `OPENAI_API_KEY`) rather than `...` when mixing providers, since arguments in `...` are passed to every model.
+
+## Call Order
+
+By default, calls run in the order of the condition grid: one model after another, and within a model all iterations of a condition back to back. Anything that changes during a long run -- server load, rate limiting, a provider updating its model -- then lines up with the conditions that happened to run at that time. Set `call_order` to spread the calls over time:
+
+- `"random_within_model"` shuffles the calls within each model; models still run one after another. Use this for local backends, where switching models means reloading them.
+- `"random"` shuffles all calls. Use this for cloud APIs.
+
+```{r, eval = FALSE}
+results <- llm_simulation(design, iterations = 5, provider = "ollama",
+                          response_schema = schema,
+                          call_order = "random_within_model")
+results$metadata$run_order   # grid positions in the order they were run
+```
+
+The order is derived from the seeds, so it is reproducible, and a resumed run continues in the same order. Results are always returned in grid order; `iteration_start_time` records when each call was made, so you can check for time trends.
 
 ## Theme Customization
 
@@ -507,7 +546,7 @@ ggplot(results$data, aes(x = rating)) +
 
 ## Error Handling and Verbose Output
 
-The `verbose` argument controls progress messages. When `TRUE` (default), a progress bar shows call number, elapsed time, and ETA. Set to `FALSE` for silent execution (e.g., in batch jobs):
+The `verbose` argument controls progress messages. When `TRUE` (default), a progress bar per model (or one bar for all calls with `call_order = "random"`) shows the share of completed calls and the estimated time remaining. Set to `FALSE` for silent execution (e.g., in batch jobs):
 
 ```{r, eval = FALSE}
 results <- llm_simulation(
@@ -522,8 +561,14 @@ results <- llm_simulation(
 
 ## Seeds and Reproducibility
 
-Each LLM call gets a unique seed, ensuring reproducibility. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in reproducibility packs.
+Each LLM call gets its own seed. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in reproducibility packs.
 
-You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of unique combinations of model × system_prompt × item × factor_level, multiplied by `iterations`. If you pass `NULL` (the default), the package generates random seeds automatically.
+You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of rows of `design$design` (models × system prompts × items × factor levels), multiplied by `iterations`. If you pass `NULL` (the default), seeds are drawn with R's random number generator, so calling `set.seed()` first makes them reproducible.
+
+What a seed can and cannot do:
+
+- A seed only takes effect if the provider supports it. Ollama, OpenAI-compatible servers (vLLM, LM Studio, ...), Gemini and OpenRouter do; OpenAI and Anthropic do not. For providers without seed support, calls are sent without a seed, their `seed` column is `NA`, and `llm_simulation()` warns once.
+- Even with a seed, outputs can differ across hardware, drivers, software versions, batch sizes, and model updates. Record the exact model versions (e.g. with `ollama show <model>` or the provider's dated model names) together with your results.
+- `replicate_simulation(results, seeds = "same")` re-runs the original calls with the original seeds -- the closest possible reproduction. `replicate_simulation(results)` uses new seeds, which tests whether your conclusions hold up under new random draws.
 
 ```

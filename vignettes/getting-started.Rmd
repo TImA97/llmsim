@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-The `llmsim` package runs LLM-based simulation studies. An LLM simulation lets you investigate how different methodological factors, such as the employed rating scale, impact the quality of the obtained ratings. When using the package, ou provide a prompt template, a set of stimuli items, and experimental factors; the `llmsim` package expands everything into a full condition grid and calls an LLM backend to collect structured ratings. This lets you run large-scale experiments reproducibly, and with full control over the prompt and conditions. `llmsim` orchestrates the entire workflow — from expanding your experimental design to calling the LLM, collecting results, and analyzing the output.
+The `llmsim` package runs LLM-based simulation studies. An LLM simulation lets you investigate how different methodological factors, such as the employed rating scale, impact the quality of the obtained ratings. When using the package, you provide a prompt template, a set of stimuli items, and experimental factors; the `llmsim` package expands everything into a full condition grid and calls an LLM backend to collect structured ratings. This lets you run large-scale experiments reproducibly, and with full control over the prompt and conditions. `llmsim` orchestrates the entire workflow — from expanding your experimental design to calling the LLM, collecting results, and analyzing the output.
 
 This vignette walks through the complete workflow: creating a design, running a simulation, exploring results, joining criterion data, computing correlations and errors, generating plots, and bundling results for reproducibility.
 
@@ -31,7 +31,8 @@ The examples below use **Ollama** as the LLM backend with locally-hosted models.
 In your R session, you specify the provider and host URL like this:
 
 ```{r, eval = FALSE}
-llm_simulation(design, provider = "ollama", host_url = "http://localhost:11434", ...)
+llm_simulation(design, iterations = 2, provider = "ollama",
+               host_url = "http://localhost:11434", response_schema = schema)
 ```
 
 The `provider = "ollama"` argument tells `llmsim` to use `ellmer::chat_ollama()`. Other providers (openai, anthropic, lmstudio) work the same way — just change the `provider` value.
@@ -136,25 +137,27 @@ results <- llm_simulation(
   response_schema = schema,
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
-  checkpoint_dir = tempfile("llmsim_ckpt_"),
+  call_order = "random_within_model",
+  checkpoint_dir = "checkpoints/getting-started",
   checkpoint_interval = 10,
   cleanup_on_success = TRUE
 )
 ```
 
-The `iterations` argument controls how many times each condition is repeated. A progress bar shows call number, elapsed time, and ETA during execution.
+The `iterations` argument controls how many times each condition is repeated. During the run, a progress bar per model shows the share of completed calls and the estimated time remaining.
 
 Key arguments:
 - **`provider`** — The LLM backend (`"ollama"`, `"openai"`, `"anthropic"`, etc.)
 - **`host_url`** — The server URL (default for Ollama is `http://localhost:11434`)
 - **`response_schema`** — An `ellmer::type_object()` that defines the structure the LLM should return. Schema fields become columns in your results
 - **`ellmer_params`** — Parameters passed to the LLM backend, e.g. `temperature` (globally or per model). See the advanced-features vignette
-- **`checkpoint_dir`** — Directory for saving partial results. If the run is interrupted, you can resume from where it left off
+- **`call_order`** — Order of the calls. `"random_within_model"` shuffles the calls of each model, so that changes during the run (e.g. server load) do not line up with particular conditions. Use `"random"` for cloud APIs, where switching models is free
+- **`checkpoint_dir`** — Directory for saving partial results. If the run is interrupted, you can resume from where it left off. Use a stable folder, not `tempfile()`, so the checkpoint survives a crashed R session
 - **`checkpoint_interval`** — How often (in calls) to save a checkpoint (default: 50)
 - **`cleanup_on_success`** — Whether to delete checkpoint files after a successful run (default: `TRUE`)
 - **`max_text_length`** — Maximum character length for factor level text in results. Longer text is replaced with short IDs (e.g. `example_1`) to keep results and checkpoints compact. Set to `NULL` (or `0`) to disable
 
-Checkpointing (`checkpoint_dir`) saves partial results to disk periodically. If the run is interrupted, you can resume from where it left off. Checkpoints are cleaned up automatically on success unless `cleanup_on_success = FALSE`.
+Checkpointing (`checkpoint_dir`) saves partial results to disk every `checkpoint_interval` calls, and also when the run stops because of an error or because you pressed Ctrl-C / Esc. Resume with `continue_simulation("checkpoints/getting-started")`, or by running the same `llm_simulation()` call again. The checkpoint file is deleted automatically on success unless `cleanup_on_success = FALSE`.
 
 ## Explore Results
 
@@ -170,9 +173,19 @@ The `summary()` method shows missingness, simulation conditions, overall statist
 
 Access columns with the `$` operator: `results$data$rating`, `results$data$model`.
 
+### Checking for Failed Calls
+
+A call that fails (for example because a model name is misspelled, the server is not reachable, or the model's answer does not match the schema) does not stop the run. Its row is kept, with `NA` in the response columns and the error message in `failure_reason`. `llm_simulation()` warns at the end of a run with failures, and `print(results)` reports the number of failed calls. Always check them before analyzing:
+
+```{r, eval = FALSE}
+table(results$data$failure_reason, useNA = "ifany")
+```
+
+To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.
+
 ### Cost Summary
 
-The `cost_summary()` function provides a per-model breakdown of token usage, costs, and durations, along with an extrapolation table that projects costs for larger runs. Note that Ollama doesn't report cost or token data, so those columns will show `NA` when using local models — duration columns are still populated since they're tracked client-side.
+The `cost_summary()` function provides a per-model breakdown of token usage, costs, and durations, along with an extrapolation table that projects costs for larger runs. Local models have no cost, so `cost_usd` is `NA` for them; token counts are shown when the server reports them, and durations are always available since they are measured by `llmsim`.
 
 ```{r, eval = FALSE}
 cost_summary(results)
@@ -257,7 +270,7 @@ errors
 
 ## Bootstrap Stability Analysis
 
-This answers the question: *how many items do I need for stable correlations?* The `boot_correlations()` function estimates how correlation changes as a function of the number of averaged iterations. It repeatedly draws random subsamples of different sizes, computes mean ratings for the items across the selected subsamples, and then computes correlations with a criterion:
+This answers the question: *how many iterations do I need for stable correlations?* The `boot_correlations()` function estimates how correlation changes as a function of the number of averaged iterations. It repeatedly draws random subsamples of different sizes, computes mean ratings for the items across the selected subsamples, and then computes correlations with a criterion:
 
 ```{r, eval = FALSE}
 agg_results <- boot_correlations(
@@ -329,7 +342,7 @@ plot_correlations(
 
 ### Aggregation Curves
 
-Displays how correlation stabilizes as more items are included in the analysis. Use this to determine whether your study has enough items for reliable estimates — if the curve plateaus early, you likely have sufficient data.
+Displays how the correlation stabilizes as more iterations are averaged per item. Use this to determine whether your study has enough iterations for reliable estimates — if the curve plateaus early, additional iterations add little.
 
 ```{r, eval = FALSE}
 plot_boot_correlations(
@@ -356,7 +369,7 @@ repro_pack(results, path = "my_simulation.tar.gz")
 loaded <- read_repro_pack("my_simulation.tar.gz")
 ```
 
-The archive contains the results data frame, call configuration, seeds, session information, and the prompt template. See the **Advanced Features** vignette for details on `replicate_simulation()`, `extend_simulation()`, and `combine_simulations()`.
+The archive contains the results data frame, call configuration, seeds, session information, and the prompt template. API keys and other credentials are never stored. See the **Advanced Features** vignette for details on `replicate_simulation()`, `extend_simulation()`, and `combine_simulations()`.
 
 ## Missingness Report
 
@@ -364,7 +377,7 @@ The `missingness_report()` function identifies model-condition combinations with
 
 ```{r, eval = FALSE}
 missingness_report(joined)
-missingness_report(joined, groups = c("model", "example"), threshold = 0.05)
+missingness_report(joined, group_by = c("model", "example"), threshold = 0.05)
 ```
 
 ## Setting API Keys

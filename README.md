@@ -1,16 +1,17 @@
 # llmsim
 
-Run LLM-based simulation studies. Supply a prompt template with `{{placeholder}}` markers, a set of stimuli items, and a list of experimental factors -- the package crosses all dimensions (models x conditions x items x iterations) and collects structured ratings from any LLM backend via [`ellmer`](https://github.com/grantmcdermott/ellmer).
+Run LLM-based simulation studies. Supply a prompt template with `{{placeholder}}` markers, a set of stimuli items, and a list of experimental factors -- the package crosses all dimensions (models x conditions x items x iterations) and collects structured ratings from any LLM backend via [`ellmer`](https://ellmer.tidyverse.org).
 
 ## Installation
 
 **Requires R >= 4.1.0** (the package uses the native pipe `|>` and function shorthand `\(...\)` syntax introduced in R 4.1).
 
 ```r
-# From local directory
-devtools::load_all("llmsim")
+# From GitHub
+# install.packages("remotes")
+remotes::install_github("TImA97/llmsim")
 
-# Or install properly
+# Or from a local copy of the repository
 devtools::install("llmsim")
 ```
 
@@ -21,30 +22,41 @@ library(llmsim)
 library(ellmer)
 
 design <- create_design(
-  prompt = "Rate how this makes a person feel on a 0-100 scale: {{item}}",
+  prompt = "Rate how this makes a person feel on a 0-100 scale. {{example}} Expression: {{item}}",
   items  = c("happy day", "dark cloud", "bright smile"),
   factors = list(example = c("", "Examples of 100 are vacation and laugh.")),
-  models = c("llama3.1", "gemma3:12b"),
+  models = c("llama3.1:8b", "gemma3:12b"),
   system_prompt = "You are a helpful assistant."
 )
 
-llm_simulation(
+show_prompts(design)   # check the filled prompts before spending any calls
+
+results <- llm_simulation(
   design = design,
   iterations = 3,
   provider = "ollama",
   response_schema = ellmer::type_object(
-    rating = ellmer::type_integer("Rating")
-  )
+    rating = ellmer::type_integer("Rating from 0 to 100")
+  ),
+  checkpoint_dir = "checkpoints/quick-start"
 )
+results
 ```
 
-For cloud providers (OpenAI, Anthropic), authenticate via environment variables:
+For cloud providers (OpenAI, Anthropic, ...), set the API key as an environment variable, e.g. in `~/.Renviron`:
 
 ```r
-Sys.setenv(OPENAI_API_KEY = "sk-...")  # or set in .Renviron
+Sys.setenv(OPENAI_API_KEY = "sk-...")  # or OPENAI_API_KEY=sk-... in .Renviron
 ```
 
-Do not pass `api_key` directly when mixing providers in a single run — all extra arguments are forwarded to every LLM call. Environment variables are the proper approach.
+Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes providers: arguments in `...` are forwarded to every model's chat. Keys passed through `...` are never stored in results, checkpoints or reproducibility packs.
+
+### Before your first real run
+
+- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason`. A run whose calls fail (wrong model name, missing API key, server not running) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
+- Always set `checkpoint_dir` to a stable folder for long runs. Progress is saved every `checkpoint_interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
+- Use `call_order = "random_within_model"` (local models) or `"random"` (cloud APIs) so that changes over the course of a run do not line up with your conditions.
+- Use `cost_summary(pilot, extrapolate = ...)` to estimate the duration and cost of the full run.
 
 ## How It Works
 
@@ -59,18 +71,19 @@ Every combination is called once per iteration. For example, 9 items x 4 factor 
 
 ### Prompt Templates
 
-The `prompt` argument accepts a string with `{{placeholder}}` markers. Two placeholders are reserved:
+The `prompt` argument accepts a string with `{{placeholder}}` markers:
 
 | Placeholder | Description |
 |---|---|
 | `{{item}}` | The current stimulus item (auto-filled) |
+| `{{model}}`, `{{system_prompt}}` | The current model name / system prompt (auto-filled) |
 | `{{...}}` | Any other placeholder must match a factor name in `factors` |
 
-You can also load a prompt from a `.md` or `.txt` file by passing the file path as `prompt`.
+You can also load a prompt from a `.md` or `.txt` file by passing the file path as `prompt`. Placeholders are only filled in the prompt, not in system prompts; to vary the system prompt, pass several system prompts as a vector.
 
 ### Response Schemas
 
-By default the package expects a free-text response. For structured output (recommended), pass an `ellmer` type object via `response_schema`:
+The model's answer is requested as structured output. Describe the fields you want with an `ellmer` type object via `response_schema` (without one, `llm_simulation()` warns and asks for a single integer `rating`):
 
 ```r
 response_schema = ellmer::type_object(
@@ -79,7 +92,7 @@ response_schema = ellmer::type_object(
 )
 ```
 
-Each named field becomes a column in the result data frame.
+Each named field becomes a column in the result data frame, with the declared type (integer, double, logical, or character for strings and `type_enum()`). Array and object fields are stored as JSON text. A value that cannot be converted to its declared type becomes `NA`, and the reason is recorded in `failure_reason`.
 
 ### Experimental Factors
 
@@ -108,7 +121,20 @@ This creates 4 x 2 = 8 condition combinations, each crossed with every item, mod
 
 Access columns either as `result$data$rating` or with the shorthand `result$rating`.
 
-Each row includes metadata columns (`iteration`, `item_id`, `model`, `condition_id`, `duration_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`, `seed`) plus any schema-derived columns from your response.
+Each row describes one LLM call:
+
+| Column | Content |
+|---|---|
+| `condition_id`, `iteration`, `item_id` | Position in the design (`item_id` indexes `items`) |
+| `model`, `system_prompt`, factor columns | The condition |
+| `temperature` | Temperature set via `ellmer_params` (`NA` if not set) |
+| `seed` | Seed sent with the call (`NA` if the provider does not support seeds) |
+| `iteration_start_time`, `duration_ms` | Start time and duration of the call |
+| `tokens_in`, `tokens_out`, `cost_usd` | Usage as reported by the provider |
+| `energy_kwh` | Energy used by local inference (see `track_energy`) |
+| `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success) |
+
+plus one column per field of the response schema.
 
 ### Factor Level Slimming
 
@@ -212,19 +238,23 @@ results <- llm_simulation(
 )
 ```
 
-If the run is interrupted, re-running with the same `checkpoint_dir` will resume where it left off. The checkpoint validates that call arguments match — if they differ, the run will stop with an error rather than silently resume with mismatched parameters.
+Progress is saved every `checkpoint_interval` calls and also when the run stops because of an error or Ctrl-C. Re-running with the same arguments and `checkpoint_dir` resumes where it left off. The checkpoint validates that the call arguments match — if they differ, the run stops with an error rather than silently resume with mismatched parameters. Settings that do not change the calls (`delay`, `max_text_length`, `track_energy`, `strip_items`) may differ.
 
 You can also resume explicitly with `continue_simulation()`, which reads the checkpoint and reconstructs the original `llm_simulation()` call from the stored arguments:
 
 ```r
 results <- continue_simulation("my_checkpoint/")
 
-# Provider options that are not stored in the checkpoint (e.g. API keys)
-# must be re-supplied via `...`:
+# Credentials are never stored in the checkpoint; if they were passed
+# via `...` (rather than environment variables), supply them again:
 results <- continue_simulation("my_checkpoint/", api_key = "sk-...")
 ```
 
 Note that `max_retries`, `backoff_base`, and `backoff_max` are always taken from the checkpoint (they are part of its call-argument hash), so they cannot be overridden through `...`.
+
+### Seeds
+
+Every call gets a seed; all seeds are stored in `results$metadata$seeds`. Call `set.seed()` before `llm_simulation()` to make the generated seeds themselves reproducible, or pass them explicitly via `seeds`. Seeds are only sent to providers that support them (e.g. Ollama, OpenAI-compatible servers, Gemini). OpenAI and Anthropic ignore seeds: their calls are sent without one, their `seed` column is `NA`, and a warning says so. Even with a seed, outputs may differ across hardware, software versions, and model updates, so record model versions (e.g. the Ollama model digest) alongside your results.
 
 ### Reproducibility Packs
 
@@ -236,7 +266,9 @@ repro_pack(results, path = "my_results.tar.gz")
 # Reload later
 loaded <- read_repro_pack("my_results.tar.gz")
 
-# Re-run with different iteration count
+# Re-run with the same seeds (does it reproduce?) ...
+same <- replicate_simulation(loaded, seeds = "same")
+# ... or with new seeds and more iterations (do the conclusions hold?)
 reproduced <- replicate_simulation(loaded, iterations = 10)
 ```
 
@@ -312,7 +344,8 @@ results <- llm_simulation(
     rating = ellmer::type_integer("Rating")
   ),
   max_text_length = 20,
-  cleanup_on_success = TRUE,
+  call_order = "random_within_model",
+  checkpoint_dir = "checkpoints/martinez",
   checkpoint_interval = 10
 )
 
@@ -369,17 +402,42 @@ plot_correlations(
 # --- Save reproducibility pack ---
 repro_pack(results, path = "my_results.tar.gz")
 
-# Reload and re-run with different iteration count
+# Reload and re-run with new seeds and more iterations
 loaded <- read_repro_pack("my_results.tar.gz")
 reproduced <- replicate_simulation(loaded, iterations = 10)
 ```
 
+## Mixing Providers
+
+Models can carry their own provider as a prefix, so one design can compare local and cloud models:
+
+```r
+design <- create_design(
+  prompt = "Rate {{item}} from 1 to 9.",
+  items = expressions,
+  models = c("ollama/llama3.1:8b", "openai/gpt-4.1-nano"),
+  system_prompt = ""
+)
+results <- llm_simulation(design, iterations = 5, response_schema = schema)
+```
+
+A single `host_url` applies only to models of the default `provider`; models with another provider prefix use that provider's standard endpoint. To give models different servers, name the URLs by model:
+
+```r
+llm_simulation(
+  design, iterations = 5, response_schema = schema,
+  host_url = c("ollama/llama3.1:8b" = "http://gpu-server:11434")
+)
+```
+
+The endpoint used for each model is stored in `results$metadata$endpoints`.
+
 ## Currently Supported
 
-- Multiple LLM backends via `ellmer` (Ollama, OpenAI, Anthropic, LM Studio)
+- Multiple LLM backends via `ellmer` (Ollama, LM Studio, OpenAI-compatible servers, OpenAI, Anthropic, Gemini, OpenRouter, ...), also mixed in one design
 - Prompt templates from inline strings or `.md`/`.txt` files
 - Arbitrary experimental factors crossed into a condition grid
 - Custom response schemas through `ellmer::type_object()`
-- Per-call seed tracking and checkpointing for reproducibility
+- Per-call seeds (where the provider supports them), randomized call order, and checkpointing with resume after errors or interrupts
 - Retry logic with exponential backoff for transient errors
 - Reproducibility packs for sharing and re-running studies

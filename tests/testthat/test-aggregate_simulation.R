@@ -502,9 +502,9 @@ test_that("non-numeric cols emits a warning and is dropped", {
   expect_false("model_name" %in% names(result))
 })
 
-## B5 regression: all-NA groups must aggregate to NA (not NaN) without warnings
+## all-NA groups must aggregate to NA (not NaN) without warnings
 
-test_that("all-NA group yields NA aggregation, not NaN, without warnings (B5)", {
+test_that("all-NA group yields NA aggregation, not NaN, without warnings", {
   sim <- build_test_sim(n_items = 2, n_models = 1, n_iter = 5, n_factors = 1)
   # Make one group entirely NA (previously: mean(numeric(0)) -> NaN +
   # "no non-missing arguments to mean" warning)
@@ -526,7 +526,7 @@ test_that("all-NA group yields NA aggregation, not NaN, without warnings (B5)", 
   expect_true(all(is.finite(result$rating_agg[result$item_id == 1])))
 })
 
-test_that("multi-value fun on an all-NA group yields NA without warnings (B5)", {
+test_that("multi-value fun on an all-NA group yields NA without warnings", {
   sim <- build_test_sim(n_items = 2, n_models = 1, n_iter = 5, n_factors = 1)
   sim$data$rating[sim$data$item_id == 2] <- NA
 
@@ -543,8 +543,8 @@ test_that("multi-value fun on an all-NA group yields NA without warnings (B5)", 
   )
 
   # The "analytical SE/CI assumes fun = mean" notice is expected for a
-  # non-mean fun; the B5 bugs were the zero-length warning
-  # ("no non-missing arguments") and "subscript out of bounds".
+  # non-mean fun; a zero-length warning ("no non-missing arguments") or
+  # "subscript out of bounds" would mean the all-NA group was mishandled.
   expect_false(any(grepl("no non-missing arguments", warns)))
   expect_false(any(grepl("subscript out of bounds", warns)))
   agg_cols <- grep("^rating_agg", names(result), value = TRUE)
@@ -553,9 +553,9 @@ test_that("multi-value fun on an all-NA group yields NA without warnings (B5)", 
   expect_false(any(is.nan(unlist(result[agg_cols]))))
 })
 
-## B3 regression: item grouping across runs with different item sets
+## item grouping across runs with different item sets
 
-test_that("aggregate_simulation by item on differing-item-set combine errors (B3)", {
+test_that("aggregate_simulation by item on differing-item-set combine errors", {
   sim_a <- build_test_sim(n_items = 2, n_models = 1, n_iter = 3, n_factors = 1)
   sim_b <- build_test_sim(n_items = 3, n_models = 1, n_iter = 3, n_factors = 1)
   combined <- combine_simulations(sim_a, sim_b)

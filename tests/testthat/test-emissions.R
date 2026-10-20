@@ -26,12 +26,19 @@ mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
 
 # --- fake codecarbon tracker (a plain list exposing the R-side API) ---
 
-make_fake_tracker <- function(per_call_kwh = 0.0021) {
-  tr <- list()
+# Each codecarbon task (one block of calls) reports `block_kwh`. The
+# environment counts started and stopped tasks.
+make_fake_tracker <- function(block_kwh = 0.0021) {
+  tr <- new.env()
+  tr$started <- character()
+  tr$stopped <- character()
   tr$start      <- function() invisible(tr)
-  tr$stop       <- function() list(energy_consumed = per_call_kwh * 2)
-  tr$start_task <- function(name) invisible(NULL)
-  tr$stop_task  <- function(name) list(energy_consumed = per_call_kwh)
+  tr$stop       <- function() list(energy_consumed = block_kwh * 2)
+  tr$start_task <- function(name) { tr$started <- c(tr$started, name); invisible(NULL) }
+  tr$stop_task  <- function(name) {
+    tr$stopped <- c(tr$stopped, name)
+    list(energy_consumed = block_kwh)
+  }
   tr
 }
 
@@ -158,38 +165,37 @@ test_that("._emissions_tracker_class resolves against the real installed codecar
   expect_false(is.null(cls), info = "real codecarbon must expose a resolvable tracker class")
 })
 
-# --- _measure_call_energy unit tests ---
+# --- block energy helpers ---
 
-test_that("._measure_call_energy measures energy when tracker present", {
-  tr <- list()
-  tr$start_task <- function(name) invisible(NULL)
-  tr$stop_task  <- function(name) list(energy_consumed = 0.003)
-  result <- llmsim:::._measure_call_energy(tr, function() list(rating = 1L))
-  expect_equal(result$energy_kwh, 0.003)
-  expect_equal(result$result$rating, 1L)
+test_that("._split_block_energy splits by duration and preserves the total", {
+  shares <- llmsim:::._split_block_energy(0.6, c(100, 200, 300))
+  expect_equal(shares, c(0.1, 0.2, 0.3))
+  expect_equal(sum(shares), 0.6)
+  # Calls without a duration (failed requests) get no share
+  expect_equal(llmsim:::._split_block_energy(0.4, c(100, NA, 300)), c(0.1, 0, 0.3))
+  # No duration at all: equal shares
+  expect_equal(llmsim:::._split_block_energy(0.3, c(NA, NA, NA)), c(0.1, 0.1, 0.1))
+  # Unknown block energy stays unknown
+  expect_true(all(is.na(llmsim:::._split_block_energy(NA_real_, c(1, 2)))))
+  expect_length(llmsim:::._split_block_energy(1, numeric(0)), 0)
 })
 
-test_that("._measure_call_energy returns NA energy without a tracker", {
-  result <- llmsim:::._measure_call_energy(NULL, function() "hello")
-  expect_equal(result$result, "hello")
-  expect_true(is.na(result$energy_kwh))
-})
-
-test_that("._measure_call_energy re-raises dispatch errors after stopping the task", {
-  stopped <- FALSE
-  tr <- list()
-  tr$start_task <- function(name) invisible(NULL)
-  tr$stop_task  <- function(name) { stopped <<- TRUE; list(energy_consumed = 0.003) }
-  expect_error(
-    llmsim:::._measure_call_energy(tr, function() stop("boom")),
-    "boom"
-  )
-  expect_true(stopped, info = "stop_task must be called even on error")
+test_that("block start/stop helpers never throw", {
+  expect_null(llmsim:::._start_energy_block(NULL, 1))
+  expect_true(is.na(llmsim:::._stop_energy_block(NULL, "task")))
+  broken <- list(start_task = function(name) stop("no tasks"),
+                 stop_task = function(name) stop("no tasks"))
+  expect_null(llmsim:::._start_energy_block(broken, 1))
+  expect_true(is.na(llmsim:::._stop_energy_block(broken, "llmsim_block_1")))
+  tr <- make_fake_tracker(0.5)
+  task <- llmsim:::._start_energy_block(tr, 3)
+  expect_equal(task, "llmsim_block_3")
+  expect_equal(llmsim:::._stop_energy_block(tr, task), 0.5)
 })
 
 # --- integration tests (full llm_simulation pipeline) ---
 
-test_that("llm_simulation adds energy_kwh column when tracking is on", {
+test_that("llm_simulation records energy blocks and per-call shares when tracking is on", {
   design <- make_design()
   result <- run_sim(
     mock_dispatch_always_ok(list(rating = 4L)),
@@ -207,9 +213,16 @@ test_that("llm_simulation adds energy_kwh column when tracking is on", {
     fake_tracker = make_fake_tracker(0.0021)
   )
 
-  expect_true("energy_kwh" %in% names(result$data))
+  expect_true("energy_kwh_share" %in% names(result$data))
+  expect_false("energy_kwh" %in% names(result$data))
   expect_equal(nrow(result$data), 4)
-  expect_true(all(result$data$energy_kwh == 0.0021))
+  # 4 calls of one model in one block; equal durations give equal shares
+  blocks <- result$metadata$energy_blocks
+  expect_equal(nrow(blocks), 1)
+  expect_equal(blocks$n_calls, 4)
+  expect_equal(blocks$model, "m1")
+  expect_equal(blocks$energy_kwh, 0.0021)
+  expect_equal(result$data$energy_kwh_share, rep(0.0021 / 4, 4))
 })
 
 test_that("llm_simulation records real energy_kwh with the installed codecarbon", {
@@ -247,8 +260,10 @@ test_that("llm_simulation records real energy_kwh with the installed codecarbon"
     emissions_available = TRUE
   )
 
-  expect_true(all(!is.na(result$data$energy_kwh)),
-              info = "real codecarbon should record a non-NA energy_kwh per call")
+  expect_true(all(!is.na(result$data$energy_kwh_share)),
+              info = "real codecarbon should give every call a share of a measured block")
+  expect_equal(sum(result$data$energy_kwh_share),
+               sum(result$metadata$energy_blocks$energy_kwh))
 })
 
 test_that("auto tracks energy for local inference (ollama)", {
@@ -270,7 +285,7 @@ test_that("auto tracks energy for local inference (ollama)", {
     fake_tracker = make_fake_tracker(0.004)
   )
 
-  expect_true(all(result$data$energy_kwh == 0.004))
+  expect_equal(sum(result$data$energy_kwh_share), 0.004)
 })
 
 test_that("auto skips energy tracking for remote providers", {
@@ -289,8 +304,9 @@ test_that("auto skips energy tracking for remote providers", {
     }
   )
 
-  expect_true("energy_kwh" %in% names(result$data))
-  expect_true(all(is.na(result$data$energy_kwh)))
+  expect_true("energy_kwh_share" %in% names(result$data))
+  expect_true(all(is.na(result$data$energy_kwh_share)))
+  expect_null(result$metadata$energy_blocks)
 })
 
 test_that("track_energy = off leaves energy_kwh NA", {
@@ -309,16 +325,16 @@ test_that("track_energy = off leaves energy_kwh NA", {
     }
   )
 
-  expect_true(all(is.na(result$data$energy_kwh)))
+  expect_true(all(is.na(result$data$energy_kwh_share)))
 })
 
 test_that("llm_simulation warns when tracking requested but codecarbon unavailable", {
   design <- make_design()
-  result <- run_sim(
+  run_sim(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       expect_warning(
-        llmsim::llm_simulation(
+        result <- llmsim::llm_simulation(
           verbose = FALSE,
           design = design,
           iterations = 1,
@@ -332,16 +348,17 @@ test_that("llm_simulation warns when tracking requested but codecarbon unavailab
     emissions_available = FALSE
   )
 
-  expect_true(all(is.na(result$data$energy_kwh)))
+  expect_equal(nrow(result$data), 2)
+  expect_true(all(is.na(result$data$energy_kwh_share)))
 })
 
 test_that("on + remote provider emits a local-overhead message", {
   design <- make_design()
-  result <- run_sim(
+  run_sim(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
       expect_message(
-        llmsim::llm_simulation(
+        result <- llmsim::llm_simulation(
           verbose = FALSE,
           design = design,
           iterations = 1,
@@ -356,12 +373,12 @@ test_that("on + remote provider emits a local-overhead message", {
     fake_tracker = make_fake_tracker(0.001)
   )
 
-  expect_true(all(result$data$energy_kwh == 0.001))
+  expect_equal(sum(result$data$energy_kwh_share), 0.001)
 })
 
 # --- A.1: energy surfaced in print / summary / cost_summary ---
 
-run_tracked_sim <- function(iterations = 2, per_call_kwh = 0.0021) {
+run_tracked_sim <- function(iterations = 2, block_kwh = 0.0021) {
   design <- make_design()
   run_sim(
     mock_dispatch_always_ok(list(rating = 3L)),
@@ -376,7 +393,7 @@ run_tracked_sim <- function(iterations = 2, per_call_kwh = 0.0021) {
       )
     },
     emissions_available = TRUE,
-    fake_tracker = make_fake_tracker(per_call_kwh)
+    fake_tracker = make_fake_tracker(block_kwh)
   )
 }
 
@@ -384,7 +401,8 @@ test_that("print.sim_result shows an Energy line when energy was tracked", {
   result <- run_tracked_sim()
   out <- capture.output(print(result))
   expect_true(any(grepl("Energy:", out)))
-  expect_true(any(grepl("0.0084 kWh", out)), info = paste(out, collapse = "\n"))
+  # one block of 0.0021 kWh covering all 4 calls
+  expect_true(any(grepl("0.0021 kWh", out)), info = paste(out, collapse = "\n"))
 })
 
 test_that("print.sim_result omits the Energy line when energy is all NA", {
@@ -432,24 +450,27 @@ test_that("summary.sim_result omits the Energy line when energy is all NA", {
 })
 
 test_that("print.sim_result shows per-simulation energy for combined results", {
-  r1 <- run_tracked_sim(iterations = 1, per_call_kwh = 0.001)
-  r2 <- run_tracked_sim(iterations = 2, per_call_kwh = 0.002)
+  r1 <- run_tracked_sim(iterations = 1, block_kwh = 0.001)
+  r2 <- run_tracked_sim(iterations = 2, block_kwh = 0.002)
   combined <- llmsim::combine_simulations(r1, r2)
   out <- capture.output(print(combined))
-  # sim 1: 2 rows * 0.001; sim 2: 4 rows * 0.002; total 0.0100
-  expect_true(any(grepl("sim 1:.*0.0020 kWh", out)), info = paste(out, collapse = "\n"))
-  expect_true(any(grepl("sim 2:.*0.0080 kWh", out)), info = paste(out, collapse = "\n"))
-  expect_true(any(grepl("^  Energy:.*0.0100 kWh", out)), info = paste(out, collapse = "\n"))
+  # one block per run: sim 1 0.001, sim 2 0.002, total 0.003
+  expect_true(any(grepl("sim 1:.*0.0010 kWh", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("sim 2:.*0.0020 kWh", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("^  Energy:.*0.0030 kWh", out)), info = paste(out, collapse = "\n"))
+  # The measured blocks of both runs are kept
+  expect_length(combined$metadata$energy_blocks, 2)
+  expect_equal(combined$metadata$energy_blocks[[2]]$energy_kwh, 0.002)
 })
 
 test_that("cost_summary reports total and mean energy per group and total", {
   result <- run_tracked_sim()
   cs <- llmsim::cost_summary(result)
   expect_true(all(c("total_energy_kwh", "mean_energy_kwh") %in% names(cs$summary)))
-  expect_true(all(cs$summary$mean_energy_kwh == 0.0021))
+  expect_true(all(cs$summary$mean_energy_kwh == 0.0021 / 4))
   total <- cs$summary[cs$summary$group == "Total", ]
-  expect_equal(total$total_energy_kwh, 4 * 0.0021)
-  expect_equal(total$mean_energy_kwh, 0.0021)
+  expect_equal(total$total_energy_kwh, 0.0021)
+  expect_equal(total$mean_energy_kwh, 0.0021 / 4)
 })
 
 test_that("cost_summary energy columns are NA when energy was not tracked", {
@@ -475,8 +496,9 @@ test_that("cost_summary energy columns are NA when energy was not tracked", {
 test_that("cost_summary extrapolation scales total energy by the factor", {
   result <- run_tracked_sim()
   cs <- llmsim::cost_summary(result, extrapolate = 3)
-  expect_equal(cs$extrapolation$total_energy_kwh, 4 * 0.0021 * 3)
-  expect_equal(cs$extrapolation$mean_energy_kwh, 0.0021)
+  # one measured block of 0.0021 kWh for the 4 calls
+  expect_equal(cs$extrapolation$total_energy_kwh, 0.0021 * 3)
+  expect_equal(cs$extrapolation$mean_energy_kwh, 0.0021 / 4)
 })
 
 test_that("print.cost_summary shows the energy columns", {
@@ -508,4 +530,109 @@ test_that("the codecarbon tracker is created with console logging switched off",
   expect_equal(received$log_level, "critical")
   expect_false(received$save_to_file)
   expect_equal(logger_level, c("codecarbon", "50"))
+})
+
+# --- energy blocks ---------------------------------------------------------
+
+block_design <- function() {
+  llmsim::create_design(prompt = "Rate {{item}}.", items = paste("i", 1:5),
+                        models = c("m1", "m2"), system_prompt = "")
+}
+
+test_that("blocks end at the checkpoint interval and at model changes", {
+  tr <- make_fake_tracker(0.3)
+  result <- run_sim(
+    mock_dispatch_always_ok(list(rating = 1L)),
+    llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
+                           track_energy = "on", checkpoint_interval = 3,
+                           response_schema = response_schema, verbose = FALSE),
+    emissions_available = TRUE, fake_tracker = tr
+  )
+  blocks <- result$metadata$energy_blocks
+  # Blocks end at each checkpoint save (calls 3, 6, 9), at the model change
+  # after call 5 and at the end; none spans two models
+  expect_equal(blocks$model, c("m1", "m1", "m2", "m2", "m2"))
+  expect_equal(blocks$n_calls, c(3, 2, 1, 3, 1))
+  expect_equal(blocks$first_call, c(1, 4, 6, 7, 10))
+  expect_equal(length(tr$started), 5)
+  expect_equal(tr$stopped, tr$started)
+  # Shares add up to the measured blocks
+  expect_equal(sum(result$data$energy_kwh_share), 5 * 0.3)
+  m1 <- result$data$energy_kwh_share[result$data$model == "m1"]
+  expect_equal(sum(m1), 0.6)
+})
+
+test_that("with a fully random call order blocks are cut by the interval only", {
+  tr <- make_fake_tracker(0.3)
+  result <- run_sim(
+    mock_dispatch_always_ok(list(rating = 1L)),
+    llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
+                           track_energy = "on", checkpoint_interval = 3,
+                           call_order = "random",
+                           response_schema = response_schema, verbose = FALSE),
+    emissions_available = TRUE, fake_tracker = tr
+  )
+  blocks <- result$metadata$energy_blocks
+  expect_equal(blocks$n_calls, c(3, 3, 3, 1))
+  expect_true("mixed" %in% blocks$model)
+})
+
+test_that("an interrupted run saves its blocks and resumes them", {
+  dir <- withr::local_tempdir()
+  tr <- make_fake_tracker(0.3)
+  n_delay <- 0
+  orig_delay <- llmsim:::._apply_delay
+  assignInNamespace("._apply_delay", function(seconds) {
+    n_delay <<- n_delay + 1
+    if (n_delay == 5) stop("halt")
+  }, ns = "llmsim")
+  withr::defer(assignInNamespace("._apply_delay", orig_delay, ns = "llmsim"))
+
+  expect_error(suppressMessages(run_sim(
+    mock_dispatch_always_ok(list(rating = 1L)),
+    llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
+                           track_energy = "on", checkpoint_interval = 3,
+                           checkpoint_dir = dir,
+                           response_schema = response_schema, verbose = FALSE),
+    emissions_available = TRUE, fake_tracker = tr
+  )), "halt")
+
+  # The open block (calls 4-5) was closed before saving: every saved row
+  # has its share, and the block table is in the checkpoint
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(nrow(ckpt$results), 5)
+  expect_false(anyNA(ckpt$results$energy_kwh_share))
+  expect_equal(ckpt$energy_blocks$n_calls, c(3, 2))
+  expect_equal(tr$stopped, tr$started)
+
+  n_delay <- -Inf
+  resumed <- run_sim(
+    mock_dispatch_always_ok(list(rating = 1L)),
+    llmsim::continue_simulation(dir, verbose = FALSE),
+    emissions_available = TRUE, fake_tracker = tr
+  )
+  # The resumed part (default checkpoint_interval = 50) is one block
+  blocks <- resumed$metadata$energy_blocks
+  expect_equal(blocks$block, 1:3)
+  expect_equal(blocks$n_calls, c(3, 2, 5))
+  expect_equal(sum(blocks$n_calls), 10)
+  expect_false(anyNA(resumed$data$energy_kwh_share))
+  expect_equal(sum(resumed$data$energy_kwh_share), sum(blocks$energy_kwh))
+})
+
+test_that("a tracker that cannot measure tasks leaves shares NA and warns", {
+  tr <- make_fake_tracker(0.3)
+  tr$stop_task <- function(name) stop("task API missing")
+  expect_warning(
+    result <- run_sim(
+      mock_dispatch_always_ok(list(rating = 1L)),
+      llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
+                             track_energy = "on",
+                             response_schema = response_schema, verbose = FALSE),
+      emissions_available = TRUE, fake_tracker = tr
+    ),
+    "no energy was recorded"
+  )
+  expect_true(all(is.na(result$data$energy_kwh_share)))
+  expect_true(all(is.na(result$metadata$energy_blocks$energy_kwh)))
 })

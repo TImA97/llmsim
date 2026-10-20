@@ -133,7 +133,7 @@ Each row describes one LLM call:
 | `seed` | Seed sent with the call (`NA` if the provider does not support seeds) |
 | `iteration_start_time`, `duration_ms` | Start time and duration of the call |
 | `tokens_in`, `tokens_out`, `cost_usd` | Usage as reported by the provider |
-| `energy_kwh` | Energy used by local inference (see `track_energy`) |
+| `energy_kwh_share` | Estimated share of the measured energy (see `track_energy`; the measured blocks are in `metadata$energy_blocks`) |
 | `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success) |
 | `raw_response` | The model's answer as returned, for failed or invalid calls only |
 

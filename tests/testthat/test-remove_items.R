@@ -1,6 +1,6 @@
 # --- remove_items / strip_items tests ---
 #
-# Regression coverage for redacting the verbatim item text from a sim_result
+# Tests for redacting the verbatim item text from a sim_result
 # while keeping the integer item_id index intact. Covers the post-hoc
 # remove_items() helper, the combine/analysis interplay (n_items bookkeeping,
 # ._assert_identical_item_sets), and the join_criterion(by/items) escape hatch.
@@ -209,7 +209,7 @@ test_that("._fmt_n_items reports count, stripped label, or NA gracefully", {
   expect_equal(llmsim:::._fmt_n_items(bare), "(stripped)")
 })
 
-## --- Track C: workflows on stripped results (C.1-C.4) ---
+## --- workflows on stripped results ---
 
 response_schema_strip <- ellmer::type_object(
   rating = ellmer::type_integer("Rating")
@@ -263,9 +263,9 @@ run_strip_sim <- function(items, strip_items = TRUE) {
   })
 }
 
-## --- C.1: replicate_simulation on stripped results ---
+## --- replicate_simulation on stripped results ---
 
-test_that("replicate_simulation errors informatively on a stripped result (C.1)", {
+test_that("replicate_simulation errors informatively on a stripped result", {
   stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
   expect_null(stripped$metadata$call_args$items)
 
@@ -275,7 +275,7 @@ test_that("replicate_simulation errors informatively on a stripped result (C.1)"
   )
 })
 
-test_that("replicate_simulation accepts items for a stripped result (C.1)", {
+test_that("replicate_simulation accepts items for a stripped result", {
   stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
 
   reprod <- with_mock_dispatch({
@@ -295,7 +295,7 @@ test_that("replicate_simulation accepts items for a stripped result (C.1)", {
   expect_equal(reprod$metadata$n_items, 2L)
 })
 
-## --- C.2: strip_items persisted across checkpoint resume ---
+## --- strip_items persisted across checkpoint resume ---
 
 # Build a mock checkpoint (1 of 2 calls completed) with a given call_args
 make_strip_checkpoint <- function(call_args, tmp_dir) {
@@ -353,7 +353,7 @@ base_strip_call_args <- function(strip_items = TRUE) {
   call_args
 }
 
-test_that("continue_simulation keeps the redaction stored in the checkpoint (C.2)", {
+test_that("continue_simulation keeps the redaction stored in the checkpoint", {
   tmp_dir <- tempfile("ckpt_strip_keep")
   on.exit(unlink(tmp_dir, recursive = TRUE))
   make_strip_checkpoint(base_strip_call_args(strip_items = TRUE), tmp_dir)
@@ -373,11 +373,11 @@ test_that("continue_simulation keeps the redaction stored in the checkpoint (C.2
   # And the setting persists in the stored call arguments
   expect_true(isTRUE(result$metadata$call_args$strip_items))
   # The do.call() resume embeds the design object in the captured call:
-  # the strip must sanitize it (C.8)
+  # the strip must sanitize it
   expect_identical(result$metadata$call$design, quote(design))
 })
 
-test_that("continue_simulation strip_items = FALSE override restores items (C.2)", {
+test_that("continue_simulation strip_items = FALSE override restores items", {
   tmp_dir <- tempfile("ckpt_strip_off")
   on.exit(unlink(tmp_dir, recursive = TRUE))
   make_strip_checkpoint(base_strip_call_args(strip_items = TRUE), tmp_dir)
@@ -394,10 +394,10 @@ test_that("continue_simulation strip_items = FALSE override restores items (C.2)
   expect_equal(result$metadata$call_args$items, c("A", "B"))
 })
 
-test_that("continue_simulation on a pre-redaction checkpoint keeps items (C.2 compat)", {
-  # Checkpoint without a strip_items field (created before the setting
-  # was stored): the resume must inherit FALSE and keep the items.
-  tmp_dir <- tempfile("ckpt_strip_legacy")
+test_that("continue_simulation on a checkpoint without strip_items keeps items", {
+  # A checkpoint whose call arguments have no strip_items field: the resume
+  # must inherit FALSE and keep the items.
+  tmp_dir <- tempfile("ckpt_strip_missing")
   on.exit(unlink(tmp_dir, recursive = TRUE))
   make_strip_checkpoint(base_strip_call_args(strip_items = FALSE), tmp_dir)
 
@@ -413,9 +413,9 @@ test_that("continue_simulation on a pre-redaction checkpoint keeps items (C.2 co
   expect_false(isTRUE(result$metadata$call_args$strip_items))
 })
 
-## --- C.3: extend_simulation on a stripped base ---
+## --- extend_simulation on a stripped base ---
 
-test_that("extend_simulation errors informatively on a stripped base (C.3)", {
+test_that("extend_simulation errors informatively on a stripped base", {
   stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
 
   expect_error(
@@ -424,7 +424,7 @@ test_that("extend_simulation errors informatively on a stripped base (C.3)", {
   )
 })
 
-test_that("extend_simulation on a stripped base inherits the redaction (C.3)", {
+test_that("extend_simulation on a stripped base inherits the redaction", {
   stripped <- run_strip_sim(c("A", "B"), strip_items = TRUE)
 
   extended <- with_mock_dispatch({
@@ -446,9 +446,9 @@ test_that("extend_simulation on a stripped base inherits the redaction (C.3)", {
   )
 })
 
-## --- C.8: metadata$call can embed item text — sanitize it on strip ---
+## --- metadata$call can embed item text — sanitize it on strip ---
 
-test_that("strip_items sanitizes an inline design captured in metadata$call (C.8)", {
+test_that("strip_items sanitizes an inline design captured in metadata$call", {
   # match.call() captures a literally-typed inline create_design(...) including
   # the item text; the strip must remove it from the stored call.
   res <- with_mock_dispatch({
@@ -472,7 +472,7 @@ test_that("strip_items sanitizes an inline design captured in metadata$call (C.8
   expect_identical(res$metadata$call$design, quote(design))
 })
 
-test_that("remove_items sanitizes an embedded design in metadata$call (C.8)", {
+test_that("remove_items sanitizes an embedded design in metadata$call", {
   res <- with_mock_dispatch({
     llmsim::llm_simulation(
       create_design(prompt = "Rate {{item}}.",
@@ -499,9 +499,9 @@ test_that("remove_items sanitizes an embedded design in metadata$call (C.8)", {
   expect_true(is.call(stripped$metadata$call))
 })
 
-## --- C.4: repro_pack warns on redacted items ---
+## --- repro_pack warns on redacted items ---
 
-test_that("repro_pack warns on a stripped result (C.4)", {
+test_that("repro_pack warns on a stripped result", {
   # Live (mock-dispatched) results so the call_args are complete
   stripped <- remove_items(run_strip_sim(c("A", "B"), strip_items = FALSE))
   tar_path <- file.path(tempfile("repro_strip_"), "stripped.tar.gz")
@@ -516,7 +516,7 @@ test_that("repro_pack warns on a stripped result (C.4)", {
   expect_no_warning(llmsim::repro_pack(plain, tar_path))
 })
 
-test_that("repro_pack warns per redacted run on a combined result (C.4)", {
+test_that("repro_pack warns per redacted run on a combined result", {
   a <- run_strip_sim(c("A", "B"), strip_items = TRUE)
   b <- run_strip_sim(c("A", "B"), strip_items = FALSE)
   combined <- combine_simulations(a, b, names = c("A", "B"))

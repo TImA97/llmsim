@@ -130,7 +130,7 @@ test_that("load stops when hash differs", {
   )
 })
 
-# --- Regression: resume must not lose previously completed results ---
+# --- resume must keep previously completed results ---
 
 test_that("resume preserves previously completed results in final output", {
   # Design: 2 items, no factors => 2 total calls

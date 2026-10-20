@@ -984,9 +984,9 @@ test_that("print.sim_result reports the true condition count and row count (2.1)
   expect_false(grepl("Number of conditions: 4", txt, fixed = TRUE))
 })
 
-## B6 regression: run-control arguments are validated at entry
+## run-control arguments are validated at entry
 
-test_that("llm_simulation validates run-control arguments at entry (B6)", {
+test_that("llm_simulation validates run-control arguments at entry", {
   design <- llmsim::create_design(
     prompt = "Rate {{item}}.",
     items = c("A"),

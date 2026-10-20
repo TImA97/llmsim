@@ -319,7 +319,7 @@ test_that("cost_summary respects custom group_by", {
   expect_equal(nrow(cs$summary), 3)
 })
 
-test_that("cost_summary with NA group keys counts each group correctly (B4)", {
+test_that("cost_summary with NA group keys counts each group correctly", {
   res <- mock_sim_result()
   # temperature is NA by default (no ellmer_params); set some rows to a
   # value so the table mixes NA and non-NA group keys.

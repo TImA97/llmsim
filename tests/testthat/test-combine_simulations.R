@@ -143,7 +143,7 @@ test_that("summary.sim_result works on combined result without error", {
   expect_output(summary(combined))
 })
 
-## Chained combine tests — regression for call_args / factor_mappings nesting bug
+## Chained combine tests: call_args and factor_mappings stay flat
 
 test_that("chained combine produces flat call_args of correct length", {
   a <- make_mock_sim("m1", 3)
@@ -388,9 +388,9 @@ test_that("chained combine produces flat condition_grid metadata", {
   }
 })
 
-## B2/B9 regression: collision-free simulation_id in chained combines
+## collision-free simulation_id in chained combines
 
-test_that("chained combine produces unique simulation_ids without force_join (B2)", {
+test_that("chained combine produces unique simulation_ids without force_join", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
@@ -402,7 +402,7 @@ test_that("chained combine produces unique simulation_ids without force_join (B2
   expect_equal(length(abc[["metadata"]]$call_args), 3)
 })
 
-test_that("combining a fresh result with a combined result works without force_join (B2)", {
+test_that("combining a fresh result with a combined result works without force_join", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
@@ -416,7 +416,7 @@ test_that("combining a fresh result with a combined result works without force_j
                     unique(cab[["data"]]$simulation_id)))
 })
 
-test_that("symmetric combine renumbers the second combined input (B2)", {
+test_that("symmetric combine renumbers the second combined input", {
   a <- make_mock_sim("m1", 2)
   b <- make_mock_sim("m2", 2)
   c <- make_mock_sim("m3", 2)
@@ -430,7 +430,7 @@ test_that("symmetric combine renumbers the second combined input (B2)", {
   expect_equal(length(abcd[["metadata"]]$call_args), 4)
 })
 
-test_that("simulation_ids metadata maps one-to-one to flattened call_args (B2)", {
+test_that("simulation_ids metadata maps one-to-one to flattened call_args", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
@@ -447,7 +447,7 @@ test_that("simulation_ids metadata maps one-to-one to flattened call_args (B2)",
   expect_equal(sum(row_counts), nrow(abc[["data"]]))
 })
 
-test_that("list input mixing fresh and combined results continues the sequence (B2)", {
+test_that("list input mixing fresh and combined results continues the sequence", {
   a <- make_mock_sim("m1", 2)
   b <- make_mock_sim("m2", 2)
   x <- make_mock_sim("mx", 2)
@@ -458,7 +458,7 @@ test_that("list input mixing fresh and combined results continues the sequence (
                paste0("simulation_", 1:4))
 })
 
-test_that("names applies only to inputs without simulation_id (B9)", {
+test_that("names applies only to inputs without simulation_id", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
@@ -474,7 +474,7 @@ test_that("names applies only to inputs without simulation_id (B9)", {
                     unique(renamed[["data"]]$simulation_id)))
 })
 
-test_that("an explicit user name keeps priority; the other input is shifted (B2)", {
+test_that("an explicit user name keeps priority; the other input is shifted", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)
@@ -486,7 +486,7 @@ test_that("an explicit user name keeps priority; the other input is shifted (B2)
                paste0("simulation_", 2:4))
 })
 
-test_that("colliding custom names between two combined inputs error clearly (B2)", {
+test_that("colliding custom names between two combined inputs error clearly", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   c <- make_mock_sim("m3", 3)

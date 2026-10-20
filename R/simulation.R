@@ -178,9 +178,9 @@
 #' @param delay Numeric >= 0. Seconds to sleep between successive LLM
 #'   calls, across all models. Useful for avoiding rate limits on
 #'   local or cloud providers. Default `0` (no delay).
-#' @param track_energy Character scalar controlling per-call energy
-#'   consumption tracking (via the Python `codecarbon` package, accessed
-#'   through `reticulate`):
+#' @param track_energy Character scalar controlling energy consumption
+#'   tracking (via the Python `codecarbon` package, accessed through
+#'   `reticulate`):
 #'   - `"auto"` (default): track only when inference is local (e.g.
 #'     `provider` is `"ollama"`, `"lmstudio"`, `"openai_compatible"`, or
 #'     `host_url` points at localhost / a private network). Skipped for
@@ -188,10 +188,25 @@
 #'   - `"on"`: always track, even for commercial providers (only the
 #'     local hardware overhead is measured).
 #'   - `"off"`: never track.
-#'   When tracking is active each result row gains an `energy_kwh` column
-#'   (kWh consumed by that call's window). Tracking degrades gracefully:
-#'   if `reticulate` or `codecarbon` is unavailable, a warning is emitted
-#'   and `energy_kwh` is `NA`.
+#'
+#'   Energy is measured in blocks of consecutive calls, because codecarbon
+#'   needs about 1.5 seconds to measure one block (plus a few seconds to
+#'   start and stop). A block ends at each checkpoint save (every
+#'   `checkpoint_interval` calls, also without `checkpoint_dir`), when the
+#'   next call uses another model (with `call_order = "grid"` or
+#'   `"random_within_model"`), and when the run ends or stops; blocks at a
+#'   model change can therefore be shorter. The measured
+#'   blocks are stored in `result$metadata$energy_blocks` (model, calls
+#'   covered, seconds, `energy_kwh`); these are the actual measurements. The
+#'   result column `energy_kwh_share` gives each call a share of its block's
+#'   energy in proportion to the call's duration. These shares are estimates,
+#'   not measurements of single calls: they add up to the measured blocks, so
+#'   totals per model are exact, while values per condition, item or call
+#'   within a model are approximate. With `call_order = "random"` a block
+#'   can contain several models (model `"mixed"`), so per-model totals are
+#'   approximate too. Use `track_energy = "off"` when energy is not needed.
+#'   Tracking degrades gracefully: if `reticulate` or `codecarbon` is
+#'   unavailable, a warning is emitted and the shares are `NA`.
 #' @param strip_items Logical. When `TRUE`, the returned \code{sim_result}
 #'   does not store the verbatim item-text vector: \code{call_args$items} is
 #'   set to \code{NULL} (the key is retained) and the item count is recorded
@@ -238,13 +253,13 @@
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
 #'   `condition_id`, `number_of_retries`, `iteration_start_time`, `duration_ms`,
 #'   `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`, `raw_response`,
-#'   `seed`, `energy_kwh`, plus dynamic columns from `response_schema`).
+#'   `seed`, `energy_kwh_share`, plus dynamic columns from `response_schema`).
 #'   `failure_reason` is `NA` for successful calls; for failed or invalid
 #'   calls it holds the error message and `raw_response` the model's answer
 #'   as returned (`NA` when the request itself failed, at most 10,000
 #'   characters). The \code{metadata} element holds the call (with `...`
 #'   values removed), call arguments, call argument hash, condition grid,
-#'   seeds, run order, model endpoints, timing, versions, and factor
+#'   seeds, run order, model endpoints, measured energy blocks, timing, versions, and factor
 #'   slimming mappings.
 #'
 #' @section Prompt Templates:
@@ -495,6 +510,7 @@ llm_simulation <- function(design,
     seed_idx = seed_idx,
     result_count = result_count,
     resume_results = if (resuming) checkpoint$results else NULL,
+    resume_energy_blocks = if (resuming) checkpoint[["energy_blocks"]] else NULL,
     checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
@@ -511,17 +527,20 @@ llm_simulation <- function(design,
     ...
   )
 
+  energy_blocks <- attr(result_df, "energy_blocks")
+  attr(result_df, "energy_blocks") <- NULL
+
   # Defensive probe: if energy tracking was active and at least one call
-  # actually ran, but no per-call energy was recorded, warn. This surfaces a
-  # codecarbon version whose per-task API (start_task/stop_task) does not
-  # expose energy, which would otherwise silently yield all-NA energy_kwh.
-  if (!is.null(tracker) && "energy_kwh" %in% names(result_df) && nrow(result_df) > 0L &&
+  # actually ran, but no block energy was recorded, warn. This surfaces a
+  # codecarbon version whose task API (start_task/stop_task) does not
+  # expose energy, which would otherwise silently yield all-NA energy values.
+  if (!is.null(tracker) && nrow(result_df) > 0L &&
       any(is.finite(result_df[["duration_ms"]])) &&
-      all(is.na(result_df[["energy_kwh"]]))) {
+      all(is.na(result_df[["energy_kwh_share"]]))) {
     warning(
-      "Energy tracking was active, but no per-call energy was recorded ",
-      "(all energy_kwh values are NA). Your installed codecarbon version may ",
-      "not expose per-task energy via stop_task(). Check the codecarbon API, ",
+      "Energy tracking was active, but no energy was recorded ",
+      "(all energy_kwh_share values are NA). Your installed codecarbon version may ",
+      "not expose task energy via stop_task(). Check the codecarbon API, ",
       "or set track_energy = 'off' to disable tracking.",
       call. = FALSE
     )
@@ -566,7 +585,8 @@ llm_simulation <- function(design,
     start_time      = sim_start_time,
     end_time        = sim_end_time,
     endpoints       = endpoints,
-    run_order       = run_order
+    run_order       = run_order,
+    energy_blocks   = energy_blocks
   )
 
   # Optionally redact the item-text vector from the result's metadata. This
@@ -800,6 +820,7 @@ llm_simulation <- function(design,
                                   tracker = NULL,
                                   seed_order = seq_len(nrow(tasks)),
                                   per_model_progress = TRUE,
+                                  resume_energy_blocks = NULL,
                                   ...) {
 
   total_calls <- nrow(tasks)
@@ -828,6 +849,47 @@ llm_simulation <- function(design,
     if (is.null(bound_df)) data.frame() else bound_df
   }
 
+  # Energy is measured per block of consecutive calls (one codecarbon task
+  # per block). A block ends at each checkpoint save, when the next call
+  # belongs to another model (if each model's calls run as one block), and
+  # when the run ends or stops. Its energy is then split among its calls by
+  # duration (energy_kwh_share), and the measured block is recorded in
+  # energy_blocks. Blocks always end before rows are saved or bound, so
+  # saved rows carry their final share.
+  energy_blocks <- resume_energy_blocks
+  block_task <- NULL
+  block_first <- NA_integer_
+  block_start_time <- NULL
+  block_id <- if (is.null(energy_blocks)) 0L else max(c(0L, energy_blocks$block))
+
+  close_block <- function() {
+    if (is.null(block_task)) return(invisible(NULL))
+    kwh <- ._stop_energy_block(tracker, block_task)
+    block_task <<- NULL
+    if (result_count < block_first) return(invisible(NULL))
+    idx <- block_first:result_count
+    durations <- vapply(all_results[idx],
+                        function(r) suppressWarnings(as.numeric(r$duration_ms)),
+                        numeric(1))
+    shares <- ._split_block_energy(kwh, durations)
+    for (k in seq_along(idx)) {
+      all_results[[idx[k]]]$energy_kwh_share <<- shares[k]
+    }
+    models <- unique(vapply(all_results[idx], function(r) as.character(r$model),
+                            character(1)))
+    energy_blocks <<- rbind(energy_blocks, data.frame(
+      block      = block_id,
+      model      = if (length(models) == 1) models else "mixed",
+      first_call = block_first,
+      last_call  = result_count,
+      n_calls    = length(idx),
+      seconds    = as.numeric(difftime(Sys.time(), block_start_time, units = "secs")),
+      energy_kwh = kwh,
+      stringsAsFactors = FALSE
+    ))
+    invisible(NULL)
+  }
+
   # Progress is shown per model when each model's calls run as one block,
   # otherwise as a single bar over all calls.
   progress_group <- if (per_model_progress) tasks$model else rep("all calls", total_calls)
@@ -852,10 +914,12 @@ llm_simulation <- function(design,
   # result was already stored is not run a second time on resume.
   save_on_abort <- function(cond) {
     close_progress()
+    tryCatch(close_block(), error = function(e) NULL)
     if (is.null(checkpoint_dir)) return(invisible(NULL))
     saved <- tryCatch({
       ._save_checkpoint(completed_results(), all_seeds, result_count + 1,
-                        call_args_hash, checkpoint_dir, call_args)
+                        call_args_hash, checkpoint_dir, call_args,
+                        energy_blocks = energy_blocks)
       TRUE
     }, error = function(e) {
       warning("Could not save checkpoint: ", conditionMessage(e), call. = FALSE)
@@ -890,6 +954,13 @@ llm_simulation <- function(design,
                                       initial = group_done, style = 3, width = 50)
         }
 
+        if (!is.null(tracker) && is.null(block_task)) {
+          block_id <- block_id + 1L
+          block_task <- ._start_energy_block(tracker, block_id)
+          block_first <- result_count + 1L
+          block_start_time <- Sys.time()
+        }
+
         task <- tasks[t, ]
         item <- items[task$item_id]
 
@@ -908,7 +979,6 @@ llm_simulation <- function(design,
           backoff_max = backoff_max,
           ellmer_params = ellmer_params,
           show_errors = show_errors,
-          tracker = tracker,
           ...
         )
 
@@ -930,11 +1000,16 @@ llm_simulation <- function(design,
           }
         }
 
-        # Periodic checkpoint save
+        # Periodic checkpoint save; the energy block ends before it
         checkpoint_counter <- checkpoint_counter + 1
-        if (checkpoint_counter >= checkpoint_interval) {
+        save_now <- checkpoint_counter >= checkpoint_interval
+        model_changes <- per_model_progress && t < total_calls &&
+          tasks$model[t + 1] != tasks$model[t]
+        if (save_now || model_changes || t == total_calls) close_block()
+        if (save_now) {
           ._save_checkpoint(completed_results(), all_seeds,
-                           result_count + 1, call_args_hash, checkpoint_dir, call_args)
+                           result_count + 1, call_args_hash, checkpoint_dir, call_args,
+                           energy_blocks = energy_blocks)
           checkpoint_counter <- 0
         }
       }
@@ -945,6 +1020,7 @@ llm_simulation <- function(design,
     interrupt = save_on_abort
   )
 
+  close_block()
   result_df <- completed_results()
 
   # The final checkpoint always holds the complete result. It is removed by
@@ -952,9 +1028,11 @@ llm_simulation <- function(design,
   # cleanup_on_success = TRUE).
   if (!is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, all_seeds,
-                      total_calls + 1, call_args_hash, checkpoint_dir, call_args)
+                      total_calls + 1, call_args_hash, checkpoint_dir, call_args,
+                      energy_blocks = energy_blocks)
   }
 
+  attr(result_df, "energy_blocks") <- energy_blocks
   result_df
 }
 
@@ -967,7 +1045,6 @@ llm_simulation <- function(design,
                               max_retries, backoff_base, backoff_max,
                               ellmer_params,
                               show_errors,
-                              tracker = NULL,
                               ...) {
 
   call_start <- Sys.time()
@@ -984,12 +1061,8 @@ llm_simulation <- function(design,
     ...
   )
 
-  measured <- ._measure_call_energy(tracker, function() {
-    ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
-                          max_retries, backoff_base, backoff_max)
-  })
-  energy_kwh <- measured$energy_kwh
-  llm_result <- measured$result
+  llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
+                                      max_retries, backoff_base, backoff_max)
 
   # Values that do not match their declared schema type are stored as NA
   # and reported in failure_reason.
@@ -1036,7 +1109,8 @@ llm_simulation <- function(design,
     raw_response         = raw_response,
     number_of_retries    = llm_result$metadata$number_of_retries,
     seed                 = if (isFALSE(attr(chat_handle, "seed_applied"))) NA_real_ else seed,
-    energy_kwh           = energy_kwh,
+    # Filled in by the simulation loop when the call's energy block ends
+    energy_kwh_share     = NA_real_,
     stringsAsFactors = FALSE
   )
 

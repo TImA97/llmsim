@@ -34,7 +34,7 @@ test_that("returns a list with the expected structure", {
   expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason", "raw_response"))
 })
 
-test_that("a 0-row get_tokens() records success with NA usage (B7)", {
+test_that("a 0-row get_tokens() records success with NA usage", {
   # A provider response without a tracked assistant turn yields an empty
   # usage table. Previously the success path crashed building the
   # result row and the call was mis-recorded as a failure.

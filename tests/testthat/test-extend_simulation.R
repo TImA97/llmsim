@@ -267,7 +267,7 @@ test_that("chained 3x extend_simulation does not crash print or summary", {
     ext3 <- llmsim::extend_simulation(ext2, iterations = 1, verbose = FALSE)
   })
 
-  # print() must not crash (regression test for nested metadata bug)
+  # print() must handle the metadata of a chained extension
   expect_output(print(ext3))
 
   # summary() must not crash
@@ -357,9 +357,8 @@ test_that("print output after chained extend shows correct simulation count", {
 })
 
 test_that("extend_simulation derives next_id from custom-named combined results", {
-  # 1.3 regression: the old code computed next_id with
-  # sub("simulation_", "", existing_ids) + as.integer(), which produced
-  # "simulation_NA" when the existing IDs had custom names.
+  # Custom simulation_id names are not part of the numeric
+  # "simulation_<n>" sequence, so the new run must not get "simulation_NA".
   res_a <- mock_sim_result()
   res_b <- mock_sim_result()
   combined <- llmsim::combine_simulations(
@@ -441,9 +440,9 @@ test_that("re-running extend_simulation with the same checkpoint resumes without
   expect_equal(nrow(extended2$data), nrow(extended1$data))
 })
 
-# ---- B2 regression: extend on top of a chained combine ----
+# ---- extend on top of a chained combine ----
 
-test_that("extend_simulation on a chained combine keeps all simulation_ids unique (B2)", {
+test_that("extend_simulation on a chained combine keeps all simulation_ids unique", {
   original <- mock_sim_result()
 
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {

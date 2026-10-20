@@ -155,9 +155,9 @@ the \code{temperature} result column (\code{NA} when not set). Default \code{NUL
 calls, across all models. Useful for avoiding rate limits on
 local or cloud providers. Default \code{0} (no delay).}
 
-\item{track_energy}{Character scalar controlling per-call energy
-consumption tracking (via the Python \code{codecarbon} package, accessed
-through \code{reticulate}):
+\item{track_energy}{Character scalar controlling energy consumption
+tracking (via the Python \code{codecarbon} package, accessed through
+\code{reticulate}):
 \itemize{
 \item \code{"auto"} (default): track only when inference is local (e.g.
 \code{provider} is \code{"ollama"}, \code{"lmstudio"}, \code{"openai_compatible"}, or
@@ -166,11 +166,26 @@ commercial providers, where inference runs on remote servers.
 \item \code{"on"}: always track, even for commercial providers (only the
 local hardware overhead is measured).
 \item \code{"off"}: never track.
-When tracking is active each result row gains an \code{energy_kwh} column
-(kWh consumed by that call's window). Tracking degrades gracefully:
-if \code{reticulate} or \code{codecarbon} is unavailable, a warning is emitted
-and \code{energy_kwh} is \code{NA}.
-}}
+}
+
+Energy is measured in blocks of consecutive calls, because codecarbon
+needs about 1.5 seconds to measure one block (plus a few seconds to
+start and stop). A block ends at each checkpoint save (every
+\code{checkpoint_interval} calls, also without \code{checkpoint_dir}), when the
+next call uses another model (with \code{call_order = "grid"} or
+\code{"random_within_model"}), and when the run ends or stops; blocks at a
+model change can therefore be shorter. The measured
+blocks are stored in \code{result$metadata$energy_blocks} (model, calls
+covered, seconds, \code{energy_kwh}); these are the actual measurements. The
+result column \code{energy_kwh_share} gives each call a share of its block's
+energy in proportion to the call's duration. These shares are estimates,
+not measurements of single calls: they add up to the measured blocks, so
+totals per model are exact, while values per condition, item or call
+within a model are approximate. With \code{call_order = "random"} a block
+can contain several models (model \code{"mixed"}), so per-model totals are
+approximate too. Use \code{track_energy = "off"} when energy is not needed.
+Tracking degrades gracefully: if \code{reticulate} or \code{codecarbon} is
+unavailable, a warning is emitted and the shares are \code{NA}.}
 
 \item{strip_items}{Logical. When \code{TRUE}, the returned \code{sim_result}
 does not store the verbatim item-text vector: \code{call_args$items} is
@@ -223,13 +238,13 @@ A \code{sim_result} S3 object containing a \code{data} element
 \code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{temperature},
 \code{condition_id}, \code{number_of_retries}, \code{iteration_start_time}, \code{duration_ms},
 \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason}, \code{raw_response},
-\code{seed}, \code{energy_kwh}, plus dynamic columns from \code{response_schema}).
+\code{seed}, \code{energy_kwh_share}, plus dynamic columns from \code{response_schema}).
 \code{failure_reason} is \code{NA} for successful calls; for failed or invalid
 calls it holds the error message and \code{raw_response} the model's answer
 as returned (\code{NA} when the request itself failed, at most 10,000
 characters). The \code{metadata} element holds the call (with \code{...}
 values removed), call arguments, call argument hash, condition grid,
-seeds, run order, model endpoints, timing, versions, and factor
+seeds, run order, model endpoints, measured energy blocks, timing, versions, and factor
 slimming mappings.
 }
 \description{

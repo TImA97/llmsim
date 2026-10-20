@@ -198,45 +198,63 @@
   invisible(NULL)
 }
 
-#' Measure the energy consumed by a single LLM call using a codecarbon task
+#' Start measuring the energy of a block of calls
 #'
-#' Wraps `fn()` (the dispatch call) with a codecarbon `start_task` /
-#' `stop_task` pair so that `stop_task()` returns the energy consumed (kWh)
-#' during that call's window. If `tracker` is NULL the call is made directly
-#' and energy is NA.
+#' Starts a codecarbon task. Energy is measured per block of consecutive
+#' calls rather than per call, because each start/stop of a codecarbon task
+#' takes about a second (see [llm_simulation()], `track_energy`).
 #'
-#' @param tracker An emissions tracker handle, or NULL.
-#' @param fn A function taking no arguments that performs the LLM call and
-#'   returns its result.
+#' @param tracker An emissions tracker handle, or `NULL`.
+#' @param id Integer block number, used in the task name.
 #'
-#' @return A list with `result` (the return value of `fn()`) and
-#'   `energy_kwh` (numeric, NA if not measured).
+#' @return The task name, or `NULL` if no tracker is given or the task could
+#'   not be started.
 #'
 #' @keywords internal
-._measure_call_energy <- function(tracker, fn) {
-  if (is.null(tracker)) {
-    return(list(result = fn(), energy_kwh = NA_real_))
-  }
-
-  task_name <- "llmsim_call"
-  tracker$start_task(task_name)
-
-  result <- NULL
-  ok <- FALSE
-  err <- NULL
+._start_energy_block <- function(tracker, id) {
+  if (is.null(tracker)) return(NULL)
+  task <- paste0("llmsim_block_", id)
   tryCatch({
-    result <- fn()
-    ok <- TRUE
-  }, error = function(e) {
-    err <<- e
-  })
+    tracker$start_task(task)
+    task
+  }, error = function(e) NULL)
+}
 
-  ed <- tryCatch(suppressWarnings(tracker$stop_task(task_name)), error = function(e) NULL)
-  energy_kwh <- ._extract_energy_kwh(ed)
+#' Stop measuring a block of calls
+#'
+#' @param tracker An emissions tracker handle, or `NULL`.
+#' @param task Task name returned by [._start_energy_block()], or `NULL`.
+#'
+#' @return Energy consumed during the block in kWh, or `NA` if it could not
+#'   be measured. Never throws.
+#'
+#' @keywords internal
+._stop_energy_block <- function(tracker, task) {
+  if (is.null(tracker) || is.null(task)) return(NA_real_)
+  ed <- tryCatch(suppressWarnings(tracker$stop_task(task)), error = function(e) NULL)
+  ._extract_energy_kwh(ed)
+}
 
-  if (!ok) stop(err)
-
-  list(result = result, energy_kwh = energy_kwh)
+#' Split the energy of a block among its calls
+#'
+#' Each call's share is proportional to its duration. Calls without a
+#' duration (failed requests) get no share; if no call has a duration, the
+#' energy is split equally. The shares add up to the block's energy.
+#'
+#' @param kwh Energy of the block in kWh (may be `NA`).
+#' @param durations Numeric vector of call durations in milliseconds.
+#'
+#' @return Numeric vector of the same length as `durations`.
+#'
+#' @keywords internal
+._split_block_energy <- function(kwh, durations) {
+  n <- length(durations)
+  if (n == 0) return(numeric(0))
+  if (is.na(kwh)) return(rep(NA_real_, n))
+  w <- suppressWarnings(as.numeric(durations))
+  w[is.na(w) | w < 0] <- 0
+  if (sum(w) == 0) w <- rep(1, n)
+  kwh * w / sum(w)
 }
 
 #' Extract energy (kWh) from a codecarbon emissions data object

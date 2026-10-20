@@ -13,6 +13,8 @@
 #'   this function returns immediately without doing anything.
 #' @param call_args Named list of the original call arguments for resume
 #'   reconstruction.
+#' @param energy_blocks Data frame of measured energy blocks so far (see
+#'   [llm_simulation()], `track_energy`), or `NULL`.
 #'
 #' @keywords internal
 ._save_checkpoint <- function(result_df,
@@ -20,7 +22,8 @@
                               seed_idx,
                               call_args_hash,
                               checkpoint_dir,
-                              call_args = NULL) {
+                              call_args = NULL,
+                              energy_blocks = NULL) {
 
   if (is.null(checkpoint_dir)) {
     return(invisible(NULL))
@@ -35,7 +38,8 @@
     seed_array     = seed_array,
     seed_idx       = seed_idx,
     call_args_hash = call_args_hash,
-    call_args      = call_args
+    call_args      = call_args,
+    energy_blocks  = energy_blocks
   )
 
   # Atomic write: save to temp file, then rename

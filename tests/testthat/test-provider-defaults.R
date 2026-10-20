@@ -1,6 +1,6 @@
 # Tests for NULL host_url resolution per provider.
-# Regression: provider = "lmstudio" must default to LM Studio's port 1234,
-# not Ollama's port 11434.
+# provider = "lmstudio" must default to LM Studio's port 1234, not Ollama's
+# port 11434.
 
 response_schema <- ellmer::type_object(
   rating = ellmer::type_integer("Rating")

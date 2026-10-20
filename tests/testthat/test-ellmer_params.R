@@ -241,8 +241,8 @@ test_that("ellmer_params temperature outside [0, 2] warns and is passed through"
     models = "m1",
     system_prompt = "You are a rater."
   )
-  # Out-of-range temperature warns (no longer errors); the value is still
-  # recorded and passed to the backend, which decides on clamping/rejection.
+  # Out-of-range temperature only warns; the value is recorded and passed to
+  # the backend, which decides on clamping/rejection.
   expect_warning(
     result <- run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
       llmsim::llm_simulation(

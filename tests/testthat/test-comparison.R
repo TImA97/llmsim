@@ -562,7 +562,7 @@ test_that("._clip_ci clips out-of-bounds CIs", {
   expect_true(is.na(ci["upper"]))
 })
 
-## B3 regression: per-run item identity in combined results
+## per-run item identity in combined results
 
 # Helper: hand-build a combined sim_result (2 runs, same model).
 # item_id is an index into each run's own items vector, so the two runs
@@ -612,7 +612,7 @@ mock_combined_sim <- function(items_run1, items_run2,
   )
 }
 
-test_that("boot_means errors on combined result with different item sets (B3)", {
+test_that("boot_means errors on combined result with different item sets", {
   res <- mock_combined_sim(c("A", "B"), c("C", "D"), c(1, 4), c(10, 13))
   # Previously "item 1" pooled different stimuli from both runs silently.
   expect_error(
@@ -621,7 +621,7 @@ test_that("boot_means errors on combined result with different item sets (B3)", 
   )
 })
 
-test_that("boot_means on combined result with identical item sets does not pool across runs (B3)", {
+test_that("boot_means on combined result with identical item sets does not pool across runs", {
   # Run 1: item 1 rated 1, item 2 rated 4.
   # Run 2: item 1 rated 2, item 2 rated 3.
   # Bootstrap means for item 1 must stay in [1, 2] and for item 2 in
@@ -637,7 +637,7 @@ test_that("boot_means on combined result with identical item sets does not pool 
   expect_true(all(i2 >= 3 & i2 <= 4))
 })
 
-test_that("boot_correlations errors on combined result with different item sets (B3)", {
+test_that("boot_correlations errors on combined result with different item sets", {
   res <- mock_combined_sim(c("A", "B"), c("C", "D"), c(1, 4), c(10, 13),
                            gold = c(5, 2))
   expect_error(

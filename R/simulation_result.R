@@ -7,7 +7,7 @@
 ._result_meta_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                         "model", "condition_id", "number_of_retries",
                         "iteration_start_time", "duration_ms",
-                        "tokens_in", "tokens_out", "cost_usd", "energy_kwh",
+                        "tokens_in", "tokens_out", "cost_usd", "energy_kwh_share",
                         "failure_reason", "raw_response", "seed")
 
 #' Standard error helper
@@ -31,6 +31,8 @@
 #'   URL of each model (see [._model_endpoints()]), or `NULL`.
 #' @param run_order Integer vector of grid positions in the order the calls
 #'   were run (see [._call_order()]), or `NULL`.
+#' @param energy_blocks Data frame of measured energy blocks (see
+#'   [llm_simulation()], `track_energy`), or `NULL` if energy was not tracked.
 #'
 #' @return A sim_result S3 object
 #'
@@ -38,7 +40,7 @@
 ._build_simulation_result <- function(data, call_args, call_args_hash, full_call,
                                condition_grid, seeds, factor_mappings,
                                start_time, end_time, endpoints = NULL,
-                               run_order = NULL) {
+                               run_order = NULL, energy_blocks = NULL) {
   structure(
     list(
       data = data,
@@ -53,6 +55,7 @@
         total_seconds     = as.numeric(difftime(end_time, start_time, units = "secs")),
         endpoints         = endpoints,
         run_order         = run_order,
+        energy_blocks     = energy_blocks,
         package_version   = as.character(utils::packageVersion("llmsim")),
         ellmer_version    = as.character(utils::packageVersion("ellmer")),
         r_version         = R.version.string,
@@ -252,6 +255,23 @@ remove_items <- function(sim_result) {
 }
 
 
+#' Energy values of a result's rows
+#'
+#' The energy attributed to each call is stored in `energy_kwh_share` (a
+#' duration-weighted share of a measured block, see [llm_simulation()]).
+#'
+#' @param data The `data` element of a sim_result.
+#'
+#' @return Numeric vector with one value per row (`NA` where no energy is
+#'   available).
+#'
+#' @keywords internal
+._energy_values <- function(data) {
+  if (!"energy_kwh_share" %in% names(data)) return(rep(NA_real_, nrow(data)))
+  suppressWarnings(as.numeric(data[["energy_kwh_share"]]))
+}
+
+
 #' Print a sim_result object
 #'
 #' @param x A sim_result object
@@ -300,7 +320,8 @@ print.sim_result <- function(x, ...) {
   cat(sprintf("  Columns:    %d\n", n_cols))
   cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
 
-  has_energy <- "energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))
+  energy <- ._energy_values(data)
+  has_energy <- any(is.finite(energy))
 
   if (is_combined) {
     n_sims <- length(meta$call_args)
@@ -308,9 +329,9 @@ print.sim_result <- function(x, ...) {
 
     # Map each stored call_args entry to its simulation_id explicitly
     # (metadata$simulation_ids is one-to-one with call_args, set by
-    # combine_simulations()). Results combined by older versions lack it —
-    # fall back to first-appearance order, which is the order of the
-    # flattened call_args list.
+    # combine_simulations()). If the mapping is missing or incomplete, fall
+    # back to first-appearance order, which is the order of the flattened
+    # call_args list.
     sim_ids <- meta$simulation_ids
     if (is.null(sim_ids) || length(sim_ids) != n_sims) {
       sim_ids <- as.list(unique(data$simulation_id))
@@ -321,14 +342,14 @@ print.sim_result <- function(x, ...) {
       sim_mask <- data$simulation_id == sim_ids[[i]]
       line <- sprintf("    sim %d: %s items, %d iterations, %d rows",
                       i, ._fmt_n_items(meta, i), ca$iterations, sum(sim_mask))
-      if (has_energy && any(is.finite(data$energy_kwh[sim_mask]))) {
+      if (has_energy && any(is.finite(energy[sim_mask]))) {
         line <- paste0(line, sprintf(", %.4f kWh",
-                                     sum(data$energy_kwh[sim_mask], na.rm = TRUE)))
+                                     sum(energy[sim_mask], na.rm = TRUE)))
       }
       cat(line, "\n", sep = "")
     }
     if (has_energy) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(energy, na.rm = TRUE)))
     }
     cat(failed_line)
     cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
@@ -350,7 +371,7 @@ print.sim_result <- function(x, ...) {
     cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
     cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
     if (has_energy) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(energy, na.rm = TRUE)))
     }
   }
 
@@ -549,8 +570,8 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
                   format(meta$end_time[[i]], "%H:%M:%S"),
                   meta$total_seconds[[i]]))
     }
-    if ("energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))) {
-      cat(sprintf("  Energy:    %.4f kWh total\n", sum(data$energy_kwh, na.rm = TRUE)))
+    if (any(is.finite(._energy_values(data)))) {
+      cat(sprintf("  Energy:    %.4f kWh total\n", sum(._energy_values(data), na.rm = TRUE)))
     }
   } else {
     cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
@@ -559,8 +580,8 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
                 format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
                 format(meta$end_time, "%H:%M:%S")))
     cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
-    if ("energy_kwh" %in% names(data) && any(is.finite(data$energy_kwh))) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
+    if (any(is.finite(._energy_values(data)))) {
+      cat(sprintf("  Energy:     %.4f kWh\n", sum(._energy_values(data), na.rm = TRUE)))
     }
 
     n_items <- ._fmt_n_items(meta)
@@ -783,8 +804,8 @@ cost_summary <- function(sim_result,
     t_tokens_out <- safe_sum(sub$tokens_out)
     t_cost <- safe_sum(sub$cost_usd)
     m_cost <- safe_mean(sub$cost_usd)
-    t_energy <- if ("energy_kwh" %in% names(sub)) safe_sum(sub$energy_kwh) else NA_real_
-    m_energy <- if ("energy_kwh" %in% names(sub)) safe_mean(sub$energy_kwh) else NA_real_
+    t_energy <- safe_sum(._energy_values(sub))
+    m_energy <- safe_mean(._energy_values(sub))
     t_dur_ms <- safe_sum(sub$duration_ms)
     m_dur_ms <- safe_mean(sub$duration_ms)
 
@@ -815,8 +836,8 @@ cost_summary <- function(sim_result,
     total_tokens_out = safe_sum(data$tokens_out),
     total_cost_usd = safe_sum(data$cost_usd),
     mean_cost_usd = safe_mean(data$cost_usd),
-    total_energy_kwh = if ("energy_kwh" %in% names(data)) safe_sum(data$energy_kwh) else NA_real_,
-    mean_energy_kwh = if ("energy_kwh" %in% names(data)) safe_mean(data$energy_kwh) else NA_real_,
+    total_energy_kwh = safe_sum(._energy_values(data)),
+    mean_energy_kwh = safe_mean(._energy_values(data)),
     total_duration_s = safe_sum(data$duration_ms) / 1000,
     mean_duration_s = safe_mean(data$duration_ms) / 1000,
     stringsAsFactors = FALSE

@@ -15,7 +15,8 @@
   start_time,
   end_time,
   endpoints = NULL,
-  run_order = NULL
+  run_order = NULL,
+  energy_blocks = NULL
 )
 }
 \arguments{
@@ -41,6 +42,9 @@ URL of each model (see \code{\link[=._model_endpoints]{._model_endpoints()}}), o
 
 \item{run_order}{Integer vector of grid positions in the order the calls
 were run (see \code{\link[=._call_order]{._call_order()}}), or \code{NULL}.}
+
+\item{energy_blocks}{Data frame of measured energy blocks (see
+\code{\link[=llm_simulation]{llm_simulation()}}, \code{track_energy}), or \code{NULL} if energy was not tracked.}
 }
 \value{
 A sim_result S3 object

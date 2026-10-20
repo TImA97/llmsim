@@ -137,9 +137,9 @@ results <- llm_simulation(
   response_schema = schema,
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
-  call_order = "random_within_model",
+  call_order = "grid",
   checkpoint_dir = "checkpoints/getting-started",
-  checkpoint_interval = 10,
+  checkpoint_interval = 5,
   cleanup_on_success = TRUE
 )
 ```

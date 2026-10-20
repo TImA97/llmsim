@@ -389,7 +389,7 @@ The output includes:
 
 ## Energy and Emissions Tracking
 
-Pass `track_energy = "on"` to measure per-call energy consumption with [codecarbon](https://github.com/mlco2/codecarbon) (requires a Python environment). Each result row gains an `energy_kwh` value (`NA` when not tracked), and the total appears in `print()`, `summary()`, and `cost_summary()`:
+Pass `track_energy = "on"` to measure energy consumption with [codecarbon](https://github.com/mlco2/codecarbon) (requires a Python environment). The total appears in `print()`, `summary()`, and `cost_summary()`:
 
 ```{r, eval = FALSE}
 results <- llm_simulation(design, iterations = 2, provider = "ollama",
@@ -402,12 +402,19 @@ results
 
 # Per-group energy columns in cost_summary
 cost_summary(results)
+
+# The measured blocks
+results$metadata$energy_blocks
 ```
+
+How energy is measured: codecarbon needs about 1.5 seconds to measure a stretch of calls, so measuring every call separately would slow a long run down considerably. `llmsim` therefore measures **blocks** of consecutive calls. A block ends at each checkpoint save (every `checkpoint_interval` calls), when the next call uses a different model, and at the end of the run. The measured blocks are stored in `results$metadata$energy_blocks`; these are the actual measurements.
+
+The column `energy_kwh_share` gives each call a share of its block's energy, in proportion to how long the call took. These shares are **estimates**, not measurements of individual calls. They add up to the measured blocks, so energy totals per model are exact, while values per condition, item or single call within a model are approximations. With `call_order = "random"`, blocks contain calls of several models (shown as model `"mixed"`), so per-model totals are approximate as well. If you do not need energy figures, `track_energy = "off"` avoids the measurement overhead entirely.
 
 Notes:
 
 - `track_energy` accepts `"on"`, `"off"`, or `"auto"` (default). `"auto"` enables tracking only when the model runs locally (Ollama, LM Studio, or a local `openai_compatible` host), since energy attributed to remote inference includes network overhead that is not attributable to the call.
-- If codecarbon is unavailable, a warning is issued and `energy_kwh` is `NA`.
+- If codecarbon is unavailable, a warning is issued and `energy_kwh_share` is `NA`.
 - For remote providers with `track_energy = "on"`, a message notes that the measurement reflects local hardware overhead only (e.g., the R session), not the inference servers.
 
 ## Factor Level Slimming

@@ -30,6 +30,7 @@
   tracker = NULL,
   seed_order = seq_len(nrow(tasks)),
   per_model_progress = TRUE,
+  resume_energy_blocks = NULL,
   ...
 )
 }

@@ -94,12 +94,12 @@ test_that("rejects factor names that clash with reserved keys", {
   )
 })
 
-# ---- B1 regression: factor names must not collide with ANY built-in column ----
+# ---- factor names must not collide with ANY built-in column ----
 
-test_that("rejects factor names that clash with any built-in result column (B1)", {
+test_that("rejects factor names that clash with any built-in result column", {
   for (bad_name in c("item_id", "condition_id", "iteration", "seed",
                      "number_of_retries", "iteration_start_time", "duration_ms",
-                     "tokens_in", "tokens_out", "cost_usd", "energy_kwh",
+                     "tokens_in", "tokens_out", "cost_usd", "energy_kwh_share",
                      "failure_reason", "simulation_id")) {
     expect_error(
       llmsim:::._validate_simulation_inputs(
@@ -117,7 +117,7 @@ test_that("rejects factor names that clash with any built-in result column (B1)"
   }
 })
 
-test_that("error message lists the full reserved set (B1)", {
+test_that("error message lists the full reserved set", {
   expect_error(
     llmsim:::._validate_simulation_inputs(
       template = "Rate {{item}}.",
@@ -129,13 +129,13 @@ test_that("error message lists the full reserved set (B1)", {
       system_prompt = "p",
       iterations = 1L
     ),
-    "Factor names cannot be: item, simulation_id, condition_id, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh, failure_reason, raw_response, seed"
+    "Factor names cannot be: item, simulation_id, condition_id, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh_share, failure_reason, raw_response, seed"
   )
 })
 
-test_that("create_design rejects built-in-column factor names end-to-end (B1)", {
-  # Regression for the audit case: a factor named `item_id` used to
-  # destroy the integer item_id column (all-NA item indices).
+test_that("create_design rejects built-in-column factor names end-to-end", {
+  # A factor named `item_id` would overwrite the integer item_id column
+  # (all-NA item indices), so it must be rejected.
   expect_error(
     llmsim::create_design(
       prompt = "Rate {{item}}.",

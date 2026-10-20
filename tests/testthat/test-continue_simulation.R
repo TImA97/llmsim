@@ -440,8 +440,7 @@ test_that("continue_simulation returns full result when checkpoint is already co
 # ------------------------------------------------------------------
 
 test_that("continue_simulation forwards provider-specific ... arguments", {
-  # Regression: a non-empty ... used to be spliced with `!!!dots`, which is
-  # invalid base-R (triple negation) and broke the resumed run.
+  # A non-empty ... must reach the resumed run's chat handle.
   prompt <- "Rate {{item}}"
   items <- c("A", "B")
   factors <- list()

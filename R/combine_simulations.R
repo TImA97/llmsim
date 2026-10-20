@@ -91,9 +91,9 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     df <- sims[[i]][["data"]]
     if (has_sim_id[i]) {
       # Per-run IDs for this input, aligned with its (flattened) call_args.
-      # Combined results store them explicitly; results combined by older
-      # package versions fall back to first-appearance order in the data
-      # (the order the flattened call_args list follows).
+      # Combined results store them explicitly; without that mapping, fall
+      # back to first-appearance order in the data (the order the flattened
+      # call_args list follows).
       s_meta <- sims[[i]][["metadata"]]
       if (!is.null(s_meta$simulation_ids)) {
         run_ids <- s_meta$simulation_ids
@@ -178,7 +178,8 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     session_info      = lapply(metas, `[[`, "session_info"),
     factor_labels     = lapply(metas, `[[`, "factor_labels"),
     factor_mappings   = lapply(metas, `[[`, "factor_mappings"),
-    n_items           = lapply(metas, `[[`, "n_items")
+    n_items           = lapply(metas, `[[`, "n_items"),
+    energy_blocks     = lapply(metas, `[[`, "energy_blocks")
   )
 
   # Per-run simulation_id mapping: the i-th entry is the simulation_id of
@@ -276,6 +277,20 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     result
   }
 
+  # Flatten energy_blocks to one entry per run: a data frame of measured
+  # blocks, or NULL for runs without energy tracking.
+  ._flatten_energy_blocks <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.null(el) || is.data.frame(el)) {
+        result <- c(result, list(el))
+      } else {
+        result <- c(result, ._flatten_energy_blocks(el))
+      }
+    }
+    result
+  }
+
   # Flatten condition_grid: detect individual condition grids via data.frame with "condition_id" column.
   ._flatten_condition_grid <- function(x) {
     result <- vector("list", 0)
@@ -303,6 +318,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
   combined_metadata$call              <- ._flatten_call(combined_metadata$call)
   combined_metadata$condition_grid    <- ._flatten_condition_grid(combined_metadata$condition_grid)
+  combined_metadata$energy_blocks     <- ._flatten_energy_blocks(combined_metadata$energy_blocks)
   combined_metadata$n_items           <- ._flatten_metadata(combined_metadata$n_items)
 
   # Criterion columns: union of all criterion column names

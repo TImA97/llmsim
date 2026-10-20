@@ -10,7 +10,8 @@
   seed_idx,
   call_args_hash,
   checkpoint_dir,
-  call_args = NULL
+  call_args = NULL,
+  energy_blocks = NULL
 )
 }
 \arguments{
@@ -28,6 +29,9 @@ this function returns immediately without doing anything.}
 
 \item{call_args}{Named list of the original call arguments for resume
 reconstruction.}
+
+\item{energy_blocks}{Data frame of measured energy blocks so far (see
+\code{\link[=llm_simulation]{llm_simulation()}}, \code{track_energy}), or \code{NULL}.}
 }
 \description{
 Writes results, seed array, current position, a hash of the call

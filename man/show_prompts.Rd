@@ -15,10 +15,15 @@ show_prompts(x, ...)
 \item{...}{Unused}
 }
 \value{
-A character vector of resolved prompts, one per condition row
-of the design (i.e., one per model x system prompt x factor-level
-combination). The object itself is not modified.
+A character vector of filled prompts (see
+\code{\link[=show_prompts.sim_design]{show_prompts.sim_design()}}).
+
+A character vector of filled prompts, one per row of the
+condition grid (i.e., one per model x system prompt x item x
+factor-level combination). The object itself is not modified.
 }
 \description{
-Show all resolved prompts for a sim_design object
+Fills the prompt template for every row of the condition grid, so the
+exact text sent to the models can be checked before running a
+simulation.
 }

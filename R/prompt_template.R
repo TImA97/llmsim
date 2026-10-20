@@ -3,14 +3,16 @@
 #' @param prompt A character string, character vector, or path to a
 #'   `.md` / `.txt` file.
 #'
-#' @return A single character string containing the prompt template.
+#' @return A single character string containing the prompt template, with
+#'   leading and trailing whitespace removed (for files and inline text
+#'   alike, so a stored prompt resolves to itself again on resume).
 #'
 #' @keywords internal
 ._resolve_prompt <- function(prompt) {
   if (is.character(prompt) && length(prompt) == 1 && file.exists(prompt)) {
     ext <- tools::file_ext(prompt)
     if (ext %in% c("md", "txt")) {
-      return(paste(readLines(prompt, warn = FALSE), collapse = "\n"))
+      return(trimws(paste(readLines(prompt, warn = FALSE), collapse = "\n")))
     } else {
       warning("This function only supports .md and .txt files. The provided prompt will be interpreted as text.")
     }

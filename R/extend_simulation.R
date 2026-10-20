@@ -44,9 +44,11 @@
 #' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
 #'   between checkpoint saves. Default `50`.
 #' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
-#'   directory is removed after a successful extension completion. When
+#'   file is deleted after a successful run (see [llm_simulation()]). When
 #'   `FALSE`, the checkpoint is retained for audit purposes.
 #'
+#' @param ... Additional arguments passed to `ellmer::chat()` for the new
+#'   run, e.g. API keys. These override stored options of the same name.
 #' @details
 #' The extended run inherits the provider, `host_url`, retry, and backoff
 #' settings from the base run. Set `checkpoint_dir` so that an interrupted
@@ -54,11 +56,11 @@
 #' again with the same arguments and the same `checkpoint_dir` resumes the
 #' extended run from where it stopped.
 #'
-#' ellmer-specific `...` arguments of the original call (e.g. explicit
-#' `credentials`) are **not** forwarded. This is rarely a problem in
-#' practice: `ellmer` reads provider API keys from environment variables
-#' (e.g. `OPENAI_API_KEY`) at call time, so the extended run picks up
-#' whatever the current environment provides.
+#' Non-secret `...` options of the original call (e.g. `api_args`) are
+#' stored with the result and reused. Credentials (API keys, tokens, auth
+#' headers) are never stored: pass them again through `...`, or set them as
+#' environment variables (e.g. `OPENAI_API_KEY`), which `ellmer` reads at
+#' call time.
 #'
 #' @return A `sim_result` object combining the original and extended
 #'   results. The `data` element includes a `simulation_id` column
@@ -69,7 +71,8 @@
 #'
 #' @examples
 #' \dontrun{
-#' result <- llm_simulation(design, iterations = 2, provider = "ollama")
+#' result <- llm_simulation(design, iterations = 2, provider = "ollama",
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #' extended <- extend_simulation(result, iterations = 5)
 #' summary(extended)
 #' }
@@ -88,13 +91,14 @@ extend_simulation <- function(sim_result,
                               checkpoint_dir = NULL,
                               checkpoint_interval = 50,
                               cleanup_on_success = TRUE,
-                              verbose = TRUE) {
+                              verbose = TRUE,
+                              ...) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
-  # Extract call arguments from the most recent run.
-  # After combine_simulations(), metadata$call_args is a list of lists —
-  # we use the last entry (the previous extended run).
+  # Call arguments of the most recent run. For a combined result,
+  # metadata$call_args is a list of per-run lists; its last entry is the
+  # most recent run.
   raw_ca <- sim_result$metadata$call_args
   if (is.list(raw_ca[[1]])) {
     call_args <- raw_ca[[length(raw_ca)]]
@@ -135,12 +139,19 @@ extend_simulation <- function(sim_result,
     factors       = call_args$factors
   )
 
+  # A per-model host_url only keeps the entries of models still in the run
+  host_url <- call_args$host_url
+  if (!is.null(names(host_url))) {
+    host_url <- host_url[names(host_url) %in% call_args$models]
+    if (length(host_url) == 0) host_url <- NULL
+  }
+
   # Run new simulation (preserve provider, host_url, retry settings)
-  new_result <- llm_simulation(
+  run_args <- list(
     design          = design,
     iterations          = new_iterations,
     provider        = call_args$provider,
-    host_url        = call_args$host_url,
+    host_url        = host_url,
     response_schema = call_args$response_schema,
     seeds           = NULL,
     max_text_length = call_args$max_text_length,
@@ -150,12 +161,15 @@ extend_simulation <- function(sim_result,
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
     track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+    call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
     strip_items     = strip_items,
     checkpoint_dir    = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
     cleanup_on_success  = cleanup_on_success,
     verbose         = verbose
   )
+  new_result <- do.call(llm_simulation,
+                        c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 
   # Determine the simulation ID for the new run. If the input already
   # has simulation_id (from a prior extend_simulation), the new run

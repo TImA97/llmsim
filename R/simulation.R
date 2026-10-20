@@ -34,6 +34,30 @@
   invisible(NULL)
 }
 
+#' Replace the values of `...` arguments in a stored call
+#'
+#' Arguments passed through `...` are forwarded to `ellmer::chat()` and often
+#' carry credentials (API keys, auth headers). The stored call keeps their
+#' names but replaces each value with the string `"<not stored>"`, so a saved
+#' result or reproducibility bundle never contains them.
+#'
+#' @param call A call object, as returned by [match.call()].
+#' @param known_params Character vector of the function's named parameters.
+#'
+#' @return The modified call.
+#'
+#' @keywords internal
+._redact_dots_in_call <- function(call, known_params) {
+  arg_names <- names(call)
+  if (is.null(arg_names)) return(call)
+  for (i in seq_along(call)[-1]) {
+    if (!(arg_names[i] %in% known_params)) {
+      call[[i]] <- "<not stored>"
+    }
+  }
+  call
+}
+
 #' Run an LLM simulation study
 #'
 #' Accept a [create_design()] object describing what to run, along with
@@ -63,43 +87,71 @@
 #'   internally and automatically appends `/v1` to the host URL if missing.
 #'
 #'   Any provider name recognized by `ellmer::chat()` is accepted.
-#' @param host_url Character scalar specifying the endpoint URL for the
-#'   provider, or `NULL` (default). For `"ollama"`, `NULL` resolves to
-#'   `"http://localhost:11434"`; for `"lmstudio"` it resolves to
-#'   `"http://localhost:1234"` (LM Studio's default port). For
-#'   `"openai_compatible"` servers a URL is required: it should point to
-#'   the base of the OpenAI-compatible API (e.g., `"http://your_url/v1"`).
-#'   For cloud providers (`"openai"`, `"anthropic"`, ...) leave as `NULL`
-#'   to let `ellmer` use its built-in default endpoint.
+#' @param host_url Endpoint URL of the provider, or `NULL` (default) to use
+#'   the provider's standard endpoint: `OLLAMA_BASE_URL` or
+#'   `"http://localhost:11434"` for `"ollama"`, `"http://localhost:1234"` for
+#'   `"lmstudio"`, and ellmer's built-in endpoint for cloud providers.
+#'   `"openai_compatible"` servers require a URL pointing to the base of the
+#'   API (e.g., `"http://your_url/v1"`).
+#'
+#'   A single URL applies to all models that use `provider`. Models whose
+#'   name carries a different provider prefix (e.g. `"openai/gpt-4.1-nano"`
+#'   in an Ollama design) use that provider's own endpoint. To give models
+#'   different URLs, pass a vector named by model, e.g.
+#'   `c("ollama/llama3.1:8b" = "http://gpu-server:11434",
+#'   "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")`; models not listed
+#'   use their provider's standard endpoint. The endpoint used for each model
+#'   is stored in `result$metadata$endpoints`, together with the model
+#'   digest, parameter size and quantization reported by Ollama servers.
 #' @param response_schema An ellmer `type_object` that defines the expected
 #'   structure of the LLM response. For example,
 #'   `type_object(rating = type_integer("Rating"))` instructs the LLM to
-#'   return a single integer rating. If `NULL`, defaults to
-#'   `type_object(rating = type_integer("Rating"))`.
-#' @param seeds Optional numeric vector of pre-generated seeds, one per
-#'   LLM call. The required length is
-#'   `nrow(design$design) * iterations`.
-#'   If `NULL`, seeds are drawn uniformly from the integer range `1` to
-#'   `1e9` without replacement.
-#'   The full seed array is stored in the results metadata for reproducibility.
+#'   return a single integer rating. Each field becomes a result column of
+#'   the declared type (integer, double, logical, or character for strings
+#'   and enums). Array and object fields are stored as JSON text. A value
+#'   that cannot be converted to its declared type is stored as `NA` and
+#'   explained in `failure_reason`. Field names must not repeat a built-in
+#'   result column or a factor name. If `NULL`, defaults to
+#'   `type_object(rating = type_integer("Rating"))` with a warning.
+#' @param seeds Optional vector of whole-number seeds, one per LLM call
+#'   (`nrow(design$design) * iterations`, in the order of the condition grid).
+#'   If `NULL`, seeds are drawn from `1` to `1e9` without replacement using
+#'   R's random number generator, so calling [set.seed()] beforehand makes
+#'   them reproducible. The seeds used are always stored in
+#'   `result$metadata$seeds`; pass them back via `seeds` (or use
+#'   `replicate_simulation(seeds = "same")`) to repeat a run.
+#'
+#'   A seed makes sampling repeatable only where the provider supports it
+#'   (e.g. Ollama, OpenAI-compatible servers, Gemini). Providers that ignore
+#'   seeds (e.g. OpenAI, Anthropic) get no seed, their rows have `seed = NA`,
+#'   and a warning is given. Even with a seed, outputs can differ across
+#'   hardware, software versions and model updates.
 #' @param checkpoint_dir Optional directory path for saving intermediate
-#'   results during the simulation. When set, the function periodically
-#'   writes partial results to disk so that an interrupted or crashed run
-#'   can be resumed without re-running completed calls. If `NULL` (default),
-#'   no checkpointing occurs -- suitable for short runs.
-#' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
-#'   between checkpoint saves. Default `50`.
+#'   results during the simulation. When set, partial results are written
+#'   to `checkpoint.rds` in this directory every `checkpoint_interval` calls,
+#'   and also when the run stops because of an error or a user interrupt
+#'   (Ctrl-C / Esc). An interrupted run can then be resumed with
+#'   [continue_simulation()], or by calling `llm_simulation()` again with the
+#'   same arguments. Use a stable path (not `tempfile()`), so the checkpoint
+#'   survives a crashed R session. If `NULL` (default), no checkpointing
+#'   occurs -- suitable for short runs only.
+#' @param checkpoint_interval Integer >= 1. Number of LLM calls between
+#'   checkpoint saves. Default `50`.
 #' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
-#'   directory is removed after a successful simulation completion. When
-#'   `FALSE`, the checkpoint is retained for audit purposes.
+#'   file is deleted once the simulation has completed and its result has
+#'   been built; the directory is removed too if nothing else is in it.
+#'   When `FALSE`, the checkpoint is kept for audit purposes.
 #' @param max_retries Integer. Maximum number of retry attempts per LLM call
-#'   before giving up. Only transient errors (timeouts, rate limits, server
-#'   errors) are retried. Non-retryable errors (auth failures, invalid model)
-#'   fail immediately. Default `3`.
-#' @param backoff_base Numeric. Base delay in seconds for exponential backoff
-#'   between retries. Subsequent delays double each attempt, capped at
-#'   `backoff_max`. Default `30`.
-#' @param backoff_max Numeric. Maximum backoff delay in seconds. Default `60`.
+#'   before giving up. Only transient errors are retried: rate limits
+#'   (HTTP 429), timeouts, server errors (HTTP 5xx), overloaded servers and
+#'   failed connections. Other errors (e.g. invalid API key, unknown model,
+#'   bad request) fail immediately. The number of retries is recorded in
+#'   `number_of_retries`. Default `3`.
+#' @param backoff_base Numeric. Delay in seconds before the first retry;
+#'   each further retry waits twice as long, up to `backoff_max`. Default `5`
+#'   (i.e. 5, 10, 20 seconds).
+#' @param backoff_max Numeric. Maximum delay between retries in seconds.
+#'   Default `60`.
 #' @param max_text_length Integer. Factor levels whose text exceeds this
 #'   character count will be replaced with short IDs (e.g. `example_1`)
 #'   in the result data frame to keep checkpoints lean. The text <-> ID
@@ -111,14 +163,18 @@
 #' @param show_errors Logical. If `TRUE`, print a message for each LLM call
 #'   that fails. Default `FALSE` — failures are silently recorded in
 #'   `failure_reason` and can be inspected after the run.
-#' @param ellmer_params Optional named list of additional parameters passed
-#'   to `ellmer::params()` for each LLM call (e.g., `max_tokens`, `top_p`,
-#'   `stop`). A single unnamed list applies to all models. A named list
-#'   dispatches per-model: each name must match a model in the design.
-#'   `seed` is always controlled by per-call seed generation and cannot
-#'   be set here. `temperature` may be set here (globally or per model)
-#'   and is validated to lie in `[0, 2]`.
-#'   Default `NULL`.
+#' @param ellmer_params Optional named list of parameters passed to
+#'   `ellmer::params()` for each LLM call, e.g. `list(temperature = 0.7,
+#'   max_tokens = 200)`. Valid names are the arguments of
+#'   [ellmer::params()] (`temperature`, `top_p`, `top_k`, `max_tokens`,
+#'   `stop_sequences`, `reasoning_effort`, ...); a name that looks like a
+#'   typo of one of them is an error. To set parameters per model, add an
+#'   entry named exactly like the model whose value is a list:
+#'   `list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))`.
+#'   Entries that are not lists apply to all models; a model's own entry
+#'   overrides them. `seed` is always set per call (see `seeds`) and cannot
+#'   be set here. `temperature` must be a single number and is recorded in
+#'   the `temperature` result column (`NA` when not set). Default `NULL`.
 #' @param delay Numeric >= 0. Seconds to sleep between successive LLM
 #'   calls, across all models. Useful for avoiding rate limits on
 #'   local or cloud providers. Default `0` (no delay).
@@ -146,7 +202,7 @@
 #'   need the text (default \code{join_criterion()}, [extend_simulation()],
 #'   [replicate_simulation()]) must supply the items separately (both accept
 #'   an \code{items} argument). For a result you already have, use
-#'   [remove_items()]. Default \code{FALSE} (items are stored, as before).
+#'   [remove_items()]. Default \code{FALSE} (items are stored).
 #'
 #'   Checkpoint interaction: the checkpoint created during the run (see
 #'   \code{checkpoint_dir}) still contains the items, so \code{continue_simulation()}
@@ -158,6 +214,21 @@
 #'   stored (redacted) object. Recomputing the hash from a redacted result's
 #'   metadata will not reproduce it — do not treat a mismatch this way as an
 #'   error.
+#' @param call_order Order in which the LLM calls are run:
+#'   - `"grid"` (default): condition-grid order. Models run one after
+#'     another, and all iterations of a condition run back to back.
+#'   - `"random_within_model"`: models run one after another, but the calls
+#'     of each model are shuffled. Recommended for local backends (Ollama,
+#'     LM Studio), where switching models is slow.
+#'   - `"random"`: all calls are shuffled. Recommended for cloud APIs.
+#'
+#'   Shuffling prevents slow changes during a run (server load, rate
+#'   limiting, provider-side model updates) from lining up with particular
+#'   conditions. The order is derived from the seeds, so it is reproducible
+#'   and a resumed run continues in the same order. Results are always
+#'   returned in grid order; the run order is stored in
+#'   `result$metadata$run_order` and the start time of each call in
+#'   `iteration_start_time`.
 #' @param ... Additional arguments passed to `ellmer::chat()`.
 #'   Use these to supply provider-specific options like API keys,
 #'   headers, or extra request body parameters.
@@ -179,13 +250,14 @@
 #' @examples
 #' \dontrun{
 #' design <- create_design(
-#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
 #'   items = c("Item A", "Item B", "Item C"),
-#'   models = c("llama3", "mistral"),
+#'   models = c("llama3.1:8b", "mistral"),
 #'   system_prompt = "You are a helpful rater.",
-#'   factors = list(style = c("formal", "informal"))
+#'   factors = list(style = c("formal", "casual"))
 #' )
-#' result <- llm_simulation(design, iterations = 2, provider = "ollama")
+#' result <- llm_simulation(design, iterations = 2, provider = "ollama",
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #' }
 #'
 #' @export
@@ -199,7 +271,7 @@ llm_simulation <- function(design,
                            checkpoint_interval = 50,
                            cleanup_on_success = TRUE,
                            max_retries = 3,
-                           backoff_base = 30,
+                           backoff_base = 5,
                            backoff_max = 60,
                            max_text_length = 20,
                            verbose = TRUE,
@@ -208,6 +280,7 @@ llm_simulation <- function(design,
                            delay = 0,
                            track_energy = "auto",
                            strip_items = FALSE,
+                           call_order = "grid",
                            ...) {
 
   # Validate design object
@@ -242,6 +315,8 @@ llm_simulation <- function(design,
                           .var.name = "track_energy")
   checkmate::assertLogical(strip_items, len = 1,
                            .var.name = "strip_items")
+  checkmate::assertChoice(call_order, c("grid", "random_within_model", "random"),
+                          .var.name = "call_order")
 
   # Guard against typos of llm_simulation() arguments being swallowed by ...
   dots <- list(...)
@@ -262,22 +337,20 @@ llm_simulation <- function(design,
                                response_schema, seeds, ellmer_params,
                                delay)
 
-  # Resolve a NULL host_url. For local inference providers (ollama,
-  # lmstudio) it defaults to the standard localhost endpoint (ollama on
-  # port 11434, LM Studio on its default port 1234). For
-  # commercial providers it stays NULL so ellmer uses its built-in
-  # default endpoint. openai_compatible requires an explicit URL.
+  # A NULL host_url for a local provider (ollama, lmstudio) is resolved to
+  # its standard endpoint here, so the URL actually used is stored with the
+  # call arguments. Cloud providers keep NULL (ellmer's built-in endpoint).
   if (is.null(host_url)) {
-    if (tolower(provider) == "ollama") {
-      host_url <- "http://localhost:11434"
-    } else if (tolower(provider) == "lmstudio") {
-      host_url <- "http://localhost:1234"
-    } else if (tolower(provider) == "openai_compatible") {
+    if (tolower(provider) == "openai_compatible") {
       stop("host_url is required when provider is 'openai_compatible'.\n",
            "Pass the base URL of your OpenAI-compatible server, e.g.\n",
            "  host_url = 'http://localhost:1234/v1'.", call. = FALSE)
     }
+    host_url <- ._default_host_url(provider)
   }
+
+  # Provider, model name and endpoint of every model in the design
+  endpoints <- ._model_endpoints(design$metadata$models, provider, host_url)
 
   # Default to single-integer rating schema if user does not supply one
   if (is.null(response_schema)) {
@@ -306,26 +379,26 @@ llm_simulation <- function(design,
     ellmer_params   = ellmer_params,
     delay           = delay,
     track_energy    = track_energy,
-    strip_items     = strip_items
+    strip_items     = strip_items,
+    call_order      = call_order
   )
+  # Non-secret options passed through ... (e.g. api_args) can change the
+  # model's output, so they are stored and included in the hash.
+  chat_args <- ._storable_chat_args(dots)
+  if (!is.null(chat_args)) call_args$chat_args <- chat_args
 
-  # Hash of call args -- stored in checkpoint for resume validation.
-  # track_energy is excluded: it does not affect the LLM calls themselves
-  # (only measurement), and excluding it keeps the hash backward-compatible
-  # with checkpoints created before track_energy was tracked.
-  # strip_items is excluded the same way: it only affects what is stored in
-  # the returned result, not the calls themselves, so old checkpoints
-  # (without the field) stay resumable.
-  call_args_for_hash <- call_args
-  call_args_for_hash$track_energy <- NULL
-  call_args_for_hash$strip_items <- NULL
-  call_args_for_hash$response_schema <- ._describe_response_schema(call_args_for_hash$response_schema)
-  call_args_hash <- digest::digest(call_args_for_hash)
+  call_args_hash <- ._hash_call_args(call_args)
 
   # Build full task grid from design base + iterations
   base_grid <- design$design
   tasks <- ._extend_grid_with_iterations(base_grid, iterations)
   total_calls <- nrow(tasks)
+
+  if (!is.null(seeds) && length(seeds) != total_calls) {
+    stop("seeds must contain one seed per LLM call: expected ", total_calls,
+         " (", nrow(base_grid), " design rows x ", iterations,
+         " iterations), got ", length(seeds), ".", call. = FALSE)
+  }
 
   # Check for existing checkpoint
   resuming <- FALSE
@@ -351,20 +424,34 @@ llm_simulation <- function(design,
     result_count <- 0
   }
 
+  # Order in which the calls are run. Results are always returned in grid
+  # order; the run order is derived from the seeds, so a resumed run
+  # continues in the same order.
+  run_order <- ._call_order(tasks, all_seeds, call_order)
+
   checkpoint_counter <- 0
 
-  sim_start_time <- Sys.time()
+  # Exact model versions where the server reports them (Ollama)
+  endpoints <- ._add_model_info(endpoints)
 
-  # Optional per-call energy consumption tracking (codecarbon via reticulate).
-  # "auto" (default) tracks only for local inference; "on" forces tracking;
-  # "off" disables. Degrades gracefully when reticulate/codecarbon is missing.
-  # We only *warn* about unavailability when the user explicitly requested it
-  # (track_energy = "on"); when the "auto" default resolves to tracking but the
-  # dependency is absent, we silently skip so it does not noise up every local
-  # run / test.
+  # A resumed run keeps the start time of the original run.
+  sim_start_time <- if (resuming && !is.null(checkpoint[["call_args"]][["started_at"]])) {
+    checkpoint[["call_args"]][["started_at"]]
+  } else {
+    Sys.time()
+  }
+  call_args$started_at <- sim_start_time
+
+  # Optional per-call energy tracking (codecarbon via reticulate). "auto"
+  # tracks when at least one model runs locally, "on" always tracks, "off"
+  # never does. A missing or failing codecarbon only triggers a warning when
+  # tracking was requested explicitly (track_energy = "on"); under "auto"
+  # the run continues without tracking.
   tracker <- NULL
-  energy_explicit <- tolower(trimws(as.character(track_energy))) %in% c("on", "true", "yes")
-  do_energy <- ._resolve_track_energy(track_energy, provider, host_url)
+  energy_explicit <- track_energy == "on"
+  any_local <- any(mapply(._is_local_inference, endpoints$provider,
+                          endpoints$base_url))
+  do_energy <- track_energy == "on" || (track_energy == "auto" && any_local)
   if (do_energy) {
     if (._emissions_available()) {
       tracker <- tryCatch(
@@ -378,10 +465,9 @@ llm_simulation <- function(design,
         }
       } else {
         on.exit(._stop_emissions_tracker(tracker), add = TRUE)
-        if (!._is_local_inference(provider, host_url)) {
+        if (!any_local) {
           message("Energy tracking is enabled, but provider '", provider,
-                  "' targets remote inference; codecarbon only measures local hardware overhead.",
-                  call. = FALSE)
+                  "' targets remote inference; codecarbon only measures local hardware overhead.")
         }
       }
     } else if (energy_explicit) {
@@ -392,7 +478,9 @@ llm_simulation <- function(design,
 
   # Run simulation loop (wrapped for error-time checkpoint save)
   result_df <- ._run_simulation_loop(
-    tasks = tasks,
+    tasks = tasks[run_order, , drop = FALSE],
+    seed_order = run_order,
+    per_model_progress = call_order != "random",
     items = items,
     prompt = prompt,
     provider = provider,
@@ -405,7 +493,6 @@ llm_simulation <- function(design,
     checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
-    cleanup_on_success = cleanup_on_success,
     call_args_hash = call_args_hash,
     call_args = call_args,
     max_retries = max_retries,
@@ -435,22 +522,46 @@ llm_simulation <- function(design,
     )
   }
 
+  if (nrow(result_df) == total_calls) {
+    result_df <- result_df[order(run_order), , drop = FALSE]
+  }
+
+  ._warn_failed_calls(result_df)
+
+  unseeded <- unique(result_df$model[is.na(result_df$seed)])
+  if (length(unseeded) > 0) {
+    warning("The provider of model(s) ", paste(unseeded, collapse = ", "),
+            " does not support seeds, so these calls were not seeded ",
+            "(their seed column is NA). Their outputs cannot be reproduced ",
+            "by seed.", call. = FALSE)
+  }
+
+  if (nrow(result_df) != total_calls) {
+    stop("The simulation produced ", nrow(result_df), " result rows for ",
+         total_calls, " calls.",
+         if (!is.null(checkpoint_dir))
+           paste0(" The checkpoint in '", checkpoint_dir, "' has been kept."),
+         call. = FALSE)
+  }
+
   # Slim long factor levels to short IDs
   slim_out <- ._slim_factor_levels(result_df, factors, factor_labels, max_text_length)
 
   sim_end_time <- Sys.time()
 
-  rownames(slim_out$result_df) <- 1:nrow(tasks)
+  rownames(slim_out$result_df) <- seq_len(total_calls)
   result <- ._build_simulation_result(
     data            = slim_out$result_df,
     call_args       = call_args,
     call_args_hash = call_args_hash,
-    full_call       = match.call(),
+    full_call       = ._redact_dots_in_call(match.call(), known_params),
     condition_grid  = tasks,
     seeds           = all_seeds,
     factor_mappings = slim_out$factor_mappings,
     start_time      = sim_start_time,
-    end_time        = sim_end_time
+    end_time        = sim_end_time,
+    endpoints       = endpoints,
+    run_order       = run_order
   )
 
   # Optionally redact the item-text vector from the result's metadata. This
@@ -460,7 +571,95 @@ llm_simulation <- function(design,
     result <- ._strip_result(result)
   }
 
+  # The checkpoint is only removed once the complete result exists in memory.
+  if (cleanup_on_success && !is.null(checkpoint_dir)) {
+    ._remove_checkpoint(checkpoint_dir)
+  }
+
   result
+}
+
+#' Select the `...` arguments that may be stored with a result
+#'
+#' Arguments whose name suggests a credential (API key, token, password,
+#' auth header, ...) are left out; all other named arguments are kept.
+#'
+#' @param dots The `list(...)` passed to [llm_simulation()].
+#'
+#' @return A named list, or `NULL` if nothing is kept.
+#'
+#' @keywords internal
+._storable_chat_args <- function(dots) {
+  nm <- names(dots)
+  if (length(dots) == 0 || is.null(nm)) return(NULL)
+  secret <- grepl("key|token|secret|password|credential|header|auth", nm,
+                  ignore.case = TRUE)
+  keep <- dots[nzchar(nm) & !secret]
+  if (length(keep) == 0) NULL else keep
+}
+
+#' Combine stored and newly supplied `...` arguments
+#'
+#' @param stored Named list of stored arguments (`call_args$chat_args`), or
+#'   `NULL`.
+#' @param supplied Named list of arguments supplied now; these take
+#'   precedence over stored values of the same name.
+#'
+#' @return A list.
+#'
+#' @keywords internal
+._merge_chat_args <- function(stored, supplied) {
+  if (is.null(stored)) return(supplied)
+  c(stored[setdiff(names(stored), names(supplied))], supplied)
+}
+
+#' Warn when LLM calls failed
+#'
+#' Failed calls are kept in the result (with `NA` responses), so a run can
+#' finish "successfully" with many failures. This warning reports how many
+#' calls failed and the most common reasons.
+#'
+#' @param result_df Result data frame with a `failure_reason` column.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._warn_failed_calls <- function(result_df) {
+  reasons <- result_df$failure_reason[!is.na(result_df$failure_reason)]
+  if (length(reasons) == 0) return(invisible(NULL))
+  # First line of each message, shortened, so similar errors group together
+  short <- substr(sub("\n.*$", "", reasons), 1, 120)
+  top <- sort(table(short), decreasing = TRUE)[seq_len(min(3, length(unique(short))))]
+  warning(length(reasons), " of ", nrow(result_df), " LLM calls failed or ",
+          "returned invalid values. Most common reasons:\n",
+          paste0("  - ", names(top), " (", as.integer(top), "x)", collapse = "\n"),
+          "\nSee the failure_reason column for details.", call. = FALSE)
+}
+
+#' Hash the call arguments that determine which LLM calls are made
+#'
+#' The hash is stored in each checkpoint, and a run only resumes from a
+#' checkpoint whose hash matches. Settings that only affect pacing or what
+#' is stored afterwards (`delay`, `max_text_length`, `track_energy`,
+#' `strip_items`) and the run's start time are left out, so they can differ
+#' when resuming. The
+#' response schema is hashed through its plain-list description.
+#'
+#' @param call_args Named list of call arguments, as built by
+#'   [llm_simulation()].
+#'
+#' @return Character scalar hash.
+#'
+#' @keywords internal
+._hash_call_args <- function(call_args) {
+  hashed <- call_args
+  hashed[c("delay", "max_text_length", "track_energy", "strip_items",
+           "started_at")] <- NULL
+  # The default order is hashed like a missing value, so checkpoints
+  # without a call_order entry still match.
+  if (identical(hashed$call_order, "grid")) hashed$call_order <- NULL
+  hashed$response_schema <- ._describe_response_schema(hashed$response_schema)
+  digest::digest(hashed)
 }
 
 #' Apply inter-call delay
@@ -478,13 +677,115 @@ llm_simulation <- function(design,
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
 
+#' Format a number of seconds as a short duration
+#'
+#' @param seconds Numeric scalar.
+#'
+#' @return Character scalar such as `"45s"`, `"12m"` or `"3.5h"`.
+#'
+#' @keywords internal
+._format_duration <- function(seconds) {
+  if (seconds < 90) {
+    sprintf("%.0fs", seconds)
+  } else if (seconds < 5400) {
+    sprintf("%.0fm", seconds / 60)
+  } else {
+    sprintf("%.1fh", seconds / 3600)
+  }
+}
+
+#' Determine the order in which the calls of a simulation are run
+#'
+#' `"grid"` runs the calls in condition-grid order (models one after
+#' another; within a model, all iterations of a condition back to back).
+#' `"random_within_model"` keeps models one after another but shuffles the
+#' calls within each model. `"random"` shuffles all calls. Shuffling spreads
+#' slow changes over time (server load, rate limiting, model updates) evenly
+#' across conditions instead of confounding them with condition order.
+#'
+#' The shuffle uses a random number stream derived from the seeds, so the
+#' same seeds always give the same order, and the user's random number
+#' state is left unchanged.
+#'
+#' @param tasks Condition grid with one row per call.
+#' @param seeds Seeds in grid order.
+#' @param call_order One of `"grid"`, `"random_within_model"`, `"random"`.
+#'
+#' @return Integer vector: grid positions in run order.
+#'
+#' @keywords internal
+._call_order <- function(tasks, seeds, call_order = "grid") {
+  n <- nrow(tasks)
+  if (call_order == "grid" || n < 2) return(seq_len(n))
+
+  ._with_local_seed(sum(as.numeric(seeds)) %% .Machine$integer.max, {
+    if (call_order == "random") {
+      sample.int(n)
+    } else {
+      # Model blocks keep the grid's model order; calls within each block
+      # are shuffled.
+      model_seq <- unique(tasks$model)
+      unlist(lapply(model_seq, function(m) {
+        idx <- which(tasks$model == m)
+        idx[sample.int(length(idx))]
+      }), use.names = FALSE)
+    }
+  })
+}
+
+#' Evaluate an expression with a temporary random seed
+#'
+#' Sets the seed, evaluates `expr`, and restores the previous random number
+#' state afterwards.
+#'
+#' @param seed Integer seed.
+#' @param expr Expression to evaluate.
+#'
+#' @return The value of `expr`.
+#'
+#' @keywords internal
+._with_local_seed <- function(seed, expr) {
+  had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+  on.exit({
+    if (had_seed) {
+      assign(".Random.seed", old_seed, envir = globalenv())
+    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
+      rm(".Random.seed", envir = globalenv())
+    }
+  })
+  set.seed(seed)
+  expr
+}
+
+#' Run all LLM calls of a simulation
+#'
+#' Runs the calls in the order of the rows of `tasks`, skipping those
+#' already completed in a checkpoint (`seed_idx`), and returns one result
+#' row per call in that order. Checkpoints are written every
+#' `checkpoint_interval` calls, on error or interrupt, and at the end.
+#'
+#' @param tasks Condition grid in run order.
+#' @param seed_order Integer vector: for each row of `tasks`, its position
+#'   in `all_seeds` (the grid position of the call).
+#' @param per_model_progress Logical: show one progress bar per model (calls
+#'   of a model run consecutively) instead of one bar for all calls.
+#' @param all_seeds Seeds in grid order; stored unchanged in checkpoints.
+#' @param seed_idx Position in `tasks` of the first call still to run.
+#' @param result_count Number of calls already completed.
+#' @param resume_results Data frame of completed calls from a checkpoint.
+#' @inheritParams llm_simulation
+#'
+#' @return A data frame with one row per call, in run order.
+#'
+#' @keywords internal
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
                                   result_count,
                                   resume_results = NULL,
                                   checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
-                                  cleanup_on_success, call_args_hash,
+                                  call_args_hash,
                                   call_args,
                                   max_retries, backoff_base, backoff_max,
                                   ellmer_params,
@@ -492,6 +793,8 @@ llm_simulation <- function(design,
                                   verbose,
                                   show_errors,
                                   tracker = NULL,
+                                  seed_order = seq_len(nrow(tasks)),
+                                  per_model_progress = TRUE,
                                   ...) {
 
   total_calls <- nrow(tasks)
@@ -507,57 +810,81 @@ llm_simulation <- function(design,
     )
   }
 
-  calls_per_model <- total_calls / length(unique(tasks$model))
-  total_models <- length(unique(tasks$model))
-  model_order <- unique(tasks$model)
+  # Completed results bound into one data frame so far. Periodic checkpoints
+  # only bind the rows added since the previous save.
+  bound_df <- NULL
+  bound_n <- 0L
+  completed_results <- function() {
+    if (result_count > bound_n) {
+      bound_df <<- dplyr::bind_rows(bound_df,
+                                    all_results[(bound_n + 1):result_count])
+      bound_n <<- result_count
+    }
+    if (is.null(bound_df)) data.frame() else bound_df
+  }
 
-  current_model <- NULL
-  call_in_model <- 0
-  completed_calls <- 0
-  model_elapsed_start <- Sys.time()
-
-  # Progress bar created lazily at first model transition
+  # Progress is shown per model when each model's calls run as one block,
+  # otherwise as a single bar over all calls.
+  progress_group <- if (per_model_progress) tasks$model else rep("all calls", total_calls)
+  group_names <- unique(progress_group)
+  group_sizes <- table(progress_group)[group_names]
+  current_group <- NULL
+  group_done <- 0
+  group_done_at_start <- 0
+  group_start_time <- Sys.time()
   pb <- NULL
 
-  # The error handler below references the loop index `t` to save a
-  # checkpoint. Initialize it (to the next call to be run) so that an
-  # error raised before the first loop iteration has started cannot make
-  # the handler itself fail with "object 't' not found", masking the
-  # original error and losing the checkpoint save.
-  t <- result_count + 1L
+  close_progress <- function() {
+    if (!is.null(pb)) {
+      close(pb)
+      pb <<- NULL
+    }
+  }
+
+  # On an error or a user interrupt (Ctrl-C / Esc), save every completed
+  # call before the condition propagates. The checkpoint position is derived
+  # from the number of stored results (not the loop index), so a call whose
+  # result was already stored is not run a second time on resume.
+  save_on_abort <- function(cond) {
+    close_progress()
+    if (is.null(checkpoint_dir)) return(invisible(NULL))
+    saved <- tryCatch({
+      ._save_checkpoint(completed_results(), all_seeds, result_count + 1,
+                        call_args_hash, checkpoint_dir, call_args)
+      TRUE
+    }, error = function(e) {
+      warning("Could not save checkpoint: ", conditionMessage(e), call. = FALSE)
+      FALSE
+    })
+    if (saved) {
+      message("\n", result_count, " of ", total_calls,
+              " calls saved to checkpoint '", checkpoint_dir, "'. ",
+              "Resume with continue_simulation(\"", checkpoint_dir, "\").")
+    }
+  }
 
   withCallingHandlers(
     {
       for (t in seq_len(total_calls)) {
         if (t < seed_idx) next
 
-        # Model transition?
-        if (is.null(current_model) || tasks$model[t] != current_model) {
-          current_model <- tasks$model[t]
-          m_idx <- which(model_order == current_model)
-
-          # Compute completed calls for this model (resume case)
-          model_start <- (m_idx - 1) * calls_per_model
-          model_end <- m_idx * calls_per_model
-          completed_calls <- max(0, min(seed_idx - 1, model_end) - model_start)
-
-          if (verbose) {
-            cat(sprintf("\nModel %d/%d: %s\n",
-                        m_idx, total_models, current_model))
-            if (is.null(pb)) {
-              pb <- utils::txtProgressBar(
-                max = calls_per_model, initial = 0,
-                style = 3, width = 50
-              )
-            }
-            utils::setTxtProgressBar(pb, completed_calls)
+        # Start a new progress bar when the progress group changes
+        if (verbose && !identical(progress_group[t], current_group)) {
+          close_progress()
+          current_group <- progress_group[t]
+          g_idx <- match(current_group, group_names)
+          # Calls of this group already completed (when resuming)
+          group_done <- sum(progress_group[seq_len(t - 1)] == current_group)
+          group_done_at_start <- group_done
+          group_start_time <- Sys.time()
+          if (per_model_progress) {
+            cat(sprintf("\nModel %d/%d: %s\n", g_idx, length(group_names),
+                        current_group))
           }
-
-          call_in_model <- 0
-          model_elapsed_start <- Sys.time()
+          pb <- utils::txtProgressBar(min = 0, max = group_sizes[[g_idx]],
+                                      initial = group_done, style = 3, width = 50)
         }
 
-        call_in_model <- call_in_model + 1
         task <- tasks[t, ]
         item <- items[task$item_id]
 
@@ -568,7 +895,7 @@ llm_simulation <- function(design,
           item_id   = task$item_id,
           filled_prompt = filled_prompt,
           response_schema = response_schema,
-          seed = all_seeds[t],
+          seed = all_seeds[seed_order[t]],
           provider = provider,
           host_url = host_url,
           max_retries = max_retries,
@@ -586,65 +913,44 @@ llm_simulation <- function(design,
         # Inter-call delay (0 by default, i.e. no-op)
         ._apply_delay(delay)
 
-        # Update per-model progress bar
         if (verbose) {
-          elapsed <- as.numeric(difftime(Sys.time(), model_elapsed_start, units = "secs"))
-          remaining <- calls_per_model - completed_calls - call_in_model
-          total_model_calls <- completed_calls + call_in_model
-          eta <- if (total_model_calls > 1) {
-            elapsed / total_model_calls * remaining
-          } else {
-            NA
+          group_done <- group_done + 1
+          utils::setTxtProgressBar(pb, group_done)
+          # Remaining time, estimated from the calls run in this session
+          run_now <- group_done - group_done_at_start
+          if (run_now > 1) {
+            elapsed <- as.numeric(difftime(Sys.time(), group_start_time, units = "secs"))
+            remaining <- elapsed / run_now * (group_sizes[[current_group]] - group_done)
+            cat(sprintf(" ~%s left ", ._format_duration(remaining)))
           }
-          eta_label <- if (is.na(eta)) "" else sprintf(" (~%.0fs remaining)", eta)
-          pct <- 100 * (completed_calls + call_in_model) / calls_per_model
-          utils::setTxtProgressBar(
-            pb, completed_calls + call_in_model,
-            sprintf("%s: %.1f%%%s", current_model, pct, eta_label)
-          )
         }
 
         # Periodic checkpoint save
         checkpoint_counter <- checkpoint_counter + 1
         if (checkpoint_counter >= checkpoint_interval) {
-          result_df <- dplyr::bind_rows(all_results[1:result_count])
-          ._save_checkpoint(result_df, all_seeds,
-                           t + 1, call_args_hash, checkpoint_dir, call_args)
+          ._save_checkpoint(completed_results(), all_seeds,
+                           result_count + 1, call_args_hash, checkpoint_dir, call_args)
           checkpoint_counter <- 0
         }
       }
 
-      # Close progress bar once at the end
-      if (verbose && !is.null(pb)) {
-        utils::setTxtProgressBar(pb, calls_per_model)
-        close(pb)
-      }
+      close_progress()
     },
-    error = function(e) {
-      if (!is.null(pb)) {
-        utils::setTxtProgressBar(pb, calls_per_model)
-        close(pb)
-      }
-      result_df <- dplyr::bind_rows(all_results[1:result_count])
-      ._save_checkpoint(result_df, all_seeds,
-                       t, call_args_hash, checkpoint_dir, call_args)
-    }
+    error = save_on_abort,
+    interrupt = save_on_abort
   )
 
-  result_df <- dplyr::bind_rows(all_results)
+  result_df <- completed_results()
 
-  # Final save only when checkpoint is being retained
-  if (!cleanup_on_success && !is.null(checkpoint_dir)) {
+  # The final checkpoint always holds the complete result. It is removed by
+  # llm_simulation() once the sim_result has been built successfully (when
+  # cleanup_on_success = TRUE).
+  if (!is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, all_seeds,
-                     total_calls + 1, call_args_hash, checkpoint_dir, call_args)
+                      total_calls + 1, call_args_hash, checkpoint_dir, call_args)
   }
 
-  # Clean up checkpoint on success
-  if (cleanup_on_success && !is.null(checkpoint_dir) && dir.exists(checkpoint_dir)) {
-    unlink(checkpoint_dir, recursive = TRUE)
-  }
-
-  return(result_df)
+  result_df
 }
 
 # ------------------------------------------------------------------
@@ -661,17 +967,7 @@ llm_simulation <- function(design,
 
   call_start <- Sys.time()
 
-  # Resolve per-model ellmer_params.
-  # Per-model params are a list of lists (values are lists). Global params
-  # are a flat list (values are scalars/vectors, not lists).
-  # Use any(vapply(...)) to be order-independent (mirrors validation above).
-  if (!is.null(ellmer_params) &&
-      !is.null(names(ellmer_params)) && all(nzchar(names(ellmer_params))) &&
-      any(vapply(ellmer_params, is.list, logical(1)))) {
-    resolved_params <- ellmer_params[[condition$model]]
-  } else {
-    resolved_params <- ellmer_params
-  }
+  resolved_params <- ._model_params(ellmer_params, condition$model)
 
   chat_handle <- ._create_chat_handle(
     provider = provider,
@@ -690,12 +986,23 @@ llm_simulation <- function(design,
   energy_kwh <- measured$energy_kwh
   llm_result <- measured$result
 
-  if (show_errors && !is.na(llm_result$metadata$failure_reason)) {
+  # Values that do not match their declared schema type are stored as NA
+  # and reported in failure_reason.
+  schema_fields <- ._extract_schema_fields(llm_result$parsed, response_schema)
+  problems <- attr(schema_fields, "problems")
+  attr(schema_fields, "problems") <- NULL
+  failure_reason <- llm_result$metadata$failure_reason
+  if (length(problems) > 0) {
+    failure_reason <- paste(c(if (!is.na(failure_reason)) failure_reason, problems),
+                            collapse = "; ")
+  }
+
+  if (show_errors && !is.na(failure_reason)) {
     message(sprintf("[ERROR] model=%s, item_id=%d, iteration=%d: %s",
                     condition$model,
                     condition$item_id,
                     condition$iteration,
-                    llm_result$metadata$failure_reason))
+                    failure_reason))
   }
 
   temperature_val <- if (is.list(resolved_params) &&
@@ -712,14 +1019,13 @@ llm_simulation <- function(design,
     tokens_in            = llm_result$metadata$tokens_in,
     tokens_out           = llm_result$metadata$tokens_out,
     cost_usd             = llm_result$metadata$cost_usd,
-    failure_reason       = llm_result$metadata$failure_reason,
+    failure_reason       = as.character(failure_reason),
     number_of_retries    = llm_result$metadata$number_of_retries,
-    seed                 = seed,
+    seed                 = if (isFALSE(attr(chat_handle, "seed_applied"))) NA_real_ else seed,
     energy_kwh           = energy_kwh,
     stringsAsFactors = FALSE
   )
 
-  schema_fields <- ._extract_schema_fields(llm_result$parsed, response_schema)
   cbind(condition, base_row, schema_fields)
 }
 
@@ -794,8 +1100,20 @@ llm_simulation <- function(design,
 
 #' Extract schema fields from an LLM response
 #'
-#' Dynamically builds a one-row data frame with columns matching the
-#' response schema, populated from the parsed LLM response.
+#' Builds a one-row data frame with one column per field of the response
+#' schema, so that every LLM call contributes exactly one result row and
+#' every column keeps the same type across rows:
+#' - scalar fields are converted to the type declared in the schema
+#'   (`type_integer()` -> integer, `type_number()` -> double,
+#'   `type_boolean()` -> logical, `type_string()` / `type_enum()` -> character);
+#' - missing fields (failed call, or an optional field the model left out)
+#'   become `NA` of the declared type;
+#' - array and object fields are stored as a JSON string, e.g. `["a","b"]`.
+#'
+#' A value that cannot be converted to its declared type (e.g. `"seven"` for
+#' an integer field) is stored as `NA`, and a description of the problem is
+#' attached as the `"problems"` attribute so the caller can record it in
+#' `failure_reason`.
 #'
 #' @param parsed A list of parsed response fields, or `NULL` on failure.
 #' @param response_schema An ellmer `type_object` defining the expected
@@ -805,41 +1123,116 @@ llm_simulation <- function(design,
 #'
 #' @keywords internal
 ._extract_schema_fields <- function(parsed, response_schema = NULL) {
-  if (is.null(parsed)) {
-    if (!is.null(response_schema)) {
-      field_names <- names(response_schema@properties)
-      fields <- matrix(NA, nrow = 1, ncol = length(field_names))
-      colnames(fields) <- field_names
-      return(as.data.frame(fields, stringsAsFactors = FALSE))
-    }
-    return(data.frame(stringsAsFactors = FALSE))
-  }
-
-  # chat_structured with type_object returns a list or one-row data.frame
   if (is.data.frame(parsed)) {
-    one_row <- parsed[1, , drop = FALSE]
     if (nrow(parsed) > 1) {
       warning("LLM output consists of more than one row in a data frame - only the first row is used")
     }
-  } else if (is.list(parsed)) {
-    one_row <- as.data.frame(as.list(parsed), stringsAsFactors = FALSE)
-  } else {
-    # Scalar fallback
-    one_row <- data.frame(response = as.character(parsed), stringsAsFactors = FALSE)
+    parsed <- if (nrow(parsed) == 0) NULL else as.list(parsed[1, , drop = FALSE])
   }
 
-  # Ensure all columns are simple vectors (flatten any list-columns)
-  for (col in names(one_row)) {
-    val <- one_row[[col]]
-    if (is.list(val)) {
-      one_row[[col]] <- sapply(val, function(x) {
-        if (is.data.frame(x)) paste(unlist(x), collapse = "; ")
-        else as.character(x)
-      })
+  # Without a schema there is nothing to align to; keep whatever came back.
+  if (is.null(response_schema)) {
+    if (is.null(parsed)) return(data.frame())
+    if (!is.list(parsed)) {
+      return(data.frame(response = as.character(parsed), stringsAsFactors = FALSE))
+    }
+    fields <- lapply(parsed, function(v) ._field_to_scalar(v, NULL)$value)
+    return(as.data.frame(fields, stringsAsFactors = FALSE))
+  }
+
+  props <- response_schema@properties
+  values <- vector("list", length(props))
+  names(values) <- names(props)
+  problems <- character(0)
+
+  for (field in names(props)) {
+    raw <- if (is.list(parsed)) parsed[[field]] else NULL
+    converted <- ._field_to_scalar(raw, props[[field]])
+    values[[field]] <- converted$value
+    if (!is.null(converted$problem)) {
+      problems <- c(problems, sprintf("Field '%s': %s", field, converted$problem))
     }
   }
 
-  as.data.frame(one_row, stringsAsFactors = FALSE)
+  out <- as.data.frame(values, stringsAsFactors = FALSE, optional = TRUE)
+  names(out) <- names(props)
+  if (length(problems) > 0) attr(out, "problems") <- problems
+  out
+}
+
+#' Convert one parsed response field to a length-one value
+#'
+#' @param value The parsed value for the field (may be `NULL`).
+#' @param type The ellmer type declared for the field, or `NULL` if unknown.
+#'
+#' @return A list with `value` (length-one atomic vector) and `problem`
+#'   (`NULL`, or a character description of a failed conversion).
+#'
+#' @keywords internal
+._field_to_scalar <- function(value, type) {
+  target <- ._schema_r_type(type)
+
+  # Arrays and nested objects: keep the full content as JSON text.
+  if (target == "json" ||
+      (is.null(type) && (is.list(value) || length(value) > 1))) {
+    if (is.null(value)) return(list(value = NA_character_, problem = NULL))
+    json <- as.character(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null",
+                                          na = "null", digits = NA))
+    return(list(value = json, problem = NULL))
+  }
+
+  na_value <- switch(target,
+                     integer = NA_integer_, double = NA_real_,
+                     logical = NA, NA_character_)
+  if (is.null(value) || length(value) == 0) {
+    return(list(value = na_value, problem = NULL))
+  }
+  if (is.list(value) || length(value) > 1) {
+    return(list(value = na_value,
+                problem = sprintf("expected a single value, got %d values", length(value))))
+  }
+  if (is.na(value)) {
+    return(list(value = na_value, problem = NULL))
+  }
+
+  converted <- suppressWarnings(switch(target,
+    integer   = {
+      num <- as.numeric(value)
+      if (!is.na(num) && num == round(num)) as.integer(num) else NA_integer_
+    },
+    double    = as.numeric(value),
+    logical   = as.logical(value),
+    character = as.character(value),
+    value
+  ))
+  if (is.na(converted)) {
+    return(list(value = na_value,
+                problem = sprintf("could not convert '%s' to %s",
+                                  as.character(value), target)))
+  }
+  list(value = converted, problem = NULL)
+}
+
+#' Map an ellmer type to the R type used for its result column
+#'
+#' @param type An ellmer type (S7 object) or `NULL`.
+#'
+#' @return One of `"integer"`, `"double"`, `"logical"`, `"character"`,
+#'   `"json"` (arrays and objects), or `"unknown"`.
+#'
+#' @keywords internal
+._schema_r_type <- function(type) {
+  if (is.null(type)) return("unknown")
+  if (inherits(type, "ellmer::TypeBasic")) {
+    return(switch(type@type,
+                  integer = "integer", number = "double",
+                  boolean = "logical", string = "character",
+                  "unknown"))
+  }
+  if (inherits(type, "ellmer::TypeEnum")) return("character")
+  if (inherits(type, "ellmer::TypeArray") ||
+      inherits(type, "ellmer::TypeObject")) return("json")
+  "unknown"
 }
 
 #' @importFrom stats complete.cases

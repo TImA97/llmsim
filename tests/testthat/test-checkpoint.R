@@ -158,10 +158,10 @@ test_that("resume preserves previously completed results in final output", {
   provider <- "ollama"
   host_url <- "http://localhost:11434"
   iterations <- 1
-  seeds_val <- 42L
+  seeds_val <- c(100L, 200L)
   max_text_length <- 20
   max_retries <- 0
-  backoff_base <- 30  # must match llm_simulation default
+  backoff_base <- 5   # must match llm_simulation default
   backoff_max <- 60   # must match llm_simulation default
   ellmer_params <- NULL
   delay <- 0
@@ -184,10 +184,7 @@ test_that("resume preserves previously completed results in final output", {
     ellmer_params = ellmer_params,
     delay = delay
   )
-  call_args_for_hash <- call_args
-  call_args_for_hash$response_schema <-
-    llmsim:::._describe_response_schema(response_schema)
-  call_args_hash <- digest::digest(call_args_for_hash)
+  call_args_hash <- llmsim:::._hash_call_args(call_args)
 
   # Create a checkpoint: 1 of 2 calls completed
   tmp_dir <- tempfile("ckpt_resume")
@@ -240,7 +237,7 @@ test_that("resume preserves previously completed results in final output", {
   on.exit({
     assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim")
     assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim")
-  })
+  }, add = TRUE)
 
   result <- llmsim::llm_simulation(
     design = design,
@@ -248,7 +245,7 @@ test_that("resume preserves previously completed results in final output", {
     provider = "ollama",
     host_url = "http://localhost:11434",
     response_schema = response_schema,
-    seeds = 42L,
+    seeds = c(100L, 200L),
     delay = 0,
     max_retries = 0,
     verbose = FALSE,

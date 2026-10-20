@@ -13,15 +13,15 @@
 # defaults to `"auto"` (track only when inference is local) while still
 # allowing `"on"` to force tracking regardless.
 
-# Cached availability result, so we import codecarbon at most once per session.
+# Cached availability result, so codecarbon is imported at most once per session.
 ._emissions_cache <- new.env(parent = emptyenv())
 
 # Resolve the codecarbon tracker class, tolerating version differences.
 # The modern name (codecarbon >= 1.x, incl. 3.x) is `EmissionsTracker`;
 # `CarbonTracker` is kept as a legacy fallback. Attribute access on a Python
-# module *throws* (AttributeError) when the name is absent, so we probe with
-# tryCatch + `[[` rather than `!is.null(cc$name)` (which would raise and never
-# reach the fallback). Returns NULL if neither name is present.
+# module *throws* (AttributeError) when the name is absent, so names are
+# probed with tryCatch + `[[` rather than `!is.null(cc$name)` (which would
+# raise and never reach the fallback). Returns NULL if neither name is present.
 # @noRd
 ._emissions_tracker_class <- function(cc) {
   get_cls <- function(name) tryCatch(cc[[name]], error = function(e) NULL)
@@ -103,14 +103,16 @@
 #' @keywords internal
 ._is_local_host <- function(host_url) {
   if (is.null(host_url) || is.na(host_url) || !nzchar(as.character(host_url))) {
-    # No host to inspect: we cannot confirm locality, so report FALSE rather
-    # than assume local (avoids measuring misleading client-side overhead).
+    # No host to inspect: locality cannot be confirmed, so report FALSE
+    # rather than assume local (avoids measuring misleading client-side
+    # overhead).
     return(FALSE)
   }
   url <- tolower(trimws(as.character(host_url)))
   host <- sub("^https?://", "", url)
   host <- sub("/.*$", "", host)
-  host <- sub(":.*$", "", host)
+  # Strip the port; IPv6 hosts are written in brackets, e.g. [::1]:11434
+  host <- if (startsWith(host, "[")) sub("\\].*$", "]", host) else sub(":.*$", "", host)
   if (host %in% c("localhost", "127.0.0.1", "0.0.0.0", "[::1]")) return(TRUE)
   if (grepl("^10\\.", host)) return(TRUE)
   if (grepl("^192\\.168\\.", host)) return(TRUE)
@@ -118,30 +120,12 @@
   FALSE
 }
 
-#' Resolve the `track_energy` argument to a boolean "should we track?"
-#'
-#' @param track_energy Character scalar: `"auto"` (default), `"on"`, or
-#'   `"off"`.
-#' @param provider Character scalar provider name.
-#' @param host_url Character scalar endpoint URL (may be NULL).
-#'
-#' @return Logical scalar.
-#'
-#' @keywords internal
-._resolve_track_energy <- function(track_energy, provider, host_url) {
-  te <- tolower(trimws(as.character(track_energy)))
-  if (te %in% c("on", "true", "yes")) return(TRUE)
-  if (te %in% c("off", "false", "no")) return(FALSE)
-  # "auto" (or anything unrecognized): track only for local inference
-  ._is_local_inference(provider, host_url)
-}
-
 #' Create a codecarbon emissions tracker
 #'
 #' Configured with `save_to_file = FALSE` so codecarbon does NOT write its
 #' default `emissions.csv` / `emissions_base_<uuid>.csv` into the working
-#' directory. We only read the in-memory `energy_consumed` value, so the
-#' on-disk CSV would be a stray artifact left behind for llmsim users. (The
+#' directory. Only the in-memory `energy_consumed` value is read, so the
+#' on-disk CSV would be a stray file in the user's working directory. (The
 #' CSV sink is the only output handler on by default; the API / logger /
 #' Prometheus sinks stay off.)
 #'
@@ -154,8 +138,8 @@
   if (is.null(cls)) {
     stop("codecarbon tracker class not found", call. = FALSE)
   }
-  # Defaults measure all active hardware (CPU + GPU), which is what we want
-  # for local inference. save_to_file = FALSE keeps codecarbon from dropping
+  # Defaults measure all active hardware (CPU + GPU), as needed for local
+  # inference. save_to_file = FALSE keeps codecarbon from dropping
   # a CSV in the CWD; fall back to the bare constructor for codecarbon builds
   # that predate that parameter.
   tryCatch(

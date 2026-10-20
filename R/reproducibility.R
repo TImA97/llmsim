@@ -1,26 +1,47 @@
-#' Re-run a simulation with updated iteration count
+#' Re-run a simulation from a stored result
 #'
-#' Extracts the original call arguments from a \code{sim_result} object's
-#' metadata and re-runs [llm_simulation()] with a new \code{iterations} value.
-#' The re-run is a fresh run: no \code{checkpoint_dir} is passed, and
-#' \code{seeds} is reset to \code{NULL} since the original seed length
-#' won't match the new design grid.
+#' Rebuilds the design from a \code{sim_result} object's metadata and runs
+#' [llm_simulation()] again with the same prompt, items, models, factors,
+#' provider settings and response schema. The re-run is a fresh run: no
+#' \code{checkpoint_dir} is passed.
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #' @param iterations Integer >= 1. Number of iterations for the re-run.
+#'   Defaults to the number of iterations of the original run.
+#' @param seeds Either `"new"` (default) to draw fresh seeds, which checks
+#'   whether the results hold up under new random draws, or `"same"` to
+#'   reuse the original seeds, which repeats the original run as closely as
+#'   the provider allows (requires the original number of iterations).
+#'   A numeric vector of seeds is also accepted.
 #' @param items Optional character vector of stimuli. If `NULL` (default),
 #'   the items stored in the result's metadata are used. Required when the
 #'   stored items are redacted (see [remove_items()] /
 #'   \code{llm_simulation(strip_items = TRUE)}): replication of a stripped
 #'   result errors unless the items are supplied here.
 #' @param verbose Logical. Show a progress bar during execution. Default `TRUE`.
+#' @param ... Additional arguments passed to `ellmer::chat()`, such as API
+#'   keys. These are never stored in a result, so they must be supplied again.
 #'
 #' @return A \code{sim_result} object from the re-run.
 #'
+#' @examples
+#' \dontrun{
+#' result <- llm_simulation(design, iterations = 5, provider = "ollama",
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#'
+#' # Same seeds: does the run reproduce?
+#' same <- replicate_simulation(result, seeds = "same")
+#' all.equal(result$data$rating, same$data$rating)
+#'
+#' # New seeds and more iterations: do the conclusions hold?
+#' fresh <- replicate_simulation(result, iterations = 10)
+#' }
+#'
 #' @export
-replicate_simulation <- function(sim_result, iterations, items = NULL, verbose = TRUE) {
+replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
+                                 items = NULL, verbose = TRUE, ...) {
   checkmate::assertClass(sim_result, "sim_result")
-  checkmate::assertInt(iterations, lower = 1)
+  checkmate::assertInt(iterations, lower = 1, null.ok = TRUE)
   checkmate::assertCharacter(items, min.len = 1, null.ok = TRUE)
   checkmate::assertLogical(verbose, len = 1)
 
@@ -33,6 +54,20 @@ replicate_simulation <- function(sim_result, iterations, items = NULL, verbose =
 
   ## extract model parameters from meta-data
   call_args <- sim_result$metadata$call_args
+  if (is.null(iterations)) iterations <- call_args$iterations
+
+  if (is.character(seeds)) {
+    seeds <- match.arg(seeds, c("new", "same"))
+    if (seeds == "same") {
+      if (iterations != call_args$iterations) {
+        stop("seeds = \"same\" requires the original number of iterations (",
+             call_args$iterations, ").", call. = FALSE)
+      }
+      seeds <- sim_result$metadata$seeds
+    } else {
+      seeds <- NULL
+    }
+  }
 
   ## items: an explicit override wins; a redacted (NULL) stored vector
   ## requires the user to supply them
@@ -51,13 +86,13 @@ replicate_simulation <- function(sim_result, iterations, items = NULL, verbose =
     factors       = call_args$factors
   )
 
-  llm_simulation(
+  run_args <- list(
     design          = design,
-    iterations          = iterations,
+    iterations      = iterations,
     provider        = call_args$provider,
     host_url        = call_args$host_url,
     response_schema = call_args$response_schema,
-    seeds           = NULL,
+    seeds           = seeds,
     max_text_length = call_args$max_text_length,
     max_retries     = call_args$max_retries,
     backoff_base    = call_args$backoff_base,
@@ -65,8 +100,12 @@ replicate_simulation <- function(sim_result, iterations, items = NULL, verbose =
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
     track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+    call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
+    strip_items     = isTRUE(call_args$strip_items) || is.null(call_args$items),
     verbose         = verbose
   )
+  do.call(llm_simulation,
+          c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 }
 #' Create a reproducibility bundle
 #'
@@ -83,6 +122,16 @@ replicate_simulation <- function(sim_result, iterations, items = NULL, verbose =
 #' @param path Path for the output tarball (must end in `.tar.gz`).
 #'
 #' @return Path to the created tarball, invisibly.
+#'
+#' @examples
+#' \dontrun{
+#' result <- llm_simulation(design, iterations = 5, provider = "ollama",
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#' repro_pack(result, "my_study.tar.gz")
+#'
+#' # Later, or on another machine
+#' loaded <- read_repro_pack("my_study.tar.gz")
+#' }
 #'
 #' @importFrom utils capture.output
 #' @export
@@ -152,7 +201,7 @@ repro_pack <- function(sim_result, path) {
   # 4. Write session info
   writeLines(sess_text, con = file.path(tmp, "session_info.txt"))
 
-  # 5. Write the prompt template (if from file, include original)
+  # 5. Write the prompt template
   if (is_combined) {
     for (i in seq_along(meta$call_args)) {
       writeLines(meta$call_args[[i]]$prompt,
@@ -199,6 +248,13 @@ repro_pack <- function(sim_result, path) {
 #' @param path Path to a \code{.tar.gz} bundle from [repro_pack()].
 #'
 #' @return A \code{sim_result} object.
+#'
+#' @examples
+#' \dontrun{
+#' loaded <- read_repro_pack("my_study.tar.gz")
+#' summary(loaded)
+#' same <- replicate_simulation(loaded, seeds = "same")
+#' }
 #'
 #' @export
 read_repro_pack <- function(path) {
@@ -283,17 +339,38 @@ read_repro_pack <- function(path) {
     return(NULL)
   }
 
-  fields <- lapply(schema@properties, function(fld) {
-    list(
-      type = fld@type,
-      description = fld@description,
-      required = fld@required
-    )
-  })
-
   list(
-    fields = fields,
+    fields = lapply(schema@properties, ._describe_type),
     required = schema@required,
     additional_properties = schema@additional_properties
   )
+}
+
+#' Describe a single ellmer type as a plain list
+#'
+#' Basic types are described by their `type` string. Enums also list their
+#' allowed values, arrays describe their element type, and objects describe
+#' their fields, so that any change to the schema changes the description
+#' (and therefore the checkpoint hash).
+#'
+#' @param type An ellmer type (S7 object).
+#'
+#' @return A named list.
+#'
+#' @keywords internal
+._describe_type <- function(type) {
+  base <- list(description = type@description, required = type@required)
+
+  if (inherits(type, "ellmer::TypeBasic")) {
+    c(list(type = type@type), base)
+  } else if (inherits(type, "ellmer::TypeEnum")) {
+    c(list(type = "enum", values = type@values), base)
+  } else if (inherits(type, "ellmer::TypeArray")) {
+    c(list(type = "array", items = ._describe_type(type@items)), base)
+  } else if (inherits(type, "ellmer::TypeObject")) {
+    c(list(type = "object",
+           fields = lapply(type@properties, ._describe_type)), base)
+  } else {
+    c(list(type = class(type)[1]), base)
+  }
 }

@@ -131,7 +131,7 @@ test_that("mixed success/error rows have correct NA pattern", {
     system_prompt = "Rate items."
   )
 
-  result <- run_with_mock(mock_dispatch, {
+  expect_warning(result <- run_with_mock(mock_dispatch, {
     llmsim::llm_simulation(
       verbose         = FALSE,
       design          = design,
@@ -140,7 +140,7 @@ test_that("mixed success/error rows have correct NA pattern", {
       host_url        = "http://localhost:11434",
       response_schema = response_schema
     )
-  })
+  }), "2 of 4 LLM calls failed")
 
   # Some rows have failure_reason set and some don't
   has_failures <- any(grepl("simulated transient error",
@@ -624,7 +624,7 @@ test_that("condition_id exists and maps to condition grid", {
   factors <- list(style = c("formal", "informal"))
 
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}.",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = items,
     factors = factors,
     models = models,
@@ -849,7 +849,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
 
 test_that("create_design returns sim_design object", {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}.",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("a", "b", "c"),
     factors = list(style = c("formal", "informal")),
     models = c("m1", "m2"),

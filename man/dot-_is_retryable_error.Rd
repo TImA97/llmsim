@@ -13,7 +13,9 @@
 Logical scalar.
 }
 \description{
-Retryable: rate limits, timeouts, transient network errors, server errors.
-Non-retryable: auth failures, invalid model, validation errors, client-side bugs.
+Fallback for errors without an HTTP status (see
+\code{\link[=._is_retryable_condition]{._is_retryable_condition()}}). Retryable: rate limits, timeouts,
+transient network errors, server errors. Non-retryable: auth failures,
+invalid model, validation errors, inputs that are too long.
 }
 \keyword{internal}

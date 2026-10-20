@@ -15,7 +15,7 @@ llm_simulation(
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
   max_retries = 3,
-  backoff_base = 30,
+  backoff_base = 5,
   backoff_max = 60,
   max_text_length = 20,
   verbose = TRUE,
@@ -24,6 +24,7 @@ llm_simulation(
   delay = 0,
   track_energy = "auto",
   strip_items = FALSE,
+  call_order = "grid",
   ...
 )
 }
@@ -51,51 +52,78 @@ internally and automatically appends \verb{/v1} to the host URL if missing.
 
 Any provider name recognized by \code{ellmer::chat()} is accepted.}
 
-\item{host_url}{Character scalar specifying the endpoint URL for the
-provider, or \code{NULL} (default). For \code{"ollama"}, \code{NULL} resolves to
-\code{"http://localhost:11434"}; for \code{"lmstudio"} it resolves to
-\code{"http://localhost:1234"} (LM Studio's default port). For
-\code{"openai_compatible"} servers a URL is required: it should point to
-the base of the OpenAI-compatible API (e.g., \code{"http://your_url/v1"}).
-For cloud providers (\code{"openai"}, \code{"anthropic"}, ...) leave as \code{NULL}
-to let \code{ellmer} use its built-in default endpoint.}
+\item{host_url}{Endpoint URL of the provider, or \code{NULL} (default) to use
+the provider's standard endpoint: \code{OLLAMA_BASE_URL} or
+\code{"http://localhost:11434"} for \code{"ollama"}, \code{"http://localhost:1234"} for
+\code{"lmstudio"}, and ellmer's built-in endpoint for cloud providers.
+\code{"openai_compatible"} servers require a URL pointing to the base of the
+API (e.g., \code{"http://your_url/v1"}).
+
+A single URL applies to all models that use \code{provider}. Models whose
+name carries a different provider prefix (e.g. \code{"openai/gpt-4.1-nano"}
+in an Ollama design) use that provider's own endpoint. To give models
+different URLs, pass a vector named by model, e.g.
+\code{c("ollama/llama3.1:8b" = "http://gpu-server:11434", "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")}; models not listed
+use their provider's standard endpoint. The endpoint used for each model
+is stored in \code{result$metadata$endpoints}, together with the model
+digest, parameter size and quantization reported by Ollama servers.}
 
 \item{response_schema}{An ellmer \code{type_object} that defines the expected
 structure of the LLM response. For example,
 \code{type_object(rating = type_integer("Rating"))} instructs the LLM to
-return a single integer rating. If \code{NULL}, defaults to
-\code{type_object(rating = type_integer("Rating"))}.}
+return a single integer rating. Each field becomes a result column of
+the declared type (integer, double, logical, or character for strings
+and enums). Array and object fields are stored as JSON text. A value
+that cannot be converted to its declared type is stored as \code{NA} and
+explained in \code{failure_reason}. Field names must not repeat a built-in
+result column or a factor name. If \code{NULL}, defaults to
+\code{type_object(rating = type_integer("Rating"))} with a warning.}
 
-\item{seeds}{Optional numeric vector of pre-generated seeds, one per
-LLM call. The required length is
-\code{nrow(design$design) * iterations}.
-If \code{NULL}, seeds are drawn uniformly from the integer range \code{1} to
-\code{1e9} without replacement.
-The full seed array is stored in the results metadata for reproducibility.}
+\item{seeds}{Optional vector of whole-number seeds, one per LLM call
+(\code{nrow(design$design) * iterations}, in the order of the condition grid).
+If \code{NULL}, seeds are drawn from \code{1} to \code{1e9} without replacement using
+R's random number generator, so calling \code{\link[=set.seed]{set.seed()}} beforehand makes
+them reproducible. The seeds used are always stored in
+\code{result$metadata$seeds}; pass them back via \code{seeds} (or use
+\code{replicate_simulation(seeds = "same")}) to repeat a run.
+
+A seed makes sampling repeatable only where the provider supports it
+(e.g. Ollama, OpenAI-compatible servers, Gemini). Providers that ignore
+seeds (e.g. OpenAI, Anthropic) get no seed, their rows have \code{seed = NA},
+and a warning is given. Even with a seed, outputs can differ across
+hardware, software versions and model updates.}
 
 \item{checkpoint_dir}{Optional directory path for saving intermediate
-results during the simulation. When set, the function periodically
-writes partial results to disk so that an interrupted or crashed run
-can be resumed without re-running completed calls. If \code{NULL} (default),
-no checkpointing occurs -- suitable for short runs.}
+results during the simulation. When set, partial results are written
+to \code{checkpoint.rds} in this directory every \code{checkpoint_interval} calls,
+and also when the run stops because of an error or a user interrupt
+(Ctrl-C / Esc). An interrupted run can then be resumed with
+\code{\link[=continue_simulation]{continue_simulation()}}, or by calling \code{llm_simulation()} again with the
+same arguments. Use a stable path (not \code{tempfile()}), so the checkpoint
+survives a crashed R session. If \code{NULL} (default), no checkpointing
+occurs -- suitable for short runs only.}
 
-\item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
-between checkpoint saves. Default \code{50}.}
+\item{checkpoint_interval}{Integer >= 1. Number of LLM calls between
+checkpoint saves. Default \code{50}.}
 
 \item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-directory is removed after a successful simulation completion. When
-\code{FALSE}, the checkpoint is retained for audit purposes.}
+file is deleted once the simulation has completed and its result has
+been built; the directory is removed too if nothing else is in it.
+When \code{FALSE}, the checkpoint is kept for audit purposes.}
 
 \item{max_retries}{Integer. Maximum number of retry attempts per LLM call
-before giving up. Only transient errors (timeouts, rate limits, server
-errors) are retried. Non-retryable errors (auth failures, invalid model)
-fail immediately. Default \code{3}.}
+before giving up. Only transient errors are retried: rate limits
+(HTTP 429), timeouts, server errors (HTTP 5xx), overloaded servers and
+failed connections. Other errors (e.g. invalid API key, unknown model,
+bad request) fail immediately. The number of retries is recorded in
+\code{number_of_retries}. Default \code{3}.}
 
-\item{backoff_base}{Numeric. Base delay in seconds for exponential backoff
-between retries. Subsequent delays double each attempt, capped at
-\code{backoff_max}. Default \code{30}.}
+\item{backoff_base}{Numeric. Delay in seconds before the first retry;
+each further retry waits twice as long, up to \code{backoff_max}. Default \code{5}
+(i.e. 5, 10, 20 seconds).}
 
-\item{backoff_max}{Numeric. Maximum backoff delay in seconds. Default \code{60}.}
+\item{backoff_max}{Numeric. Maximum delay between retries in seconds.
+Default \code{60}.}
 
 \item{max_text_length}{Integer. Factor levels whose text exceeds this
 character count will be replaced with short IDs (e.g. \code{example_1})
@@ -111,14 +139,17 @@ silent execution.}
 that fails. Default \code{FALSE} — failures are silently recorded in
 \code{failure_reason} and can be inspected after the run.}
 
-\item{ellmer_params}{Optional named list of additional parameters passed
-to \code{ellmer::params()} for each LLM call (e.g., \code{max_tokens}, \code{top_p},
-\code{stop}). A single unnamed list applies to all models. A named list
-dispatches per-model: each name must match a model in the design.
-\code{seed} is always controlled by per-call seed generation and cannot
-be set here. \code{temperature} may be set here (globally or per model)
-and is validated to lie in \verb{[0, 2]}.
-Default \code{NULL}.}
+\item{ellmer_params}{Optional named list of parameters passed to
+\code{ellmer::params()} for each LLM call, e.g. \code{list(temperature = 0.7, max_tokens = 200)}. Valid names are the arguments of
+\code{\link[ellmer:params]{ellmer::params()}} (\code{temperature}, \code{top_p}, \code{top_k}, \code{max_tokens},
+\code{stop_sequences}, \code{reasoning_effort}, ...); a name that looks like a
+typo of one of them is an error. To set parameters per model, add an
+entry named exactly like the model whose value is a list:
+\code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
+Entries that are not lists apply to all models; a model's own entry
+overrides them. \code{seed} is always set per call (see \code{seeds}) and cannot
+be set here. \code{temperature} must be a single number and is recorded in
+the \code{temperature} result column (\code{NA} when not set). Default \code{NULL}.}
 
 \item{delay}{Numeric >= 0. Seconds to sleep between successive LLM
 calls, across all models. Useful for avoiding rate limits on
@@ -151,7 +182,7 @@ copyrighted and must not persist in a saved result, \code{.rds}, or
 need the text (default \code{join_criterion()}, \code{\link[=extend_simulation]{extend_simulation()}},
 \code{\link[=replicate_simulation]{replicate_simulation()}}) must supply the items separately (both accept
 an \code{items} argument). For a result you already have, use
-\code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are stored, as before).
+\code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are stored).
 
 Checkpoint interaction: the checkpoint created during the run (see
 \code{checkpoint_dir}) still contains the items, so \code{continue_simulation()}
@@ -163,6 +194,24 @@ Hash invariant: \code{call_args_hash} is computed over the full
 stored (redacted) object. Recomputing the hash from a redacted result's
 metadata will not reproduce it — do not treat a mismatch this way as an
 error.}
+
+\item{call_order}{Order in which the LLM calls are run:
+\itemize{
+\item \code{"grid"} (default): condition-grid order. Models run one after
+another, and all iterations of a condition run back to back.
+\item \code{"random_within_model"}: models run one after another, but the calls
+of each model are shuffled. Recommended for local backends (Ollama,
+LM Studio), where switching models is slow.
+\item \code{"random"}: all calls are shuffled. Recommended for cloud APIs.
+}
+
+Shuffling prevents slow changes during a run (server load, rate
+limiting, provider-side model updates) from lining up with particular
+conditions. The order is derived from the seeds, so it is reproducible
+and a resumed run continues in the same order. Results are always
+returned in grid order; the run order is stored in
+\code{result$metadata$run_order} and the start time of each call in
+\code{iteration_start_time}.}
 
 \item{...}{Additional arguments passed to \code{ellmer::chat()}.
 Use these to supply provider-specific options like API keys,
@@ -196,13 +245,14 @@ placeholders must have a matching entry in \code{factors}.
 \examples{
 \dontrun{
 design <- create_design(
-  prompt = "Rate {{item}} on a scale of 1-5.",
+  prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
   items = c("Item A", "Item B", "Item C"),
-  models = c("llama3", "mistral"),
+  models = c("llama3.1:8b", "mistral"),
   system_prompt = "You are a helpful rater.",
-  factors = list(style = c("formal", "informal"))
+  factors = list(style = c("formal", "casual"))
 )
-result <- llm_simulation(design, iterations = 2, provider = "ollama")
+result <- llm_simulation(design, iterations = 2, provider = "ollama",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 }
 
 }

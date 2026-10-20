@@ -18,7 +18,8 @@ extend_simulation(
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
   cleanup_on_success = TRUE,
-  verbose = TRUE
+  verbose = TRUE,
+  ...
 )
 }
 \arguments{
@@ -68,11 +69,14 @@ interrupted extension can be resumed without re-running completed calls.}
 between checkpoint saves. Default \code{50}.}
 
 \item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-directory is removed after a successful extension completion. When
+file is deleted after a successful run (see \code{\link[=llm_simulation]{llm_simulation()}}). When
 \code{FALSE}, the checkpoint is retained for audit purposes.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), show a progress bar
 during the extended simulation. Set to \code{FALSE} for silent execution.}
+
+\item{...}{Additional arguments passed to \code{ellmer::chat()} for the new
+run, e.g. API keys. These override stored options of the same name.}
 }
 \value{
 A \code{sim_result} object combining the original and extended
@@ -98,15 +102,16 @@ extension does not lose the new results: calling \code{\link[=extend_simulation]
 again with the same arguments and the same \code{checkpoint_dir} resumes the
 extended run from where it stopped.
 
-ellmer-specific \code{...} arguments of the original call (e.g. explicit
-\code{credentials}) are \strong{not} forwarded. This is rarely a problem in
-practice: \code{ellmer} reads provider API keys from environment variables
-(e.g. \code{OPENAI_API_KEY}) at call time, so the extended run picks up
-whatever the current environment provides.
+Non-secret \code{...} options of the original call (e.g. \code{api_args}) are
+stored with the result and reused. Credentials (API keys, tokens, auth
+headers) are never stored: pass them again through \code{...}, or set them as
+environment variables (e.g. \code{OPENAI_API_KEY}), which \code{ellmer} reads at
+call time.
 }
 \examples{
 \dontrun{
-result <- llm_simulation(design, iterations = 2, provider = "ollama")
+result <- llm_simulation(design, iterations = 2, provider = "ollama",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 extended <- extend_simulation(result, iterations = 5)
 summary(extended)
 }

@@ -16,7 +16,22 @@ response structure.}
 A one-row data frame with columns matching the schema fields.
 }
 \description{
-Dynamically builds a one-row data frame with columns matching the
-response schema, populated from the parsed LLM response.
+Builds a one-row data frame with one column per field of the response
+schema, so that every LLM call contributes exactly one result row and
+every column keeps the same type across rows:
+\itemize{
+\item scalar fields are converted to the type declared in the schema
+(\code{type_integer()} -> integer, \code{type_number()} -> double,
+\code{type_boolean()} -> logical, \code{type_string()} / \code{type_enum()} -> character);
+\item missing fields (failed call, or an optional field the model left out)
+become \code{NA} of the declared type;
+\item array and object fields are stored as a JSON string, e.g. \verb{["a","b"]}.
+}
+}
+\details{
+A value that cannot be converted to its declared type (e.g. \code{"seven"} for
+an integer field) is stored as \code{NA}, and a description of the problem is
+attached as the \code{"problems"} attribute so the caller can record it in
+\code{failure_reason}.
 }
 \keyword{internal}

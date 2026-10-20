@@ -2,14 +2,28 @@
 % Please edit documentation in R/reproducibility.R
 \name{replicate_simulation}
 \alias{replicate_simulation}
-\title{Re-run a simulation with updated iteration count}
+\title{Re-run a simulation from a stored result}
 \usage{
-replicate_simulation(sim_result, iterations, items = NULL, verbose = TRUE)
+replicate_simulation(
+  sim_result,
+  iterations = NULL,
+  seeds = "new",
+  items = NULL,
+  verbose = TRUE,
+  ...
+)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{iterations}{Integer >= 1. Number of iterations for the re-run.}
+\item{iterations}{Integer >= 1. Number of iterations for the re-run.
+Defaults to the number of iterations of the original run.}
+
+\item{seeds}{Either \code{"new"} (default) to draw fresh seeds, which checks
+whether the results hold up under new random draws, or \code{"same"} to
+reuse the original seeds, which repeats the original run as closely as
+the provider allows (requires the original number of iterations).
+A numeric vector of seeds is also accepted.}
 
 \item{items}{Optional character vector of stimuli. If \code{NULL} (default),
 the items stored in the result's metadata are used. Required when the
@@ -18,14 +32,30 @@ stored items are redacted (see \code{\link[=remove_items]{remove_items()}} /
 result errors unless the items are supplied here.}
 
 \item{verbose}{Logical. Show a progress bar during execution. Default \code{TRUE}.}
+
+\item{...}{Additional arguments passed to \code{ellmer::chat()}, such as API
+keys. These are never stored in a result, so they must be supplied again.}
 }
 \value{
 A \code{sim_result} object from the re-run.
 }
 \description{
-Extracts the original call arguments from a \code{sim_result} object's
-metadata and re-runs \code{\link[=llm_simulation]{llm_simulation()}} with a new \code{iterations} value.
-The re-run is a fresh run: no \code{checkpoint_dir} is passed, and
-\code{seeds} is reset to \code{NULL} since the original seed length
-won't match the new design grid.
+Rebuilds the design from a \code{sim_result} object's metadata and runs
+\code{\link[=llm_simulation]{llm_simulation()}} again with the same prompt, items, models, factors,
+provider settings and response schema. The re-run is a fresh run: no
+\code{checkpoint_dir} is passed.
+}
+\examples{
+\dontrun{
+result <- llm_simulation(design, iterations = 5, provider = "ollama",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+
+# Same seeds: does the run reproduce?
+same <- replicate_simulation(result, seeds = "same")
+all.equal(result$data$rating, same$data$rating)
+
+# New seeds and more iterations: do the conclusions hold?
+fresh <- replicate_simulation(result, iterations = 10)
+}
+
 }

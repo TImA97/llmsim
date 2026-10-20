@@ -4,31 +4,8 @@
 # does not spin up a Python interpreter / CarbonTracker (slow + flaky).
 Sys.setenv(LLMSIM_DISABLE_ENERGY = "true")
 
-mock_dispatch_success <- function() {
-  list(
-    parsed = list(rating = 5L),
-    metadata = list(
-      duration_ms = 100,
-      tokens_in = 10L,
-      tokens_out = 5L,
-      cost_usd = 0.001,
-      failure_reason = NULL
-    )
-  )
-}
-
-mock_dispatch_error <- function() {
-  list(
-    parsed = NULL,
-    metadata = list(
-      duration_ms = NA,
-      tokens_in = NA,
-      tokens_out = NA,
-      cost_usd = NA,
-      failure_reason = "mock error"
-    )
-  )
-}
+# Do not query Ollama servers for model versions during tests.
+options(llmsim.record_model_info = FALSE)
 
 mock_chat_handle <- function(success = TRUE) {
   handle <- new.env(parent = emptyenv())

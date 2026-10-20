@@ -12,8 +12,8 @@ An R handle to a codecarbon tracker object.
 \description{
 Configured with \code{save_to_file = FALSE} so codecarbon does NOT write its
 default \code{emissions.csv} / \verb{emissions_base_<uuid>.csv} into the working
-directory. We only read the in-memory \code{energy_consumed} value, so the
-on-disk CSV would be a stray artifact left behind for llmsim users. (The
+directory. Only the in-memory \code{energy_consumed} value is read, so the
+on-disk CSV would be a stray file in the user's working directory. (The
 CSV sink is the only output handler on by default; the API / logger /
 Prometheus sinks stay off.)
 }

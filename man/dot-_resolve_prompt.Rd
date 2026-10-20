@@ -11,7 +11,9 @@
 \code{.md} / \code{.txt} file.}
 }
 \value{
-A single character string containing the prompt template.
+A single character string containing the prompt template, with
+leading and trailing whitespace removed (for files and inline text
+alike, so a stored prompt resolves to itself again on resume).
 }
 \description{
 Resolve a prompt template from a string or file path

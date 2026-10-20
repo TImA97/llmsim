@@ -1,0 +1,562 @@
+# Tests for result integrity: schema handling, checkpoint safety, resume
+# position, interrupts and credential handling.
+
+rating_schema <- ellmer::type_object(rating = ellmer::type_integer("Rating"))
+
+small_design <- function(items = c("A", "B", "C"), models = "m1") {
+  llmsim::create_design(
+    prompt = "Rate {{item}}.",
+    items = items,
+    models = models,
+    system_prompt = "You are a rater."
+  )
+}
+
+ok_meta <- list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                cost_usd = 0, failure_reason = NA)
+
+# Mock dispatch returning `parsed` for every call (or calling it as a
+# function of the call number).
+local_mock_dispatch <- function(parsed, env = parent.frame()) {
+  n <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1
+      p <- if (is.function(parsed)) parsed(n) else parsed
+      list(parsed = p, metadata = ok_meta)
+    },
+    .package = "llmsim",
+    .env = env
+  )
+}
+
+# --- schema fields --------------------------------------------------------
+
+test_that("enum, array, nested and optional fields give one typed row per call", {
+  schema <- ellmer::type_object(
+    rating = ellmer::type_integer(),
+    label  = ellmer::type_enum(c("pos", "neg")),
+    tags   = ellmer::type_array(ellmer::type_string()),
+    detail = ellmer::type_object(score = ellmer::type_number()),
+    note   = ellmer::type_string(required = FALSE)
+  )
+  local_mock_dispatch(list(rating = 3L, label = "pos", tags = c("x", "y"),
+                           detail = list(score = 0.5), note = NULL))
+
+  res <- llmsim::llm_simulation(small_design(), iterations = 2,
+                                response_schema = schema, verbose = FALSE)
+
+  expect_equal(nrow(res$data), 6)
+  expect_type(res$data$rating, "integer")
+  expect_type(res$data$label, "character")
+  expect_equal(res$data$tags[1], '["x","y"]')
+  expect_equal(res$data$detail[1], '{"score":0.5}')
+  expect_true(all(is.na(res$data$note)))
+  expect_type(res$data$note, "character")
+  expect_true(all(is.na(res$data$failure_reason)))
+
+  # The schema can be described for the hash and the reproducibility bundle
+  path <- withr::local_tempfile(fileext = ".tar.gz")
+  expect_no_error(llmsim::repro_pack(res, path))
+})
+
+test_that("failed calls give typed NA columns", {
+  schema <- ellmer::type_object(rating = ellmer::type_integer(),
+                                label = ellmer::type_string())
+  row <- llmsim:::._extract_schema_fields(NULL, schema)
+  expect_identical(row$rating, NA_integer_)
+  expect_identical(row$label, NA_character_)
+})
+
+test_that("values of the wrong type become NA and are reported", {
+  local_mock_dispatch(function(n) list(rating = if (n == 2) "seven" else 4L))
+
+  expect_warning(
+    res <- llmsim::llm_simulation(small_design(), iterations = 1,
+                                  response_schema = rating_schema, verbose = FALSE),
+    "1 of 3 LLM calls failed.*could not convert 'seven'"
+  )
+
+  expect_type(res$data$rating, "integer")
+  expect_equal(res$data$rating, c(4L, NA, 4L))
+  expect_match(res$data$failure_reason[2], "Field 'rating'.*'seven'")
+  expect_true(is.na(res$data$failure_reason[1]))
+})
+
+test_that("integer-valued numbers and numeric strings are accepted for integer fields", {
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  expect_identical(llmsim:::._extract_schema_fields(list(rating = 4), schema)$rating, 4L)
+  expect_identical(llmsim:::._extract_schema_fields(list(rating = "4"), schema)$rating, 4L)
+  row <- llmsim:::._extract_schema_fields(list(rating = 4.5), schema)
+  expect_identical(row$rating, NA_integer_)
+  expect_length(attr(row, "problems"), 1)
+})
+
+test_that("schema fields that clash with result or factor columns are rejected", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}} in {{tone}}.", items = "A", models = "m1",
+    system_prompt = "", factors = list(tone = c("a", "b"))
+  )
+  expect_error(
+    llmsim::llm_simulation(design, 1, verbose = FALSE,
+                           response_schema = ellmer::type_object(seed = ellmer::type_integer())),
+    "seed"
+  )
+  expect_error(
+    llmsim::llm_simulation(design, 1, verbose = FALSE,
+                           response_schema = ellmer::type_object(tone = ellmer::type_string())),
+    "tone"
+  )
+})
+
+test_that("schema descriptions include enum values, array items and object fields", {
+  schema <- ellmer::type_object(
+    label = ellmer::type_enum(c("pos", "neg")),
+    tags = ellmer::type_array(ellmer::type_string()),
+    detail = ellmer::type_object(score = ellmer::type_number())
+  )
+  desc <- llmsim:::._describe_response_schema(schema)
+  expect_equal(desc$fields$label$values, c("pos", "neg"))
+  expect_equal(desc$fields$tags$items$type, "string")
+  expect_equal(desc$fields$detail$fields$score$type, "number")
+  expect_no_error(jsonlite::toJSON(desc, auto_unbox = TRUE))
+
+  # Changing enum levels changes the description (and the checkpoint hash)
+  schema2 <- ellmer::type_object(
+    label = ellmer::type_enum(c("pos", "neutral")),
+    tags = ellmer::type_array(ellmer::type_string()),
+    detail = ellmer::type_object(score = ellmer::type_number())
+  )
+  expect_false(identical(desc, llmsim:::._describe_response_schema(schema2)))
+})
+
+# --- checkpoint safety ----------------------------------------------------
+
+test_that("cleanup removes only checkpoint files and keeps other files", {
+  dir <- withr::local_tempdir()
+  writeLines("keep me", file.path(dir, "notes.txt"))
+  local_mock_dispatch(list(rating = 1L))
+
+  llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                         response_schema = rating_schema, checkpoint_dir = dir)
+
+  expect_true(file.exists(file.path(dir, "notes.txt")))
+  expect_false(file.exists(file.path(dir, "checkpoint.rds")))
+})
+
+test_that("cleanup removes the checkpoint directory when it is left empty", {
+  dir <- file.path(withr::local_tempdir(), "ckpt")
+  local_mock_dispatch(list(rating = 1L))
+
+  llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                         response_schema = rating_schema, checkpoint_dir = dir)
+
+  expect_false(dir.exists(dir))
+})
+
+test_that("an error after the loop keeps the complete checkpoint", {
+  dir <- withr::local_tempdir()
+  local_mock_dispatch(list(rating = 1L))
+  local_mocked_bindings(._slim_factor_levels = function(...) stop("boom"),
+                        .package = "llmsim")
+
+  expect_error(
+    llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                           response_schema = rating_schema, checkpoint_dir = dir),
+    "boom"
+  )
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(nrow(ckpt$results), 6)
+  expect_equal(ckpt$seed_idx, 7)
+})
+
+test_that("an error after a call was stored resumes without repeating that call", {
+  dir <- withr::local_tempdir()
+  seeds <- 101:106
+  fail_after <- 3
+  n_delay <- 0
+  local_mock_dispatch(function(n) list(rating = n))
+  local_mocked_bindings(
+    ._apply_delay = function(seconds) {
+      n_delay <<- n_delay + 1
+      if (n_delay == fail_after) stop("disk full")
+    },
+    .package = "llmsim"
+  )
+
+  expect_error(
+    suppressMessages(llmsim::llm_simulation(
+      small_design(), iterations = 2, verbose = FALSE, seeds = seeds,
+      response_schema = rating_schema, checkpoint_dir = dir
+    )),
+    "disk full"
+  )
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(nrow(ckpt$results), 3)
+  expect_equal(ckpt$seed_idx, 4)
+
+  fail_after <- Inf
+  res <- llmsim::continue_simulation(dir, verbose = FALSE)
+  expect_equal(nrow(res$data), 6)
+  expect_equal(res$data$seed, seeds)
+})
+
+test_that("a user interrupt saves completed calls to the checkpoint", {
+  dir <- withr::local_tempdir()
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = local({
+      n <- 0
+      function(chat_handle, prompt, response_schema) {
+        n <<- n + 1
+        if (n == 3) {
+          signalCondition(structure(class = c("interrupt", "condition"),
+                                    list(message = "", call = NULL)))
+        }
+        list(parsed = list(rating = 1L), metadata = ok_meta)
+      }
+    }),
+    .package = "llmsim"
+  )
+
+  out <- tryCatch(
+    llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                           response_schema = rating_schema, checkpoint_dir = dir),
+    interrupt = function(cond) "interrupted"
+  )
+  expect_identical(out, "interrupted")
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(nrow(ckpt$results), 2)
+  expect_equal(ckpt$seed_idx, 3)
+})
+
+test_that("an inconsistent checkpoint is rejected on load", {
+  dir <- withr::local_tempdir()
+  llmsim:::._save_checkpoint(data.frame(x = 1:2), 1:5, 5, "hash", dir)
+  expect_error(llmsim:::._load_checkpoint(dir, "hash"), "inconsistent")
+})
+
+# --- credentials ----------------------------------------------------------
+
+test_that("values passed through ... are not stored in the result", {
+  dir <- withr::local_tempdir()
+  local_mock_dispatch(list(rating = 1L))
+
+  res <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                                response_schema = rating_schema,
+                                api_key = "sk-SECRET-123")
+  stored <- paste(deparse(res$metadata$call), collapse = " ")
+  expect_false(grepl("SECRET", stored))
+  expect_true("api_key" %in% names(res$metadata$call))
+
+  # Resuming passes ... through do.call(), which would otherwise embed values
+  local_mocked_bindings(._apply_delay = function(seconds) stop("halt"),
+                        .package = "llmsim")
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir
+  )), "halt")
+  local_mocked_bindings(._apply_delay = function(seconds) NULL, .package = "llmsim")
+  res2 <- llmsim::continue_simulation(dir, verbose = FALSE, api_key = "sk-SECRET-456")
+  expect_false(grepl("SECRET", paste(deparse(res2$metadata$call), collapse = " ")))
+
+  path <- withr::local_tempfile(fileext = ".tar.gz")
+  llmsim::repro_pack(res2, path)
+  exdir <- withr::local_tempdir()
+  utils::untar(path, exdir = exdir)
+  for (f in list.files(exdir, recursive = TRUE, full.names = TRUE)) {
+    content <- if (grepl("\\.rds$", f)) {
+      paste(deparse(readRDS(f)), collapse = " ")
+    } else {
+      paste(readLines(f, warn = FALSE), collapse = " ")
+    }
+    expect_false(grepl("SECRET", content), info = f)
+  }
+})
+
+# --- seeds ----------------------------------------------------------------
+
+test_that("seeds of the wrong length or non-integer seeds fail before any call", {
+  called <- FALSE
+  local_mocked_bindings(._dispatch_llm = function(...) { called <<- TRUE },
+                        .package = "llmsim")
+  expect_error(
+    llmsim::llm_simulation(small_design(), iterations = 2, seeds = 1:5,
+                           response_schema = rating_schema, verbose = FALSE),
+    "expected 6"
+  )
+  expect_error(
+    llmsim::llm_simulation(small_design(), iterations = 1, seeds = c(1.5, 2, 3),
+                           response_schema = rating_schema, verbose = FALSE),
+    "seeds"
+  )
+  expect_false(called)
+})
+
+test_that("providers without seed support get no seed and are reported", {
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, ...) {
+      structure(list(), seed_applied = if (model == "cloud") FALSE else NULL)
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  expect_warning(
+    res <- llmsim::llm_simulation(small_design(models = c("local", "cloud")),
+                                  iterations = 1, verbose = FALSE,
+                                  response_schema = rating_schema),
+    "cloud.*does not support seeds"
+  )
+  expect_false(anyNA(res$data$seed[res$data$model == "local"]))
+  expect_true(all(is.na(res$data$seed[res$data$model == "cloud"])))
+})
+
+test_that("seed support is detected from the ellmer provider", {
+  withr::local_envvar(OPENAI_API_KEY = "test-key")
+  openai <- llmsim:::._create_chat_handle("openai", "gpt-4.1-nano", NULL, "", 1)
+  expect_false(attr(openai, "seed_applied"))
+  compatible <- llmsim:::._create_chat_handle("openai_compatible", "m",
+                                              "http://localhost:1/v1", "", 1)
+  expect_null(attr(compatible, "seed_applied"))
+  expect_true(llmsim:::._seed_supported(compatible))
+})
+
+# --- stored chat options ----------------------------------------------------
+
+test_that("non-secret ... options are stored, hashed and reused on resume", {
+  dir <- withr::local_tempdir()
+  seen <- list()
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, host_url, system_prompt,
+                                    seed, ellmer_params = NULL, ...) {
+      seen[[length(seen) + 1]] <<- list(...)
+      list()
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  n_delay <- 0
+  local_mocked_bindings(
+    ._apply_delay = function(seconds) {
+      n_delay <<- n_delay + 1
+      if (n_delay == 2) stop("halt")
+    },
+    .package = "llmsim"
+  )
+
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir,
+    api_args = list(reasoning_effort = "low"), api_key = "sk-SECRET"
+  )), "halt")
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(ckpt$call_args$chat_args, list(api_args = list(reasoning_effort = "low")))
+  expect_false(grepl("SECRET", paste(deparse(ckpt), collapse = " ")))
+
+  res <- llmsim::continue_simulation(dir, verbose = FALSE)
+  expect_equal(nrow(res$data), 3)
+  expect_equal(seen[[length(seen)]]$api_args, list(reasoning_effort = "low"))
+
+  # A different option value is a different run
+  expect_false(identical(
+    llmsim:::._hash_call_args(res$metadata$call_args),
+    llmsim:::._hash_call_args(modifyList(res$metadata$call_args,
+                                         list(chat_args = list(api_args = list(reasoning_effort = "high")))))
+  ))
+})
+
+test_that("a prompt read from a file resumes after trailing whitespace", {
+  f <- withr::local_tempfile(fileext = ".md")
+  writeLines(c("Rate {{item}}.", "", ""), f)
+  design <- llmsim::create_design(prompt = f, items = "A", models = "m1",
+                                  system_prompt = "")
+  expect_identical(design$metadata$prompt, "Rate {{item}}.")
+})
+
+# --- call order -------------------------------------------------------------
+
+test_that("random call orders are reproducible, keep results in grid order and resume", {
+  design <- small_design(items = c("A", "B", "C", "D"), models = c("m1", "m2"))
+  seeds <- 1001:1016
+  run_log <- character()
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      run_log <<- c(run_log, prompt)
+      list(parsed = list(rating = nchar(prompt)), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+
+  grid <- llmsim::llm_simulation(design, iterations = 2, seeds = seeds,
+                                 response_schema = rating_schema, verbose = FALSE)
+  run_log <- character()
+  shuffled <- llmsim::llm_simulation(design, iterations = 2, seeds = seeds,
+                                     call_order = "random",
+                                     response_schema = rating_schema, verbose = FALSE)
+  shuffled_log <- run_log
+
+  # Same rows in the same (grid) order; only the run order differs
+  cols <- c("model", "item_id", "iteration", "seed", "rating")
+  expect_equal(shuffled$data[cols], grid$data[cols])
+  expect_false(identical(shuffled$metadata$run_order, seq_len(16)))
+  expect_setequal(shuffled$metadata$run_order, seq_len(16))
+
+  # Same seeds -> same order; the user's RNG state is untouched
+  set.seed(1); before <- runif(1); set.seed(1)
+  again <- llmsim:::._call_order(shuffled$metadata$condition_grid, seeds, "random")
+  expect_equal(runif(1), before)
+  expect_equal(again, shuffled$metadata$run_order)
+
+  # Within-model shuffling keeps model blocks
+  wm <- llmsim:::._call_order(shuffled$metadata$condition_grid, seeds,
+                              "random_within_model")
+  expect_equal(shuffled$metadata$condition_grid$model[wm], rep(c("m1", "m2"), each = 8))
+
+  # Interrupt after 5 calls, then resume: identical final data
+  dir <- withr::local_tempdir()
+  n_delay <- 0
+  local_mocked_bindings(
+    ._apply_delay = function(seconds) {
+      n_delay <<- n_delay + 1
+      if (n_delay == 5) stop("halt")
+    },
+    .package = "llmsim"
+  )
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    design, iterations = 2, seeds = seeds, call_order = "random",
+    response_schema = rating_schema, verbose = FALSE, checkpoint_dir = dir
+  )), "halt")
+  resumed <- llmsim::continue_simulation(dir, verbose = FALSE)
+  expect_equal(resumed$data[cols], grid$data[cols])
+})
+
+test_that("verbose progress output works for grouped and shuffled orders", {
+  local_mock_dispatch(list(rating = 1L))
+  design <- small_design(models = c("m1", "m2"))
+  expect_output(
+    llmsim::llm_simulation(design, iterations = 2, response_schema = rating_schema),
+    "Model 2/2: m2"
+  )
+  out <- capture.output(
+    llmsim::llm_simulation(design, iterations = 2, call_order = "random",
+                           response_schema = rating_schema)
+  )
+  expect_false(any(grepl("Model 1/2", out)))
+})
+
+test_that("print reports failed calls and missing responses", {
+  local_mock_dispatch(function(n) if (n == 1) NULL else list(rating = 2L))
+  local_mocked_bindings(
+    ._dispatch_llm = local({
+      n <- 0
+      function(chat_handle, prompt, response_schema) {
+        n <<- n + 1
+        if (n == 1) {
+          list(parsed = NULL, metadata = modifyList(ok_meta, list(failure_reason = "HTTP 401 Unauthorized")))
+        } else {
+          list(parsed = list(rating = 2L), metadata = ok_meta)
+        }
+      }
+    }),
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}} {{tone}}.", items = c("A", "B"), models = "m1",
+    system_prompt = "", factors = list(tone = c("a", "b"))
+  )
+  expect_warning(
+    res <- llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
+                                  response_schema = rating_schema),
+    "HTTP 401 Unauthorized \\(1x\\)"
+  )
+  out <- paste(capture.output(print(res)), collapse = "\n")
+  expect_match(out, "Failed calls: 1 of 4 \\(25.0%\\)")
+  # Only the rating column counts: 1 of 4 values missing
+  expect_match(out, "Missing responses: 25.0%")
+})
+
+test_that("a failure on the very first call leaves a resumable checkpoint", {
+  dir <- withr::local_tempdir()
+  fail <- TRUE
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) if (fail) stop("no server") else list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir
+  )), "no server")
+  fail <- FALSE
+  res <- llmsim::continue_simulation(dir, verbose = FALSE)
+  expect_equal(nrow(res$data), 3)
+})
+
+# --- edge cases ---------------------------------------------------------------
+
+test_that("a run in which every call fails can still be inspected and combined", {
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = NULL,
+           metadata = modifyList(ok_meta, list(failure_reason = "HTTP 404 model not found")))
+    },
+    .package = "llmsim"
+  )
+  expect_warning(
+    failed <- llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                                     response_schema = rating_schema),
+    "6 of 6 LLM calls failed"
+  )
+  expect_type(failed$data$rating, "integer")
+  expect_output(print(failed), "Failed calls: 6 of 6")
+  expect_output(summary(failed))
+  agg <- suppressWarnings(llmsim::aggregate_simulation(failed, group_by = "model"))
+  expect_true(is.na(agg$rating_agg))
+
+  local_mock_dispatch(list(rating = 3L))
+  ok <- llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                               response_schema = rating_schema)
+  combined <- llmsim::combine_simulations(failed, ok)
+  expect_equal(nrow(combined$data), 12)
+  expect_type(combined$data$rating, "integer")
+})
+
+test_that("items with braces, quotes, non-ASCII and long text are sent verbatim", {
+  items <- c("{{not a placeholder}}", "say \"hi\" and 'bye'", "Grüße, café, 日本語",
+             paste(rep("long", 2000), collapse = " "), "back\\slash { } }}")
+  prompts <- character()
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      prompts <<- c(prompts, prompt)
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(prompt = "Item: {{item}}", items = items,
+                                  models = "m1", system_prompt = "")
+  dir <- withr::local_tempdir()
+  local_mocked_bindings(._apply_delay = function(seconds) stop("halt"), .package = "llmsim")
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, response_schema = rating_schema,
+    checkpoint_dir = dir
+  )), "halt")
+  local_mocked_bindings(._apply_delay = function(seconds) NULL, .package = "llmsim")
+  res <- llmsim::continue_simulation(dir, verbose = FALSE)
+
+  expect_equal(prompts, paste("Item:", items))
+  expect_equal(res$metadata$call_args$items, items)
+
+  path <- withr::local_tempfile(fileext = ".tar.gz")
+  llmsim::repro_pack(res, path)
+  expect_equal(llmsim::read_repro_pack(path)$metadata$call_args$items, items)
+})

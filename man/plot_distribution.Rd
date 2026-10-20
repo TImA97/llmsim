@@ -36,9 +36,12 @@ Produces a histogram with a frequency polygon overlay for a schema-derived colum
 }
 \examples{
 \dontrun{
-  design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-                          factors = list(style = c("formal")), models = "llama3")
-  res <- llm_simulation(design, provider = "ollama", iterations = 2)
+  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+                          items = c("A", "B"), models = "llama3.1:8b",
+                          system_prompt = "",
+                          factors = list(style = c("formal", "casual")))
+  res <- llm_simulation(design, provider = "ollama", iterations = 2,
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
   plot_distribution(res)
   plot_distribution(res, facet_by = "model")
 }

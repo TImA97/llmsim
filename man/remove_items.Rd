@@ -42,7 +42,8 @@ once is a no-op.
 }
 \examples{
 \dontrun{
-res <- llm_simulation(design, iterations = 10, provider = "ollama")
+res <- llm_simulation(design, iterations = 10, provider = "ollama",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 res <- remove_items(res)          # redact the stimuli before saving
 saveRDS(res, "res.rds")
 }

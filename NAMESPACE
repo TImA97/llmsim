@@ -34,7 +34,5 @@ export(write_design_csv)
 import(ellmer)
 importFrom(grDevices,hcl)
 importFrom(stats,complete.cases)
-importFrom(utils,
-  capture.output,
-  write.csv
-)
+importFrom(utils,capture.output)
+importFrom(utils,write.csv)

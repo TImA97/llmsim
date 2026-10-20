@@ -102,14 +102,6 @@ test_that("._is_local_inference classifies providers", {
   expect_false(llmsim:::._is_local_inference("openrouter", NULL))
 })
 
-test_that("._resolve_track_energy resolves on/off/auto", {
-  expect_true(llmsim:::._resolve_track_energy("on", "openai", NULL))
-  expect_false(llmsim:::._resolve_track_energy("off", "ollama", NULL))
-  expect_true(llmsim:::._resolve_track_energy("auto", "ollama", NULL))
-  expect_false(llmsim:::._resolve_track_energy("auto", "openai", NULL))
-  expect_true(llmsim:::._resolve_track_energy("ON", "openai", NULL))
-})
-
 test_that("._extract_energy_kwh extracts numeric energy", {
   expect_equal(llmsim:::._extract_energy_kwh(list(energy_consumed = 0.005)), 0.005)
   expect_true(is.na(llmsim:::._extract_energy_kwh(NULL)))

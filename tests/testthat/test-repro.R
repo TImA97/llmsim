@@ -39,7 +39,7 @@ mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
 
 mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
@@ -346,4 +346,21 @@ test_that("warn_version_mismatch warns when one combined version differs", {
   combined <- llmsim::combine_simulations(res, res2)
 
   expect_warning(llmsim:::._warn_version_mismatch(combined))
+})
+
+test_that("replicate_simulation(seeds = 'same') reuses the original seeds", {
+  res <- mock_sim_result()
+
+  run_with_mock(mock_dispatch_always_ok(list(rating = 5L, confidence = 2L)), {
+    same <- llmsim::replicate_simulation(res, seeds = "same", verbose = FALSE)
+    fresh <- llmsim::replicate_simulation(res, verbose = FALSE)
+  })
+
+  expect_equal(same$metadata$seeds, res$metadata$seeds)
+  expect_equal(nrow(same$data), nrow(res$data))
+  expect_false(identical(fresh$metadata$seeds, res$metadata$seeds))
+  expect_error(
+    llmsim::replicate_simulation(res, iterations = 3, seeds = "same"),
+    "original number of iterations"
+  )
 })

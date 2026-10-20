@@ -15,38 +15,32 @@
 )
 }
 \arguments{
-\item{provider}{Character scalar identifying the LLM backend, e.g.
+\item{provider}{Character scalar identifying the default LLM backend, e.g.
 \code{"ollama"}, \code{"openai"}, \code{"anthropic"}, \code{"lmstudio"}, or
 \code{"openai_compatible"} for any custom OpenAI-compatible server.}
 
-\item{model}{Character scalar model name. If it contains a \code{/}, it is
-treated as a complete \code{"provider/model"} string and the \code{provider}
-argument is ignored.}
+\item{model}{Character scalar model name, optionally prefixed with a
+provider (\code{"openai/gpt-4.1-nano"}).}
 
-\item{host_url}{Character scalar endpoint URL, or \code{NULL} to use the
-provider's built-in endpoint. When non-NULL, passed as \code{base_url}
-to the underlying provider function.}
+\item{host_url}{\code{NULL}, a single endpoint URL, or a named vector of URLs
+per model (see \code{\link[=._resolve_endpoint]{._resolve_endpoint()}}).}
 
 \item{system_prompt}{Character vector of system instructions.}
 
 \item{seed}{Numeric scalar for reproducible sampling.}
+
+\item{ellmer_params}{Optional list of further \code{ellmer::params()} values.}
+
+\item{...}{Passed on to \code{ellmer::chat()}.}
 }
 \value{
 An ellmer Chat R6 object ready to receive prompts.
 }
 \description{
-Uses \code{ellmer::chat()} as the generic interface. The \code{host_url} is passed
-as \code{base_url} to the provider function via \code{...}. The seed is always
-set by llmsim via \code{ellmer::params()}; a \code{temperature} supplied through
+Uses \code{ellmer::chat()} as the generic interface. The provider and endpoint
+of each model are resolved by \code{\link[=._resolve_endpoint]{._resolve_endpoint()}}; a non-\code{NULL}
+endpoint is passed to ellmer as \code{base_url}. The seed is always set by
+llmsim via \code{ellmer::params()}; a \code{temperature} supplied through
 \code{ellmer_params} is respected.
-}
-\details{
-Provider \code{"lmstudio"} is mapped to \code{ellmer::chat_openai_compatible()} and
-the \code{host_url} is ensured to end with \verb{/v1}.
-
-For custom servers that expose an OpenAI-compatible API
-(i.e., \verb{/v1/chat/completions}), set \code{provider = "openai_compatible"} and
-point \code{host_url} to the server base URL. This works with vLLM, SGLang,
-LM Studio, and any OpenAI proxy.
 }
 \keyword{internal}

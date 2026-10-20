@@ -13,7 +13,9 @@
   seeds,
   factor_mappings,
   start_time,
-  end_time
+  end_time,
+  endpoints = NULL,
+  run_order = NULL
 )
 }
 \arguments{
@@ -33,6 +35,12 @@ is a data frame with columns \code{id} and \code{level})}
 \item{start_time}{POSIXct start time}
 
 \item{end_time}{POSIXct end time}
+
+\item{endpoints}{Data frame with the provider, ellmer chat name and base
+URL of each model (see \code{\link[=._model_endpoints]{._model_endpoints()}}), or \code{NULL}.}
+
+\item{run_order}{Integer vector of grid positions in the order the calls
+were run (see \code{\link[=._call_order]{._call_order()}}), or \code{NULL}.}
 }
 \value{
 A sim_result S3 object

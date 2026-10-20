@@ -91,9 +91,9 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     df <- sims[[i]][["data"]]
     if (has_sim_id[i]) {
       # Per-run IDs for this input, aligned with its (flattened) call_args.
-      # Fixed combines store them explicitly; pre-fix objects fall back to
-      # first-appearance order in the data (the same invariant the
-      # flattened call_args list follows).
+      # Combined results store them explicitly; results combined by older
+      # package versions fall back to first-appearance order in the data
+      # (the order the flattened call_args list follows).
       s_meta <- sims[[i]][["metadata"]]
       if (!is.null(s_meta$simulation_ids)) {
         run_ids <- s_meta$simulation_ids
@@ -181,21 +181,15 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     n_items           = lapply(metas, `[[`, "n_items")
   )
 
-  # Explicit per-run simulation_id mapping: a flat list aligned one-to-one
-  # with the (flattened) call_args list, i.e. the i-th entry is the
-  # simulation_id of the run described by the i-th call_args entry. This
-  # removes the positional invariant "i-th call_args <-> i-th first-
-  # appearance simulation_id" from consumers such as print.sim_result().
+  # Per-run simulation_id mapping: the i-th entry is the simulation_id of
+  # the run described by the i-th (flattened) call_args entry, so consumers
+  # such as print.sim_result() do not depend on the row order of the data.
   combined_metadata$simulation_ids <- do.call(c, input_sim_ids)
 
-  # Flatten metadata fields that should be flat lists of scalars.
-  # When an input sim_result is itself a prior combine_simulations() result,
-  # fields like total_seconds are already lists — lapply wraps them again.
-  # Flatten to prevent nested lists on chained combines.
-  # Note: call_args and factor_mappings are handled by dedicated flatten
-  # helpers below that recursively flatten chained combine results while
-  # preserving the internal structure of individual call objects and
-  # factor mappings.
+  # Metadata fields of an input that is itself a combined result are
+  # already lists, so lapply() above nests them one level deeper. Flatten
+  # them to one list entry per run. call_args, factor_mappings and similar
+  # structured fields are flattened by the dedicated helpers below.
   ._flatten_metadata <- function(x) {
     all_list <- vapply(x, is.list, logical(1))
     if (all(all_list)) {

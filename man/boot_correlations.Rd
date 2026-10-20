@@ -59,9 +59,12 @@ iterations.
 }
 \examples{
 \dontrun{
-  design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-                          factors = list(style = c("formal")), models = "llama3")
-  res <- llm_simulation(design, provider = "ollama", iterations = 50)
+  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+                          items = c("A", "B"), models = "llama3.1:8b",
+                          system_prompt = "",
+                          factors = list(style = c("formal", "casual")))
+  res <- llm_simulation(design, provider = "ollama", iterations = 50,
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                    n_iter = c(1, 5, 10, 25, 50), seed = 42)

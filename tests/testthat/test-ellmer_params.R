@@ -101,6 +101,12 @@ test_that("named ellmer_params dispatches per model", {
     models = c("m1", "m2"),
     system_prompt = "You are a rater."
   )
+  received <- list()
+  capture_chat <- function(provider, model, host_url, system_prompt, seed,
+                           ellmer_params = NULL, ...) {
+    received[[model]] <<- ellmer_params
+    function(messages) NULL
+  }
   run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
     result <- llmsim::llm_simulation(
       verbose = FALSE,
@@ -114,11 +120,14 @@ test_that("named ellmer_params dispatches per model", {
         m2 = list(top_p = 0.5)
       )
     )
-  })
+  }, mock_chat_fn = capture_chat)
   expect_s3_class(result, "sim_result")
   ca <- result$metadata$call_args$ellmer_params
   expect_equal(ca[["m1"]]$top_p, 0.9)
   expect_equal(ca[["m2"]]$top_p, 0.5)
+  # Each model's chat received its own parameters
+  expect_equal(received$m1, list(top_p = 0.9))
+  expect_equal(received$m2, list(top_p = 0.5))
 })
 
 # ---- Named list with unknown model name ----
@@ -234,8 +243,8 @@ test_that("ellmer_params temperature outside [0, 2] warns and is passed through"
   )
   # Out-of-range temperature warns (no longer errors); the value is still
   # recorded and passed to the backend, which decides on clamping/rejection.
-  result <- expect_warning(
-    run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
+  expect_warning(
+    result <- run_with_mock(mock_dispatch_always_ok(list(rating = 5L)), {
       llmsim::llm_simulation(
         verbose = FALSE,
         design = design,

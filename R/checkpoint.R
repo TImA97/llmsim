@@ -42,8 +42,31 @@
   tmp_path <- file.path(checkpoint_dir, "checkpoint.rds.tmp")
   final_path <- file.path(checkpoint_dir, "checkpoint.rds")
   saveRDS(checkpoint, file = tmp_path)
-  file.rename(tmp_path, final_path)
+  if (!file.rename(tmp_path, final_path)) {
+    stop("Could not write checkpoint file '", final_path, "'.", call. = FALSE)
+  }
 
+  invisible(NULL)
+}
+
+
+#' Remove a checkpoint after a successful run
+#'
+#' Deletes only the files written by [._save_checkpoint()]. The directory
+#' itself is removed only if it is empty afterwards, so other files that
+#' happen to live in `checkpoint_dir` are never touched.
+#'
+#' @param checkpoint_dir Directory path containing `checkpoint.rds`.
+#'
+#' @keywords internal
+._remove_checkpoint <- function(checkpoint_dir) {
+  if (!dir.exists(checkpoint_dir)) {
+    return(invisible(NULL))
+  }
+  unlink(file.path(checkpoint_dir, c("checkpoint.rds", "checkpoint.rds.tmp")))
+  if (length(list.files(checkpoint_dir, all.files = TRUE, no.. = TRUE)) == 0) {
+    unlink(checkpoint_dir, recursive = TRUE)
+  }
   invisible(NULL)
 }
 
@@ -73,6 +96,15 @@
   if (!isTRUE(identical(call_args_hash, checkpoint$call_args_hash))) {
     stop("Checkpoint exists but call arguments differ.\n",
          "Set checkpoint_dir = NULL for a fresh run, or choose a different checkpoint path.",
+         call. = FALSE)
+  }
+
+  # Calls run in a fixed order, so the stored rows must be exactly the calls
+  # before the resume position.
+  n_done <- if (is.null(checkpoint$results)) 0L else nrow(checkpoint$results)
+  if (n_done != checkpoint$seed_idx - 1) {
+    stop("Checkpoint in '", checkpoint_dir, "' is inconsistent: it holds ",
+         n_done, " results but resumes at call ", checkpoint$seed_idx, ".",
          call. = FALSE)
   }
 

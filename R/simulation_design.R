@@ -36,11 +36,11 @@
 #' @examples
 #' \dontrun{
 #' design <- create_design(
-#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
 #'   items = c("Item A", "Item B", "Item C"),
-#'   models = c("llama3", "mistral"),
+#'   models = c("llama3.1:8b", "mistral"),
 #'   system_prompt = "You are a helpful rater.",
-#'   factors = list(style = c("formal", "informal"))
+#'   factors = list(style = c("formal", "casual"))
 #' )
 #' print(design)
 #' show_prompts(design)
@@ -94,6 +94,33 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
         "Factor '%s' contains duplicated levels: %s. Levels must be unique.",
         nm, paste(dups, collapse = ", ")
       ), call. = FALSE)
+    }
+  }
+
+  # A factor that the prompt never uses produces identical prompts for all
+  # of its levels, i.e. repeated conditions rather than different ones.
+  unused <- setdiff(names(factors), ._extract_placeholders(template))
+  if (length(unused) > 0) {
+    warning("Factor(s) ", paste(unused, collapse = ", "), " do not appear as ",
+            "{{placeholder}} in the prompt. Their levels produce identical ",
+            "prompts, so the conditions only repeat each other.", call. = FALSE)
+  }
+
+  # Placeholders are filled in the prompt only, never in system prompts.
+  sys_placeholders <- unique(unlist(lapply(system_prompt, ._extract_placeholders)))
+  if (length(sys_placeholders) > 0) {
+    warning("system_prompt contains {{", paste(sys_placeholders, collapse = "}}, {{"),
+            "}}. Placeholders are only filled in the prompt; system prompts are ",
+            "sent as written. To vary the system prompt, pass several system ",
+            "prompts as a vector.", call. = FALSE)
+  }
+
+  for (arg in c("items", "models", "system_prompt")) {
+    values <- get(arg)
+    if (anyDuplicated(values)) {
+      warning(arg, " contains duplicated values: ",
+              paste(unique(values[duplicated(values)]), collapse = ", "),
+              ". Each duplicate is run as a separate entry.", call. = FALSE)
     }
   }
 
@@ -274,8 +301,15 @@ print.sim_design <- function(x, max_labels = 10, ...) {
 
 #' Show all resolved prompts for a sim_design object
 #'
+#' Fills the prompt template for every row of the condition grid, so the
+#' exact text sent to the models can be checked before running a
+#' simulation.
+#'
 #' @param x A sim_design object
 #' @param ... Unused
+#'
+#' @return A character vector of filled prompts (see
+#'   [show_prompts.sim_design()]).
 #'
 #' @export
 show_prompts <- function(x, ...) {
@@ -287,9 +321,9 @@ show_prompts <- function(x, ...) {
 #' @param x A sim_design object
 #' @param ... Unused
 #'
-#' @return A character vector of resolved prompts, one per condition row
-#'   of the design (i.e., one per model x system prompt x factor-level
-#'   combination). The object itself is not modified.
+#' @return A character vector of filled prompts, one per row of the
+#'   condition grid (i.e., one per model x system prompt x item x
+#'   factor-level combination). The object itself is not modified.
 #'
 #' @export
 show_prompts.sim_design <- function(x, ...) {
@@ -306,19 +340,28 @@ show_prompts.sim_design <- function(x, ...) {
   all_prompts
 }
 
-#' Access columns of a sim_design object
+#' Access parts of a sim_design object
+#'
+#' `design$design` and `design$metadata` return the condition grid and the
+#' metadata list. Any other name returns the matching column of the
+#' condition grid (e.g. `design$model`, one value per condition) or, if
+#' there is no such column, the matching metadata element (e.g.
+#' `design$models`, `design$items`, `design$prompt`, `design$factors`).
 #'
 #' @param x A sim_design object
-#' @param name A character string naming a column
+#' @param name A character string naming a column or metadata element
 #'
-#' @return The column from the underlying data frame
+#' @return The column or metadata element, or `NULL` if neither exists.
 #'
 #' @export
 `$.sim_design` <- function(x, name) {
   if (identical(name, "design")) return(x[["design"]])
   if (identical(name, "metadata")) return(x[["metadata"]])
 
-  x[["design"]][[name]]
+  if (name %in% names(x[["design"]])) {
+    return(x[["design"]][[name]])
+  }
+  x[["metadata"]][[name]]
 }
 
 #' Build a condition grid from experimental factors and models

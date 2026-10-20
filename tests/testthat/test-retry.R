@@ -53,13 +53,14 @@ test_that("successful first call does not retry", {
 
 test_that("retryable errors are retried and succeed", {
   res <- ._dispatch_with_retry(
-    mock_chat_handle_retry_succeeds(),
+    mock_chat_handle_retry_succeeds(failures = 2),
     "test prompt",
     ellmer::type_object(rating = ellmer::type_integer("Rating")),
     max_retries = 3, backoff_base = 0.01, backoff_max = 0.05
   )
   expect_true(!is.null(res$parsed))
   expect_true(is.na(res$metadata$failure_reason))
+  expect_equal(res$metadata$number_of_retries, 2)
 })
 
 test_that("non-retryable errors fail immediately", {
@@ -71,14 +72,74 @@ test_that("non-retryable errors fail immediately", {
   )
   expect_true(is.null(res$parsed))
   expect_false(is.na(res$metadata$failure_reason))
+  expect_equal(res$metadata$number_of_retries, 0)
 })
 
 test_that("max_retries is respected", {
+  handle <- mock_chat_handle_always_timeout()
   res <- ._dispatch_with_retry(
-    mock_chat_handle_always_timeout(),
+    handle,
     "test prompt",
     ellmer::type_object(rating = ellmer::type_integer("Rating")),
     max_retries = 2, backoff_base = 0.01, backoff_max = 0.05
   )
   expect_true(is.null(res$parsed))
+  expect_equal(handle$get_call_count(), 3)
+  expect_equal(res$metadata$number_of_retries, 2)
+  expect_null(res$metadata$retryable)
+
+  handle0 <- mock_chat_handle_always_timeout()
+  res0 <- ._dispatch_with_retry(handle0, "p",
+                                ellmer::type_object(rating = ellmer::type_integer()),
+                                max_retries = 0)
+  expect_equal(handle0$get_call_count(), 1)
+  expect_equal(res0$metadata$number_of_retries, 0)
+})
+
+http_error <- function(status) {
+  structure(
+    class = c(paste0("httr2_http_", status), "httr2_http", "httr2_error",
+              "rlang_error", "error", "condition"),
+    list(message = paste("HTTP", status), call = NULL, status = status)
+  )
+}
+
+test_that("HTTP errors are classified by status code", {
+  for (status in c(408, 429, 500, 502, 503, 504, 529)) {
+    expect_true(llmsim:::._is_retryable_condition(http_error(status)), info = status)
+  }
+  for (status in c(400, 401, 403, 404, 413, 422)) {
+    expect_false(llmsim:::._is_retryable_condition(http_error(status)), info = status)
+  }
+  failure <- structure(class = c("httr2_failure", "httr2_error", "error", "condition"),
+                       list(message = "Failed to perform HTTP request.", call = NULL))
+  expect_true(llmsim:::._is_retryable_condition(failure))
+  # Plain errors fall back to message patterns
+  expect_true(llmsim:::._is_retryable_condition(simpleError("HTTP 503 Service Unavailable")))
+  expect_true(llmsim:::._is_retryable_condition(simpleError("529 Overloaded")))
+  expect_false(llmsim:::._is_retryable_condition(simpleError("content_too_long")))
+})
+
+test_that("each retry uses a fresh copy of the chat", {
+  Base <- R6::R6Class("Base", public = list(
+    turns = 0,
+    attempt = 0,
+    chat_structured = function(prompt, type, echo = "none") {
+      self$turns <- self$turns + 1
+      shared$calls <- shared$calls + 1
+      shared$turns_seen <- c(shared$turns_seen, self$turns)
+      if (shared$calls < 3) stop(http_error(503))
+      list(rating = 1L)
+    },
+    get_tokens = function() data.frame(input = 1L, output = 1L, cost = 0)
+  ))
+  shared <- new.env()
+  shared$calls <- 0
+  shared$turns_seen <- integer()
+  res <- ._dispatch_with_retry(Base$new(), "p",
+                               ellmer::type_object(rating = ellmer::type_integer()),
+                               max_retries = 3, backoff_base = 0, backoff_max = 0)
+  expect_equal(res$metadata$number_of_retries, 2)
+  # Every attempt started from an empty conversation
+  expect_equal(shared$turns_seen, c(1, 1, 1))
 })

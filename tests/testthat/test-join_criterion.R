@@ -40,7 +40,7 @@ mock_dispatch_always_ok <- function(parsed_list, meta_list = NULL) {
 mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L)),
                             items = c("A", "B")) {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = items,
     factors = list(style = c("formal", "informal")),
     models = "llama3",

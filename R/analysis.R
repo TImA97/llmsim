@@ -90,9 +90,12 @@
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 10)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 10,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
@@ -189,9 +192,12 @@ compute_correlations <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 10)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 10,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
@@ -268,9 +274,12 @@ compute_errors <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 50)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   boot_means(res, llm_col = "rating",
 #'              n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
@@ -393,9 +402,12 @@ boot_means <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 50)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
@@ -577,9 +589,12 @@ boot_correlations <- function(sim_result,
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   missingness_report(res)
 #' }
 missingness_report <- function(sim_result,
@@ -592,7 +607,7 @@ missingness_report <- function(sim_result,
 
   data <- sim_result[["data"]]
 
-  # Identify the design's factor columns so we can separate them from the
+  # Identify the design's factor columns to separate them from the
   # schema-derived content columns. NA rates are computed over content columns
   # only, and the default grouping is "model" + the factor columns.
   factor_names <- ._get_factor_col_names(sim_result[["metadata"]], data)
@@ -819,7 +834,7 @@ missingness_report <- function(sim_result,
 #'   If `FALSE`, keep all simulation rows and fill criterion columns
 #'   with `NA` for unmatched items (left-join behavior).
 #' @param by Character scalar: how to join the criterion data.
-#'   - `"item_text"` (default): join on the item text, as before. Requires
+#'   - `"item_text"` (default): join on the item text. Requires
 #'     the items vector (stored in the result, or supplied via `items`).
 #'   - `"item_id"`: join on the integer `item_id` index. This works even when
 #'     the result's items have been stripped (`strip_items` /
@@ -846,12 +861,13 @@ missingness_report <- function(sim_result,
 #' @examples
 #' \dontrun{
 #'   design <- create_design(
-#'     prompt = "Rate {{item}}",
+#'     prompt = "Rate {{item}}.",
 #'     items = c("Apple", "Banana"),
-#'     factors = list(style = c("formal")),
-#'     models = "llama3"
+#'     models = "llama3.1:8b",
+#'     system_prompt = ""
 #'   )
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'
 #'   crit <- data.frame(
 #'     fruit = c("Apple", "Banana"),
@@ -1061,7 +1077,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
     joined[[transient]] <- NULL
   }
 
-  # Criterion columns now present in the result (post-rename, key excluded)
+  # Criterion columns in the joined result (after renaming, key excluded)
   crit_join_cols <- setdiff(names(crit), key_col)
 
   # Build rename-map data frame only when renames actually occurred

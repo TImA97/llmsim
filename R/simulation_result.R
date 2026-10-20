@@ -27,13 +27,18 @@
 #'   is a data frame with columns `id` and `level`)
 #' @param start_time POSIXct start time
 #' @param end_time POSIXct end time
+#' @param endpoints Data frame with the provider, ellmer chat name and base
+#'   URL of each model (see [._model_endpoints()]), or `NULL`.
+#' @param run_order Integer vector of grid positions in the order the calls
+#'   were run (see [._call_order()]), or `NULL`.
 #'
 #' @return A sim_result S3 object
 #'
 #' @keywords internal
 ._build_simulation_result <- function(data, call_args, call_args_hash, full_call,
                                condition_grid, seeds, factor_mappings,
-                               start_time, end_time) {
+                               start_time, end_time, endpoints = NULL,
+                               run_order = NULL) {
   structure(
     list(
       data = data,
@@ -46,7 +51,10 @@
         start_time        = start_time,
         end_time          = end_time,
         total_seconds     = as.numeric(difftime(end_time, start_time, units = "secs")),
+        endpoints         = endpoints,
+        run_order         = run_order,
         package_version   = as.character(utils::packageVersion("llmsim")),
+        ellmer_version    = as.character(utils::packageVersion("ellmer")),
         r_version         = R.version.string,
         session_info      = as.list(utils::sessionInfo()),
         factor_mappings   = factor_mappings
@@ -170,7 +178,8 @@
 #'
 #' @examples
 #' \dontrun{
-#' res <- llm_simulation(design, iterations = 10, provider = "ollama")
+#' res <- llm_simulation(design, iterations = 10, provider = "ollama",
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #' res <- remove_items(res)          # redact the stimuli before saving
 #' saveRDS(res, "res.rds")
 #' }
@@ -220,6 +229,29 @@ remove_items <- function(sim_result) {
 }
 
 
+#' Names of the response columns of a sim_result
+#'
+#' Response columns are the fields of the response schema(s) stored in the
+#' metadata (one schema per run for combined results).
+#'
+#' @param x A sim_result object.
+#'
+#' @return Character vector of column names present in `x$data`.
+#'
+#' @keywords internal
+._response_cols <- function(x) {
+  ca <- x[["metadata"]][["call_args"]]
+  single <- any(c("prompt", "items", "models", "response_schema") %in% names(ca))
+  runs <- if (single) list(ca) else ca
+  fields <- unlist(lapply(runs, function(run) {
+    if (!is.list(run)) return(NULL)
+    schema <- run[["response_schema"]]
+    if (inherits(schema, "ellmer::TypeObject")) names(schema@properties)
+  }))
+  intersect(unique(fields), names(x[["data"]]))
+}
+
+
 #' Print a sim_result object
 #'
 #' @param x A sim_result object
@@ -237,14 +269,17 @@ print.sim_result <- function(x, ...) {
 
   models <- sort(unique(data$model))
 
-  fixed_cols <- ._result_meta_cols
-  content_cols <- setdiff(names(data), fixed_cols)
-
-  if (length(content_cols) > 0) {
-    na_rate <- mean(is.na(data[, content_cols, drop = FALSE]))
+  # Missing values are counted in the response columns only (one column per
+  # field of the response schema), not in factor or criterion columns.
+  response_cols <- ._response_cols(x)
+  na_rate <- if (length(response_cols) > 0 && n_rows > 0) {
+    mean(is.na(data[, response_cols, drop = FALSE]))
   } else {
-    na_rate <- 0
+    0
   }
+  n_failed <- sum(!is.na(data$failure_reason))
+  failed_line <- sprintf("  Failed calls: %d of %d (%.1f%%)\n", n_failed, n_rows,
+                         if (n_rows > 0) 100 * n_failed / n_rows else 0)
 
   is_combined <- "simulation_id" %in% names(data)
 
@@ -273,9 +308,9 @@ print.sim_result <- function(x, ...) {
 
     # Map each stored call_args entry to its simulation_id explicitly
     # (metadata$simulation_ids is one-to-one with call_args, set by
-    # combine_simulations()). Pre-fix combined objects lack the field —
-    # fall back to first-appearance order, the same positional invariant
-    # the flattened call_args list follows.
+    # combine_simulations()). Results combined by older versions lack it —
+    # fall back to first-appearance order, which is the order of the
+    # flattened call_args list.
     sim_ids <- meta$simulation_ids
     if (is.null(sim_ids) || length(sim_ids) != n_sims) {
       sim_ids <- as.list(unique(data$simulation_id))
@@ -295,7 +330,8 @@ print.sim_result <- function(x, ...) {
     if (has_energy) {
       cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
     }
-    cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
+    cat(failed_line)
+    cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
     cat(sprintf("  Durations:  %s seconds\n",
                 paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
   } else {
@@ -310,7 +346,8 @@ print.sim_result <- function(x, ...) {
       }
     }
     cat(sprintf("  Iterations: %d\n", n_iterations))
-    cat(sprintf("  NA rate:    %.1f%%\n", na_rate * 100))
+    cat(failed_line)
+    cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
     cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
     if (has_energy) {
       cat(sprintf("  Energy:     %.4f kWh\n", sum(data$energy_kwh, na.rm = TRUE)))
@@ -676,9 +713,12 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @examples
 #' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}}", items = c("A", "B"),
-#'                           factors = list(style = c("formal")), models = "llama3")
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2)
+#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
+#'                           items = c("A", "B"), models = "llama3.1:8b",
+#'                           system_prompt = "",
+#'                           factors = list(style = c("formal", "casual")))
+#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
+#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   cost_summary(res)
 #'   cost_summary(res, extrapolate = c(3, 10, 20))
 #' }

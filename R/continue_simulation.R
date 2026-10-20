@@ -10,7 +10,7 @@
 #' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
 #'   between checkpoint saves for the resumed run. Default `50`.
 #' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
-#'   directory is removed after a successful simulation completion. When
+#'   file is deleted after a successful run (see [llm_simulation()]). When
 #'   `FALSE`, the checkpoint is retained for audit purposes.
 #' @param verbose Logical. If `TRUE` (default), show a progress bar during
 #'   the resumed simulation and print informational messages. Set to `FALSE` for
@@ -23,9 +23,11 @@
 #'   (default), the value stored in the checkpoint is inherited, so a run
 #'   started with `strip_items = TRUE` stays redacted after resuming.
 #' @param ... Additional arguments passed to [ellmer::chat()]. Use these to
-#'   supply provider-specific options like API keys, headers, or extra
-#'   request body parameters. These are deliberately NOT stored in checkpoints
-#'   and must be re-supplied here when resuming.
+#'   supply provider-specific options like API keys or headers. Credentials
+#'   are never stored in checkpoints and must be re-supplied here when
+#'   resuming (unless they come from environment variables). Other options
+#'   given to the original run (e.g. `api_args`) are stored and reused
+#'   automatically; values given here take precedence.
 #'
 #'   Note: `llm_simulation()` parameters cannot be overridden through `...`.
 #'   In particular, `max_retries`, `backoff_base`, and `backoff_max` are
@@ -36,8 +38,9 @@
 #'   (likely typos) trigger a warning before being forwarded to
 #'   `ellmer::chat()`.
 #'
-#' @return A `sim_result` object identical to what [llm_simulation()] would
-#'   return for a fresh run with the same original arguments.
+#' @return A `sim_result` object with the same rows, seeds and call
+#'   arguments as an uninterrupted run (timing columns and run metadata
+#'   reflect the resumed session).
 #'
 #' @examples
 #' \dontrun{
@@ -114,7 +117,7 @@ continue_simulation <- function(checkpoint_dir,
                   "seeds", "checkpoint_dir", "checkpoint_interval", "cleanup_on_success",
                   "max_retries", "backoff_base", "backoff_max", "max_text_length",
                   "verbose", "show_errors", "ellmer_params", "delay", "track_energy",
-                  "strip_items")
+                  "strip_items", "call_order")
   dots <- list(...)
   dropped <- names(dots)[names(dots) %in% llm_params]
   if (length(dropped) > 0) {
@@ -123,6 +126,9 @@ continue_simulation <- function(checkpoint_dir,
             paste(dropped, collapse = ", "), call. = FALSE)
   }
   dots <- dots[!names(dots) %in% llm_params]
+  # Stored non-secret ellmer::chat() options are reused; values supplied
+  # here take precedence.
+  dots <- ._merge_chat_args(call_args$chat_args, dots)
   # Warn on near-miss typos of llm_simulation() parameters that would
   # otherwise be silently forwarded to ellmer::chat()
   ._check_dots(dots, llm_params)
@@ -146,6 +152,7 @@ continue_simulation <- function(checkpoint_dir,
       delay             = call_args$delay,
       track_energy      = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
       strip_items       = strip_items,
+      call_order        = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
       verbose           = verbose,
       show_errors       = show_errors
     ),

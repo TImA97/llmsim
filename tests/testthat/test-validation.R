@@ -331,27 +331,27 @@ test_that("._check_temperature_range warns on an out-of-range scalar", {
   )
 })
 
-test_that("._validate_ellmer_params_temperature handles global and per-model", {
+test_that("._validate_ellmer_params checks temperature globally and per model", {
   # Global vector: error.
   expect_error(
-    llmsim:::._validate_ellmer_params_temperature(list(temperature = c(0.1, 0.2))),
+    llmsim:::._validate_ellmer_params(list(temperature = c(0.1, 0.2)), "m1"),
     "must be a single numeric value"
   )
   # Per-model vector: error.
   expect_error(
-    llmsim:::._validate_ellmer_params_temperature(list(m1 = list(temperature = c(0.1, 0.2)))),
+    llmsim:::._validate_ellmer_params(list(m1 = list(temperature = c(0.1, 0.2))), "m1"),
     "must be a single numeric value"
   )
   # Global and per-model scalars: fine.
   expect_silent(
-    llmsim:::._validate_ellmer_params_temperature(list(temperature = 0.5))
+    llmsim:::._validate_ellmer_params(list(temperature = 0.5), "m1")
   )
   expect_silent(
-    llmsim:::._validate_ellmer_params_temperature(list(m1 = list(temperature = 1.5)))
+    llmsim:::._validate_ellmer_params(list(m1 = list(temperature = 1.5)), "m1")
   )
   # NULL / no temperature: fine.
-  expect_silent(llmsim:::._validate_ellmer_params_temperature(NULL))
-  expect_silent(llmsim:::._validate_ellmer_params_temperature(list(max_tokens = 100)))
+  expect_silent(llmsim:::._validate_ellmer_params(NULL, "m1"))
+  expect_silent(llmsim:::._validate_ellmer_params(list(max_tokens = 100), "m1"))
 })
 
 test_that("._validate_simulation_inputs rejects vector temperature end-to-end", {
@@ -369,4 +369,34 @@ test_that("._validate_simulation_inputs rejects vector temperature end-to-end", 
     ),
     "must be a single numeric value"
   )
+})
+
+test_that("._validate_ellmer_params rejects likely typos and unknown models", {
+  expect_error(
+    llmsim:::._validate_ellmer_params(list(tempreature = 0.2), "m1"),
+    "Did you mean 'temperature'"
+  )
+  expect_error(
+    llmsim:::._validate_ellmer_params(list(m2 = list(temperature = 0.2)), "m1"),
+    "unknown model"
+  )
+  expect_error(
+    llmsim:::._validate_ellmer_params(list(0.2), "m1"),
+    "named list"
+  )
+  expect_message(
+    llmsim:::._validate_ellmer_params(list(num_ctx = 4096), "m1"),
+    "extra request field"
+  )
+})
+
+test_that("._model_params merges global and per-model entries", {
+  params <- list(temperature = 0.7, max_tokens = 100,
+                 m1 = list(temperature = 0.2))
+  expect_equal(llmsim:::._model_params(params, "m1"),
+               list(temperature = 0.2, max_tokens = 100))
+  expect_equal(llmsim:::._model_params(params, "m2"),
+               list(temperature = 0.7, max_tokens = 100))
+  expect_null(llmsim:::._model_params(list(m1 = list(top_p = 1)), "m2"))
+  expect_null(llmsim:::._model_params(NULL, "m1"))
 })

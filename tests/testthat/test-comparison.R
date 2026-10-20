@@ -63,7 +63,7 @@ mock_dispatch_varying <- function() {
 # 8 items × 15 iterations × 2 styles = 240 calls → rich enough for subsampling
 mock_sim_result_varying <- function() {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B", "C", "D", "E", "F", "G", "H"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
@@ -104,7 +104,7 @@ mock_dispatch_exact <- function() {
 
 mock_sim_result_exact <- function() {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B", "C", "D"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
@@ -166,7 +166,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
     }
   }
   res2_design <- llmsim::create_design(
-    prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
+    prompt = "Rate {{item}} in a {{style}} style.", items = c("A", "B", "C", "D"),
     factors = list(style = "formal"), models = "llama3",
     system_prompt = "You are a rater."
   )
@@ -268,7 +268,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
     }
   }
   res_design <- llmsim::create_design(
-    prompt = "Rate {{item}}", items = c("A", "B", "C", "D"),
+    prompt = "Rate {{item}} in a {{style}} style.", items = c("A", "B", "C", "D"),
     factors = list(style = "formal"), models = "llama3",
     system_prompt = "You are a rater."
   )

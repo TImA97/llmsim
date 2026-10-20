@@ -42,7 +42,7 @@ mock_dispatch_varying_pa <- function() {
 
 mock_sim_result_pa <- function() {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B", "C", "D", "E", "F", "G", "H"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",

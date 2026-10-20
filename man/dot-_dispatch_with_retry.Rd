@@ -9,7 +9,7 @@
   prompt,
   response_schema,
   max_retries = 3,
-  backoff_base = 30,
+  backoff_base = 5,
   backoff_max = 60
 )
 }
@@ -28,11 +28,15 @@ response structure.}
 \item{backoff_max}{Numeric cap on max backoff delay in seconds.}
 }
 \value{
-Same as \code{._dispatch_llm()}.
+Same as \code{._dispatch_llm()}, with \code{number_of_retries} added to
+the metadata.
 }
 \description{
 Wraps \code{._dispatch_llm()} in a retry loop. Only retryable errors
-(transient, rate-limit, timeout) are retried. Non-retryable errors
-fail immediately.
+(transient, rate-limit, timeout) are retried, with exponential backoff
+between attempts; non-retryable errors fail immediately. Each attempt
+uses a fresh copy of the chat, so a failed attempt does not leave its
+prompt (or a partial answer) in the conversation history of the next one.
+Token and cost metadata refer to the final attempt.
 }
 \keyword{internal}

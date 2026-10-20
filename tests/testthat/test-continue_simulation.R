@@ -52,9 +52,7 @@ compute_hash <- function(prompt, items, factors, models, system_prompt,
     ellmer_params = ellmer_params,
     delay = delay
   )
-  call_args_for_hash <- call_args
-  call_args_for_hash$response_schema <- llmsim:::._describe_response_schema(call_args_for_hash$response_schema)
-  digest::digest(call_args_for_hash)
+  llmsim:::._hash_call_args(call_args)
 }
 
 # ------------------------------------------------------------------
@@ -238,9 +236,7 @@ test_that("continue_simulation with cleanup_on_success = TRUE removes checkpoint
   )
 
   # Compute hash
-  call_args_for_hash <- call_args
-  call_args_for_hash$response_schema <- llmsim:::._describe_response_schema(response_schema)
-  call_args_hash <- digest::digest(call_args_for_hash)
+  call_args_hash <- llmsim:::._hash_call_args(call_args)
 
   # Checkpoint says all calls are done
   ckpt <- list(
@@ -322,9 +318,7 @@ test_that("continue_simulation allows overriding checkpoint_interval, verbose, s
     ellmer_params = NULL, delay = 0
   )
 
-  call_args_for_hash <- call_args
-  call_args_for_hash$response_schema <- llmsim:::._describe_response_schema(response_schema)
-  call_args_hash <- digest::digest(call_args_for_hash)
+  call_args_hash <- llmsim:::._hash_call_args(call_args)
 
   # Checkpoint with 1 of 2 done
   ckpt <- make_mock_checkpoint(call_args, call_args_hash)
@@ -388,9 +382,7 @@ test_that("continue_simulation returns full result when checkpoint is already co
     ellmer_params = NULL, delay = 0
   )
 
-  call_args_for_hash <- call_args
-  call_args_for_hash$response_schema <- llmsim:::._describe_response_schema(response_schema)
-  call_args_hash <- digest::digest(call_args_for_hash)
+  call_args_hash <- llmsim:::._hash_call_args(call_args)
 
   # Checkpoint with all calls done (seed_idx = 2 for 1 item = past the end)
   ckpt <- list(
@@ -701,26 +693,31 @@ test_that("continue_simulation warns on ... typos of llm_simulation() parameters
                     }, ns = "llmsim")
   on.exit(assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim"), add = TRUE)
 
-  # 'iteratins' is a typo of 'iterations' (edit distance 1): it must warn
-  # but still be forwarded to ellmer::chat().
+  # 'iteratins' is a typo of 'iterations' (edit distance 1): it must warn.
+  # As a new ellmer::chat() option it would change the remaining calls, so
+  # the checkpoint (created without it) is not resumed.
   typo_msgs <- character()
-  result <- withCallingHandlers(
-    continue_simulation(
-      tmp_dir,
-      cleanup_on_success = FALSE,
-      verbose = FALSE,
-      iteratins = 1
+  expect_error(
+    withCallingHandlers(
+      continue_simulation(
+        tmp_dir,
+        cleanup_on_success = FALSE,
+        verbose = FALSE,
+        iteratins = 1
+      ),
+      warning = function(w) {
+        typo_msgs <<- c(typo_msgs, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
     ),
-    warning = function(w) {
-      typo_msgs <<- c(typo_msgs, conditionMessage(w))
-      invokeRestart("muffleWarning")
-    }
+    "call arguments differ"
   )
-  expect_s3_class(result, "sim_result")
-  expect_equal(nrow(result$data), 2L)
   expect_match(paste(typo_msgs, collapse = "\n"),
                "Did you mean 'iterations'")
 
-  # The typo name is not dropped: it reaches the chat-handle layer.
-  expect_true("iteratins" %in% names(captured_dots$extra))
+  # Credentials are not part of the hash, so they can be re-supplied
+  result <- continue_simulation(tmp_dir, cleanup_on_success = FALSE,
+                                verbose = FALSE, api_key = "sk-test")
+  expect_equal(nrow(result$data), 2L)
+  expect_equal(captured_dots$extra$api_key, "sk-test")
 })

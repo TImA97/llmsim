@@ -49,11 +49,11 @@ This object is passed to \code{\link[=llm_simulation]{llm_simulation()}} which a
 \examples{
 \dontrun{
 design <- create_design(
-  prompt = "Rate {{item}} on a scale of 1-5.",
+  prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
   items = c("Item A", "Item B", "Item C"),
-  models = c("llama3", "mistral"),
+  models = c("llama3.1:8b", "mistral"),
   system_prompt = "You are a helpful rater.",
-  factors = list(style = c("formal", "informal"))
+  factors = list(style = c("formal", "casual"))
 )
 print(design)
 show_prompts(design)

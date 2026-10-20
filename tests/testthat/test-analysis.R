@@ -65,7 +65,7 @@ mock_dispatch_mixed <- function() {
 # Build a sim_result for testing
 mock_sim_result <- function(dispatch_fn = mock_dispatch_always_ok(list(rating = 4L, confidence = 3L))) {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B"),
     factors = list(style = c("formal", "informal")),
     models = "llama3",
@@ -107,7 +107,7 @@ test_that("missingness_report returns a data frame with expected columns", {
 })
 
 test_that("missingness_report flags high NA rates", {
-  res <- mock_sim_result(mock_dispatch_mixed())
+  res <- suppressWarnings(mock_sim_result(mock_dispatch_mixed()))
   rpt <- llmsim::missingness_report(res, threshold = 0.01)
   expect_true(any(rpt$flagged))
 })
@@ -304,7 +304,7 @@ test_that("cost_summary handles all-NA cost columns without error", {
 })
 
 test_that("cost_summary mixed cost/NA gives correct n_with_cost", {
-  res <- mock_sim_result(mock_dispatch_mixed())
+  res <- suppressWarnings(mock_sim_result(mock_dispatch_mixed()))
   cs <- capture.output(llmsim::cost_summary(res))
   cs <- llmsim::cost_summary(res)
   # 4 calls, every other fails (2 success, 2 failure)
@@ -440,7 +440,7 @@ test_that("._render_table errors on mismatched header length", {
 test_that("print.cost_summary stays aligned with long group labels", {
   long_model <- "meta-llama/Meta-Llama-3.1-70B-Instruct-FP8-huge"
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B"),
     factors = list(style = c("formal", "informal")),
     models = long_model,

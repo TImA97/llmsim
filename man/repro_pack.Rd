@@ -25,3 +25,14 @@ If the items vector has been redacted (see \code{\link[=remove_items]{remove_ite
 \code{llm_simulation(strip_items = TRUE)}), a warning is issued: the
 bundle can no longer reconstruct the design without the items.
 }
+\examples{
+\dontrun{
+result <- llm_simulation(design, iterations = 5, provider = "ollama",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+repro_pack(result, "my_study.tar.gz")
+
+# Later, or on another machine
+loaded <- read_repro_pack("my_study.tar.gz")
+}
+
+}

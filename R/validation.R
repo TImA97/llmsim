@@ -65,48 +65,99 @@
   invisible(NULL)
 }
 
-#' Check whether ellmer_params is a per-model list
+#' Resolve the ellmer parameters that apply to one model
 #'
-#' Per-model params are a named list whose values are themselves lists
-#' (one sub-list per model). Global params are a flat list of scalar/vector
-#' key-value pairs. This helper distinguishes the two.
+#' Global entries apply to every model; a per-model entry adds to them and
+#' overrides global values of the same name.
 #'
-#' @param ellmer_params A list (or `NULL`).
+#' @param ellmer_params A list (or `NULL`), see [llm_simulation()].
+#' @param model Character scalar model name.
 #'
-#' @return `TRUE` if the list looks like per-model params, `FALSE` otherwise.
+#' @return A named list of parameters, or `NULL` if none apply.
 #'
 #' @keywords internal
-._is_per_model_params <- function(ellmer_params) {
-  if (is.null(ellmer_params)) return(FALSE)
-  has_names <- !is.null(names(ellmer_params)) && all(nzchar(names(ellmer_params)))
-  values_are_lists <- any(vapply(ellmer_params, is.list, logical(1)))
-  has_names && values_are_lists
+._model_params <- function(ellmer_params, model) {
+  if (is.null(ellmer_params) || length(ellmer_params) == 0) return(NULL)
+  is_entry <- vapply(ellmer_params, is.list, logical(1))
+  params <- ellmer_params[!is_entry]
+  if (model %in% names(ellmer_params)[is_entry]) {
+    params <- utils::modifyList(params, ellmer_params[[model]])
+  }
+  if (length(params) == 0) NULL else params
 }
 
-#' Validate temperature value(s) in ellmer_params
+#' Validate ellmer_params
 #'
-#' `temperature` is accepted in `ellmer_params` (globally or per model);
-#' it must be a single numeric value in `[0, 2]`. A vector of length > 1
-#' is an error, since it would recycle into the result row and corrupt the
-#' data. A scalar outside this range only triggers a warning — the value is
-#' passed through to the backend, which may clamp or reject it.
+#' Checks that every entry is named, that per-model entries name models of
+#' the design, and that parameter names are known to `ellmer::params()`.
+#' Names within two edits of a known parameter (likely typos such as
+#' `tempreature`) are an error; other unknown names are allowed, since
+#' ellmer passes them to the provider as extra request fields, but are
+#' reported in a message.
 #'
-#' @param ellmer_params A list (or `NULL`) of ellmer parameters.
+#' @param ellmer_params A list (or `NULL`).
+#' @param models Character vector of model names in the design.
 #'
-#' @return `invisible(NULL)`; errors if a temperature is a vector of
-#'   length > 1, warns if a scalar temperature is outside `[0, 2]`.
+#' @return `invisible(NULL)`; raises an error on invalid input.
 #'
 #' @keywords internal
-._validate_ellmer_params_temperature <- function(ellmer_params) {
-  if (is.null(ellmer_params) || !is.list(ellmer_params)) {
-    return(invisible(NULL))
+._validate_ellmer_params <- function(ellmer_params, models) {
+  if (is.null(ellmer_params)) return(invisible(NULL))
+  if (!is.list(ellmer_params)) {
+    stop("ellmer_params must be NULL or a named list.", call. = FALSE)
   }
-  if (._is_per_model_params(ellmer_params)) {
-    for (pl in ellmer_params) {
-      ._check_temperature_range(pl, "ellmer_params (per-model)")
+  if (length(ellmer_params) == 0) return(invisible(NULL))
+
+  check_named <- function(x, what) {
+    if (is.null(names(x)) || any(!nzchar(names(x)))) {
+      stop(what, " must be a named list, e.g. list(temperature = 0.7).",
+           call. = FALSE)
     }
-  } else {
-    ._check_temperature_range(ellmer_params, "ellmer_params")
+  }
+  check_named(ellmer_params, "ellmer_params")
+
+  is_entry <- vapply(ellmer_params, is.list, logical(1))
+  unknown_models <- setdiff(names(ellmer_params)[is_entry], models)
+  if (length(unknown_models) > 0) {
+    stop("ellmer_params contains unknown model name(s): ",
+         paste(unknown_models, collapse = ", "),
+         ". Per-model entries must be named exactly like the models in the design (",
+         paste(models, collapse = ", "), ").", call. = FALSE)
+  }
+
+  param_sets <- c(list(global = ellmer_params[!is_entry]), ellmer_params[is_entry])
+  known <- setdiff(names(formals(ellmer::params)), "...")
+  extra <- character(0)
+  for (i in seq_along(param_sets)) {
+    set <- param_sets[[i]]
+    if (length(set) == 0) next
+    context <- if (i == 1) "ellmer_params" else
+      paste0("ellmer_params$`", names(param_sets)[i], "`")
+    check_named(set, context)
+    if (i > 1 && any(vapply(set, is.list, logical(1)))) {
+      stop(context, " must contain parameter values, not further lists.",
+           call. = FALSE)
+    }
+    for (nm in setdiff(names(set), known)) {
+      dists <- utils::adist(nm, known)
+      if (min(dists) <= 2) {
+        stop(context, " contains '", nm, "', which is not an ellmer parameter. ",
+             "Did you mean '", known[which.min(dists)], "'?", call. = FALSE)
+      }
+      extra <- c(extra, nm)
+    }
+    ._check_temperature_range(set, context)
+  }
+  if (length(extra) > 0) {
+    message("ellmer_params: '", paste(unique(extra), collapse = "', '"),
+            "' is not a standard ellmer parameter and is sent to the provider ",
+            "as an extra request field.")
+  }
+
+  has_seed <- any(vapply(param_sets, function(set) "seed" %in% names(set), logical(1)))
+  if (has_seed) {
+    message("Note: ellmer_params contains 'seed' which will be ",
+            "overridden by per-call seed generation.")
   }
   invisible(NULL)
 }
@@ -183,7 +234,24 @@
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
   if (!is.null(host_url)) {
-    checkmate::assertCharacter(host_url, len = 1, any.missing = FALSE)
+    checkmate::assertCharacter(host_url, min.len = 1, any.missing = FALSE)
+    # More than one URL must be named by model, so each URL has a clear target.
+    if (is.null(names(host_url))) {
+      if (length(host_url) > 1) {
+        stop("host_url must be a single URL, or a vector of URLs named by ",
+             "model (e.g. c(\"llama3.1:8b\" = \"http://server:11434\")).",
+             call. = FALSE)
+      }
+    } else {
+      checkmate::assertNames(names(host_url), type = "unique",
+                             .var.name = "names(host_url)")
+      unknown <- setdiff(names(host_url), models)
+      if (length(unknown) > 0) {
+        stop("host_url contains unknown model name(s): ",
+             paste(unknown, collapse = ", "),
+             ". Names must match the models in the design.", call. = FALSE)
+      }
+    }
   }
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(iterations, lower = 1)
@@ -194,9 +262,21 @@
     stop("response_schema must be NULL or an ellmer type_object.", call. = FALSE)
   }
 
-  # seeds: NULL or numeric vector
+  # Each schema field becomes a result column, so its name must not repeat
+  # a built-in column or a factor column.
+  if (!is.null(response_schema)) {
+    field_names <- names(response_schema@properties)
+    clashes <- intersect(field_names, c(._reserved_keys, names(factors)))
+    if (length(clashes) > 0) {
+      stop("response_schema field name(s) ", paste(clashes, collapse = ", "),
+           " clash with built-in result columns or factor names. ",
+           "Rename these schema fields.", call. = FALSE)
+    }
+  }
+
+  # seeds: NULL or whole numbers (providers reject fractional seeds)
   if (!is.null(seeds)) {
-    checkmate::assertNumeric(seeds, any.missing = FALSE)
+    checkmate::assertIntegerish(seeds, any.missing = FALSE, .var.name = "seeds")
   }
 
   # Reserved-key clash detection
@@ -205,37 +285,7 @@
   # Placeholder coverage
   ._check_placeholders(template, factors)
 
-  # Validate ellmer_params
-  if (!is.null(ellmer_params)) {
-    if (!is.list(ellmer_params)) {
-      stop("ellmer_params must be NULL, a named list, or an unnamed list.", call. = FALSE)
-    }
-    if (length(ellmer_params) > 0) {
-      is_per_model <- ._is_per_model_params(ellmer_params)
-      if (is_per_model) {
-        unknown <- setdiff(names(ellmer_params), models)
-        if (length(unknown) > 0) {
-          stop("ellmer_params contains unknown model name(s): ",
-               paste(unknown, collapse = ", "), call. = FALSE)
-        }
-      }
-      # temperature is accepted (globally or per model); out-of-range values only warn
-      ._validate_ellmer_params_temperature(ellmer_params)
-
-      # seed is always overridden by per-call seed generation -- warn
-      has_seed <- "seed" %in% names(ellmer_params)
-      if (is_per_model) {
-        has_seed <- has_seed || any(vapply(
-          ellmer_params, function(pl) "seed" %in% names(pl),
-          logical(1)
-        ))
-      }
-      if (has_seed) {
-        message("Note: ellmer_params contains 'seed' which will be ",
-                "overridden by per-call seed generation.")
-      }
-    }
-  }
+  ._validate_ellmer_params(ellmer_params, models)
 
   invisible(NULL)
 }

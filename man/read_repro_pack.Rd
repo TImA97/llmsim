@@ -17,3 +17,11 @@ Extract and load a \code{.tar.gz} bundle created by \code{\link[=repro_pack]{rep
 Warns if the package version differs from the one used to create
 the bundle.
 }
+\examples{
+\dontrun{
+loaded <- read_repro_pack("my_study.tar.gz")
+summary(loaded)
+same <- replicate_simulation(loaded, seeds = "same")
+}
+
+}

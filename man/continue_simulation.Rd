@@ -22,7 +22,7 @@ continue_simulation(
 between checkpoint saves for the resumed run. Default \code{50}.}
 
 \item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-directory is removed after a successful simulation completion. When
+file is deleted after a successful run (see \code{\link[=llm_simulation]{llm_simulation()}}). When
 \code{FALSE}, the checkpoint is retained for audit purposes.}
 
 \item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
@@ -36,13 +36,14 @@ that fails. Default \code{FALSE} — failures are silently recorded in
 \item{strip_items}{Optional logical. Whether the returned result should
 have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}). If \code{NULL}
 (default), the value stored in the checkpoint is inherited, so a run
-started with \code{strip_items = TRUE} stays redacted after resuming. Checkpoints
-created before this setting was stored inherit \code{FALSE}.}
+started with \code{strip_items = TRUE} stays redacted after resuming.}
 
 \item{...}{Additional arguments passed to \code{\link[ellmer:chat]{ellmer::chat()}}. Use these to
-supply provider-specific options like API keys, headers, or extra
-request body parameters. These are deliberately NOT stored in checkpoints
-and must be re-supplied here when resuming.
+supply provider-specific options like API keys or headers. Credentials
+are never stored in checkpoints and must be re-supplied here when
+resuming (unless they come from environment variables). Other options
+given to the original run (e.g. \code{api_args}) are stored and reused
+automatically; values given here take precedence.
 
 Note: \code{llm_simulation()} parameters cannot be overridden through \code{...}.
 In particular, \code{max_retries}, \code{backoff_base}, and \code{backoff_max} are
@@ -54,8 +55,9 @@ and names that closely resemble an \code{llm_simulation()} parameter
 \code{ellmer::chat()}.}
 }
 \value{
-A \code{sim_result} object identical to what \code{\link[=llm_simulation]{llm_simulation()}} would
-return for a fresh run with the same original arguments.
+A \code{sim_result} object with the same rows, seeds and call
+arguments as an uninterrupted run (timing columns and run metadata
+reflect the resumed session).
 }
 \description{
 Convenience wrapper that resumes an interrupted simulation from a checkpoint

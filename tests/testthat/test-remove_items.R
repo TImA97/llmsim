@@ -83,7 +83,7 @@ test_that("remove_items errors on non-sim_result input", {
 
 test_that("print and summary work on a stripped result", {
   stripped <- remove_items(make_strip_sim(c("Apple", "Banana", "Cherry")))
-  expect_output(print(stripped))
+  expect_output(print(stripped), "Items: +3")
   expect_output(summary(stripped))
 })
 
@@ -290,18 +290,15 @@ test_that("replicate_simulation accepts items for a stripped result (C.1)", {
   expect_s3_class(reprod, "sim_result")
   # 2 items x 1 model x 2 iterations
   expect_equal(nrow(reprod$data), 4L)
-  expect_equal(reprod$metadata$call_args$items, c("A", "B"))
+  # The replicate of a redacted result stays redacted
+  expect_null(reprod$metadata$call_args$items)
+  expect_equal(reprod$metadata$n_items, 2L)
 })
 
 ## --- C.2: strip_items persisted across checkpoint resume ---
 
 # Build a mock checkpoint (1 of 2 calls completed) with a given call_args
 make_strip_checkpoint <- function(call_args, tmp_dir) {
-  ca_hash <- call_args
-  ca_hash$track_energy <- NULL
-  ca_hash$strip_items <- NULL
-  ca_hash$response_schema <-
-    llmsim:::._describe_response_schema(call_args$response_schema)
   ckpt <- list(
     results = data.frame(
       model = "m1",
@@ -323,7 +320,7 @@ make_strip_checkpoint <- function(call_args, tmp_dir) {
     ),
     seed_array = c(100L, 200L),
     seed_idx = 2,
-    call_args_hash = digest::digest(ca_hash),
+    call_args_hash = llmsim:::._hash_call_args(call_args),
     call_args = call_args
   )
   dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)

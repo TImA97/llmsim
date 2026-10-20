@@ -141,17 +141,23 @@ test_that("._create_chat_handle omits base_url when host_url is NULL", {
   expect_equal(handle2$base_url, "http://localhost:11434")
 })
 
-test_that("lmstudio without host_url raises a clear error", {
-  expect_error(
-    llmsim:::._create_chat_handle(
-      provider = "lmstudio",
-      model = "qwen/model_name",
-      host_url = NULL,
-      system_prompt = "",
-      seed = 42
-    ),
-    "host_url is required"
+test_that("lmstudio without host_url uses LM Studio's default port", {
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt, params, base_url, ...) {
+      structure(list(name = name, base_url = base_url), class = "mock_chat")
+    },
+    .package = "ellmer"
   )
+
+  handle <- llmsim:::._create_chat_handle(
+    provider = "lmstudio",
+    model = "qwen/model_name",
+    host_url = NULL,
+    system_prompt = "",
+    seed = 42
+  )
+  expect_equal(handle$name, "openai_compatible/qwen/model_name")
+  expect_equal(handle$base_url, "http://localhost:1234/v1")
 })
 
 test_that("openai_compatible without host_url raises a clear error", {
@@ -165,4 +171,119 @@ test_that("openai_compatible without host_url raises a clear error", {
     ),
     "host_url is required"
   )
+})
+
+# --- endpoint resolution for mixed providers -------------------------------
+
+test_that("a single host_url only applies to models of the default provider", {
+  ep <- llmsim:::._model_endpoints(
+    c("llama3.1:8b", "ollama/gemma3:4b", "openai/gpt-4.1-nano",
+      "anthropic/claude-x"),
+    provider = "ollama", host_url = "http://gpu-server:11434"
+  )
+  expect_equal(ep$provider, c("ollama", "ollama", "openai", "anthropic"))
+  expect_equal(ep$chat_name, c("ollama/llama3.1:8b", "ollama/gemma3:4b",
+                               "openai/gpt-4.1-nano", "anthropic/claude-x"))
+  expect_equal(ep$base_url, c("http://gpu-server:11434", "http://gpu-server:11434",
+                              NA, NA))
+})
+
+test_that("host_url can be given per model", {
+  ep <- llmsim:::._model_endpoints(
+    c("ollama/llama3.1:8b", "lmstudio/qwen/qwen3-8b", "openai/gpt-4.1-nano"),
+    provider = "openai",
+    host_url = c("ollama/llama3.1:8b" = "http://gpu-server:11434",
+                 "lmstudio/qwen/qwen3-8b" = "http://localhost:4321")
+  )
+  expect_equal(ep$chat_name, c("ollama/llama3.1:8b",
+                               "openai_compatible/qwen/qwen3-8b",
+                               "openai/gpt-4.1-nano"))
+  expect_equal(ep$base_url, c("http://gpu-server:11434",
+                              "http://localhost:4321/v1", NA))
+})
+
+test_that("a slash in a model name is only a provider prefix for known providers", {
+  ep <- llmsim:::._resolve_endpoint("lmstudio", "qwen/qwen3-8b", "http://localhost:1234")
+  expect_equal(ep$chat_name, "openai_compatible/qwen/qwen3-8b")
+  expect_equal(ep$base_url, "http://localhost:1234/v1")
+
+  ep2 <- llmsim:::._resolve_endpoint("openrouter", "meta-llama/llama-3-8b", NULL)
+  expect_equal(ep2$chat_name, "openrouter/meta-llama/llama-3-8b")
+  expect_null(ep2$base_url)
+})
+
+test_that("ollama models without host_url honour OLLAMA_BASE_URL", {
+  withr::local_envvar(OLLAMA_BASE_URL = "http://remote:11434")
+  ep <- llmsim:::._resolve_endpoint("openai", "ollama/llama3", NULL)
+  expect_equal(ep$base_url, "http://remote:11434")
+})
+
+test_that("mixed-provider designs send each model to its own endpoint", {
+  seen <- list()
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt = NULL, params = NULL,
+                    base_url = NA_character_, ...) {
+      seen[[length(seen) + 1]] <<- c(name = name, base_url = base_url)
+      list()
+    },
+    .package = "ellmer"
+  )
+  testthat::local_mocked_bindings(
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = 0, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}.", items = "A",
+    models = c("ollama/llama3", "openai/gpt-4.1-nano"), system_prompt = ""
+  )
+  res <- llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, track_energy = "off",
+    response_schema = ellmer::type_object(rating = ellmer::type_integer())
+  )
+  urls <- vapply(seen, function(x) unname(x["base_url"]), character(1))
+  names_seen <- vapply(seen, function(x) unname(x["name"]), character(1))
+  expect_equal(names_seen, c("ollama/llama3", "openai/gpt-4.1-nano"))
+  expect_equal(urls, c("http://localhost:11434", NA))
+  expect_equal(res$metadata$endpoints$base_url, c("http://localhost:11434", NA))
+})
+
+test_that("host_url names must match models in the design", {
+  design <- llmsim::create_design(prompt = "Rate {{item}}.", items = "A",
+                                  models = "m1", system_prompt = "")
+  expect_error(
+    llmsim::llm_simulation(design, 1, verbose = FALSE,
+                           host_url = c(m2 = "http://x:1")),
+    "unknown model"
+  )
+  expect_error(
+    llmsim::llm_simulation(design, 1, verbose = FALSE,
+                           host_url = c("http://x:1", "http://y:1")),
+    "named by"
+  )
+})
+
+test_that("Ollama model versions are recorded from the server's model list", {
+  withr::local_options(llmsim.record_model_info = TRUE)
+  server <- withr::local_tempdir()
+  dir.create(file.path(server, "api"))
+  writeLines(jsonlite::toJSON(list(models = list(
+    list(name = "llama3.1:8b", digest = "abc123",
+         details = list(parameter_size = "8.0B", quantization_level = "Q4_K_M")),
+    list(name = "gemma3:latest", digest = "def456", details = list())
+  )), auto_unbox = TRUE), file.path(server, "api", "tags"))
+  url <- paste0("file://", server)
+
+  ep <- llmsim:::._model_endpoints(c("llama3.1:8b", "gemma3", "missing:1b", "openai/gpt-4.1"),
+                                   provider = "ollama", host_url = url)
+  info <- llmsim:::._add_model_info(ep)
+  expect_equal(info$model_digest, c("abc123", "def456", NA, NA))
+  expect_equal(info$quantization, c("Q4_K_M", NA, NA, NA))
+
+  # An unreachable server leaves the values missing
+  ep2 <- llmsim:::._model_endpoints("llama3.1:8b", "ollama", "http://127.0.0.1:9")
+  expect_true(is.na(llmsim:::._add_model_info(ep2)$model_digest))
 })

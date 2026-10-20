@@ -178,3 +178,41 @@ test_that("create_design crosses multiple system prompts", {
   )
   expect_equal(nrow(design$design), length(context$items) * 2)
 })
+
+test_that("create_design warns about factors the prompt does not use", {
+  expect_warning(
+    llmsim::create_design(prompt = "Rate {{item}}.", items = "A", models = "m1",
+                          system_prompt = "", factors = list(style = c("a", "b"))),
+    "style do not appear"
+  )
+})
+
+test_that("create_design warns about placeholders in system prompts", {
+  expect_warning(
+    llmsim::create_design(prompt = "Rate {{item}}.", items = "A", models = "m1",
+                          system_prompt = "You rate on a {{scale}} scale."),
+    "system_prompt contains \\{\\{scale\\}\\}"
+  )
+})
+
+test_that("create_design warns about duplicated items and models", {
+  expect_warning(
+    llmsim::create_design(prompt = "Rate {{item}}.", items = c("A", "A"),
+                          models = "m1", system_prompt = ""),
+    "items contains duplicated values: A"
+  )
+  expect_warning(
+    llmsim::create_design(prompt = "Rate {{item}}.", items = "A",
+                          models = c("m1", "m1"), system_prompt = ""),
+    "models contains duplicated"
+  )
+})
+
+test_that("$ on a sim_design returns grid columns, then metadata elements", {
+  design <- llmsim::create_design(prompt = "Rate {{item}}.", items = c("A", "B"),
+                                  models = c("m1", "m2"), system_prompt = "")
+  expect_length(design$model, 4)
+  expect_equal(design$models, c("m1", "m2"))
+  expect_equal(design$items, c("A", "B"))
+  expect_null(design$nonexistent)
+})

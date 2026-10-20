@@ -2,18 +2,22 @@
 % Please edit documentation in R/simulation_design.R
 \name{$.sim_design}
 \alias{$.sim_design}
-\title{Access columns of a sim_design object}
+\title{Access parts of a sim_design object}
 \usage{
 \method{$}{sim_design}(x, name)
 }
 \arguments{
 \item{x}{A sim_design object}
 
-\item{name}{A character string naming a column}
+\item{name}{A character string naming a column or metadata element}
 }
 \value{
-The column from the underlying data frame
+The column or metadata element, or \code{NULL} if neither exists.
 }
 \description{
-Access columns of a sim_design object
+\code{design$design} and \code{design$metadata} return the condition grid and the
+metadata list. Any other name returns the matching column of the
+condition grid (e.g. \code{design$model}, one value per condition) or, if
+there is no such column, the matching metadata element (e.g.
+\code{design$models}, \code{design$items}, \code{design$prompt}, \code{design$factors}).
 }

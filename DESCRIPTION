@@ -17,14 +17,21 @@ Imports:
     checkmate,
     digest,
     dplyr,
-    ellmer,
+    ellmer (>= 0.4.0),
     ggplot2,
+    grDevices,
     jsonlite,
-    scales
+    scales,
+    stats,
+    tools,
+    utils
 Suggests:
+    httr2,
     knitr,
     markdown,
+    R6,
     rmarkdown,
     reticulate,
-    testthat,
+    testthat (>= 3.0.0),
     withr
+Config/testthat/edition: 3

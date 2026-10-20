@@ -42,7 +42,7 @@ mock_dispatch_varying <- function() {
 
 build_joined <- function() {
   design <- llmsim::create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} style.",
     items = c("A", "B", "C", "D", "E", "F", "G", "H"),
     models = "llama3",
     system_prompt = "You are a rater.",

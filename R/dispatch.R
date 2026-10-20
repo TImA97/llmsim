@@ -1,91 +1,253 @@
+#' Providers that can be named as a prefix in a model string
+#'
+#' Every `ellmer::chat_<provider>()` function, plus the `"lmstudio"` alias.
+#'
+#' @return Character vector of provider names.
+#'
+#' @keywords internal
+._known_providers <- function() {
+  exports <- getNamespaceExports("ellmer")
+  c(sub("^chat_", "", grep("^chat_", exports, value = TRUE)), "lmstudio")
+}
+
+#' Default endpoint for a provider when no host_url is given
+#'
+#' Ollama uses the `OLLAMA_BASE_URL` environment variable if set, otherwise
+#' its standard local port; LM Studio uses its standard local port. All other
+#' providers return `NULL`, so ellmer uses their built-in endpoint.
+#'
+#' @param provider Character scalar provider name.
+#'
+#' @return Character scalar URL or `NULL`.
+#'
+#' @keywords internal
+._default_host_url <- function(provider) {
+  switch(tolower(provider),
+         ollama   = Sys.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+         lmstudio = "http://localhost:1234",
+         NULL)
+}
+
+#' Work out which provider, model name and URL a model string refers to
+#'
+#' A model string may carry its own provider as a prefix
+#' (`"openai/gpt-4.1-nano"`). The prefix only counts as a provider if it
+#' names a known ellmer provider; otherwise the whole string is the model
+#' name (e.g. LM Studio's `"qwen/qwen3-8b"` with `provider = "lmstudio"`).
+#'
+#' `host_url` is resolved per model:
+#' - a named vector maps model strings to URLs; models not listed use their
+#'   provider's default endpoint;
+#' - a single unnamed URL applies to models that use `provider` (no prefix,
+#'   or a prefix equal to `provider`); models with a different provider
+#'   prefix use that provider's default endpoint;
+#' - `NULL` uses the provider's default endpoint (see [._default_host_url()]).
+#'
+#' @param provider Character scalar default provider.
+#' @param model Character scalar model string.
+#' @param host_url `NULL`, a single URL, or a named character vector.
+#'
+#' @return A list with `provider` (as given or from the prefix), `model`
+#'   (without prefix), `chat_name` (`"<ellmer provider>/<model>"`) and
+#'   `base_url` (`NULL` for the provider's built-in endpoint).
+#'
+#' @keywords internal
+._resolve_endpoint <- function(provider, model, host_url = NULL) {
+  model_provider <- provider
+  model_name <- model
+  has_prefix <- FALSE
+
+  if (grepl("/", model, fixed = TRUE)) {
+    prefix <- sub("/.*$", "", model)
+    if (tolower(prefix) %in% ._known_providers()) {
+      model_provider <- prefix
+      model_name <- sub("^[^/]*/", "", model)
+      has_prefix <- TRUE
+    }
+  }
+
+  if (!is.null(names(host_url))) {
+    base_url <- if (model %in% names(host_url)) unname(host_url[[model]]) else NULL
+  } else if (!has_prefix || tolower(model_provider) == tolower(provider)) {
+    base_url <- host_url
+  } else {
+    base_url <- NULL
+  }
+  if (is.null(base_url)) {
+    base_url <- ._default_host_url(model_provider)
+  }
+
+  ellmer_provider <- tolower(model_provider)
+  if (ellmer_provider == "lmstudio") {
+    ellmer_provider <- "openai_compatible"
+    if (!endsWith(base_url, "/v1")) {
+      base_url <- paste0(sub("/+$", "", base_url), "/v1")
+    }
+  }
+
+  if (ellmer_provider == "openai_compatible" && is.null(base_url)) {
+    stop("host_url is required for model '", model, "' (provider ",
+         "'openai_compatible').\n",
+         "Pass the base URL of your OpenAI-compatible server, e.g.\n",
+         "  host_url = 'http://localhost:1234/v1'.", call. = FALSE)
+  }
+
+  list(
+    provider  = model_provider,
+    model     = model_name,
+    chat_name = paste0(ellmer_provider, "/", model_name),
+    base_url  = base_url
+  )
+}
+
+#' Resolve the endpoint of every model in a design
+#'
+#' @inheritParams ._resolve_endpoint
+#' @param models Character vector of model strings.
+#'
+#' @return A data frame with one row per model and columns `model`,
+#'   `provider`, `chat_name` and `base_url` (`NA` for ellmer's built-in
+#'   endpoint).
+#'
+#' @keywords internal
+._model_endpoints <- function(models, provider, host_url = NULL) {
+  rows <- lapply(models, function(m) {
+    ep <- ._resolve_endpoint(provider, m, host_url)
+    data.frame(model = m, provider = ep$provider, chat_name = ep$chat_name,
+               base_url = if (is.null(ep$base_url)) NA_character_ else ep$base_url,
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+#' Look up version details of Ollama models
+#'
+#' Queries each Ollama server's `/api/tags` endpoint for the digest (a hash
+#' that identifies the exact model weights), parameter size and
+#' quantization of the models in `endpoints`. This is a best-effort record:
+#' if a server cannot be reached the values are `NA`. The lookup can be
+#' switched off with `options(llmsim.record_model_info = FALSE)`.
+#'
+#' @param endpoints Data frame as returned by [._model_endpoints()].
+#'
+#' @return `endpoints` with added columns `model_digest`, `parameter_size`
+#'   and `quantization` (`NA` for non-Ollama models).
+#'
+#' @keywords internal
+._add_model_info <- function(endpoints) {
+  endpoints$model_digest <- NA_character_
+  endpoints$parameter_size <- NA_character_
+  endpoints$quantization <- NA_character_
+  if (!isTRUE(getOption("llmsim.record_model_info", TRUE))) return(endpoints)
+
+  # Short timeout: an unreachable server should not delay the run
+  old_timeout <- options(timeout = 5)
+  on.exit(options(old_timeout), add = TRUE)
+
+  is_ollama <- tolower(endpoints$provider) == "ollama" & !is.na(endpoints$base_url)
+  for (url in unique(endpoints$base_url[is_ollama])) {
+    tags <- tryCatch({
+      con <- base::url(paste0(sub("/+$", "", url), "/api/tags"))
+      txt <- tryCatch(paste(readLines(con, warn = FALSE), collapse = "\n"),
+                      finally = close(con))
+      jsonlite::fromJSON(txt, simplifyVector = FALSE)$models
+    }, error = function(e) NULL, warning = function(w) NULL)
+    if (is.null(tags)) next
+    tag_names <- vapply(tags, function(t) as.character(t$name), character(1))
+    rows <- which(is_ollama & endpoints$base_url == url)
+    for (i in rows) {
+      # Ollama lists untagged models with an explicit ":latest" tag
+      name <- sub("^ollama/", "", endpoints$chat_name[i])
+      j <- match(c(name, paste0(name, ":latest")), tag_names)
+      j <- j[!is.na(j)][1]
+      if (is.na(j)) next
+      tag <- tags[[j]]
+      as_text <- function(x) if (is.null(x)) NA_character_ else as.character(x)
+      endpoints$model_digest[i] <- as_text(tag$digest)
+      endpoints$parameter_size[i] <- as_text(tag$details$parameter_size)
+      endpoints$quantization[i] <- as_text(tag$details$quantization_level)
+    }
+  }
+  endpoints
+}
+
 #' Create an ellmer chat handle for a provider + model combination
 #'
-#' Uses `ellmer::chat()` as the generic interface. The `host_url` is passed
-#' as `base_url` to the provider function via `...`. The seed is always
-#' set by llmsim via `ellmer::params()`; a `temperature` supplied through
+#' Uses `ellmer::chat()` as the generic interface. The provider and endpoint
+#' of each model are resolved by [._resolve_endpoint()]; a non-`NULL`
+#' endpoint is passed to ellmer as `base_url`. The seed is always set by
+#' llmsim via `ellmer::params()`; a `temperature` supplied through
 #' `ellmer_params` is respected.
 #'
-#' Provider `"lmstudio"` is mapped to `ellmer::chat_openai_compatible()` and
-#' the `host_url` is ensured to end with `/v1`.
-#'
-#' For custom servers that expose an OpenAI-compatible API
-#' (i.e., `/v1/chat/completions`), set `provider = "openai_compatible"` and
-#' point `host_url` to the server base URL. This works with vLLM, SGLang,
-#' LM Studio, and any OpenAI proxy.
-#'
-#' @param provider Character scalar identifying the LLM backend, e.g.
+#' @param provider Character scalar identifying the default LLM backend, e.g.
 #'   `"ollama"`, `"openai"`, `"anthropic"`, `"lmstudio"`, or
 #'   `"openai_compatible"` for any custom OpenAI-compatible server.
-#' @param model Character scalar model name. If it contains a `/`, it is
-#'   treated as a complete `"provider/model"` string and the `provider`
-#'   argument is ignored.
-#' @param host_url Character scalar endpoint URL, or `NULL` to use the
-#'   provider's built-in endpoint. When non-NULL, passed as `base_url`
-#'   to the underlying provider function.
+#' @param model Character scalar model name, optionally prefixed with a
+#'   provider (`"openai/gpt-4.1-nano"`).
+#' @param host_url `NULL`, a single endpoint URL, or a named vector of URLs
+#'   per model (see [._resolve_endpoint()]).
 #' @param system_prompt Character vector of system instructions.
 #' @param seed Numeric scalar for reproducible sampling.
+#' @param ellmer_params Optional list of further `ellmer::params()` values.
+#' @param ... Passed on to `ellmer::chat()`.
 #'
 #' @return An ellmer Chat R6 object ready to receive prompts.
 #'
 #' @keywords internal
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
                                  ellmer_params = NULL, ...) {
-  # Map lmstudio provider to openai_compatible (ellmer's chat_openai_compatible)
-  # and ensure host_url ends with /v1
-  ellmer_provider <- provider
-  host_url_resolved <- host_url
+  endpoint <- ._resolve_endpoint(provider, model, host_url)
 
-  if (provider == "lmstudio") {
-    ellmer_provider <- "openai_compatible"
-    if (is.null(host_url_resolved)) {
-      stop("host_url is required when provider is 'lmstudio'.\n",
-           "Pass the base URL of your LM Studio server, e.g.\n",
-           "  host_url = 'http://localhost:1234'.", call. = FALSE)
-    }
-    if (!endsWith(host_url_resolved, "/v1")) {
-      host_url_resolved <- paste0(host_url_resolved, "/v1")
-    }
-  }
+  # The per-call seed always wins over a seed in ellmer_params.
+  ellmer_params$seed <- NULL
+  all_params <- c(list(seed = seed), ellmer_params)
 
-  if (provider == "openai_compatible" && is.null(host_url_resolved)) {
-    stop("host_url is required when provider is 'openai_compatible'.\n",
-         "Pass the base URL of your OpenAI-compatible server, e.g.\n",
-         "  host_url = 'http://localhost:1234/v1'.", call. = FALSE)
+  args <- list(
+    endpoint$chat_name,
+    system_prompt = system_prompt,
+    params = do.call(ellmer::params, all_params),
+    ...
+  )
+  if (!is.null(endpoint$base_url)) {
+    args$base_url <- endpoint$base_url
   }
+  chat <- do.call(ellmer::chat, args)
 
-  # If model already contains "/", treat it as a full "provider/model" name
-  if (grepl("/", model, fixed = TRUE)) {
-    chat_name <- model
-  } else {
-    chat_name <- paste0(ellmer_provider, "/", model)
+  # Some providers (e.g. OpenAI, Anthropic) do not accept a seed. ellmer
+  # would then drop it with a warning on every request, so the chat is
+  # rebuilt without a seed and marked as unseeded.
+  if (isFALSE(._seed_supported(chat))) {
+    args$params <- do.call(ellmer::params, as.list(ellmer_params))
+    chat <- do.call(ellmer::chat, args)
+    attr(chat, "seed_applied") <- FALSE
   }
+  chat
+}
 
-  # Merge ellmer_params with the per-call seed (seed always wins; a
-  # temperature supplied through ellmer_params is respected)
-  if (is.null(ellmer_params)) {
-    all_params <- list(seed = seed)
-  } else {
-    ellmer_params$seed <- NULL
-    all_params <- c(list(seed = seed), ellmer_params)
-  }
-  # Only forward base_url when set; otherwise let ellmer use the
-  # provider's built-in endpoint (e.g. commercial APIs).
-  if (is.null(host_url_resolved)) {
-    ellmer::chat(
-      chat_name,
-      system_prompt = system_prompt,
-      params = do.call(ellmer::params, all_params),
-      ...
+#' Check whether a chat's provider accepts a seed
+#'
+#' Asks ellmer how it would translate a `seed` parameter for this provider;
+#' ellmer warns about parameters the provider does not support.
+#'
+#' @param chat An ellmer Chat object.
+#'
+#' @return `TRUE` or `FALSE`, or `NA` if this cannot be determined.
+#'
+#' @keywords internal
+._seed_supported <- function(chat) {
+  tryCatch({
+    provider <- chat$get_provider()
+    chat_params <- utils::getFromNamespace("chat_params", "ellmer")
+    unsupported <- FALSE
+    withCallingHandlers(
+      chat_params(provider, ellmer::params(seed = 1L)),
+      warning = function(w) {
+        if (grepl("seed", conditionMessage(w), fixed = TRUE)) unsupported <<- TRUE
+        invokeRestart("muffleWarning")
+      }
     )
-  } else {
-    ellmer::chat(
-      chat_name,
-      system_prompt = system_prompt,
-      params = do.call(ellmer::params, all_params),
-      base_url = host_url_resolved,
-      ...
-    )
-  }
+    !unsupported
+  }, error = function(e) NA)
 }
 
 #' Dispatch a prompt to an LLM and return a standardized result
@@ -123,9 +285,8 @@
     end_time <- Sys.time()
 
     tokens_df <- chat_handle$get_tokens()
-    # A provider response without a tracked assistant turn yields a 0-row
-    # usage table. Without this guard the data.frame construction below
-    # fails and a successful call would be mis-recorded as a failure.
+    # A response without a tracked assistant turn gives a 0-row usage
+    # table; usage is then recorded as NA rather than failing the call.
     if (nrow(tokens_df) == 0) {
       tokens_in  <- NA_integer_
       tokens_out <- NA_integer_
@@ -155,10 +316,35 @@
         tokens_in     = NA,
         tokens_out    = NA,
         cost_usd      = NA,
-        failure_reason = conditionMessage(e)
+        failure_reason = conditionMessage(e),
+        retryable     = ._is_retryable_condition(e)
       )
     )
   })
+}
+
+#' Classify whether an error condition is worth retrying
+#'
+#' HTTP errors raised by httr2 (which ellmer uses) carry a status code:
+#' 408 (timeout), 425, 429 (rate limit), 5xx (server errors) and 529
+#' (overloaded) are retryable; all other status codes (e.g. 400 bad request,
+#' 401 unauthorized, 404 unknown model) are not. Failures to reach the
+#' server at all (`httr2_failure`) are retryable. For any other error the
+#' message is classified by [._is_retryable_error()].
+#'
+#' @param e A condition object.
+#'
+#' @return Logical scalar.
+#'
+#' @keywords internal
+._is_retryable_condition <- function(e) {
+  if (inherits(e, "httr2_http") && is.numeric(e$status)) {
+    return(e$status %in% c(408, 425, 429, 529) || e$status >= 500)
+  }
+  if (inherits(e, "httr2_failure")) {
+    return(TRUE)
+  }
+  ._is_retryable_error(conditionMessage(e))
 }
 
 
@@ -168,8 +354,10 @@
 
 #' Classify whether an error message indicates a retryable failure
 #'
-#' Retryable: rate limits, timeouts, transient network errors, server errors.
-#' Non-retryable: auth failures, invalid model, validation errors, client-side bugs.
+#' Fallback for errors without an HTTP status (see
+#' [._is_retryable_condition()]). Retryable: rate limits, timeouts,
+#' transient network errors, server errors. Non-retryable: auth failures,
+#' invalid model, validation errors, inputs that are too long.
 #'
 #' @param error_msg Character scalar error message.
 #'
@@ -183,9 +371,10 @@
     "rate limit", "rate_limit", "too many requests",
     "timeout", "timed out",
     "temporary failure", "try again",
-    "5[0-9]{2} error", "server error", "internal server",
+    "http (408|425|429|5[0-9]{2})", "5[0-9]{2} error",
+    "server error", "internal server", "service unavailable",
+    "bad gateway", "gateway timeout", "overloaded",
     "connection", "network", "refused", "unreachable",
-    "etokenlimit", "content_too_long",
     "llm_api_error", "EOF", "end of file"
   )
 
@@ -210,54 +399,46 @@
 #' Dispatch an LLM call with retry logic
 #'
 #' Wraps `._dispatch_llm()` in a retry loop. Only retryable errors
-#' (transient, rate-limit, timeout) are retried. Non-retryable errors
-#' fail immediately.
+#' (transient, rate-limit, timeout) are retried, with exponential backoff
+#' between attempts; non-retryable errors fail immediately. Each attempt
+#' uses a fresh copy of the chat, so a failed attempt does not leave its
+#' prompt (or a partial answer) in the conversation history of the next one.
+#' Token and cost metadata refer to the final attempt.
 #'
 #' @inheritParams ._dispatch_llm
 #' @param max_retries Integer max number of retries per call.
 #' @param backoff_base Numeric base delay in seconds for exponential backoff.
 #' @param backoff_max Numeric cap on max backoff delay in seconds.
 #'
-#' @return Same as `._dispatch_llm()`.
+#' @return Same as `._dispatch_llm()`, with `number_of_retries` added to
+#'   the metadata.
 #'
 #' @keywords internal
 ._dispatch_with_retry <- function(chat_handle, prompt, response_schema,
-                                  max_retries = 3, backoff_base = 30,
+                                  max_retries = 3, backoff_base = 5,
                                   backoff_max = 60) {
-  result <- ._dispatch_llm(chat_handle, prompt, response_schema)
-
-  if (!is.null(result$parsed) || is.na(result$metadata$failure_reason)) {
-    result$metadata$number_of_retries <- 0
-    return(result)
-  }
-
-  if (max_retries <= 0) {
-    result$metadata$number_of_retries <- 0
-    return(result)
-  }
-
-  if (!._is_retryable_error(result$metadata$failure_reason)) {
-    result$metadata$number_of_retries <- 0
-    return(result)
-  }
-
-  for (attempt in seq_len(max_retries)) {
-    delay <- ._compute_backoff_delay(attempt, backoff_base, backoff_max)
-    Sys.sleep(delay)
-
-    result <- ._dispatch_llm(chat_handle, prompt, response_schema)
-
-    if (!is.null(result$parsed) || is.na(result$metadata$failure_reason)) {
-      result$metadata$number_of_retries <- attempt
-      return(result)
-    }
-
-    if (!._is_retryable_error(result$metadata$failure_reason)) {
-      result$metadata$number_of_retries <- attempt
-      return(result)
+  fresh_chat <- function() {
+    if (is.environment(chat_handle) && is.function(chat_handle$clone)) {
+      chat_handle$clone()
+    } else {
+      chat_handle
     }
   }
 
-  result$metadata$number_of_retries <- max_retries
-  return(result)
+  attempt <- 0
+  repeat {
+    result <- ._dispatch_llm(fresh_chat(), prompt, response_schema)
+    failed <- is.null(result$parsed) && !is.na(result$metadata$failure_reason)
+    retryable <- failed && (if (is.null(result$metadata$retryable))
+      ._is_retryable_error(result$metadata$failure_reason)
+    else isTRUE(result$metadata$retryable))
+
+    if (!retryable || attempt >= max_retries) break
+    attempt <- attempt + 1
+    Sys.sleep(._compute_backoff_delay(attempt, backoff_base, backoff_max))
+  }
+
+  result$metadata$retryable <- NULL
+  result$metadata$number_of_retries <- attempt
+  result
 }

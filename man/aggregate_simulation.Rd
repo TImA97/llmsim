@@ -98,12 +98,14 @@ interval for each numeric content column.
 \examples{
 \dontrun{
   design <- create_design(
-    prompt = "Rate {{item}}",
+    prompt = "Rate {{item}} in a {{style}} tone.",
     items = c("A", "B", "C"),
-    factors = list(style = c("formal", "informal")),
-    models = "llama3"
+    factors = list(style = c("formal", "casual")),
+    models = "llama3.1:8b",
+    system_prompt = ""
   )
-  res <- llm_simulation(design, provider = "ollama", iterations = 5)
+  res <- llm_simulation(design, provider = "ollama", iterations = 5,
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 
   # Per-item mean ratings
   aggregate_simulation(res)

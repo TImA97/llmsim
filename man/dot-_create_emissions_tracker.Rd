@@ -15,6 +15,9 @@ default \code{emissions.csv} / \verb{emissions_base_<uuid>.csv} into the working
 directory. Only the in-memory \code{energy_consumed} value is read, so the
 on-disk CSV would be a stray file in the user's working directory. (The
 CSV sink is the only output handler on by default; the API / logger /
-Prometheus sinks stay off.)
+Prometheus sinks stay off.) codecarbon's console logging is switched off
+as well (\code{log_level = "critical"} and the \code{codecarbon} Python logger), so
+a run does not print codecarbon status messages; problems with tracking
+are reported by llmsim itself (see \code{\link[=llm_simulation]{llm_simulation()}}).
 }
 \keyword{internal}

@@ -487,3 +487,25 @@ test_that("print.cost_summary shows the energy columns", {
   expect_true(any(grepl("mean_energy", out)))
   expect_true(any(grepl("kWh", out)))
 })
+
+test_that("the codecarbon tracker is created with console logging switched off", {
+  skip_if_not_installed("reticulate")
+  received <- NULL
+  logger_level <- NULL
+  fake_logging <- list(
+    CRITICAL = 50L,
+    getLogger = function(name) list(setLevel = function(level) logger_level <<- c(name, level))
+  )
+  local_mocked_bindings(
+    import = function(module, ...) if (module == "logging") fake_logging else list(),
+    .package = "reticulate"
+  )
+  local_mocked_bindings(
+    ._emissions_tracker_class = function(cc) function(...) { received <<- list(...); "tracker" },
+    .package = "llmsim"
+  )
+  expect_equal(llmsim:::._create_emissions_tracker(), "tracker")
+  expect_equal(received$log_level, "critical")
+  expect_false(received$save_to_file)
+  expect_equal(logger_level, c("codecarbon", "50"))
+})

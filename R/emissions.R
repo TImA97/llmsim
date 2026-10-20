@@ -127,7 +127,10 @@
 #' directory. Only the in-memory `energy_consumed` value is read, so the
 #' on-disk CSV would be a stray file in the user's working directory. (The
 #' CSV sink is the only output handler on by default; the API / logger /
-#' Prometheus sinks stay off.)
+#' Prometheus sinks stay off.) codecarbon's console logging is switched off
+#' as well (`log_level = "critical"` and the `codecarbon` Python logger), so
+#' a run does not print codecarbon status messages; problems with tracking
+#' are reported by llmsim itself (see [llm_simulation()]).
 #'
 #' @return An R handle to a codecarbon tracker object.
 #'
@@ -138,14 +141,36 @@
   if (is.null(cls)) {
     stop("codecarbon tracker class not found", call. = FALSE)
   }
+  ._silence_codecarbon_logger()
   # Defaults measure all active hardware (CPU + GPU), as needed for local
-  # inference. save_to_file = FALSE keeps codecarbon from dropping
-  # a CSV in the CWD; fall back to the bare constructor for codecarbon builds
-  # that predate that parameter.
+  # inference. save_to_file = FALSE keeps codecarbon from dropping a CSV in
+  # the working directory. Older codecarbon builds lack some of these
+  # arguments, so simpler constructors are tried in turn.
   tryCatch(
-    cls(save_to_file = FALSE),
-    error = function(e) cls()
+    cls(save_to_file = FALSE, log_level = "critical"),
+    error = function(e) tryCatch(
+      cls(save_to_file = FALSE),
+      error = function(e) cls()
+    )
   )
+}
+
+#' Silence codecarbon's console logging
+#'
+#' codecarbon reports hardware detection and every energy measurement
+#' through Python's `logging` module. Raising the level of its logger to
+#' CRITICAL hides these messages, including those emitted outside a
+#' tracker's own `log_level` setting.
+#'
+#' @return Invisibly `NULL`.
+#'
+#' @keywords internal
+._silence_codecarbon_logger <- function() {
+  tryCatch({
+    logging <- reticulate::import("logging")
+    logging$getLogger("codecarbon")$setLevel(logging$CRITICAL)
+  }, error = function(e) NULL)
+  invisible(NULL)
 }
 
 #' Start a codecarbon emissions tracker

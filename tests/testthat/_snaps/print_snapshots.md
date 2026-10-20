@@ -19,7 +19,7 @@
       sim_result object
         Number of conditions: 12
         Rows:       24
-        Columns:    17
+        Columns:    18
         Models:     model-a, model-b
         Items:      3
         Factors: 
@@ -107,7 +107,7 @@
       sim_result object
         Number of conditions: 24
         Rows:       48
-        Columns:    18
+        Columns:    19
         Models:     model-a, model-b
         Simulations: 2
           sim 1: 3 items, 2 iterations, 24 rows

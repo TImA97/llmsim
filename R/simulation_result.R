@@ -8,7 +8,7 @@
                         "model", "condition_id", "number_of_retries",
                         "iteration_start_time", "duration_ms",
                         "tokens_in", "tokens_out", "cost_usd", "energy_kwh",
-                        "failure_reason", "seed")
+                        "failure_reason", "raw_response", "seed")
 
 #' Standard error helper
 #' @keywords internal

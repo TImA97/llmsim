@@ -1,5 +1,7 @@
 # llmsim
 
+[![R-CMD-check](https://github.com/TImA97/llmsim/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/TImA97/llmsim/actions/workflows/R-CMD-check.yaml)
+
 Run LLM-based simulation studies. Supply a prompt template with `{{placeholder}}` markers, a set of stimuli items, and a list of experimental factors -- the package crosses all dimensions (models x conditions x items x iterations) and collects structured ratings from any LLM backend via [`ellmer`](https://ellmer.tidyverse.org).
 
 ## Installation
@@ -53,7 +55,7 @@ Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes provider
 
 ### Before your first real run
 
-- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason`. A run whose calls fail (wrong model name, missing API key, server not running) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
+- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `raw_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
 - Always set `checkpoint_dir` to a stable folder for long runs. Progress is saved every `checkpoint_interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
 - Use `call_order = "random_within_model"` (local models) or `"random"` (cloud APIs) so that changes over the course of a run do not line up with your conditions.
 - Use `cost_summary(pilot, extrapolate = ...)` to estimate the duration and cost of the full run.
@@ -133,6 +135,7 @@ Each row describes one LLM call:
 | `tokens_in`, `tokens_out`, `cost_usd` | Usage as reported by the provider |
 | `energy_kwh` | Energy used by local inference (see `track_energy`) |
 | `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success) |
+| `raw_response` | The model's answer as returned, for failed or invalid calls only |
 
 plus one column per field of the response schema.
 

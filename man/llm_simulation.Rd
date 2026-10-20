@@ -222,10 +222,15 @@ A \code{sim_result} S3 object containing a \code{data} element
 (data frame with one row per LLM call including columns:
 \code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{temperature},
 \code{condition_id}, \code{number_of_retries}, \code{iteration_start_time}, \code{duration_ms},
-\code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason},
-\code{seed}, \code{energy_kwh}, plus dynamic columns from \code{response_schema}) and a \code{metadata}
-element with the original call, call arguments, call argument hash,
-condition grid, seeds, timing, environment, and factor slimming mappings.
+\code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason}, \code{raw_response},
+\code{seed}, \code{energy_kwh}, plus dynamic columns from \code{response_schema}).
+\code{failure_reason} is \code{NA} for successful calls; for failed or invalid
+calls it holds the error message and \code{raw_response} the model's answer
+as returned (\code{NA} when the request itself failed, at most 10,000
+characters). The \code{metadata} element holds the call (with \code{...}
+values removed), call arguments, call argument hash, condition grid,
+seeds, run order, model endpoints, timing, versions, and factor
+slimming mappings.
 }
 \description{
 Accept a \code{\link[=create_design]{create_design()}} object describing what to run, along with

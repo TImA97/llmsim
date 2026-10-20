@@ -237,10 +237,15 @@
 #'   (data frame with one row per LLM call including columns:
 #'   `model`, `system_prompt`, `item_id`, `iteration`, `temperature`,
 #'   `condition_id`, `number_of_retries`, `iteration_start_time`, `duration_ms`,
-#'   `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`,
-#'   `seed`, `energy_kwh`, plus dynamic columns from `response_schema`) and a \code{metadata}
-#'   element with the original call, call arguments, call argument hash,
-#'   condition grid, seeds, timing, environment, and factor slimming mappings.
+#'   `tokens_in`, `tokens_out`, `cost_usd`, `failure_reason`, `raw_response`,
+#'   `seed`, `energy_kwh`, plus dynamic columns from `response_schema`).
+#'   `failure_reason` is `NA` for successful calls; for failed or invalid
+#'   calls it holds the error message and `raw_response` the model's answer
+#'   as returned (`NA` when the request itself failed, at most 10,000
+#'   characters). The \code{metadata} element holds the call (with `...`
+#'   values removed), call arguments, call argument hash, condition grid,
+#'   seeds, run order, model endpoints, timing, versions, and factor
+#'   slimming mappings.
 #'
 #' @section Prompt Templates:
 #' Prompt templates use `{{placeholder}}` syntax. The reserved placeholder
@@ -996,6 +1001,14 @@ llm_simulation <- function(design,
     failure_reason <- paste(c(if (!is.na(failure_reason)) failure_reason, problems),
                             collapse = "; ")
   }
+  # The model's raw answer is kept only for failed or invalid calls, where it
+  # shows what the model actually returned (capped to keep results small).
+  raw_response <- llm_result$metadata$raw_response
+  raw_response <- if (is.na(failure_reason) || is.null(raw_response)) {
+    NA_character_
+  } else {
+    substr(as.character(raw_response), 1, 10000)
+  }
 
   if (show_errors && !is.na(failure_reason)) {
     message(sprintf("[ERROR] model=%s, item_id=%d, iteration=%d: %s",
@@ -1020,6 +1033,7 @@ llm_simulation <- function(design,
     tokens_out           = llm_result$metadata$tokens_out,
     cost_usd             = llm_result$metadata$cost_usd,
     failure_reason       = as.character(failure_reason),
+    raw_response         = raw_response,
     number_of_retries    = llm_result$metadata$number_of_retries,
     seed                 = if (isFALSE(attr(chat_handle, "seed_applied"))) NA_real_ else seed,
     energy_kwh           = energy_kwh,

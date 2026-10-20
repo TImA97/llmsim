@@ -179,6 +179,10 @@ A call that fails (for example because a model name is misspelled, the server is
 
 ```{r, eval = FALSE}
 table(results$data$failure_reason, useNA = "ifany")
+
+# What did the model actually answer when its response could not be used?
+failed <- results$data[!is.na(results$data$failure_reason), ]
+head(failed[, c("model", "failure_reason", "raw_response")])
 ```
 
 To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.

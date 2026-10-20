@@ -28,7 +28,7 @@ with any built-in condition-grid or result column — \code{item},
 \code{condition_id}, \code{simulation_id}, \code{model}, \code{system_prompt},
 \code{temperature}, \code{item_id}, \code{iteration}, \code{number_of_retries},
 \code{iteration_start_time}, \code{duration_ms}, \code{tokens_in}, \code{tokens_out},
-\code{cost_usd}, \code{energy_kwh}, \code{failure_reason}, and \code{seed} are reserved
+\code{cost_usd}, \code{energy_kwh}, \code{failure_reason}, \code{raw_response}, and \code{seed} are reserved
 (they collide with managed result columns) and cannot be used as
 factor names. Note that \code{temperature} is \emph{not} a fillable placeholder
 — it is a per-call result column set by the simulation (via

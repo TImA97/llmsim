@@ -305,7 +305,8 @@
         tokens_in     = tokens_in,
         tokens_out    = tokens_out,
         cost_usd      = cost_usd,
-        failure_reason = NA
+        failure_reason = NA,
+        raw_response  = ._last_response_text(chat_handle)
       )
     )
   }, error = function(e) {
@@ -317,10 +318,43 @@
         tokens_out    = NA,
         cost_usd      = NA,
         failure_reason = conditionMessage(e),
+        raw_response  = ._last_response_text(chat_handle),
         retryable     = ._is_retryable_condition(e)
       )
     )
   })
+}
+
+#' Text of the model's last answer in a chat
+#'
+#' ellmer keeps the assistant turn in the chat even when its content could
+#' not be parsed against the schema, so the raw answer is still available
+#' after a failed call. Structured answers are stored as JSON content (its
+#' raw string is returned), plain answers as text.
+#'
+#' @param chat An ellmer Chat object (or a test double).
+#'
+#' @return Character scalar, or `NA` if there is no assistant answer (e.g.
+#'   the request itself failed).
+#'
+#' @keywords internal
+._last_response_text <- function(chat) {
+  tryCatch({
+    turn <- chat$last_turn(role = "assistant")
+    if (is.null(turn)) return(NA_character_)
+    parts <- vapply(turn@contents, function(content) {
+      if (inherits(content, "ellmer::ContentJson")) {
+        if (length(content@string) == 1) content@string
+        else as.character(jsonlite::toJSON(content@data, auto_unbox = TRUE))
+      } else if (inherits(content, "ellmer::ContentText")) {
+        content@text
+      } else {
+        NA_character_
+      }
+    }, character(1))
+    parts <- parts[!is.na(parts)]
+    if (length(parts) == 0) NA_character_ else paste(parts, collapse = "\n")
+  }, error = function(e) NA_character_)
 }
 
 #' Classify whether an error condition is worth retrying

@@ -22,7 +22,7 @@
 #'   `condition_id`, `simulation_id`, `model`, `system_prompt`,
 #'   `temperature`, `item_id`, `iteration`, `number_of_retries`,
 #'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
-#'   `cost_usd`, `energy_kwh`, `failure_reason`, and `seed` are reserved
+#'   `cost_usd`, `energy_kwh`, `failure_reason`, `raw_response`, and `seed` are reserved
 #'   (they collide with managed result columns) and cannot be used as
 #'   factor names. Note that `temperature` is *not* a fillable placeholder
 #'   — it is a per-call result column set by the simulation (via

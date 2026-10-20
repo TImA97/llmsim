@@ -203,7 +203,7 @@ complex_schema <- ellmer::type_object(
 )
 ```
 
-Schema fields become columns in the result data frame, with the declared type: integer, double, logical, or character (strings and enums). Array and object fields are stored as JSON text (e.g. `["grief","loss"]`); convert them with `jsonlite::fromJSON()` when needed. Fields marked `required = FALSE` are `NA` when the model leaves them out. If a model returns a value that cannot be converted to the declared type (e.g. `"seven"` for an integer), the value is `NA` and `failure_reason` explains why. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
+Schema fields become columns in the result data frame, with the declared type: integer, double, logical, or character (strings and enums). Array and object fields are stored as JSON text (e.g. `["grief","loss"]`); convert them with `jsonlite::fromJSON()` when needed. Fields marked `required = FALSE` are `NA` when the model leaves them out. If a model returns a value that cannot be converted to the declared type (e.g. `"seven"` for an integer), the value is `NA` and `failure_reason` explains why. For failed or invalid calls, `raw_response` holds the model's answer exactly as returned, which shows whether the model ignored the schema, added text around the JSON, or misunderstood the task. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
 
 Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 

@@ -143,4 +143,37 @@ test_that("malformed JSON from the model is recorded as a failure", {
   expect_true(all(is.na(res$data$rating)))
   expect_type(res$data$rating, "integer")
   expect_true(all(!is.na(res$data$failure_reason)))
+  # The model's answer is kept for inspection
+  expect_equal(res$data$raw_response, rep("not json at all", 4))
+})
+
+test_that("raw responses are kept only for invalid answers", {
+  local_fake_server(function(body, n) {
+    if (n == 1) completion('{"rating": "seven", "label": "positive"}')
+    else completion('{"rating": 4, "label": "negative"}')
+  })
+  expect_warning(
+    res <- llmsim::llm_simulation(
+      design, iterations = 1, verbose = FALSE, max_retries = 0,
+      provider = "openai_compatible", host_url = "http://fake-server/v1",
+      response_schema = schema, track_energy = "off"
+    ),
+    "1 of 4 LLM calls failed"
+  )
+  expect_match(res$data$raw_response[1], '"seven"', fixed = TRUE)
+  expect_true(all(is.na(res$data$raw_response[-1])))
+  expect_type(res$data$raw_response, "character")
+})
+
+test_that("no raw response is recorded when the request itself fails", {
+  local_fake_server(function(body, n) {
+    httr2::response(status_code = 401, body = charToRaw("{}"),
+                    headers = list("Content-Type" = "application/json"))
+  })
+  res <- suppressWarnings(llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, max_retries = 0,
+    provider = "openai_compatible", host_url = "http://fake-server/v1",
+    response_schema = schema, track_energy = "off"
+  ))
+  expect_true(all(is.na(res$data$raw_response)))
 })

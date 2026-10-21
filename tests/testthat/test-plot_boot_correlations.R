@@ -202,8 +202,11 @@ get_joined_multi <- function(sim_obj) {
 test_that("plot_boot_correlations auto-picks first criterion column when multiple exist", {
   res <- mock_sim_result_pa()
   joined <- get_joined_multi(res)
-  p <- plot_boot_correlations(joined, llm_col = "rating",
-                              n_iter = c(1, 5), repetitions = 5, seed = 42)
+  expect_message(
+    p <- plot_boot_correlations(joined, llm_col = "rating",
+                                n_iter = c(1, 5), repetitions = 5, seed = 42),
+    "Auto-selected criterion column: gold_rating"
+  )
   expect_s3_class(p, "gg")
 })
 

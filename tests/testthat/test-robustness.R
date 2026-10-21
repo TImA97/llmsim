@@ -220,10 +220,14 @@ test_that("a user interrupt saves completed calls to the checkpoint", {
     .package = "llmsim"
   )
 
-  out <- tryCatch(
-    llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
-                           response_schema = rating_schema, checkpoint_dir = dir),
-    interrupt = function(cond) "interrupted"
+  # The resume hint is shown even with verbose = FALSE
+  expect_message(
+    out <- tryCatch(
+      llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                             response_schema = rating_schema, checkpoint_dir = dir),
+      interrupt = function(cond) "interrupted"
+    ),
+    "2 of 6 calls saved to checkpoint"
   )
   expect_identical(out, "interrupted")
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
@@ -235,6 +239,27 @@ test_that("an inconsistent checkpoint is rejected on load", {
   dir <- withr::local_tempdir()
   llmsim:::._save_checkpoint(data.frame(x = 1:2), 1:5, 5, "hash", dir)
   expect_error(llmsim:::._load_checkpoint(dir, "hash"), "inconsistent")
+})
+
+test_that("re-running a finished run with a kept checkpoint makes no new calls", {
+  dir <- withr::local_tempdir()
+  calls <- 0
+  local_mock_dispatch(function(n) { calls <<- n; list(rating = 1L) })
+  first <- llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                                  response_schema = rating_schema,
+                                  checkpoint_dir = dir, cleanup_on_success = FALSE)
+  expect_equal(calls, 6)
+
+  expect_message(
+    second <- llmsim::llm_simulation(small_design(), iterations = 2,
+                                     response_schema = rating_schema,
+                                     checkpoint_dir = dir,
+                                     cleanup_on_success = FALSE),
+    "All 6 calls are already saved"
+  )
+  expect_equal(calls, 6)
+  expect_equal(second$data$rating, first$data$rating)
+  expect_equal(second$data$seed, first$data$seed)
 })
 
 # --- credentials ----------------------------------------------------------

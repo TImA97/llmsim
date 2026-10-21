@@ -357,9 +357,11 @@ test_that("on + remote provider emits a local-overhead message", {
   run_sim(
     mock_dispatch_always_ok(list(rating = 3L)),
     {
-      expect_message(
+      # The note is shown only with verbose = TRUE; the progress line it
+      # also prints is captured.
+      utils::capture.output(expect_message(
         result <- llmsim::llm_simulation(
-          verbose = FALSE,
+          verbose = TRUE,
           design = design,
           iterations = 1,
           provider = "openai",
@@ -367,7 +369,7 @@ test_that("on + remote provider emits a local-overhead message", {
           response_schema = response_schema
         ),
         "remote inference"
-      )
+      ))
     },
     emissions_available = TRUE,
     fake_tracker = make_fake_tracker(0.001)

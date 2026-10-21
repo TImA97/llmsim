@@ -604,7 +604,13 @@ llm_simulation <- function(design,
     checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash)
     if (!is.null(checkpoint)) {
       resuming <- TRUE
-      if (verbose) {
+      # A checkpoint kept with cleanup_on_success = FALSE already holds the
+      # whole run; the result is then rebuilt from it without new calls.
+      if (verbose && nrow(checkpoint$results) >= total_calls) {
+        message("All ", total_calls, " calls are already saved in the checkpoint in '",
+                checkpoint_dir, "'. No new calls are made; the result is built ",
+                "from the checkpoint.")
+      } else if (verbose) {
         message("Resuming from checkpoint at call ", checkpoint$seed_idx,
                 " (", nrow(checkpoint$results), " completed calls)")
       }
@@ -654,6 +660,8 @@ llm_simulation <- function(design,
   any_local <- any(mapply(._is_local_inference, endpoints$provider,
                           endpoints$base_url))
   do_energy <- track_energy == "on" || (track_energy == "auto" && any_local)
+  # Nothing to measure when the checkpoint already holds every call
+  if (resuming && result_count >= total_calls) do_energy <- FALSE
   if (do_energy) {
     if (._emissions_available()) {
       tracker <- tryCatch(
@@ -667,7 +675,7 @@ llm_simulation <- function(design,
         }
       } else {
         on.exit(._stop_emissions_tracker(tracker), add = TRUE)
-        if (!any_local) {
+        if (!any_local && verbose) {
           message("Energy tracking is enabled, but provider '", provider,
                   "' targets remote inference; codecarbon only measures local hardware overhead.")
         }

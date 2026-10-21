@@ -408,7 +408,7 @@ test_that("random call orders are reproducible, keep results in grid order and r
   expect_setequal(shuffled$metadata$run_order, seq_len(16))
 
   # Same seeds -> same order; the user's RNG state is untouched
-  set.seed(1); before <- runif(1); set.seed(1)
+  withr::local_seed(1); before <- runif(1); set.seed(1)
   again <- llmsim:::._call_order(shuffled$metadata$condition_grid, seeds, "random")
   expect_equal(runif(1), before)
   expect_equal(again, shuffled$metadata$run_order)
@@ -518,7 +518,7 @@ test_that("a run in which every call fails can still be inspected and combined",
   )
   expect_type(failed$data$rating, "integer")
   expect_output(print(failed), "Failed calls: 6 of 6")
-  expect_output(summary(failed))
+  expect_output(summary(failed), "Summary of simulation")
   agg <- suppressWarnings(llmsim::aggregate_simulation(failed, group_by = "model"))
   expect_true(is.na(agg$rating_agg))
 
@@ -559,4 +559,196 @@ test_that("items with braces, quotes, non-ASCII and long text are sent verbatim"
   path <- withr::local_tempfile(fileext = ".tar.gz")
   llmsim::repro_pack(res, path)
   expect_equal(llmsim::read_repro_pack(path)$metadata$call_args$items, items)
+})
+
+test_that("numeric factors keep their type and are written out in prompts", {
+  prompts <- character()
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      prompts <<- c(prompts, prompt)
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(prompt = "Rate {{item}} for {{amount}}.",
+                                  items = "A", models = "m1", system_prompt = "",
+                                  factors = list(amount = c(100000, 250)))
+  res <- llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
+                                response_schema = rating_schema)
+  expect_equal(prompts, c("Rate A for 100000.", "Rate A for 250."))
+  expect_type(res$data$amount, "double")
+})
+
+test_that("the order of ... options does not change the checkpoint hash", {
+  a <- llmsim:::._storable_chat_args(list(api_args = list(x = 1), echo = "none"))
+  b <- llmsim:::._storable_chat_args(list(echo = "none", api_args = list(x = 1)))
+  expect_identical(a, b)
+})
+
+test_that("chat creation is retried once the run has started", {
+  n_create <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) {
+      n_create <<- n_create + 1
+      # The second call's setup fails twice (server restarting)
+      if (n_create %in% c(2, 3)) stop("Can't find locally running ollama.")
+      list()
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  res <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                                response_schema = rating_schema,
+                                backoff_base = 0, backoff_max = 0)
+  expect_equal(nrow(res$data), 3)
+  expect_equal(n_create, 5)
+
+  # On the first call the error stops the run immediately
+  n_create <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) { n_create <<- n_create + 1; stop("model not installed") },
+    .package = "llmsim"
+  )
+  expect_error(llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                                      response_schema = rating_schema),
+               "model not installed")
+  expect_equal(n_create, 1)
+})
+
+test_that("stripping items also clears raw responses that may repeat them", {
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = NULL,
+           metadata = modifyList(ok_meta, list(failure_reason = "bad answer",
+                                               raw_response = paste("I rate", prompt))))
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(prompt = "{{item}}", items = "SECRET_STIMULUS",
+                                  models = "m1", system_prompt = "")
+  res <- suppressWarnings(llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
+                                                 response_schema = rating_schema))
+  expect_match(res$data$raw_response, "SECRET_STIMULUS")
+  stripped <- llmsim::remove_items(res)
+  expect_true(all(is.na(stripped$data$raw_response)))
+  path <- withr::local_tempfile(fileext = ".tar.gz")
+  suppressWarnings(llmsim::repro_pack(stripped, path))
+  exdir <- withr::local_tempdir()
+  utils::untar(path, exdir = exdir)
+  expect_false(grepl("SECRET_STIMULUS",
+                     paste(deparse(readRDS(file.path(exdir, "sim_result.rds"))), collapse = "")))
+})
+
+test_that("combining keeps endpoints, run order and ellmer version per run", {
+  local_mock_dispatch(list(rating = 1L))
+  a <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                              response_schema = rating_schema)
+  b <- llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
+                              response_schema = rating_schema, call_order = "random")
+  combined <- llmsim::combine_simulations(a, b)
+  expect_length(combined$metadata$endpoints, 2)
+  expect_s3_class(combined$metadata$endpoints[[1]], "data.frame")
+  expect_equal(lengths(combined$metadata$run_order), c(3, 6))
+  expect_length(combined$metadata$ellmer_version, 2)
+  # Chaining keeps one entry per run
+  c3 <- llmsim::combine_simulations(combined, a)
+  expect_length(c3$metadata$endpoints, 3)
+  expect_equal(lengths(c3$metadata$run_order), c(3, 6, 3))
+})
+
+test_that("answers outside the declared values are flagged", {
+  schema <- ellmer::type_object(
+    label = ellmer::type_enum(c("pos", "neg")),
+    flag  = ellmer::type_boolean(),
+    n     = ellmer::type_integer()
+  )
+  row <- llmsim:::._extract_schema_fields(list(label = "maybe", flag = 2, n = TRUE), schema)
+  expect_true(is.na(row$label))
+  expect_true(is.na(row$flag))
+  expect_true(is.na(row$n))
+  probs <- attr(row, "problems")
+  expect_length(probs, 3)
+  expect_match(probs[1], "not one of the allowed values \\(pos, neg\\)")
+  ok <- llmsim:::._extract_schema_fields(list(label = "pos", flag = 1, n = list(3)), schema)
+  expect_equal(ok$label, "pos")
+  expect_true(ok$flag)
+  expect_identical(ok$n, 3L)
+  expect_null(attr(ok, "problems"))
+})
+
+test_that("arguments that llmsim sets itself are rejected in ...", {
+  expect_error(
+    llmsim::llm_simulation(small_design(), 1, response_schema = rating_schema,
+                           verbose = FALSE, base_url = "http://x"),
+    "base_url cannot be passed"
+  )
+  expect_error(
+    llmsim::llm_simulation(small_design(), 1, verbose = FALSE,
+                           response_schema = ellmer::type_object()),
+    "no fields"
+  )
+  expect_error(
+    llmsim::llm_simulation(small_design(), 1, response_schema = rating_schema,
+                           verbose = FALSE, ellmer_params = list(temperature = "hot")),
+    "must be a number"
+  )
+})
+
+test_that("credentials nested in ... options are not stored", {
+  stored <- llmsim:::._storable_chat_args(list(
+    api_args = list(reasoning_effort = "low", headers = list(Authorization = "Bearer x"))
+  ))
+  expect_equal(stored, list(api_args = list(reasoning_effort = "low")))
+})
+
+test_that("edited condition grids and mismatched checkpoints are rejected", {
+  design <- small_design()
+  design$design <- design$design[1:2, ]
+  expect_error(
+    llmsim::llm_simulation(design, 1, response_schema = rating_schema, verbose = FALSE),
+    "does not match"
+  )
+  expect_identical(
+    llmsim:::._hash_call_args(list(iterations = 10, seeds = 1:3)),
+    llmsim:::._hash_call_args(list(iterations = 10L, seeds = c(1, 2, 3)))
+  )
+})
+
+test_that("endpoint defaults handle trailing slashes and empty variables", {
+  expect_equal(llmsim:::._resolve_endpoint("lmstudio", "m", "http://localhost:1234/v1/")$base_url,
+               "http://localhost:1234/v1")
+  withr::local_envvar(OLLAMA_BASE_URL = "")
+  expect_equal(llmsim:::._default_host_url("ollama"), "http://localhost:11434")
+  expect_false(llmsim:::._is_retryable_error("parse error: premature EOF"))
+})
+
+test_that("summary shows a level for missing factor values", {
+  local_mock_dispatch(list(rating = 1L))
+  a <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                              response_schema = rating_schema)
+  b <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                              response_schema = rating_schema,
+                              ellmer_params = list(temperature = 0.5))
+  out <- paste(capture.output(summary(llmsim::combine_simulations(a, b))), collapse = "\n")
+  expect_match(out, "Factor: temperature \\(2 levels\\)")
+  expect_match(out, "rating +NA ")
+  expect_match(out, "rating +0.5 ")
+})
+
+test_that("the progress line is redrawn as a whole", {
+  out <- capture.output(llmsim:::._draw_progress(5, 10, 25))
+  expect_match(out, "^\\r  \\|=+ +\\|  50% ~25s left")
+  # Each update starts at the beginning of the line, so no text accumulates
+  out2 <- capture.output({
+    llmsim:::._draw_progress(6, 10, 22)
+    llmsim:::._draw_progress(6, 10, 21)
+  })
+  lines <- strsplit(paste(out2, collapse = ""), "\r", fixed = TRUE)[[1]]
+  lines <- lines[nzchar(lines)]
+  expect_length(lines, 2)
+  expect_equal(lengths(regmatches(lines, gregexpr("left", lines))), c(1, 1))
 })

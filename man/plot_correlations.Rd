@@ -37,15 +37,15 @@ ratings (e.g. \code{"rating"}).}
 correlate against (e.g. \code{"gold_rating"}). If \code{NULL} (default), the first
 criterion column (from \code{\link[=join_criterion]{join_criterion()}}) is auto-selected.}
 
-\item{group_by}{Character vector of column names to group by for correlation
-computation. Default \code{c("model")}. For a one-to-one mapping between
-groups and facet panels, include all \code{group_by} columns in \code{facet_by}.
-If a \code{group_by} column is absent from \code{facet_by}, several groups will
-share a single facet panel (one point per group).}
+\item{group_by}{Character vector of one to three column names to group by
+for correlation computation. Default \code{c("model")}. The first column is
+shown on the x axis.}
 
-\item{facet_by}{Character vector of column names to facet the plot by.
-Default equals \code{group_by}. If you pass additional columns here beyond
-\code{group_by}, each facet panel will show multiple points.}
+\item{facet_by}{Character vector of \code{group_by} columns (other than the
+first) to split the plot into panels. One column gives wrapped panels,
+two give a grid. Default \code{NULL} uses all remaining \code{group_by} columns.
+Columns of \code{group_by} that are neither on the x axis nor in \code{facet_by}
+appear as several points per panel.}
 
 \item{color_by}{Column name (string) to map to color. Must be one of the
 columns in \code{group_by}.}

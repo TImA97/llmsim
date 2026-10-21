@@ -36,11 +36,24 @@ A data frame with columns: the grouping columns, \code{n_iter},
 }
 \description{
 For each \code{n_iter} value, repeatedly draws \code{n_iter} ratings
-(with replacement) from available iterations per item-condition
-combination and computes the per-item mean. This produces the
-raw bootstrap estimates that can be correlated with criterion data.
+(with replacement) from the available iterations of each item in each
+condition and computes their mean. This produces the raw bootstrap
+estimates that can be correlated with criterion data.
 }
 \details{
+A condition is a combination of model, system prompt, temperature,
+factor levels and (for combined results) run, plus any \code{group_by}
+columns; ratings of different conditions are never mixed. The output
+therefore contains all condition columns, not only \code{group_by}. Failed
+calls (missing ratings) are left out before resampling. \code{n_iter} values
+larger than the number of iterations available per item are dropped with
+a warning, because drawing more ratings than were collected only repeats
+them. Even at \code{n_iter} equal to the number of iterations, a draw with
+replacement differs from the plain mean of all iterations.
+
+\code{seed} makes the draws reproducible without changing the session's
+random number state.
+
 For combined results (with a \code{simulation_id} column), \code{item_id} is
 pooled across runs, so all runs must have used identical items in
 identical order — otherwise an error is raised. The common

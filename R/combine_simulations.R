@@ -159,10 +159,19 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     )
   }
 
+  # Slimmed factor IDs are assigned per run, so the same ID can stand for
+  # different level texts in different runs. Give every level text one ID
+  # across all inputs before the rows are bound.
+  harmonized <- ._harmonize_factor_ids(sims, data_frames)
+  data_frames <- harmonized$data_frames
+
   combined_data <- dplyr::bind_rows(data_frames)
 
   # Merge metadata — all fields preserved as lists
   metas <- lapply(sims, function(s) s[["metadata"]])
+  for (i in seq_along(metas)) {
+    metas[[i]]$factor_mappings <- harmonized$mappings[[i]]
+  }
 
   combined_metadata <- list(
     call              = lapply(metas, `[[`, "call"),
@@ -179,7 +188,10 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     factor_labels     = lapply(metas, `[[`, "factor_labels"),
     factor_mappings   = lapply(metas, `[[`, "factor_mappings"),
     n_items           = lapply(metas, `[[`, "n_items"),
-    energy_blocks     = lapply(metas, `[[`, "energy_blocks")
+    energy_blocks     = lapply(metas, `[[`, "energy_blocks"),
+    endpoints         = lapply(metas, `[[`, "endpoints"),
+    run_order         = lapply(metas, `[[`, "run_order"),
+    ellmer_version    = lapply(metas, `[[`, "ellmer_version")
   )
 
   # Per-run simulation_id mapping: the i-th entry is the simulation_id of
@@ -277,15 +289,28 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     result
   }
 
-  # Flatten energy_blocks to one entry per run: a data frame of measured
-  # blocks, or NULL for runs without energy tracking.
-  ._flatten_energy_blocks <- function(x) {
+  # Flatten per-run data frames (energy_blocks, endpoints) to one entry per
+  # run: a data frame, or NULL when the run has none.
+  ._flatten_frames <- function(x) {
     result <- vector("list", 0)
     for (el in x) {
       if (is.null(el) || is.data.frame(el)) {
         result <- c(result, list(el))
       } else {
-        result <- c(result, ._flatten_energy_blocks(el))
+        result <- c(result, ._flatten_frames(el))
+      }
+    }
+    result
+  }
+
+  # Flatten per-run vectors (run_order) to one entry per run.
+  ._flatten_vectors <- function(x) {
+    result <- vector("list", 0)
+    for (el in x) {
+      if (is.list(el)) {
+        result <- c(result, ._flatten_vectors(el))
+      } else {
+        result <- c(result, list(el))
       }
     }
     result
@@ -318,7 +343,10 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
   combined_metadata$call              <- ._flatten_call(combined_metadata$call)
   combined_metadata$condition_grid    <- ._flatten_condition_grid(combined_metadata$condition_grid)
-  combined_metadata$energy_blocks     <- ._flatten_energy_blocks(combined_metadata$energy_blocks)
+  combined_metadata$energy_blocks     <- ._flatten_frames(combined_metadata$energy_blocks)
+  combined_metadata$endpoints         <- ._flatten_frames(combined_metadata$endpoints)
+  combined_metadata$run_order         <- ._flatten_vectors(combined_metadata$run_order)
+  combined_metadata$ellmer_version    <- ._flatten_metadata(combined_metadata$ellmer_version)
   combined_metadata$n_items           <- ._flatten_metadata(combined_metadata$n_items)
 
   # Criterion columns: union of all criterion column names
@@ -392,4 +420,114 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
                               as.integer(sub(num_pat, "\\1", new_ids[is_num])) + 1L)
   }
   new_ids
+}
+
+
+#' Factor mappings of a result, merged over its runs
+#'
+#' @param sim A sim_result (single or combined).
+#'
+#' @return Named list of data frames (`id`, `level`), one per slimmed
+#'   factor; for combined results the runs' mappings are merged.
+#'
+#' @keywords internal
+._merged_factor_mappings <- function(sim) {
+  fm <- sim[["metadata"]][["factor_mappings"]]
+  if (length(fm) == 0) return(list())
+  is_single <- all(vapply(fm, is.data.frame, logical(1)))
+  runs <- if (is_single) list(fm) else fm
+  merged <- list()
+  for (run in runs) {
+    for (fac in names(run)) {
+      merged[[fac]] <- unique(rbind(merged[[fac]], run[[fac]]))
+    }
+  }
+  merged
+}
+
+#' Give slimmed factor levels the same ID in every input
+#'
+#' Each input's factor columns hold IDs from its own mapping (`id` ->
+#' `level`). The level texts of all inputs are collected in order of first
+#' appearance; each text keeps the ID it has in the first input that uses
+#' it, unless that ID is already taken by another text, in which case it
+#' gets the next free `<factor>_<n>` ID. The data columns and the stored
+#' mappings of every input are then rewritten to these shared IDs.
+#'
+#' @param sims List of sim_result objects.
+#' @param data_frames List of their data frames (with `simulation_id`).
+#'
+#' @return A list with `data_frames` (rewritten) and `mappings` (one
+#'   factor-mapping entry per input, in the same structure as the input's
+#'   `metadata$factor_mappings`).
+#'
+#' @keywords internal
+._harmonize_factor_ids <- function(sims, data_frames) {
+  maps <- lapply(sims, ._merged_factor_mappings)
+  original <- lapply(sims, function(s) s[["metadata"]][["factor_mappings"]])
+  factors <- unique(unlist(lapply(maps, names)))
+  # Only factors that were actually slimmed somewhere (ID differs from the
+  # level text) need shared IDs; others keep their values and type.
+  slimmed <- vapply(factors, function(fac) {
+    any(vapply(maps, function(m) {
+      !is.null(m[[fac]]) && any(m[[fac]]$id != m[[fac]]$level)
+    }, logical(1)))
+  }, logical(1))
+  factors <- factors[slimmed]
+  if (length(factors) == 0) {
+    return(list(data_frames = data_frames, mappings = original))
+  }
+
+  shared <- list()
+  for (fac in factors) {
+    ids <- character(0)
+    levels <- character(0)
+    for (i in seq_along(sims)) {
+      m <- maps[[i]][[fac]]
+      if (is.null(m)) {
+        # Not slimmed in this input: its column holds the level texts
+        values <- unique(as.character(data_frames[[i]][[fac]]))
+        m <- data.frame(id = values, level = values, stringsAsFactors = FALSE)
+      }
+      for (k in seq_len(nrow(m))) {
+        if (m$level[k] %in% levels) next
+        id <- m$id[k]
+        if (id %in% ids) {
+          n <- length(ids) + 1L
+          while (paste0(fac, "_", n) %in% ids) n <- n + 1L
+          id <- paste0(fac, "_", n)
+        }
+        ids <- c(ids, id)
+        levels <- c(levels, m$level[k])
+      }
+    }
+    shared[[fac]] <- data.frame(id = ids, level = levels, stringsAsFactors = FALSE)
+  }
+
+  for (i in seq_along(sims)) {
+    for (fac in factors) {
+      if (!fac %in% names(data_frames[[i]])) next
+      m <- maps[[i]][[fac]]
+      values <- as.character(data_frames[[i]][[fac]])
+      text <- if (is.null(m)) values else m$level[match(values, m$id)]
+      data_frames[[i]][[fac]] <- shared[[fac]]$id[match(text, shared[[fac]]$level)]
+    }
+  }
+
+  # Stored mappings: per run, the shared IDs of the levels that run uses
+  remap <- function(run_map) {
+    if (length(run_map) == 0) return(run_map)
+    for (fac in names(run_map)) {
+      lv <- run_map[[fac]]$level
+      run_map[[fac]] <- shared[[fac]][match(lv, shared[[fac]]$level), , drop = FALSE]
+      rownames(run_map[[fac]]) <- NULL
+    }
+    run_map
+  }
+  mappings <- lapply(original, function(fm) {
+    if (length(fm) == 0) return(fm)
+    if (all(vapply(fm, is.data.frame, logical(1)))) remap(fm) else lapply(fm, remap)
+  })
+
+  list(data_frames = data_frames, mappings = mappings)
 }

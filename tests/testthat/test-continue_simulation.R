@@ -96,7 +96,7 @@ test_that("continue_simulation propagates hash mismatch error", {
     seed_array = 1:5,
     seed_idx = 1,
     call_args_hash = "wrong_hash",
-    call_args = list(prompt = "x", items = "y", factors = list(),
+    call_args = list(prompt = "{{item}}", items = "y", factors = list(),
                      models = "m", provider = "p", host_url = "u",
                      system_prompt = "s", iterations = 1,
                      response_schema = ellmer::type_object(rating = ellmer::type_integer("R")),

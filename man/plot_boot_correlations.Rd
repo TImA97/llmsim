@@ -47,8 +47,8 @@ Default \code{100}.}
 
 \item{seed}{Integer seed for reproducibility. Default \code{NULL}.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
-intervals. Default \code{0.95}.}
+\item{ci_level}{Numeric in \verb{(0, 1)}. Coverage of the range shown by the
+error bars. Default \code{0.95}.}
 
 \item{log_x}{Logical. If \code{TRUE} (default), x-axis is log-scaled.}
 
@@ -81,7 +81,10 @@ A ggplot object.
 \description{
 Shows how the correlation between LLM and criterion ratings improves
 as more iterations are averaged. Calls \code{\link[=boot_correlations]{boot_correlations()}} internally,
-then displays the result as lines with points and CI error bars.
+then displays the mean correlation per sample size as lines with points.
+The error bars show the range of correlations across repetitions
+(\code{cor_lb} to \code{cor_ub}), i.e. how much a study with that many iterations
+could vary; they are not confidence intervals of the mean.
 }
 \examples{
 \dontrun{

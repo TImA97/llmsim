@@ -14,6 +14,8 @@ extend_simulation(
   iterations = NULL,
   response_schema = NULL,
   ellmer_params = NULL,
+  provider = NULL,
+  host_url = NULL,
   strip_items = NULL,
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
@@ -53,7 +55,12 @@ the response schema from the base run is preserved.}
 
 \item{ellmer_params}{Optional list of additional arguments passed to
 the ellmer chat handle. If \code{NULL}, the settings from the base run
-are preserved.}
+are preserved (per-model entries only for models still in the run).}
+
+\item{provider, host_url}{Optional provider and endpoint for the new run
+(see \code{\link[=llm_simulation]{llm_simulation()}}). If \code{NULL}, the base run's settings are kept;
+a per-model \code{host_url} then only keeps the entries of models still in
+the run.}
 
 \item{strip_items}{Optional logical. Whether the extended run's result
 should have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}).
@@ -96,8 +103,8 @@ the original via \code{\link[=combine_simulations]{combine_simulations()}} and r
 the two runs.
 }
 \details{
-The extended run inherits the provider, \code{host_url}, retry, and backoff
-settings from the base run. Set \code{checkpoint_dir} so that an interrupted
+The extended run inherits the provider, \code{host_url} (unless given), retry,
+and backoff settings from the base run. Set \code{checkpoint_dir} so that an interrupted
 extension does not lose the new results: calling \code{\link[=extend_simulation]{extend_simulation()}}
 again with the same arguments and the same \code{checkpoint_dir} resumes the
 extended run from where it stopped.

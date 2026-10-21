@@ -193,8 +193,10 @@ aggregate_simulation <- function(sim_result,
               ". They will be ignored.", call. = FALSE)
       factor_col_names <- intersect(factor_col_names, names(data))
     }
-    content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names))
-    content_cols <- content_cols[sapply(content_cols, function(col) is.numeric(data[[col]]))]
+    # Criterion columns (from join_criterion()) are not model output.
+    content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names,
+                                           "simulation_id", meta[["criterion_cols"]]))
+    content_cols <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
   } else {
     checkmate::assertCharacter(cols, min.len = 1, any.missing = FALSE)
     missing_cols <- setdiff(cols, names(data))
@@ -228,7 +230,7 @@ aggregate_simulation <- function(sim_result,
   # The helper silently falls back to scalar in that case; surface the decision.
   has_tested <- FALSE
   for (col in content_cols) {
-    if (sum(!is.na(data[[col]])) >= 5) {
+    if (any(!is.na(data[[col]]))) {
       has_tested <- TRUE
       break
     }
@@ -282,7 +284,8 @@ aggregate_simulation <- function(sim_result,
           row[[paste0(col, "_agg", suffixes[j])]] <- agg_val[j]
           if (!is.null(ci_level)) {
             ci <- if (boot) {
-              ._compute_boot_ci(boot_matrix[, j], ci_level, ci_lower_bound, ci_upper_bound)
+              ._compute_boot_ci(boot_matrix[, j], ci_level, ci_lower_bound, ci_upper_bound,
+                                n_obs = sum(!is.na(vals)))
             } else {
               ._compute_analytical_ci(agg_val[j], vals, ci_level, ci_lower_bound, ci_upper_bound)
             }
@@ -297,7 +300,8 @@ aggregate_simulation <- function(sim_result,
           ci <- if (boot) {
             ._compute_boot_ci(
               ._bootstrap_statistic(vals, fun, na_rm, n_boot),
-              ci_level, ci_lower_bound, ci_upper_bound
+              ci_level, ci_lower_bound, ci_upper_bound,
+              n_obs = sum(!is.na(vals))
             )
           } else {
             ._compute_analytical_ci(agg_val, vals, ci_level, ci_lower_bound, ci_upper_bound)
@@ -402,7 +406,7 @@ aggregate_simulation <- function(sim_result,
 #' @keywords internal
 ._is_multi_value_fun <- function(fun, data, content_cols, na_rm) {
   for (col in content_cols) {
-    sample_vals <- data[[col]][!is.na(data[[col]])][1:5]
+    sample_vals <- utils::head(data[[col]][!is.na(data[[col]])], 5)
     if (length(sample_vals) > 0) {
       out <- tryCatch(._call_fun(sample_vals, fun, na_rm), error = function(e) NA)
       if (length(out) > 1 && !any(is.na(out))) {
@@ -429,9 +433,12 @@ aggregate_simulation <- function(sim_result,
 #' Compute SE and CI from a bootstrap distribution (percentile method)
 #' @keywords internal
 ._compute_boot_ci <- function(boot_stats, ci_level,
-                              ci_lower_bound = NULL, ci_upper_bound = NULL) {
+                              ci_lower_bound = NULL, ci_upper_bound = NULL,
+                              n_obs = Inf) {
   valid_n <- sum(is.finite(boot_stats))
-  if (valid_n < 2) {
+  # Resampling fewer than two observations only repeats them; the spread of
+  # such a bootstrap says nothing about uncertainty.
+  if (valid_n < 2 || n_obs < 2) {
     # Match ._compute_analytical_ci behavior: return NA instead of zero-width CI.
     clipped <- ._clip_ci_bounds(NA_real_, NA_real_, ci_lower_bound, ci_upper_bound)
     return(list(se = NA_real_, ci_lower = clipped$lower, ci_upper = clipped$upper))

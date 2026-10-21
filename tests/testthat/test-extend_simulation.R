@@ -468,3 +468,28 @@ test_that("extend_simulation on a chained combine keeps all simulation_ids uniqu
   row_counts <- as.integer(sub(".*iterations, ", "", sub(" rows$", "", lines)))
   expect_equal(sum(row_counts), nrow(ext2$data))
 })
+
+test_that("extend_simulation drops per-model settings of removed models and accepts a new endpoint", {
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, host_url, ...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = NA, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(prompt = "Rate {{item}}.", items = c("A", "B"),
+                                  models = c("m1", "m2"), system_prompt = "")
+  base <- llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE,
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()),
+    ellmer_params = list(temperature = 0.5, m2 = list(temperature = 0.9))
+  )
+  ext <- llmsim::extend_simulation(base, models = "m3", verbose = FALSE,
+                                   host_url = "http://other:11434")
+  run2 <- ext$metadata$call_args[[2]]
+  expect_equal(run2$ellmer_params, list(temperature = 0.5))
+  expect_equal(run2$host_url, "http://other:11434")
+  expect_equal(unique(ext$data$model[ext$data$simulation_id == "simulation_2"]), "m3")
+})

@@ -39,8 +39,10 @@
 #'   `ellmer::chat()`.
 #'
 #' @return A `sim_result` object with the same rows, seeds and call
-#'   arguments as an uninterrupted run (timing columns and run metadata
-#'   reflect the resumed session).
+#'   arguments as an uninterrupted run. `iteration_start_time` and
+#'   `duration_ms` record when and how long each call actually ran;
+#'   `metadata$start_time` is the start of the original run, so
+#'   `metadata$total_seconds` includes the time the run was interrupted.
 #'
 #' @examples
 #' \dontrun{

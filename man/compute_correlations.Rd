@@ -33,16 +33,24 @@ correlation. Below this, returns \code{NA}. Default \code{3}.}
 }
 \value{
 A data frame with columns: the grouping columns, \code{cor} (mean correlation),
-\code{cor_lb_mean}, \code{cor_ub_mean} (mean CI bounds), and
-\code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub} (MCSE confidence interval for the
-mean correlation). Sub-groups that fall below \code{min_n} complete pairs
+\code{cor_lb_mean}, \code{cor_ub_mean} (averages of the single correlations'
+CI bounds; not a confidence interval of \code{cor}), and
+\code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub} (Monte Carlo confidence interval
+for the mean correlation). Sub-groups that fall below \code{min_n} complete pairs
 contribute \code{NA} and are excluded from the aggregated means; a group
 where every sub-group is \code{NA} returns \code{NA}.
 }
 \description{
-Groups the simulation data by experimental factors, computes per-group
-Pearson correlations, then aggregates those correlations by the columns
-in \code{group_by}. Confidence intervals come from \code{stats::cor.test()}.
+For every iteration of every condition (model, system prompt,
+temperature, factor levels, and run of a combined result) and every
+\code{group_by} group, computes the Pearson correlation between LLM and
+criterion ratings across items. These correlations are then averaged
+within the \code{group_by} groups. Each averaged value is therefore the mean
+correlation of a single iteration's ratings, not the correlation of
+ratings averaged over iterations (see \code{\link[=boot_correlations]{boot_correlations()}} for that).
+Confidence intervals of the single correlations come from
+\code{stats::cor.test()}; it gives none for 3 or fewer items, so these bounds
+are \code{NA} then.
 }
 \examples{
 \dontrun{

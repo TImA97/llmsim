@@ -39,9 +39,18 @@ test_that("falls back to treating non-.md/.txt paths as text with a warning", {
   expect_warning(llmsim:::._resolve_prompt(tmp), "only supports .md and .txt")
 })
 
-test_that("treats a non-existent file path as inline text", {
-  result <- llmsim:::._resolve_prompt("/no/such/path.txt")
-  expect_equal(result, "/no/such/path.txt")
+test_that("a missing prompt file is an error, not the prompt text", {
+  expect_error(llmsim:::._resolve_prompt("/no/such/path.txt"), "does not exist")
+  expect_error(llmsim:::._resolve_prompt("prompts/ratng.md"), "does not exist")
+  # Ordinary text that merely ends in .txt is still a prompt
+  expect_equal(llmsim:::._resolve_prompt("Rate {{item}} as in notes.txt"),
+               "Rate {{item}} as in notes.txt")
+})
+
+test_that("whole numbers are written out in prompts", {
+  filled <- llmsim:::._fill_placeholders("{{item}} for {{amount}} ({{share}})",
+                                         data.frame(amount = 100000, share = 0.25), "a")
+  expect_equal(as.character(filled), "a for 100000 (0.25)")
 })
 
 test_that("handles placeholder names with surrounding whitespace", {

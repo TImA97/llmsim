@@ -37,20 +37,30 @@ prompts, and experimental factors.}
 combination. Increasing \code{iterations} allows estimating convergence and
 reducing variance across runs.}
 
-\item{provider}{Character scalar identifying the LLM backend. Common values:
-\code{"ollama"}, \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"}, \code{"groq"},
-\code{"openrouter"}, and \code{"lmstudio"}.
+\item{provider}{The service that runs the models, e.g. \code{"ollama"},
+\code{"lmstudio"}, \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"}, \code{"groq"} or
+\code{"openrouter"}. Any provider name known to \code{ellmer::chat()} works.
+Default \code{"ollama"}.
 
-\strong{OpenAI-compatible servers (vLLM, custom endpoints, academic cloud services):}
-If your server is not a named provider but exposes an OpenAI-compatible API
-(i.e., it has a \verb{/v1/chat/completions} endpoint), set \code{provider = "openai_compatible"}
-and point \code{host_url} to your server base URL. This works with vLLM,
-LM Studio, SGLang, any OpenAI proxy, and custom deployments. Example:
-\verb{provider = "openai_compatible", host_url = "http://your_url/v1"}.
-The \code{"lmstudio"} provider is a convenience alias that maps to \code{"openai_compatible"}
-internally and automatically appends \verb{/v1} to the host URL if missing.
+\strong{Your own server.} If you run models on a server that offers the
+OpenAI interface (vLLM, SGLang, a university service, ...), use
+\code{provider = "openai_compatible"} together with the server's address in
+\code{host_url}, e.g. \code{host_url = "http://my-server:8000/v1"}. For LM Studio,
+\code{provider = "lmstudio"} does the same and adds the \verb{/v1} for you.
 
-Any provider name recognized by \code{ellmer::chat()} is accepted.}
+\strong{Models from different providers in one design.} Put the provider in
+front of the model name, separated by \code{/}:
+\code{models = c("ollama/llama3.1:8b", "openai/gpt-4.1-nano")}. A model
+without such a prefix uses \code{provider}.
+
+\strong{Model names that contain a \code{/}.} OpenRouter, LM Studio and similar
+services name models after their maker, e.g. \code{"openai/gpt-oss-20b"}.
+If \code{provider} is one of these services (\code{"openrouter"}, \code{"lmstudio"},
+\code{"openai_compatible"}, \code{"vllm"}, ...), such names are used as they are:
+\code{"openai/gpt-oss-20b"} then means "this model on your LM Studio", not
+"a model at OpenAI". To combine such a service with other providers,
+add the service name in front:
+\code{models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")}.}
 
 \item{host_url}{Endpoint URL of the provider, or \code{NULL} (default) to use
 the provider's standard endpoint: \code{OLLAMA_BASE_URL} or
@@ -142,8 +152,10 @@ that fails. Default \code{FALSE} — failures are silently recorded in
 \item{ellmer_params}{Optional named list of parameters passed to
 \code{ellmer::params()} for each LLM call, e.g. \code{list(temperature = 0.7, max_tokens = 200)}. Valid names are the arguments of
 \code{\link[ellmer:params]{ellmer::params()}} (\code{temperature}, \code{top_p}, \code{top_k}, \code{max_tokens},
-\code{stop_sequences}, \code{reasoning_effort}, ...); a name that looks like a
-typo of one of them is an error. To set parameters per model, add an
+\code{stop_sequences}, \code{reasoning_effort}, ...). Other names are sent to the
+provider as extra request fields; a name that looks like a typo of a
+standard one (e.g. \code{tempreature}) gives a warning. \code{temperature} must
+be a number. To set parameters per model, add an
 entry named exactly like the model whose value is a list:
 \code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
 Entries that are not lists apply to all models; a model's own entry

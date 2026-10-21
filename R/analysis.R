@@ -28,6 +28,47 @@
   if (which == "both") ci else ci[which]
 }
 
+#' Columns that define the conditions of a result
+#'
+#' The design columns (model, system prompt, temperature and all factors)
+#' plus `simulation_id` for combined results. Analyses split by these
+#' columns so that values from different conditions or runs are never
+#' pooled unless the user asks for it through `group_by`.
+#'
+#' @param sim_result A sim_result object.
+#'
+#' @return Character vector of column names present in the data.
+#'
+#' @keywords internal
+._condition_cols <- function(sim_result) {
+  ca <- sim_result[["metadata"]][["call_args"]]
+  runs <- if (any(c("prompt", "items", "models", "factors") %in% names(ca))) list(ca) else ca
+  factors <- unique(unlist(lapply(runs, function(run) names(run[["factors"]])),
+                           use.names = FALSE))
+  cols <- c("model", "system_prompt", "temperature", factors, "simulation_id")
+  intersect(cols, names(sim_result[["data"]]))
+}
+
+#' Row keys for grouping by several columns
+#'
+#' Unlike `==` comparisons, missing values form their own group.
+#'
+#' @param df A data frame.
+#' @param cols Character vector of column names.
+#'
+#' @return Character vector with one key per row.
+#'
+#' @keywords internal
+._group_keys <- function(df, cols) {
+  if (length(cols) == 0) return(rep("", nrow(df)))
+  parts <- lapply(cols, function(col) {
+    x <- as.character(df[[col]])
+    x[is.na(x)] <- "\u0001NA"
+    x
+  })
+  do.call(paste, c(parts, sep = "\u0002"))
+}
+
 #' Validate inputs for comparison functions
 #' @keywords internal
 ._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {
@@ -63,9 +104,16 @@
 
 #' Compute Pearson Correlations Between LLM and Criterion Ratings
 #'
-#' Groups the simulation data by experimental factors, computes per-group
-#' Pearson correlations, then aggregates those correlations by the columns
-#' in `group_by`. Confidence intervals come from `stats::cor.test()`.
+#' For every iteration of every condition (model, system prompt,
+#' temperature, factor levels, and run of a combined result) and every
+#' `group_by` group, computes the Pearson correlation between LLM and
+#' criterion ratings across items. These correlations are then averaged
+#' within the `group_by` groups. Each averaged value is therefore the mean
+#' correlation of a single iteration's ratings, not the correlation of
+#' ratings averaged over iterations (see [boot_correlations()] for that).
+#' Confidence intervals of the single correlations come from
+#' `stats::cor.test()`; it gives none for 3 or fewer items, so these bounds
+#' are `NA` then.
 #'
 #' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
@@ -80,9 +128,10 @@
 #'   correlation. Below this, returns `NA`. Default `3`.
 #'
 #' @return A data frame with columns: the grouping columns, `cor` (mean correlation),
-#'   `cor_lb_mean`, `cor_ub_mean` (mean CI bounds), and
-#'   `cor_mcse_ci_lb`, `cor_mcse_ci_ub` (MCSE confidence interval for the
-#'   mean correlation). Sub-groups that fall below `min_n` complete pairs
+#'   `cor_lb_mean`, `cor_ub_mean` (averages of the single correlations'
+#'   CI bounds; not a confidence interval of `cor`), and
+#'   `cor_mcse_ci_lb`, `cor_mcse_ci_ub` (Monte Carlo confidence interval
+#'   for the mean correlation). Sub-groups that fall below `min_n` complete pairs
 #'   contribute `NA` and are excluded from the aggregated means; a group
 #'   where every sub-group is `NA` returns `NA`.
 #'
@@ -112,20 +161,11 @@ compute_correlations <- function(sim_result,
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
   checkmate::assertInt(min_n, lower = 1)
 
-  ## Split data into varied factors (except items)
+  ## Correlate across items within each iteration of each condition (all
+  ## design columns, each run of a combined result, and the group_by
+  ## columns), then average within the group_by groups.
   data <- sim_result[["data"]]
-  if ("simulation_id" %in% names(data)) {
-    # Combined result: call_args is a list of per-run arg lists, so take the
-    # union of factor names across all simulated runs.
-    factor_names <- unique(unlist(
-      lapply(sim_result$metadata$call_args,
-             function(ca) names(ca$factors)),
-      use.names = FALSE
-    ))
-  } else {
-    factor_names <- names(sim_result$metadata$call_args$factors)
-  }
-  varied_factors <- c("iteration", "model", factor_names, "system_prompt", "temperature")
+  varied_factors <- unique(c("iteration", ._condition_cols(sim_result), group_by))
 
   split_list <- dplyr::group_split(
     data,
@@ -153,10 +193,12 @@ compute_correlations <- function(sim_result,
       method = "pearson", conf.level = ci_level
     )
 
+    # cor.test() gives no confidence interval for 3 or fewer pairs
+    ci <- if (is.null(ct$conf.int)) c(NA_real_, NA_real_) else ct$conf.int
     row <- grp[1, group_by, drop = FALSE]
     row[["correlation"]] <- as.numeric(ct$estimate)
-    row[["cor_lb"]] <- ct$conf.int[1]
-    row[["cor_ub"]] <- ct$conf.int[2]
+    row[["cor_lb"]] <- ci[1]
+    row[["cor_ub"]] <- ci[2]
     row
   })
 
@@ -173,7 +215,8 @@ compute_correlations <- function(sim_result,
       cor_lb_mean = if (all(is.na(cor_lb))) NA_real_ else mean(cor_lb, na.rm = TRUE),
       cor_ub_mean = if (all(is.na(cor_ub))) NA_real_ else mean(cor_ub, na.rm = TRUE),
       cor_mcse_ci_lb = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "lower"),
-      cor_mcse_ci_ub = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "upper")
+      cor_mcse_ci_ub = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "upper"),
+      .groups = "drop"
     )
 }
 
@@ -242,9 +285,22 @@ compute_errors <- function(sim_result,
 #' Compute Bootstrap Means for LLM Ratings
 #'
 #' For each `n_iter` value, repeatedly draws `n_iter` ratings
-#' (with replacement) from available iterations per item-condition
-#' combination and computes the per-item mean. This produces the
-#' raw bootstrap estimates that can be correlated with criterion data.
+#' (with replacement) from the available iterations of each item in each
+#' condition and computes their mean. This produces the raw bootstrap
+#' estimates that can be correlated with criterion data.
+#'
+#' A condition is a combination of model, system prompt, temperature,
+#' factor levels and (for combined results) run, plus any `group_by`
+#' columns; ratings of different conditions are never mixed. The output
+#' therefore contains all condition columns, not only `group_by`. Failed
+#' calls (missing ratings) are left out before resampling. `n_iter` values
+#' larger than the number of iterations available per item are dropped with
+#' a warning, because drawing more ratings than were collected only repeats
+#' them. Even at `n_iter` equal to the number of iterations, a draw with
+#' replacement differs from the plain mean of all iterations.
+#'
+#' `seed` makes the draws reproducible without changing the session's
+#' random number state.
 #'
 #' @details
 #' For combined results (with a `simulation_id` column), `item_id` is
@@ -294,10 +350,7 @@ boot_means <- function(sim_result,
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
   checkmate::assertInt(repetitions, lower = 1)
-
-  if (!is.null(seed)) {
-    set.seed(seed)
-  }
+  checkmate::assertInt(seed, null.ok = TRUE)
 
   data <- sim_result[["data"]]
 
@@ -314,60 +367,56 @@ boot_means <- function(sim_result,
   # to pool rows of runs that used different item sets.
   ._assert_identical_item_sets(sim_result, "boot_means()")
 
-  # Filter to rows with non-NA llm_col
-  data <- data[!is.na(data[[llm_col]]), ]
+  # Resampling happens within each condition, so ratings of different
+  # conditions are never mixed in one item mean.
+  cond_cols <- unique(c(group_by, ._condition_cols(sim_result)))
 
-  # Get unique group combinations
-  group_combos <- unique(data[, group_by, drop = FALSE])
-  n_groups <- nrow(group_combos)
-
-  # Pre-allocate results list — need total elements upfront
-  total_elements <- 0L
-  for (g_idx in seq_len(n_groups)) {
-    grp <- group_combos[g_idx, , drop = FALSE]
-    grp_data <- data
-    for (col in group_by) {
-      grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
-    }
-    total_elements <- total_elements + length(unique(grp_data$item_id)) *
-                      length(n_iter) * repetitions
+  # Sample sizes above the number of iterations collected would only
+  # repeat the same ratings, so they are dropped (with a warning when the
+  # user chose them).
+  n_iter_given <- !missing(n_iter)
+  max_iter <- max(table(._group_keys(data, c(cond_cols, "item_id"))))
+  too_large <- n_iter[n_iter > max_iter]
+  if (length(too_large) > 0 && n_iter_given) {
+    warning("n_iter value(s) ", paste(too_large, collapse = ", "),
+            " exceed the ", max_iter, " iterations available per item and are dropped.",
+            call. = FALSE)
+  }
+  n_iter <- n_iter[n_iter <= max_iter]
+  if (length(n_iter) == 0) {
+    stop("No n_iter value is within the available iterations (", max_iter, ").",
+         call. = FALSE)
   }
 
-  results <- vector("list", total_elements)
-  result_idx <- 1L
+  data <- data[!is.na(data[[llm_col]]), , drop = FALSE]
+  keys <- ._group_keys(data, cond_cols)
+  conditions <- split(seq_len(nrow(data)), factor(keys, levels = unique(keys)))
 
-  for (g_idx in seq_len(n_groups)) {
-    grp <- group_combos[g_idx, , drop = FALSE]
-    grp_data <- data
-    for (col in group_by) {
-      grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
-    }
-
-    item_ids <- unique(grp_data$item_id)
-    n_items <- length(item_ids)
-
-    for (ns in n_iter) {
-      for (r in seq_len(repetitions)) {
-        boot_mean_vals <- vapply(item_ids, function(item) {
-          available <- grp_data[[llm_col]][grp_data$item_id == item]
-          if (length(available) == 0) return(NA_real_)
-          sample(available, size = min(ns, length(available)), replace = TRUE) |> mean()
-        }, numeric(1))
-
-        for (i in seq_len(n_items)) {
-          row <- as.data.frame(grp, stringsAsFactors = FALSE)
-          row$n_iter <- ns
-          row$repetition <- r
-          row$item_id <- item_ids[i]
-          row$boot_mean <- boot_mean_vals[i]
-          results[[result_idx]] <- row
-          result_idx <- result_idx + 1L
-        }
-      }
-    }
+  draw <- function() {
+    results <- lapply(conditions, function(rows) {
+      cond <- data[rows[1], cond_cols, drop = FALSE]
+      ratings <- split(data[[llm_col]][rows], data$item_id[rows])
+      item_ids <- as.integer(names(ratings))
+      out <- lapply(n_iter, function(ns) {
+        means <- vapply(seq_len(repetitions), function(r) {
+          vapply(ratings, function(x) mean(x[sample.int(length(x), ns, replace = TRUE)]),
+                 numeric(1))
+        }, numeric(length(ratings)))
+        means <- matrix(means, nrow = length(ratings))
+        data.frame(
+          n_iter     = ns,
+          repetition = rep(seq_len(repetitions), each = length(ratings)),
+          item_id    = rep(item_ids, times = repetitions),
+          boot_mean  = as.vector(means)
+        )
+      })
+      out <- do.call(rbind, out)
+      cbind(cond[rep(1, nrow(out)), , drop = FALSE], out, row.names = NULL)
+    })
+    dplyr::bind_rows(results)
   }
 
-  dplyr::bind_rows(results)
+  if (is.null(seed)) draw() else ._with_local_seed(seed, draw())
 }
 
 #' Bootstrap Correlation with Criterion Ratings
@@ -377,6 +426,15 @@ boot_means <- function(sim_result,
 #' more LLM iterations are averaged. Produces an aggregation-to-stability
 #' curve: how correlation changes as a function of the number of averaged
 #' iterations.
+#'
+#' For each repetition, the bootstrap means of each condition (see
+#' [boot_means()]) are correlated with the criterion across items; these
+#' correlations are averaged over the conditions that are not in
+#' `group_by`. `correlation` is the mean over repetitions, and `cor_lb` /
+#' `cor_ub` are the `ci_level` percentile range over repetitions: the range
+#' of correlations a study with `n_iter` iterations per item would
+#' typically obtain. This range does not shrink with more `repetitions`;
+#' the precision of `correlation` itself is given by `cor_mcse`.
 #'
 #' @inheritParams boot_means
 #' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
@@ -389,14 +447,16 @@ boot_means <- function(sim_result,
 #'   correlate against (e.g. `"gold_rating"`).
 #' @param group_by Character vector of column names to group by.
 #'   Default `c("model")`.
-#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
-#'   intervals. Default `0.95`.
+#' @param ci_level Numeric in `(0, 1)`. Coverage of the percentile range
+#'   `cor_lb` to `cor_ub`. Default `0.95`.
 #' @param boot_df Optional data frame from [boot_means()]. If provided,
 #'   the bootstrap resampling step is skipped, and `n_iter` and `repetitions`
 #'   are derived from the data. Default `NULL` (compute internally).
 #'
 #' @return A data frame with columns: the grouping columns, `n_iter`,
-#'   `correlation`, `cor_lb`, `cor_ub`, and `n` (number of items).
+#'   `correlation` (mean over repetitions), `cor_lb`, `cor_ub` (percentile
+#'   range over repetitions), `cor_mcse` (Monte Carlo standard error of
+#'   `correlation`), and `n` (number of items).
 #'
 #' @export
 #'
@@ -426,24 +486,19 @@ boot_correlations <- function(sim_result,
   has_boot_df <- !is.null(boot_df)
 
   if (!has_boot_df) {
-    if (is.null(n_iter)) {
-      n_iter <- c(1, 5, 10, 25, 50, 100)
-    }
     if (is.null(repetitions)) {
       repetitions <- 100
     }
-    checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
+    checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1, null.ok = TRUE)
     checkmate::assertIntegerish(repetitions, len = 1, lower = 1)
 
     ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-    boot_df <- boot_means(
-      sim_result = sim_result,
-      llm_col = llm_col,
-      group_by = group_by,
-      n_iter = n_iter,
-      repetitions = repetitions,
-      seed = seed
-    )
+    # Without n_iter, boot_means() uses its default sample sizes and drops
+    # those above the available iterations without a warning.
+    boot_args <- list(sim_result = sim_result, llm_col = llm_col,
+                      group_by = group_by, repetitions = repetitions, seed = seed)
+    if (!is.null(n_iter)) boot_args$n_iter <- n_iter
+    boot_df <- do.call(boot_means, boot_args)
   } else {
     # Validate inputs when boot_df is provided
     checkmate::assertClass(sim_result, "sim_result")
@@ -482,90 +537,65 @@ boot_correlations <- function(sim_result,
   }
 
   data <- sim_result[["data"]]
-  if (!has_boot_df) {
-    data <- data[stats::complete.cases(data[[llm_col]], data[[criterion_col]]), ]
-  } else {
-    data <- data[stats::complete.cases(data[[criterion_col]]), ]
-  }
+  data <- data[!is.na(data[[criterion_col]]), , drop = FALSE]
 
-  # Get unique group combinations
-  group_combos <- unique(data[, group_by, drop = FALSE])
-  n_groups <- nrow(group_combos)
+  # Correlations are computed per condition (as in boot_means()) and then
+  # averaged over the conditions that are not part of group_by.
+  cond_cols <- intersect(unique(c(group_by, ._condition_cols(sim_result))),
+                         names(boot_df))
 
-  # Validate boot_df groups match sim_result groups
+  # Criterion mean per item and condition
+  crit <- stats::aggregate(
+    data[[criterion_col]],
+    by = list(key = ._group_keys(data, cond_cols), item_id = data$item_id),
+    FUN = mean
+  )
+  names(crit)[3] <- "criterion"
+  boot_df$key <- ._group_keys(boot_df, cond_cols)
+  boot_df$criterion <- crit$criterion[match(paste(boot_df$key, boot_df$item_id),
+                                            paste(crit$key, crit$item_id))]
+
   if (has_boot_df) {
-    boot_groups <- unique(boot_df[, group_by, drop = FALSE])
-    grp_keys <- apply(group_combos, 1, paste, collapse = "|")
-    boot_keys <- apply(boot_groups, 1, paste, collapse = "|")
-    missing_groups <- grp_keys[!grp_keys %in% boot_keys]
+    missing_groups <- setdiff(unique(crit$key), unique(boot_df$key))
     if (length(missing_groups) > 0) {
-      warning("boot_df missing groups: ", paste(missing_groups, collapse = ", "),
-              ". Correlations for these groups will be NA.")
+      warning("boot_df lacks ", length(missing_groups),
+              " condition(s) present in the result; they are left out.", call. = FALSE)
     }
   }
 
-  results <- vector("list", n_groups * length(n_iter))
-  result_idx <- 1
+  # One correlation per condition, n_iter and repetition (across items)
+  per_rep <- dplyr::summarize(
+    dplyr::group_by(boot_df, dplyr::across(dplyr::all_of(c(cond_cols, "n_iter", "repetition")))),
+    cor = {
+      ok <- stats::complete.cases(boot_mean, criterion)
+      if (sum(ok) < 3) NA_real_ else
+        suppressWarnings(stats::cor(boot_mean[ok], criterion[ok]))
+    },
+    n_items = sum(stats::complete.cases(boot_mean, criterion)),
+    .groups = "drop"
+  )
 
-  for (g_idx in seq_len(n_groups)) {
-    grp <- group_combos[g_idx, , drop = FALSE]
-    grp_data <- data
-    grp_boot <- boot_df
-    for (col in group_by) {
-      grp_data <- grp_data[grp_data[[col]] == grp[[col]], ]
-      grp_boot <- grp_boot[grp_boot[[col]] == grp[[col]], ]
-    }
+  # Average over conditions outside group_by, per repetition
+  per_group <- dplyr::summarize(
+    dplyr::group_by(per_rep, dplyr::across(dplyr::all_of(c(group_by, "n_iter", "repetition")))),
+    cor = if (all(is.na(cor))) NA_real_ else mean(cor, na.rm = TRUE),
+    n_items = max(n_items),
+    .groups = "drop"
+  )
 
-    item_ids <- unique(grp_data$item_id)
-    n_items <- length(item_ids)
-
-    # Per-item criterion mean
-    item_crit_mean <- vapply(item_ids, function(item) {
-      mean(grp_data[[criterion_col]][grp_data$item_id == item])
-    }, numeric(1))
-
-    # For each n_iter value
-    for (ns in n_iter) {
-      ns_boot <- grp_boot[grp_boot$n_iter == ns, , drop = FALSE]
-      n_rep <- unique(ns_boot$repetition)
-      cors <- rep(NA_real_, length(n_rep))
-
-      for (r in seq_along(n_rep)) {
-        rep_boot <- ns_boot[ns_boot$repetition == n_rep[r], , drop = FALSE]
-        llm_means <- rep_boot$boot_mean[match(item_ids, rep_boot$item_id)]
-
-        ct <- tryCatch(
-          stats::cor.test(llm_means, item_crit_mean,
-                         method = "pearson", conf.level = ci_level),
-          error = function(e) NULL
-        )
-
-        if (!is.null(ct)) {
-          cors[r] <- as.numeric(ct$estimate)
-        }
-      }
-
-      if (all(is.na(cors))) {
-        mean_cor <- NA_real_
-        cor_ci <- c(lower = NA_real_, upper = NA_real_)
-      } else {
-        mean_cor <- mean(cors, na.rm = TRUE)
-        cor_ci <- ._clip_ci(cors, p = ci_level)
-      }
-
-      results[[result_idx]] <- as.data.frame(c(
-        as.list(grp),
-        n_iter = ns,
-        correlation = mean_cor,
-        cor_lb = cor_ci[["lower"]],
-        cor_ub = cor_ci[["upper"]],
-        n = n_items
-      ))
-      result_idx <- result_idx + 1
-    }
-  }
-
-  dplyr::bind_rows(results)
+  alpha <- (1 - ci_level) / 2
+  out <- dplyr::summarize(
+    dplyr::group_by(per_group, dplyr::across(dplyr::all_of(c(group_by, "n_iter")))),
+    correlation = if (all(is.na(cor))) NA_real_ else mean(cor, na.rm = TRUE),
+    cor_lb = if (all(is.na(cor))) NA_real_ else
+      unname(stats::quantile(cor, alpha, na.rm = TRUE)),
+    cor_ub = if (all(is.na(cor))) NA_real_ else
+      unname(stats::quantile(cor, 1 - alpha, na.rm = TRUE)),
+    cor_mcse = if (sum(!is.na(cor)) < 2) NA_real_ else ._se(cor),
+    n = max(n_items),
+    .groups = "drop"
+  )
+  as.data.frame(out)
 }
 
 #' Missingness Report for Simulation Results
@@ -610,16 +640,18 @@ missingness_report <- function(sim_result,
   # Identify the design's factor columns to separate them from the
   # schema-derived content columns. NA rates are computed over content columns
   # only, and the default grouping is "model" + the factor columns.
+  # Criterion columns (from join_criterion()) are not model output.
   factor_names <- ._get_factor_col_names(sim_result[["metadata"]], data)
-  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_names))
+  content_cols <- setdiff(names(data),
+                          c(._result_meta_cols, factor_names, "simulation_id",
+                            sim_result[["metadata"]][["criterion_cols"]]))
   if (length(content_cols) == 0) {
     stop("No schema-derived columns found in the result data.")
   }
 
-  # Default grouping: model + factor columns (not metadata, not content)
+  # Default grouping: model + factor columns
   if (is.null(group_by)) {
-    factor_cols <- setdiff(names(data), c(._result_meta_cols, content_cols))
-    group_by <- unique(c("model", factor_cols))
+    group_by <- unique(c("model", factor_names))
     group_by <- group_by[group_by %in% names(data)]
   }
 
@@ -951,6 +983,17 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
            "'items' argument, or use by = 'item_id'.", call. = FALSE)
     }
     stored
+  }
+
+  # Each item must have at most one criterion row; duplicates would copy
+  # simulation rows and fake extra observations.
+  dup_keys <- unique(criterion[[key_col]][duplicated(criterion[[key_col]])])
+  if (length(dup_keys) > 0) {
+    stop("key_col '", key_col, "' has duplicated values in the criterion data: ",
+         paste(utils::head(dup_keys, 5), collapse = ", "),
+         if (length(dup_keys) > 5) ", ..." else "",
+         ". Keep one row per item (e.g. aggregate the criterion first).",
+         call. = FALSE)
   }
 
   if (by == "item_id") {

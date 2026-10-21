@@ -76,9 +76,11 @@
 #' records the original item count in `metadata$n_items`. The stored call
 #' (`metadata$call`) is also sanitized: an inline `create_design(...)` capture
 #' or a `do.call()` resume can embed the item text in the unevaluated call, so
-#' its `design` argument is replaced with a bare symbol. The `data` frame is
-#' untouched — it only ever carries the integer `item_id` index, never the
-#' text. Idempotent: calling it again preserves the already-recorded count.
+#' its `design` argument is replaced with a bare symbol. In the `data`
+#' frame, `raw_response` is cleared because a model's answer can repeat the
+#' stimulus; all other columns only carry the integer `item_id` index, never
+#' the text. Idempotent: calling it again preserves the already-recorded
+#' count.
 #'
 #' @param sim_result A `sim_result` object.
 #'
@@ -143,6 +145,11 @@
     sim_result$metadata$call <- lapply(meta$call, sanitize_call)
   }
 
+  # A model's raw answer to a failed call can repeat the stimulus text.
+  if ("raw_response" %in% names(sim_result$data)) {
+    sim_result$data$raw_response <- NA_character_
+  }
+
   invisible(sim_result)
 }
 
@@ -176,8 +183,9 @@
 #' @param sim_result A \code{sim_result} object.
 #'
 #' @return A \code{sim_result} object with `metadata$call_args$items` set to
-#'   `NULL` (the key is retained) and `metadata$n_items` recording the original
-#'   item count. The input object is not modified in place.
+#'   `NULL` (the key is retained), `metadata$n_items` recording the original
+#'   item count, and `raw_response` cleared (it can repeat the stimulus). The
+#'   input object is not modified in place.
 #'
 #' @examples
 #' \dontrun{
@@ -430,13 +438,17 @@ print.sim_result <- function(x, ...) {
 ._compute_factor_stats <- function(df, factor_col, content_cols) {
   if (length(content_cols) == 0) return(data.frame())
 
-  lvls <- sort(unique(df[[factor_col]]))
+  # Missing values (e.g. an unset temperature) form their own level
+  lvls <- sort(unique(df[[factor_col]]), na.last = TRUE)
   stat_list <- lapply(lvls, function(lv) {
-    sub_df <- df[df[[factor_col]] == lv, , drop = FALSE]
-    ._compute_summary_stats(sub_df, content_cols)
+    rows <- if (is.na(lv)) is.na(df[[factor_col]]) else
+      !is.na(df[[factor_col]]) & df[[factor_col]] == lv
+    ._compute_summary_stats(df[rows, , drop = FALSE], content_cols)
   })
   stats_df <- do.call(rbind, stat_list)
-  stats_df$level <- rep(lvls, each = length(content_cols))
+  labels <- as.character(lvls)
+  labels[is.na(labels)] <- "NA"
+  stats_df$level <- rep(labels, each = length(content_cols))
   stats_df[, c("level", "column", "mean", "median", "sd", "se", "ci_lower", "ci_upper")]
 }
 
@@ -548,6 +560,8 @@ print.sim_result <- function(x, ...) {
 #'
 #' @export
 summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) {
+  checkmate::assertFlag(remove_outliers)
+  checkmate::assertNumber(n_sd, lower = 0, finite = TRUE)
   data <- object[["data"]]
   meta <- object[["metadata"]]
 
@@ -607,7 +621,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   } else {
     factor_col_names <- if (!is.null(meta$call_args$factors)) names(meta$call_args$factors) else character()
   }
-  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names))
+  # Criterion columns (from join_criterion()) are not model output.
+  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names,
+                                         "simulation_id", meta[["criterion_cols"]]))
 
   # Missingness report (always on full data)
   cat("Missingness report:\n")
@@ -622,7 +638,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   cat("\n")
 
   # Outlier removal (applies to summary stats + per-factor breakdowns only)
-  numeric_content <- content_cols[sapply(content_cols, function(col) is.numeric(data[[col]]))]
+  numeric_content <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
   analysis_data <- data
   n_outliers_removed <- 0L
   if (remove_outliers && length(numeric_content) > 0) {
@@ -641,7 +657,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 
   # Summary statistics across all items
   cat("Summary statistics (across all items):\n")
-  numeric_content <- content_cols[sapply(content_cols, function(col) is.numeric(analysis_data[[col]]))]
+  numeric_content <- content_cols[vapply(content_cols, function(col) is.numeric(analysis_data[[col]]), logical(1))]
   if (length(numeric_content) > 0) {
     stats_df <- ._compute_summary_stats(analysis_data, numeric_content)
     ._print_stats_table(stats_df)
@@ -650,7 +666,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   }
 
   # Per-factor breakdowns
-  excluded <- c(._result_meta_cols, content_cols, "simulation_id")
+  excluded <- c(._result_meta_cols, content_cols, "simulation_id", meta[["criterion_cols"]])
   factor_cols <- setdiff(names(analysis_data), excluded)
   factor_cols <- unique(c("model", "temperature", "system_prompt", factor_cols))
 
@@ -684,7 +700,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   }
 
   cat("\n")
-  invisible(list(data = data, metadata = meta))
+  invisible(list(data = analysis_data, metadata = meta))
 }
 
 
@@ -716,7 +732,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #' @param extrapolate Numeric vector of multipliers for cost extrapolation.
 #'   Each multiplier shows the projected total costs if the simulation were
 #'   run with that many times the iterations. Default: `c(2, 5, 10)`.
-#'   Set to `NULL` to skip extrapolation.
+#'   Set to `NULL` to skip extrapolation. The projected cost is the mean
+#'   cost of the calls with a reported cost times the number of calls, so
+#'   calls without a reported cost count as average calls.
 #'
 #' @return A `cost_summary` list with elements:
 #'   \itemize{
@@ -772,9 +790,7 @@ cost_summary <- function(sim_result,
 
   # Get unique groups
   groups <- unique(data[, group_by, drop = FALSE])
-  group_labels <- apply(groups, 1, function(row) {
-    paste(as.character(row), collapse = " / ")
-  })
+  group_labels <- do.call(paste, c(lapply(groups, as.character), sep = " / "))
 
   # Build summary table
   summary_list <- lapply(seq_len(nrow(groups)), function(i) {
@@ -857,7 +873,9 @@ cost_summary <- function(sim_result,
         n_with_cost = if (!is.na(total_row$n_with_cost)) total_row$n_with_cost * fac else NA_real_,
         total_tokens_in = if (!is.na(total_row$total_tokens_in)) total_row$total_tokens_in * fac else NA_real_,
         total_tokens_out = if (!is.na(total_row$total_tokens_out)) total_row$total_tokens_out * fac else NA_real_,
-        total_cost_usd = if (!is.na(total_row$total_cost_usd)) total_row$total_cost_usd * fac else NA_real_,
+        # Calls without a reported cost are assumed to cost as much as the
+        # average call with a cost
+        total_cost_usd = if (!is.na(total_row$mean_cost_usd)) total_row$mean_cost_usd * total_row$n * fac else NA_real_,
         mean_cost_usd = total_row$mean_cost_usd,
         total_energy_kwh = if (!is.na(total_row$total_energy_kwh)) total_row$total_energy_kwh * fac else NA_real_,
         mean_energy_kwh = total_row$mean_energy_kwh,

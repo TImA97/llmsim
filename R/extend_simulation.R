@@ -32,7 +32,11 @@
 #'   during the extended simulation. Set to `FALSE` for silent execution.
 #' @param ellmer_params Optional list of additional arguments passed to
 #'   the ellmer chat handle. If `NULL`, the settings from the base run
-#'   are preserved.
+#'   are preserved (per-model entries only for models still in the run).
+#' @param provider,host_url Optional provider and endpoint for the new run
+#'   (see [llm_simulation()]). If `NULL`, the base run's settings are kept;
+#'   a per-model `host_url` then only keeps the entries of models still in
+#'   the run.
 #' @param strip_items Optional logical. Whether the extended run's result
 #'   should have its item-text vector redacted (see [llm_simulation()]).
 #'   If `NULL` (default), the base run's state is inherited: extending a
@@ -50,8 +54,8 @@
 #' @param ... Additional arguments passed to `ellmer::chat()` for the new
 #'   run, e.g. API keys. These override stored options of the same name.
 #' @details
-#' The extended run inherits the provider, `host_url`, retry, and backoff
-#' settings from the base run. Set `checkpoint_dir` so that an interrupted
+#' The extended run inherits the provider, `host_url` (unless given), retry,
+#' and backoff settings from the base run. Set `checkpoint_dir` so that an interrupted
 #' extension does not lose the new results: calling [extend_simulation()]
 #' again with the same arguments and the same `checkpoint_dir` resumes the
 #' extended run from where it stopped.
@@ -87,6 +91,8 @@ extend_simulation <- function(sim_result,
                               iterations = NULL,
                               response_schema = NULL,
                               ellmer_params = NULL,
+                              provider = NULL,
+                              host_url = NULL,
                               strip_items = NULL,
                               checkpoint_dir = NULL,
                               checkpoint_interval = 50,
@@ -117,6 +123,17 @@ extend_simulation <- function(sim_result,
   if (!is.null(factors)) call_args$factors <- factors
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
+  if (!is.null(provider)) call_args$provider <- provider
+  if (!is.null(host_url)) call_args$host_url <- host_url
+
+  # Stored per-model settings only keep the entries of models still in the
+  # run (settings given here are used as they are)
+  if (is.null(ellmer_params) && length(call_args$ellmer_params) > 0) {
+    params <- call_args$ellmer_params
+    per_model <- vapply(params, is.list, logical(1))
+    keep <- !per_model | names(params) %in% call_args$models
+    call_args$ellmer_params <- if (any(keep)) params[keep] else NULL
+  }
 
   # A redacted base without user-supplied items is a dead end
   if (is.null(call_args$items)) {
@@ -139,9 +156,8 @@ extend_simulation <- function(sim_result,
     factors       = call_args$factors
   )
 
-  # A per-model host_url only keeps the entries of models still in the run
   host_url <- call_args$host_url
-  if (!is.null(names(host_url))) {
+  if (is.null(match.call()$host_url) && !is.null(names(host_url))) {
     host_url <- host_url[names(host_url) %in% call_args$models]
     if (length(host_url) == 0) host_url <- NULL
   }

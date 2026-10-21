@@ -11,8 +11,9 @@ remove_items(sim_result)
 }
 \value{
 A \code{sim_result} object with \code{metadata$call_args$items} set to
-\code{NULL} (the key is retained) and \code{metadata$n_items} recording the original
-item count. The input object is not modified in place.
+\code{NULL} (the key is retained), \code{metadata$n_items} recording the original
+item count, and \code{raw_response} cleared (it can repeat the stimulus). The
+input object is not modified in place.
 }
 \description{
 Redacts the verbatim item text (the \code{items} vector) from a \code{sim_result}

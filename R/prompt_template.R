@@ -9,6 +9,12 @@
 #'
 #' @keywords internal
 ._resolve_prompt <- function(prompt) {
+  # A single string ending in .md/.txt without spaces is meant as a file;
+  # a missing file is an error rather than becoming the prompt text.
+  if (is.character(prompt) && length(prompt) == 1 && !file.exists(prompt) &&
+      grepl("\\.(md|txt)$", prompt, ignore.case = TRUE) && !grepl("\\s", prompt)) {
+    stop("Prompt file '", prompt, "' does not exist.", call. = FALSE)
+  }
   if (is.character(prompt) && length(prompt) == 1 && file.exists(prompt)) {
     ext <- tools::file_ext(prompt)
     if (ext %in% c("md", "txt")) {
@@ -53,10 +59,28 @@
 #' @keywords internal
 ._fill_placeholders <- function(template, condition_row, item = NULL) {
   envir <- list()
-  envir[names(condition_row)] <- lapply(condition_row, as.character)
+  envir[names(condition_row)] <- lapply(condition_row, ._as_prompt_text)
   if (!is.null(item))
     envir$item <- as.character(item)
   ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
+}
+
+#' Convert a value to the text inserted into a prompt
+#'
+#' Whole numbers are written out in full (`100000`, not `1e+05`); other
+#' values use `as.character()`.
+#'
+#' @param x A vector.
+#'
+#' @return Character vector.
+#'
+#' @keywords internal
+._as_prompt_text <- function(x) {
+  if (!is.numeric(x)) return(as.character(x))
+  out <- as.character(x)
+  whole <- !is.na(x) & is.finite(x) & x == round(x)
+  out[whole] <- format(x[whole], scientific = FALSE, trim = TRUE)
+  out
 }
 
 #' Generate all resolved prompts for a set of conditions

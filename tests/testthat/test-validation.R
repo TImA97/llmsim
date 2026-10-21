@@ -324,10 +324,10 @@ test_that("._check_temperature_range warns on an out-of-range scalar", {
     llmsim:::._check_temperature_range(list(temperature = -0.1), "ctx"),
     "in \\[0, 2\\]"
   )
-  # NA is not in range either.
-  expect_warning(
+  # NA or text is not a temperature at all
+  expect_error(
     llmsim:::._check_temperature_range(list(temperature = NA), "ctx"),
-    "in \\[0, 2\\]"
+    "must be a number"
   )
 })
 
@@ -371,8 +371,8 @@ test_that("._validate_simulation_inputs rejects vector temperature end-to-end", 
   )
 })
 
-test_that("._validate_ellmer_params rejects likely typos and unknown models", {
-  expect_error(
+test_that("._validate_ellmer_params flags likely typos and rejects unknown models", {
+  expect_warning(
     llmsim:::._validate_ellmer_params(list(tempreature = 0.2), "m1"),
     "Did you mean 'temperature'"
   )

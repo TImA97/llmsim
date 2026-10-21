@@ -32,8 +32,8 @@ test_that("expand_design with include_prompts = FALSE omits filled_prompt", {
 })
 
 test_that("expand_design throws on non-sim_design input", {
-  expect_error(expand_design("not a design"))
-  expect_error(expand_design(123))
+  expect_error(expand_design("not a design"), "sim_design")
+  expect_error(expand_design(123), "sim_design")
 })
 
 test_that("write_design_csv creates a file", {

@@ -25,6 +25,15 @@ names a known ellmer provider; otherwise the whole string is the model
 name (e.g. LM Studio's \code{"qwen/qwen3-8b"} with \code{provider = "lmstudio"}).
 }
 \details{
+Routers and OpenAI-compatible servers (see \code{\link[=._router_providers]{._router_providers()}}) use
+model IDs such as \code{"openai/gpt-oss-20b"} or \code{"deepseek/deepseek-r1"}
+whose first part is a model vendor, not a provider to switch to. With
+such a \code{provider}, the whole model string is the model name; only a
+prefix naming that provider itself (\code{"openrouter/openai/gpt-4o-mini"})
+is removed. To combine a router with other providers in one design, use
+a direct provider as \code{provider} and prefix the router's models with the
+router name.
+
 \code{host_url} is resolved per model:
 \itemize{
 \item a named vector maps model strings to URLs; models not listed use their

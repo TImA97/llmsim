@@ -73,20 +73,30 @@
 #' @param iterations Integer >= 1. Number of iterations per condition x item
 #'   combination. Increasing `iterations` allows estimating convergence and
 #'   reducing variance across runs.
-#' @param provider Character scalar identifying the LLM backend. Common values:
-#'   `"ollama"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"`,
-#'   `"openrouter"`, and `"lmstudio"`.
+#' @param provider The service that runs the models, e.g. `"ollama"`,
+#'   `"lmstudio"`, `"openai"`, `"anthropic"`, `"google_gemini"`, `"groq"` or
+#'   `"openrouter"`. Any provider name known to `ellmer::chat()` works.
+#'   Default `"ollama"`.
 #'
-#'   **OpenAI-compatible servers (vLLM, custom endpoints, academic cloud services):**
-#'   If your server is not a named provider but exposes an OpenAI-compatible API
-#'   (i.e., it has a `/v1/chat/completions` endpoint), set `provider = "openai_compatible"`
-#'   and point `host_url` to your server base URL. This works with vLLM,
-#'   LM Studio, SGLang, any OpenAI proxy, and custom deployments. Example:
-#'   `provider = "openai_compatible", host_url = "http://your_url/v1"`.
-#'   The `"lmstudio"` provider is a convenience alias that maps to `"openai_compatible"`
-#'   internally and automatically appends `/v1` to the host URL if missing.
+#'   **Your own server.** If you run models on a server that offers the
+#'   OpenAI interface (vLLM, SGLang, a university service, ...), use
+#'   `provider = "openai_compatible"` together with the server's address in
+#'   `host_url`, e.g. `host_url = "http://my-server:8000/v1"`. For LM Studio,
+#'   `provider = "lmstudio"` does the same and adds the `/v1` for you.
 #'
-#'   Any provider name recognized by `ellmer::chat()` is accepted.
+#'   **Models from different providers in one design.** Put the provider in
+#'   front of the model name, separated by `/`:
+#'   `models = c("ollama/llama3.1:8b", "openai/gpt-4.1-nano")`. A model
+#'   without such a prefix uses `provider`.
+#'
+#'   **Model names that contain a `/`.** OpenRouter, LM Studio and similar
+#'   services name models after their maker, e.g. `"openai/gpt-oss-20b"`.
+#'   If `provider` is one of these services (`"openrouter"`, `"lmstudio"`,
+#'   `"openai_compatible"`, `"vllm"`, ...), such names are used as they are:
+#'   `"openai/gpt-oss-20b"` then means "this model on your LM Studio", not
+#'   "a model at OpenAI". To combine such a service with other providers,
+#'   add the service name in front:
+#'   `models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")`.
 #' @param host_url Endpoint URL of the provider, or `NULL` (default) to use
 #'   the provider's standard endpoint: `OLLAMA_BASE_URL` or
 #'   `"http://localhost:11434"` for `"ollama"`, `"http://localhost:1234"` for
@@ -167,8 +177,10 @@
 #'   `ellmer::params()` for each LLM call, e.g. `list(temperature = 0.7,
 #'   max_tokens = 200)`. Valid names are the arguments of
 #'   [ellmer::params()] (`temperature`, `top_p`, `top_k`, `max_tokens`,
-#'   `stop_sequences`, `reasoning_effort`, ...); a name that looks like a
-#'   typo of one of them is an error. To set parameters per model, add an
+#'   `stop_sequences`, `reasoning_effort`, ...). Other names are sent to the
+#'   provider as extra request fields; a name that looks like a typo of a
+#'   standard one (e.g. `tempreature`) gives a warning. `temperature` must
+#'   be a number. To set parameters per model, add an
 #'   entry named exactly like the model whose value is a list:
 #'   `list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))`.
 #'   Entries that are not lists apply to all models; a model's own entry
@@ -340,6 +352,14 @@ llm_simulation <- function(design,
 
   # Guard against typos of llm_simulation() arguments being swallowed by ...
   dots <- list(...)
+  # These ellmer::chat() arguments are set by llm_simulation() itself
+  managed <- intersect(names(dots), c("params", "system_prompt", "base_url",
+                                      "model", "name"))
+  if (length(managed) > 0) {
+    stop("Argument(s) ", paste(managed, collapse = ", "), " cannot be passed through ",
+         "...: llmsim sets them itself (use ellmer_params, the design's ",
+         "system_prompt, host_url and models).", call. = FALSE)
+  }
   known_params <- setdiff(names(formals(llm_simulation)), "...")
   ._check_dots(dots, known_params)
 
@@ -409,8 +429,17 @@ llm_simulation <- function(design,
 
   call_args_hash <- ._hash_call_args(call_args)
 
-  # Build full task grid from design base + iterations
+  # Build full task grid from design base + iterations. The grid must be the
+  # one create_design() built from the stored arguments; an edited grid
+  # could not be rebuilt when resuming or replicating the run.
   base_grid <- design$design
+  expected_grid <- ._build_condition_grid(items, design$metadata$models,
+                                          design$metadata$system_prompt, factors)
+  if (!isTRUE(all.equal(base_grid, expected_grid, check.attributes = FALSE))) {
+    stop("design$design does not match the design's prompt, items, models, ",
+         "system prompts and factors. Create a new design with create_design() ",
+         "instead of editing the condition grid.", call. = FALSE)
+  }
   tasks <- ._extend_grid_with_iterations(base_grid, iterations)
   total_calls <- nrow(tasks)
 
@@ -436,6 +465,10 @@ llm_simulation <- function(design,
   # Seeds + result buffer
   if (resuming) {
     all_seeds <- checkpoint$seed_array
+    if (length(all_seeds) != total_calls) {
+      stop("The checkpoint in '", checkpoint_dir, "' holds ", length(all_seeds),
+           " seeds for a run of ", total_calls, " calls.", call. = FALSE)
+    }
     seed_idx <- checkpoint$seed_idx
     result_count <- nrow(checkpoint$results)
   } else {
@@ -620,7 +653,18 @@ llm_simulation <- function(design,
   secret <- grepl("key|token|secret|password|credential|header|auth", nm,
                   ignore.case = TRUE)
   keep <- dots[nzchar(nm) & !secret]
-  if (length(keep) == 0) NULL else keep
+  if (length(keep) == 0) return(NULL)
+  # Options such as api_args can hold credentials in nested elements
+  drop_secrets <- function(x) {
+    if (!is.list(x) || is.null(names(x))) return(x)
+    x <- x[!grepl("key|token|secret|password|credential|header|auth", names(x),
+                  ignore.case = TRUE)]
+    lapply(x, drop_secrets)
+  }
+  keep <- lapply(keep, drop_secrets)
+  # Sorted by name, so the order in which options are given does not
+  # change the checkpoint hash
+  keep[order(names(keep))]
 }
 
 #' Combine stored and newly supplied `...` arguments
@@ -684,6 +728,13 @@ llm_simulation <- function(design,
   # without a call_order entry still match.
   if (identical(hashed$call_order, "grid")) hashed$call_order <- NULL
   hashed$response_schema <- ._describe_response_schema(hashed$response_schema)
+  # 10 and 10L describe the same run
+  for (nm in c("iterations", "max_retries")) {
+    if (is.numeric(hashed[[nm]])) hashed[[nm]] <- as.integer(hashed[[nm]])
+  }
+  for (nm in c("seeds", "backoff_base", "backoff_max")) {
+    if (is.numeric(hashed[[nm]])) hashed[[nm]] <- as.numeric(hashed[[nm]])
+  }
   digest::digest(hashed)
 }
 
@@ -701,6 +752,30 @@ llm_simulation <- function(design,
 # ------------------------------------------------------------------
 # Inner simulation loop -- wrapped for error-time checkpoint save
 # ------------------------------------------------------------------
+
+#' Draw the progress line
+#'
+#' Redraws the whole line (bar, percentage and remaining time) from its
+#' start, so the remaining-time text replaces the previous one instead of
+#' being appended to it.
+#'
+#' @param done Number of completed calls.
+#' @param total Number of calls in the progress group.
+#' @param remaining Estimated seconds left, or `NA`.
+#' @param width Width of the bar in characters.
+#'
+#' @keywords internal
+._draw_progress <- function(done, total, remaining = NA_real_, width = 50) {
+  share <- if (total > 0) min(done / total, 1) else 1
+  filled <- round(width * share)
+  eta <- if (is.na(remaining) || done >= total) "" else
+    paste0("~", ._format_duration(remaining), " left")
+  # The fixed-width ETA field overwrites a longer previous text
+  cat(sprintf("\r  |%s%s| %3d%% %-14s", strrep("=", filled), strrep(" ", width - filled),
+              round(100 * share), eta))
+  utils::flush.console()
+  invisible(NULL)
+}
 
 #' Format a number of seconds as a short duration
 #'
@@ -899,11 +974,12 @@ llm_simulation <- function(design,
   group_done <- 0
   group_done_at_start <- 0
   group_start_time <- Sys.time()
+  # pb is the size of the progress group while a bar is shown, else NULL
   pb <- NULL
 
   close_progress <- function() {
     if (!is.null(pb)) {
-      close(pb)
+      cat("\n")
       pb <<- NULL
     }
   }
@@ -950,8 +1026,8 @@ llm_simulation <- function(design,
             cat(sprintf("\nModel %d/%d: %s\n", g_idx, length(group_names),
                         current_group))
           }
-          pb <- utils::txtProgressBar(min = 0, max = group_sizes[[g_idx]],
-                                      initial = group_done, style = 3, width = 50)
+          pb <- group_sizes[[g_idx]]
+          ._draw_progress(group_done, pb)
         }
 
         if (!is.null(tracker) && is.null(block_task)) {
@@ -979,6 +1055,7 @@ llm_simulation <- function(design,
           backoff_max = backoff_max,
           ellmer_params = ellmer_params,
           show_errors = show_errors,
+          retry_setup = t > seed_idx,
           ...
         )
 
@@ -990,14 +1067,15 @@ llm_simulation <- function(design,
 
         if (verbose) {
           group_done <- group_done + 1
-          utils::setTxtProgressBar(pb, group_done)
           # Remaining time, estimated from the calls run in this session
           run_now <- group_done - group_done_at_start
-          if (run_now > 1) {
+          remaining <- if (run_now > 1) {
             elapsed <- as.numeric(difftime(Sys.time(), group_start_time, units = "secs"))
-            remaining <- elapsed / run_now * (group_sizes[[current_group]] - group_done)
-            cat(sprintf(" ~%s left ", ._format_duration(remaining)))
+            elapsed / run_now * (pb - group_done)
+          } else {
+            NA_real_
           }
+          ._draw_progress(group_done, pb, remaining)
         }
 
         # Periodic checkpoint save; the energy block ends before it
@@ -1045,21 +1123,34 @@ llm_simulation <- function(design,
                               max_retries, backoff_base, backoff_max,
                               ellmer_params,
                               show_errors,
+                              retry_setup = FALSE,
                               ...) {
 
   call_start <- Sys.time()
 
   resolved_params <- ._model_params(ellmer_params, condition$model)
 
-  chat_handle <- ._create_chat_handle(
-    provider = provider,
-    model    = condition$model,
-    host_url = host_url,
-    system_prompt = condition$system_prompt,
-    seed = seed,
-    ellmer_params = resolved_params,
-    ...
-  )
+  create_chat <- function() {
+    ._create_chat_handle(
+      provider = provider,
+      model    = condition$model,
+      host_url = host_url,
+      system_prompt = condition$system_prompt,
+      seed = seed,
+      ellmer_params = resolved_params,
+      ...
+    )
+  }
+  # Creating a chat can contact the server (e.g. Ollama checks that the
+  # model is installed). Once calls have succeeded in this session, a
+  # failure here is most likely temporary (server restarting), so it is
+  # retried; before that it points to a configuration error and stops the
+  # run right away.
+  chat_handle <- if (retry_setup) {
+    ._retry_on_error(create_chat, max_retries, backoff_base, backoff_max)
+  } else {
+    create_chat()
+  }
 
   llm_result <- ._dispatch_with_retry(chat_handle, filled_prompt, response_schema,
                                       max_retries, backoff_base, backoff_max)
@@ -1172,14 +1263,16 @@ llm_simulation <- function(design,
     levels <- as.character(factors[[fac_name]])
     ids <- factor_labels[[fac_name]]
 
+    # Factors with short levels keep their values (and type, e.g. numeric);
+    # their mapping simply lists each level as its own ID.
     needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
-    if (!needs_slim) {
-      ids <- as.character(levels)
+    if (needs_slim) {
+      result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    } else {
+      ids <- levels
     }
 
-    result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
-
-    mappings[[fac_name]] <- data.frame(id = ids, level = as.character(levels),
+    mappings[[fac_name]] <- data.frame(id = ids, level = levels,
                                        stringsAsFactors = FALSE)
   }
 
@@ -1275,6 +1368,10 @@ llm_simulation <- function(design,
   if (is.null(value) || length(value) == 0) {
     return(list(value = na_value, problem = NULL))
   }
+  # A one-element list (e.g. list(5)) holds a single value
+  if (is.list(value) && length(value) == 1 && is.atomic(value[[1]])) {
+    value <- value[[1]]
+  }
   if (is.list(value) || length(value) > 1) {
     return(list(value = na_value,
                 problem = sprintf("expected a single value, got %d values", length(value))))
@@ -1283,20 +1380,36 @@ llm_simulation <- function(design,
     return(list(value = na_value, problem = NULL))
   }
 
+  invalid <- function(what) {
+    list(value = na_value,
+         problem = sprintf("could not convert '%s' to %s", as.character(value), what))
+  }
+  # TRUE/FALSE are not numbers, and only 0/1 count as booleans
+  if (target %in% c("integer", "double") && is.logical(value)) return(invalid(target))
+  if (target == "logical" && is.numeric(value) && !value %in% c(0, 1)) {
+    return(invalid(target))
+  }
+
   converted <- suppressWarnings(switch(target,
     integer   = {
       num <- as.numeric(value)
-      if (!is.na(num) && num == round(num)) as.integer(num) else NA_integer_
+      if (!is.na(num) && num == round(num) && abs(num) <= .Machine$integer.max) {
+        as.integer(num)
+      } else {
+        NA_integer_
+      }
     },
     double    = as.numeric(value),
     logical   = as.logical(value),
     character = as.character(value),
     value
   ))
-  if (is.na(converted)) {
+  if (is.na(converted)) return(invalid(target))
+
+  if (inherits(type, "ellmer::TypeEnum") && !converted %in% type@values) {
     return(list(value = na_value,
-                problem = sprintf("could not convert '%s' to %s",
-                                  as.character(value), target)))
+                problem = sprintf("'%s' is not one of the allowed values (%s)",
+                                  converted, paste(type@values, collapse = ", "))))
   }
   list(value = converted, problem = NULL)
 }
@@ -1333,5 +1446,5 @@ utils::globalVariables(
     "cor_mcse_ci_lb", "cor_mcse_ci_ub",
     "cor_lb_mean", "cor_ub_mean",
     "mae", "rmse", "n_iter", "item_id", "item_text",
-    "dimension", "levels")
+    "dimension", "levels", "boot_mean", "criterion", "n_items")
 )

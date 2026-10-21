@@ -37,8 +37,8 @@ Default \code{c(1, 5, 10, 25, 50, 100)}.}
 \item{repetitions}{Integer. Number of resampling repetitions.
 Default \code{100}.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
-intervals. Default \code{0.95}.}
+\item{ci_level}{Numeric in \verb{(0, 1)}. Coverage of the percentile range
+\code{cor_lb} to \code{cor_ub}. Default \code{0.95}.}
 
 \item{seed}{Integer seed for reproducibility. Default \code{NULL} (no seed set).}
 
@@ -48,7 +48,9 @@ are derived from the data. Default \code{NULL} (compute internally).}
 }
 \value{
 A data frame with columns: the grouping columns, \code{n_iter},
-\code{correlation}, \code{cor_lb}, \code{cor_ub}, and \code{n} (number of items).
+\code{correlation} (mean over repetitions), \code{cor_lb}, \code{cor_ub} (percentile
+range over repetitions), \code{cor_mcse} (Monte Carlo standard error of
+\code{correlation}), and \code{n} (number of items).
 }
 \description{
 Uses bootstrap means (either pre-computed via \code{\link[=boot_means]{boot_means()}} or computed
@@ -56,6 +58,16 @@ internally) to estimate how correlation with a criterion improves as
 more LLM iterations are averaged. Produces an aggregation-to-stability
 curve: how correlation changes as a function of the number of averaged
 iterations.
+}
+\details{
+For each repetition, the bootstrap means of each condition (see
+\code{\link[=boot_means]{boot_means()}}) are correlated with the criterion across items; these
+correlations are averaged over the conditions that are not in
+\code{group_by}. \code{correlation} is the mean over repetitions, and \code{cor_lb} /
+\code{cor_ub} are the \code{ci_level} percentile range over repetitions: the range
+of correlations a study with \code{n_iter} iterations per item would
+typically obtain. This range does not shrink with more \code{repetitions};
+the precision of \code{correlation} itself is given by \code{cor_mcse}.
 }
 \examples{
 \dontrun{

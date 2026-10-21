@@ -101,6 +101,27 @@ test_that("plot_correlations respects custom facet_by", {
     facet_by = "style"
   )
   expect_s3_class(p, "gg")
+  expect_s3_class(p$facet, "FacetWrap")
+  expect_equal(names(p$facet$params$facets), "style")
+
+  # No panels when facet_by is empty: both styles share one panel
+  p_flat <- plot_correlations(
+    joined,
+    llm_col = "rating",
+    criterion_col = "gold_rating",
+    group_by = c("model", "style"),
+    facet_by = character(0)
+  )
+  expect_s3_class(p_flat$facet, "FacetNull")
+})
+
+test_that("plot_correlations rejects facet_by columns outside group_by", {
+  joined <- build_joined()
+  expect_error(
+    plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                      group_by = "model", facet_by = "style"),
+    "must be part of group_by"
+  )
 })
 
 test_that("plot_correlations throws when color_by not in group_by", {

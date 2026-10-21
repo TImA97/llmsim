@@ -216,3 +216,11 @@ test_that("$ on a sim_design returns grid columns, then metadata elements", {
   expect_equal(design$items, c("A", "B"))
   expect_null(design$nonexistent)
 })
+
+test_that("create_design warns when the prompt has no {{item}}", {
+  expect_warning(
+    llmsim::create_design(prompt = "Rate this.", items = c("A", "B"),
+                          models = "m1", system_prompt = ""),
+    "does not contain \\{\\{item\\}\\}"
+  )
+})

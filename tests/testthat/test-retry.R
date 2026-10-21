@@ -7,7 +7,8 @@ test_that("retryable errors are detected", {
   expect_true(._is_retryable_error("Connection refused"))
   expect_true(._is_retryable_error("temporary failure"))
   expect_true(._is_retryable_error("llm_api_error: content_too_long"))
-  expect_true(._is_retryable_error("parse error: premature EOF"))
+  # Truncated JSON would be truncated again on a retry
+  expect_false(._is_retryable_error("parse error: premature EOF"))
 })
 
 test_that("non-retryable errors are not flagged", {

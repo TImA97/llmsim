@@ -56,8 +56,10 @@ and names that closely resemble an \code{llm_simulation()} parameter
 }
 \value{
 A \code{sim_result} object with the same rows, seeds and call
-arguments as an uninterrupted run (timing columns and run metadata
-reflect the resumed session).
+arguments as an uninterrupted run. \code{iteration_start_time} and
+\code{duration_ms} record when and how long each call actually ran;
+\code{metadata$start_time} is the start of the original run, so
+\code{metadata$total_seconds} includes the time the run was interrupted.
 }
 \description{
 Convenience wrapper that resumes an interrupted simulation from a checkpoint

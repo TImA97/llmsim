@@ -15,7 +15,9 @@ Default: \code{"model"}.}
 \item{extrapolate}{Numeric vector of multipliers for cost extrapolation.
 Each multiplier shows the projected total costs if the simulation were
 run with that many times the iterations. Default: \code{c(2, 5, 10)}.
-Set to \code{NULL} to skip extrapolation.}
+Set to \code{NULL} to skip extrapolation. The projected cost is the mean
+cost of the calls with a reported cost times the number of calls, so
+calls without a reported cost count as average calls.}
 }
 \value{
 A \code{cost_summary} list with elements:

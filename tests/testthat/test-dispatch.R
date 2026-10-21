@@ -288,3 +288,27 @@ test_that("Ollama model versions are recorded from the server's model list", {
   ep2 <- llmsim:::._model_endpoints("llama3.1:8b", "ollama", "http://127.0.0.1:9")
   expect_true(is.na(llmsim:::._add_model_info(ep2)$model_digest))
 })
+
+test_that("routers and OpenAI-compatible servers keep vendor prefixes in model IDs", {
+  ep <- llmsim:::._resolve_endpoint("lmstudio", "openai/gpt-oss-20b")
+  expect_equal(ep$chat_name, "openai_compatible/openai/gpt-oss-20b")
+  expect_equal(ep$base_url, "http://localhost:1234/v1")
+
+  ep <- llmsim:::._resolve_endpoint("openrouter", "openai/gpt-4o-mini")
+  expect_equal(ep$chat_name, "openrouter/openai/gpt-4o-mini")
+
+  ep <- llmsim:::._resolve_endpoint("openai_compatible", "deepseek/deepseek-r1",
+                                    "http://vllm:8000/v1")
+  expect_equal(ep$chat_name, "openai_compatible/deepseek/deepseek-r1")
+  expect_equal(ep$base_url, "http://vllm:8000/v1")
+
+  # The router's own name as prefix is removed
+  ep <- llmsim:::._resolve_endpoint("openrouter", "openrouter/openai/gpt-4o-mini")
+  expect_equal(ep$chat_name, "openrouter/openai/gpt-4o-mini")
+
+  # With a direct provider, a router prefix switches to the router
+  ep <- llmsim:::._resolve_endpoint("ollama", "openrouter/openai/gpt-4o-mini")
+  expect_equal(ep$provider, "openrouter")
+  expect_equal(ep$chat_name, "openrouter/openai/gpt-4o-mini")
+  expect_null(ep$base_url)
+})

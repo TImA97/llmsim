@@ -124,7 +124,7 @@ test_that("errors on non-sim_result input", {
 
 test_that("errors on single input", {
   a <- make_mock_sim("m1", 3)
-  expect_error(combine_simulations(a))
+  expect_error(combine_simulations(a), "At least two")
 })
 
 ## Print and summary tests
@@ -140,7 +140,7 @@ test_that("summary.sim_result works on combined result without error", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   combined <- combine_simulations(a, b)
-  expect_output(summary(combined))
+  expect_output(summary(combined), "Summary of simulation")
 })
 
 ## Chained combine tests: call_args and factor_mappings stay flat
@@ -225,7 +225,7 @@ test_that("print and summary work on triple-combined result", {
   ab <- combine_simulations(a, b)
   abc <- combine_simulations(ab, c, force_join = TRUE)
   expect_output(print(abc), "Simulations: 3")
-  expect_output(summary(abc))
+  expect_output(summary(abc), "Summary of simulation")
 })
 
 ## Slim factor mappings: short factor levels should still produce mappings
@@ -494,4 +494,45 @@ test_that("colliding custom names between two combined inputs error clearly", {
   ab <- combine_simulations(a, b, names = c("batch_a", "batch_b"))
   cd <- combine_simulations(c, d, names = c("batch_a", "batch_c"))
   expect_error(combine_simulations(ab, cd), "custom simulation_id")
+})
+
+test_that("slimmed factor IDs refer to the same text across combined runs", {
+  long_a <- "A very long example text number one"
+  long_b <- "Completely different example text two"
+  make_run <- function(levels) {
+    design <- llmsim::create_design(
+      prompt = "Rate {{item}}. {{ex}}", items = c("x", "y"), models = "m1",
+      system_prompt = "", factors = list(ex = levels)
+    )
+    llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
+                           response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+  }
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = NA, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  a <- make_run(c(long_a, long_b))
+  b <- make_run(c(long_b, long_a))   # same texts, opposite order
+  expect_equal(a$metadata$factor_mappings$ex$level[1], long_a)
+  expect_equal(b$metadata$factor_mappings$ex$level[1], long_b)
+
+  combined <- llmsim::combine_simulations(a, b)
+  # Each ID stands for one text in both runs
+  text_of <- function(run_idx, id) {
+    m <- combined$metadata$factor_mappings[[run_idx]]$ex
+    m$level[m$id == id]
+  }
+  rows_b <- combined$data[combined$data$simulation_id == "simulation_2", ]
+  expect_true(all(vapply(rows_b$ex, function(id) text_of(2, id), "") %in% c(long_a, long_b)))
+  expect_equal(text_of(1, "ex_1"), long_a)
+  expect_equal(text_of(2, "ex_1"), long_a)
+  # Grouping by the factor no longer mixes the two texts
+  agg <- llmsim::aggregate_simulation(combined, group_by = "ex")
+  expect_equal(nrow(agg), 2)
+  expect_equal(agg$rating_n, c(4, 4))
 })

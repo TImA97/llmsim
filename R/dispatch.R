@@ -10,6 +10,20 @@
   c(sub("^chat_", "", grep("^chat_", exports, value = TRUE)), "lmstudio")
 }
 
+#' Providers whose model IDs contain other vendors' names
+#'
+#' Routers and OpenAI-compatible servers name models like
+#' `"openai/gpt-oss-20b"`; for these providers a model string is not split
+#' into provider and model (see [._resolve_endpoint()]).
+#'
+#' @return Character vector of provider names.
+#'
+#' @keywords internal
+._router_providers <- function() {
+  c("openrouter", "lmstudio", "openai_compatible", "vllm", "portkey",
+    "huggingface", "github", "cloudflare")
+}
+
 #' Default endpoint for a provider when no host_url is given
 #'
 #' Ollama uses the `OLLAMA_BASE_URL` environment variable if set, otherwise
@@ -23,7 +37,10 @@
 #' @keywords internal
 ._default_host_url <- function(provider) {
   switch(tolower(provider),
-         ollama   = Sys.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+         ollama   = {
+           url <- Sys.getenv("OLLAMA_BASE_URL")
+           if (nzchar(url)) url else "http://localhost:11434"
+         },
          lmstudio = "http://localhost:1234",
          NULL)
 }
@@ -34,6 +51,15 @@
 #' (`"openai/gpt-4.1-nano"`). The prefix only counts as a provider if it
 #' names a known ellmer provider; otherwise the whole string is the model
 #' name (e.g. LM Studio's `"qwen/qwen3-8b"` with `provider = "lmstudio"`).
+#'
+#' Routers and OpenAI-compatible servers (see [._router_providers()]) use
+#' model IDs such as `"openai/gpt-oss-20b"` or `"deepseek/deepseek-r1"`
+#' whose first part is a model vendor, not a provider to switch to. With
+#' such a `provider`, the whole model string is the model name; only a
+#' prefix naming that provider itself (`"openrouter/openai/gpt-4o-mini"`)
+#' is removed. To combine a router with other providers in one design, use
+#' a direct provider as `provider` and prefix the router's models with the
+#' router name.
 #'
 #' `host_url` is resolved per model:
 #' - a named vector maps model strings to URLs; models not listed use their
@@ -59,7 +85,13 @@
 
   if (grepl("/", model, fixed = TRUE)) {
     prefix <- sub("/.*$", "", model)
-    if (tolower(prefix) %in% ._known_providers()) {
+    via_router <- tolower(provider) %in% ._router_providers()
+    switches <- if (via_router) {
+      tolower(prefix) == tolower(provider)
+    } else {
+      tolower(prefix) %in% ._known_providers()
+    }
+    if (switches) {
       model_provider <- prefix
       model_name <- sub("^[^/]*/", "", model)
       has_prefix <- TRUE
@@ -80,8 +112,9 @@
   ellmer_provider <- tolower(model_provider)
   if (ellmer_provider == "lmstudio") {
     ellmer_provider <- "openai_compatible"
+    base_url <- sub("/+$", "", base_url)
     if (!endsWith(base_url, "/v1")) {
-      base_url <- paste0(sub("/+$", "", base_url), "/v1")
+      base_url <- paste0(base_url, "/v1")
     }
   }
 
@@ -409,7 +442,7 @@
     "server error", "internal server", "service unavailable",
     "bad gateway", "gateway timeout", "overloaded",
     "connection", "network", "refused", "unreachable",
-    "llm_api_error", "EOF", "end of file"
+    "llm_api_error"
   )
 
   any(vapply(retryable_patterns, function(p) grepl(p, msg, ignore.case = TRUE), logical(1)))
@@ -475,4 +508,28 @@
   result$metadata$retryable <- NULL
   result$metadata$number_of_retries <- attempt
   result
+}
+
+
+#' Call a function, retrying when it throws
+#'
+#' Used for setting up a chat during a run: any error is retried with the
+#' same exponential backoff as LLM calls, and re-thrown once `max_retries`
+#' retries have failed.
+#'
+#' @param fn Function without arguments.
+#' @inheritParams ._dispatch_with_retry
+#'
+#' @return The value of `fn()`.
+#'
+#' @keywords internal
+._retry_on_error <- function(fn, max_retries = 3, backoff_base = 5, backoff_max = 60) {
+  attempt <- 0
+  repeat {
+    result <- tryCatch(list(value = fn()), error = function(e) e)
+    if (!inherits(result, "error")) return(result$value)
+    if (attempt >= max_retries) stop(result)
+    attempt <- attempt + 1
+    Sys.sleep(._compute_backoff_delay(attempt, backoff_base, backoff_max))
+  }
 }

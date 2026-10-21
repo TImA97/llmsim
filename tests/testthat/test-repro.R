@@ -364,3 +364,43 @@ test_that("replicate_simulation(seeds = 'same') reuses the original seeds", {
     "original number of iterations"
   )
 })
+
+test_that("config.json keeps names, settings and provenance", {
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = NA, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}. {{ex}}", items = c("A", "B"),
+    models = c("m1", "m2"), system_prompt = "",
+    factors = list(ex = c(none = "", anchor = "An anchor example."))
+  )
+  res <- llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, call_order = "random",
+    host_url = c(m1 = "http://a:11434", m2 = "http://b:11434"),
+    response_schema = ellmer::type_object(rating = ellmer::type_integer())
+  )
+  read_config <- function(r) {
+    path <- withr::local_tempfile(fileext = ".tar.gz", .local_envir = parent.frame())
+    llmsim::repro_pack(r, path)
+    exdir <- withr::local_tempdir(.local_envir = parent.frame())
+    utils::untar(path, exdir = exdir)
+    jsonlite::read_json(file.path(exdir, "config.json"))
+  }
+  cfg <- read_config(res)
+  expect_equal(cfg$host_url, list(m1 = "http://a:11434", m2 = "http://b:11434"))
+  expect_equal(names(cfg$factors$ex), c("none", "anchor"))
+  expect_equal(cfg$call_order, "random")
+  expect_match(cfg$seeds, "seeds.rds")
+  expect_true(all(c("max_retries", "ellmer_version", "package_version", "endpoints") %in% names(cfg)))
+
+  combined <- llmsim::combine_simulations(res, res)
+  cfg2 <- read_config(combined)
+  expect_length(cfg2$runs, 2)
+  expect_equal(cfg2$runs[[2]]$host_url$m2, "http://b:11434")
+})

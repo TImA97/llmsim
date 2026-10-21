@@ -539,7 +539,7 @@ test_that("boot_correlations warns when boot_df groups are missing", {
   expect_warning(boot_correlations(joined, criterion_col = "gold_rating",
                                   boot_df = bdf_style_subset,
                                   group_by = c("model", "style")),
-                 "boot_df missing groups")
+                 "boot_df lacks")
 })
 
 test_that("._clip_ci clips out-of-bounds CIs", {

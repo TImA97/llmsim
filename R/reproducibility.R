@@ -172,24 +172,30 @@ repro_pack <- function(sim_result, path) {
 
   # 2. Write a JSON config with call arguments
   if (is_combined) {
-    config <- list(combined = TRUE, n_sims = length(meta$call_args))
+    run_at <- function(field, i) {
+      x <- meta[[field]]
+      if (is.list(x) && !is.data.frame(x) && length(x) >= i) x[[i]] else NULL
+    }
+    runs <- lapply(seq_along(meta$call_args), function(i) {
+      ._run_config(meta$call_args[[i]], list(
+        package_version = run_at("package_version", i),
+        ellmer_version  = run_at("ellmer_version", i),
+        start_time      = run_at("start_time", i),
+        endpoints       = run_at("endpoints", i)
+      ))
+    })
+    config <- list(combined = TRUE, n_sims = length(meta$call_args),
+                   simulation_ids = meta$simulation_ids, runs = runs)
     # session_info is a list of sessionInfo objects for combined results
     sess_texts <- lapply(meta$session_info, ._render_session_info)
     sess_text  <- unlist(sess_texts, recursive = FALSE)
   } else {
-    config <- list(
-      prompt        = meta$call_args$prompt,
-      items         = meta$call_args$items,
-      factors       = meta$call_args$factors,
-      models        = meta$call_args$models,
-      provider      = meta$call_args$provider,
-      host_url      = meta$call_args$host_url,
-      system_prompt = meta$call_args$system_prompt,
-      ellmer_params = meta$call_args$ellmer_params,
-      iterations    = meta$call_args$iterations,
-      seeds         = meta$call_args$seeds,
-      response_schema = ._describe_response_schema(meta$call_args$response_schema)
-    )
+    config <- ._run_config(meta$call_args, list(
+      package_version = meta$package_version,
+      ellmer_version  = meta$ellmer_version,
+      start_time      = meta$start_time,
+      endpoints       = meta$endpoints
+    ))
     sess_text <- ._render_session_info(meta$session_info)
   }
   jsonlite::write_json(config, file.path(tmp, "config.json"),
@@ -232,12 +238,62 @@ repro_pack <- function(sim_result, path) {
 
   # Create the tarball (use relative path so extraction works portably)
   owd <- setwd(tmp)
-  on.exit(setwd(owd), add = TRUE)
+  # Restore the working directory before the staging folder is deleted
+  # (a folder that is the working directory cannot be removed on Windows)
+  on.exit(setwd(owd), add = TRUE, after = FALSE)
   utils::tar(tarfile = bundle_path, files = ".", compression = "gzip")
 
   invisible(path)
 }
 
+
+#' Describe one run for the config.json of a reproducibility bundle
+#'
+#' Collects the settings of a run in a form that converts to readable JSON:
+#' named vectors (per-model `host_url`, named factor levels) become named
+#' lists so their names are kept, the response schema is described as a
+#' plain list, and the seeds are referred to the bundle's `seeds.rds`.
+#'
+#' @param ca The run's call arguments (`metadata$call_args`).
+#' @param provenance Named list of further values to record (versions,
+#'   start time, endpoints).
+#'
+#' @return A named list.
+#'
+#' @keywords internal
+._run_config <- function(ca, provenance = list()) {
+  keep_names <- function(x) if (!is.null(names(x)) && is.atomic(x)) as.list(x) else x
+  json_safe <- function(x) {
+    tryCatch({
+      jsonlite::toJSON(x, auto_unbox = TRUE)
+      x
+    }, error = function(e) paste(deparse(x), collapse = " "))
+  }
+  config <- list(
+    prompt          = ca$prompt,
+    items           = ca$items,
+    factors         = lapply(ca$factors, keep_names),
+    models          = ca$models,
+    system_prompt   = ca$system_prompt,
+    provider        = ca$provider,
+    host_url        = keep_names(ca$host_url),
+    ellmer_params   = ca$ellmer_params,
+    chat_args       = lapply(ca$chat_args, json_safe),
+    iterations      = ca$iterations,
+    call_order      = if (is.null(ca$call_order)) "grid" else ca$call_order,
+    seeds           = if (is.null(ca$seeds)) "generated, see seeds.rds" else
+      "supplied by the user, see seeds.rds",
+    max_retries     = ca$max_retries,
+    backoff_base    = ca$backoff_base,
+    backoff_max     = ca$backoff_max,
+    delay           = ca$delay,
+    max_text_length = ca$max_text_length,
+    track_energy    = ca$track_energy,
+    strip_items     = isTRUE(ca$strip_items),
+    response_schema = ._describe_response_schema(ca$response_schema)
+  )
+  c(config, provenance[!vapply(provenance, is.null, logical(1))])
+}
 
 #' Read a reproducibility bundle
 #'
@@ -286,6 +342,7 @@ read_repro_pack <- function(path) {
 ._warn_version_mismatch <- function(sim_result) {
   stored_ver <- sim_result$metadata$package_version
   current_ver <- as.character(utils::packageVersion("llmsim"))
+  if (length(stored_ver) == 0) return(invisible(NULL))
 
   if (is.list(stored_ver)) {
     if (any(vapply(stored_ver, `!=`, logical(1), current_ver))) {

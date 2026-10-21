@@ -130,7 +130,7 @@ test_that("missingness_report errors on bad groups", {
 })
 
 test_that("missingness_report errors on non-sim_result input", {
-  expect_error(llmsim::missingness_report(data.frame(x = 1)))
+  expect_error(llmsim::missingness_report(data.frame(x = 1)), "sim_result")
 })
 
 # --- plot_distribution ---
@@ -164,7 +164,7 @@ test_that("plot_distribution errors on bad facet_by", {
 })
 
 test_that("plot_distribution errors on non-sim_result input", {
-  expect_error(llmsim::plot_distribution(data.frame(x = 1)))
+  expect_error(llmsim::plot_distribution(data.frame(x = 1)), "sim_result")
 })
 
 # --- summary.sim_result enhancements ---
@@ -337,7 +337,7 @@ test_that("cost_summary with NA group keys counts each group correctly", {
 })
 
 test_that("cost_summary errors on non-sim_result input", {
-  expect_error(llmsim::cost_summary(data.frame(x = 1)))
+  expect_error(llmsim::cost_summary(data.frame(x = 1)), "sim_result")
 })
 
 test_that("cost_summary errors on invalid group_by", {

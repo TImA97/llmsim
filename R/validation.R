@@ -141,10 +141,14 @@
     for (nm in setdiff(names(set), known)) {
       dists <- utils::adist(nm, known)
       if (min(dists) <= 2) {
-        stop(context, " contains '", nm, "', which is not an ellmer parameter. ",
-             "Did you mean '", known[which.min(dists)], "'?", call. = FALSE)
+        # Could be a typo, but some providers have such parameters (e.g.
+        # OpenRouter's top_a), so this only warns.
+        warning(context, " contains '", nm, "', which is not an ellmer parameter ",
+                "and is sent to the provider as is. Did you mean '",
+                known[which.min(dists)], "'?", call. = FALSE)
+      } else {
+        extra <- c(extra, nm)
       }
-      extra <- c(extra, nm)
     }
     ._check_temperature_range(set, context)
   }
@@ -190,8 +194,12 @@
          "via per-model ellmer_params.",
          call. = FALSE)
   }
-  if (!is.numeric(temp) || any(is.na(temp)) || any(temp < 0) || any(temp > 2)) {
-    warning("temperature in ", context, " should be numeric and in [0, 2]; got: ",
+  if (!is.numeric(temp) || anyNA(temp)) {
+    stop("temperature in ", context, " must be a number; got: ",
+         paste(temp, collapse = ", "), ".", call. = FALSE)
+  }
+  if (any(temp < 0) || any(temp > 2)) {
+    warning("temperature in ", context, " should be in [0, 2]; got: ",
             paste(temp, collapse = ", "),
             ". This value may be clamped or rejected by the backend.",
             call. = FALSE)
@@ -264,6 +272,10 @@
 
   # Each schema field becomes a result column, so its name must not repeat
   # a built-in column or a factor column.
+  if (!is.null(response_schema) && length(response_schema@properties) == 0) {
+    stop("response_schema has no fields; define at least one, e.g. ",
+         "type_object(rating = type_integer()).", call. = FALSE)
+  }
   if (!is.null(response_schema)) {
     field_names <- names(response_schema@properties)
     clashes <- intersect(field_names, c(._reserved_keys, names(factors)))

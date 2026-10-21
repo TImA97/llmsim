@@ -19,8 +19,10 @@ Replaces the verbatim item-text vector in \code{metadata$call_args$items} with
 records the original item count in \code{metadata$n_items}. The stored call
 (\code{metadata$call}) is also sanitized: an inline \code{create_design(...)} capture
 or a \code{do.call()} resume can embed the item text in the unevaluated call, so
-its \code{design} argument is replaced with a bare symbol. The \code{data} frame is
-untouched — it only ever carries the integer \code{item_id} index, never the
-text. Idempotent: calling it again preserves the already-recorded count.
+its \code{design} argument is replaced with a bare symbol. In the \code{data}
+frame, \code{raw_response} is cleared because a model's answer can repeat the
+stimulus; all other columns only carry the integer \code{item_id} index, never
+the text. Idempotent: calling it again preserves the already-recorded
+count.
 }
 \keyword{internal}

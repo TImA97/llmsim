@@ -97,6 +97,12 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
     }
   }
 
+  # Without {{item}} every item gets the same prompt.
+  if (!"item" %in% ._extract_placeholders(template)) {
+    warning("The prompt does not contain {{item}}, so all items receive the ",
+            "same prompt.", call. = FALSE)
+  }
+
   # A factor that the prompt never uses produces identical prompts for all
   # of its levels, i.e. repeated conditions rather than different ones.
   unused <- setdiff(names(factors), ._extract_placeholders(template))

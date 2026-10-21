@@ -65,7 +65,10 @@
 #'
 #' Shows how the correlation between LLM and criterion ratings improves
 #' as more iterations are averaged. Calls [boot_correlations()] internally,
-#' then displays the result as lines with points and CI error bars.
+#' then displays the mean correlation per sample size as lines with points.
+#' The error bars show the range of correlations across repetitions
+#' (`cor_lb` to `cor_ub`), i.e. how much a study with that many iterations
+#' could vary; they are not confidence intervals of the mean.
 #'
 #' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
 #' @param llm_col Character scalar naming the schema-derived column with LLM
@@ -80,8 +83,8 @@
 #' @param repetitions Integer. Number of resampling repetitions.
 #'   Default `100`.
 #' @param seed Integer seed for reproducibility. Default `NULL`.
-#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
-#'   intervals. Default `0.95`.
+#' @param ci_level Numeric in `(0, 1)`. Coverage of the range shown by the
+#'   error bars. Default `0.95`.
 #' @param log_x Logical. If `TRUE` (default), x-axis is log-scaled.
 #' @param colors Character vector of colors for `scale_color_manual`. If a single
 #'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
@@ -242,14 +245,14 @@ plot_boot_correlations <- function(
 #' @param criterion_col Character scalar naming the criterion column to
 #'   correlate against (e.g. `"gold_rating"`). If `NULL` (default), the first
 #'   criterion column (from [join_criterion()]) is auto-selected.
-#' @param group_by Character vector of column names to group by for correlation
-#'   computation. Default `c("model")`. For a one-to-one mapping between
-#'   groups and facet panels, include all `group_by` columns in `facet_by`.
-#'   If a `group_by` column is absent from `facet_by`, several groups will
-#'   share a single facet panel (one point per group).
-#' @param facet_by Character vector of column names to facet the plot by.
-#'   Default equals `group_by`. If you pass additional columns here beyond
-#'   `group_by`, each facet panel will show multiple points.
+#' @param group_by Character vector of one to three column names to group by
+#'   for correlation computation. Default `c("model")`. The first column is
+#'   shown on the x axis.
+#' @param facet_by Character vector of `group_by` columns (other than the
+#'   first) to split the plot into panels. One column gives wrapped panels,
+#'   two give a grid. Default `NULL` uses all remaining `group_by` columns.
+#'   Columns of `group_by` that are neither on the x axis nor in `facet_by`
+#'   appear as several points per panel.
 #' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
 #'   intervals. Default `0.95`.
 #' @param min_n Minimum number of observations required to compute a
@@ -303,18 +306,17 @@ plot_correlations <- function(
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
-  # Default facet_by to group_by if not specified
-  if (is.null(facet_by)) facet_by <- group_by
-
-  checkmate::assertCharacter(facet_by, min.len = 1, unique = TRUE, any.missing = FALSE)
-
-  # Validate facet_by columns exist
-  data <- sim_result[["data"]]
-  missing_facet <- setdiff(facet_by, names(data))
-  if (length(missing_facet) > 0) {
-    stop("facet_by columns not found in result data: ",
-         paste(missing_facet, collapse = ", "))
+  # Panels come from group_by columns other than the x axis (the
+  # correlation table only contains the group_by columns)
+  x_var <- group_by[1]
+  if (is.null(facet_by)) facet_by <- setdiff(group_by, x_var)
+  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
+  not_grouped <- setdiff(facet_by, group_by)
+  if (length(not_grouped) > 0) {
+    stop("facet_by columns must be part of group_by: ",
+         paste(not_grouped, collapse = ", "), call. = FALSE)
   }
+  facet_by <- setdiff(facet_by, x_var)
 
   # Validate color_by is a group_by column (cor_df only has group_by columns)
   if (!color_by %in% group_by) {
@@ -331,9 +333,8 @@ plot_correlations <- function(
     min_n = min_n
   )
 
-  x_var   <- group_by[1]
-  row_var <- if (length(group_by) >= 2) group_by[2] else NULL
-  col_var <- if (length(group_by) == 3) group_by[3] else NULL
+  row_var <- if (length(facet_by) >= 1) facet_by[1] else NULL
+  col_var <- if (length(facet_by) == 2) facet_by[2] else NULL
 
   # Facet layer
   facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {

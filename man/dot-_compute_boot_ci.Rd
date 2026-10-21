@@ -8,7 +8,8 @@
   boot_stats,
   ci_level,
   ci_lower_bound = NULL,
-  ci_upper_bound = NULL
+  ci_upper_bound = NULL,
+  n_obs = Inf
 )
 }
 \description{

@@ -164,7 +164,7 @@ Failed calls that exhaust all retries are recorded in the results with `NA` valu
 
 ## Per-Model Parameters
 
-The `ellmer_params` argument passes sampling parameters to the model via `ellmer::params()`: `temperature`, `top_p`, `top_k`, `max_tokens`, `stop_sequences`, `reasoning_effort`, and others (see `?ellmer::params`). A name that looks like a typo of one of these (e.g. `tempreature`) is an error.
+The `ellmer_params` argument passes sampling parameters to the model via `ellmer::params()`: `temperature`, `top_p`, `top_k`, `max_tokens`, `stop_sequences`, `reasoning_effort`, and others (see `?ellmer::params`). Other names are passed to the provider as extra request fields (for provider-specific options such as OpenRouter's `top_a`); a name that looks like a typo of a standard parameter (e.g. `tempreature`) gives a warning, so check your console output.
 
 Entries whose value is a plain value apply to all models. To set parameters for one model, add an entry named exactly like the model, whose value is a list; it overrides the global values for that model:
 
@@ -508,7 +508,9 @@ results <- llm_simulation(
 results$metadata$endpoints
 ```
 
-A prefix only counts as a provider if it names an `ellmer` provider (`ollama`, `openai`, `anthropic`, `google_gemini`, `openrouter`, ..., or `lmstudio`). Other model names that contain `/`, such as LM Studio's `"qwen/qwen3-8b"` or OpenRouter's `"meta-llama/llama-3.1-8b-instruct"`, are passed to the `provider` as they are.
+A prefix only counts as a provider if it names an `ellmer` provider (`ollama`, `openai`, `anthropic`, `google_gemini`, `openrouter`, ..., or `lmstudio`). Other model names that contain `/`, such as LM Studio's `"qwen/qwen3-8b"`, are passed to the `provider` as they are.
+
+Routers and OpenAI-compatible servers are an exception: with `provider = "openrouter"`, `"lmstudio"`, `"openai_compatible"` or `"vllm"`, model IDs like `"openai/gpt-oss-20b"` or `"deepseek/deepseek-r1"` name the model's vendor, so they are always used as they are and never sent to OpenAI or DeepSeek directly. To mix such a server with other providers, use a direct provider as `provider` and prefix the server's models with its name, e.g. `models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")` with `provider = "ollama"`.
 
 A single `host_url` applies to the models of the default `provider` only; models with a different provider prefix use that provider's standard endpoint (Ollama: `OLLAMA_BASE_URL` or `http://localhost:11434`; LM Studio: `http://localhost:1234`; cloud providers: their public API). To send models to different servers, name the URLs by model:
 

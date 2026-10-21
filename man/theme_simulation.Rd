@@ -2,16 +2,17 @@
 % Please edit documentation in R/plots.R
 \name{theme_simulation}
 \alias{theme_simulation}
-\title{Default theme for llmsim plots}
+\title{Plot theme of llmsim}
 \usage{
 theme_simulation()
 }
 \value{
-A ggplot2 theme object
+A ggplot2 theme object.
 }
 \description{
-Returns a ggplot2 theme used as the base for all package plot functions.
-Defaults to \code{\link[ggplot2:theme_minimal]{theme_minimal()}} and can be extended in future versions.
+The ggplot2 theme (the look of axes, background and text) that all plot
+functions of this package use. It is \code{\link[ggplot2:theme_minimal]{ggplot2::theme_minimal()}}. Add it
+to your own ggplot2 plots so they match the package plots.
 }
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {

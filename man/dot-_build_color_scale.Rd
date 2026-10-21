@@ -19,7 +19,7 @@ scale.}
 A \code{ggplot2::scale_color_manual} or \code{scale_fill_manual} object.
 }
 \description{
-Internal helper that replaces the duplicated color-scale blocks in
+Internal helper that builds the color scale of
 \code{\link[=plot_boot_correlations]{plot_boot_correlations()}} and \code{\link[=plot_correlations]{plot_correlations()}}.
 }
 \keyword{internal}

@@ -23,7 +23,8 @@ A data frame with one row per condition, including \code{condition_id},
 the items vector) columns.
 }
 \description{
-Crosses all factor levels together with the model names and system
-prompts into a data frame where each row is one unique condition.
+Crosses the items, system prompts, factor levels and model names into a
+data frame where each row is one unique condition. Items vary fastest and
+models slowest.
 }
 \keyword{internal}

@@ -2,7 +2,7 @@
 % Please edit documentation in R/analysis.R
 \name{compute_correlations}
 \alias{compute_correlations}
-\title{Compute Pearson Correlations Between LLM and Criterion Ratings}
+\title{Correlate model ratings with criterion values}
 \usage{
 compute_correlations(
   sim_result,
@@ -14,43 +14,94 @@ compute_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
+i.e. a simulation result with criterion columns added.}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}).}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 
-\item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}).}
+\item{criterion_col}{Name of the criterion column to compare with, as a
+string, e.g. \code{"gold_rating"}. It must be one of the columns added by
+\code{\link[=join_criterion]{join_criterion()}}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("model")}.}
+\item{group_by}{Names of the columns to report results for, as a
+character vector. You get one row per combination of their values.
+Default \code{"model"}. Use e.g. \code{c("model", "style")} to see each model
+separately for each level of the factor \code{style}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
+because each correlation is computed across the items.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
-intervals. Default \code{0.95}.}
+\item{ci_level}{Confidence level of the intervals, a number between \code{0}
+and \code{1}. Default \code{0.95} (95 percent intervals).}
 
-\item{min_n}{Integer. Minimum complete pairs required to compute a
-correlation. Below this, returns \code{NA}. Default \code{3}.}
+\item{min_n}{Smallest number of items (with both a model and a
+criterion value) needed to compute a correlation, a whole number.
+Default \code{3}.}
 }
 \value{
-A data frame with columns: the grouping columns, \code{cor} (mean correlation),
-\code{cor_lb_mean}, \code{cor_ub_mean} (averages of the single correlations'
-CI bounds; not a confidence interval of \code{cor}), and
-\code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub} (Monte Carlo confidence interval
-for the mean correlation). Sub-groups that fall below \code{min_n} complete pairs
-contribute \code{NA} and are excluded from the aggregated means; a group
-where every sub-group is \code{NA} returns \code{NA}.
+A data frame with one row per \code{group_by} combination and these
+columns:
+\itemize{
+\item the \code{group_by} columns;
+\item \code{cor}: the average correlation of single iterations with the
+criterion;
+\item \code{cor_lb_mean}, \code{cor_ub_mean}: average lower and upper bound of the
+single correlations' confidence intervals (not an interval for
+\code{cor});
+\item \code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub}: lower and upper bound of the
+interval for \code{cor} based on its Monte Carlo standard error.
+}
 }
 \description{
-For every iteration of every condition (model, system prompt,
-temperature, factor levels, and run of a combined result) and every
-\code{group_by} group, computes the Pearson correlation between LLM and
-criterion ratings across items. These correlations are then averaged
-within the \code{group_by} groups. Each averaged value is therefore the mean
-correlation of a single iteration's ratings, not the correlation of
-ratings averaged over iterations (see \code{\link[=boot_correlations]{boot_correlations()}} for that).
-Confidence intervals of the single correlations come from
-\code{stats::cor.test()}; it gives none for 3 or fewer items, so these bounds
-are \code{NA} then.
+This function answers how closely a model's ratings agree with the
+criterion, i.e. a reference value for each item such as a human rating
+or a known true value. It does so with a Pearson correlation across
+items: a value near \code{1} means the model orders the items much like the
+criterion does, a value near \code{0} means there is no relation.
+
+The correlation is computed for one iteration at a time (an iteration
+is one repetition of every call; see \code{\link[=llm_simulation]{llm_simulation()}}) and then
+averaged. The result therefore tells you how well a \emph{single} answer per
+item agrees with the criterion. To see how agreement improves when you
+average several answers per item, use \code{\link[=boot_correlations]{boot_correlations()}}.
+
+Run \code{\link[=join_criterion]{join_criterion()}} first, so that the result contains the criterion
+values (a reference value for each item, e.g. human ratings or known
+true values).
+}
+\details{
+\strong{How the values are computed.} The data are split into the smallest
+units that belong together: one iteration of one condition. A condition
+here is one combination of model, system prompt, temperature and factor
+levels, plus the run (\code{simulation_id}) in a combined result; unlike
+\code{condition_id}, it does not include the item, because the correlation
+is computed across items. The
+\code{group_by} columns are added to this split as well. Within each unit,
+the model's ratings of all items are correlated with the criterion
+ratings of the same items. The correlations of all units that share
+the same \code{group_by} values are then averaged. With the default
+\code{group_by = "model"}, you get one averaged correlation per model.
+
+\strong{Confidence interval of a single correlation.} Each single
+correlation gets a confidence interval from \code{stats::cor.test()}: a
+range built so that, over many repeated studies, it contains the true
+correlation in a share of \code{ci_level} (e.g. 95 percent) of them. \code{cor.test()} gives no interval for 3 or fewer items; these
+bounds are \code{NA} then. \code{cor_lb_mean} and \code{cor_ub_mean} are the averages
+of these bounds. They describe the uncertainty of a typical single
+correlation, not of the averaged value \code{cor}.
+
+\strong{Precision of the average.} \code{cor_mcse_ci_lb} and \code{cor_mcse_ci_ub}
+give an interval for the averaged correlation itself: \code{cor} plus or
+minus a normal quantile times the standard error of the single
+correlations (their standard deviation divided by the square root of
+their number). This standard error is called the Monte Carlo standard
+error (MCSE): it shows how precisely the average is known from the
+iterations you ran, and it shrinks as you run more iterations. The
+bounds are kept between \code{-1} and \code{1}.
+
+\strong{Too few items.} A unit with fewer than \code{min_n} items that have both
+a model rating and a criterion value gets no correlation (\code{NA}). Such
+units are left out of the averages. If every unit of a group is \code{NA},
+the whole row is \code{NA}.
 }
 \examples{
 \dontrun{
@@ -60,9 +111,21 @@ are \code{NA} then.
                           factors = list(style = c("formal", "casual")))
   res <- llm_simulation(design, provider = "ollama", iterations = 10,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+  # criterion_df has one row per item: the item text in column
+  # "item_text" and the criterion value (e.g. a human rating) in
+  # column "gold_rating"
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+
+  # One average correlation per model
   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+
+  # One average correlation per model and style
   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                        group_by = c("model", "style"))
 }
+}
+\seealso{
+\code{\link[=boot_correlations]{boot_correlations()}} for correlations of ratings averaged over
+several iterations, \code{\link[=compute_errors]{compute_errors()}} for the size of rating
+differences, \code{\link[=plot_correlations]{plot_correlations()}} to plot the result.
 }

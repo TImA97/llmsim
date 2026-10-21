@@ -2,50 +2,61 @@
 % Please edit documentation in R/simulation_result.R
 \name{remove_items}
 \alias{remove_items}
-\title{Remove the stored item-text vector from a sim_result}
+\title{Remove the item texts from a result}
 \usage{
 remove_items(sim_result)
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A result from \code{\link[=llm_simulation]{llm_simulation()}} (a \code{sim_result}
+object), including combined or extended results.}
 }
 \value{
-A \code{sim_result} object with \code{metadata$call_args$items} set to
-\code{NULL} (the key is retained), \code{metadata$n_items} recording the original
-item count, and \code{raw_response} cleared (it can repeat the stimulus). The
-input object is not modified in place.
+A copy of \code{sim_result} without the item texts. The object you
+pass in is not changed, so assign the return value
+(\code{res <- remove_items(res)}).
 }
 \description{
-Redacts the verbatim item text (the \code{items} vector) from a \code{sim_result}
-object's metadata so that the stimuli cannot be recovered from the saved
-object, its \code{.rds} file, or a \code{\link[=repro_pack]{repro_pack()}} bundle — including the
-stored call, which is sanitized because an inline \code{create_design()}
-capture or a \code{do.call()} resume can embed the items in the unevaluated
-call. The integer
-\code{item_id} index is unaffected, so analyses keyed on \code{item_id}
-(e.g. \code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"}) still work. Analyses
-and re-runs that need the item text (the default
-\code{join_criterion(by = "item_text")}, \code{\link[=extend_simulation]{extend_simulation()}},
-\code{\link[=replicate_simulation]{replicate_simulation()}}) error clearly on a redacted result and accept the
-stimuli via their \code{items} argument.
+A result stores a copy of your items (the texts the models rated). This
+function removes that copy, so the items cannot be read from the result,
+from an \code{.rds} file you save it to, or from a \code{\link[=repro_pack]{repro_pack()}} archive. This
+is called "stripping" or "redacting" the items.
 }
 \details{
-Note: \code{metadata$call_args_hash} was computed over the full (with-items)
-call arguments, so it identifies the run, not the redacted object.
-Recomputing the hash from a redacted result's metadata will not reproduce
-it — do not treat such a mismatch as an error.
+Use this when the items are confidential or copyrighted and you want to
+share or save the result without them. If you know this before a run,
+you can instead set \code{strip_items = TRUE} in \code{\link[=llm_simulation]{llm_simulation()}}. Use
+\code{remove_items()} for a result you already have, e.g. after
+\code{\link[=extend_simulation]{extend_simulation()}} or \code{\link[=combine_simulations]{combine_simulations()}}.
 
-This is the post-hoc counterpart to \code{\link[=llm_simulation]{llm_simulation()}}\code{ strip_items =
-TRUE}: prefer that argument when stripping the run you are about to do, and
-use this function to strip an already-built result (for example after
-\code{\link[=extend_simulation]{extend_simulation()}} or \code{\link[=combine_simulations]{combine_simulations()}}). Calling it more than
-once is a no-op.
+\strong{What stays usable.} Each row keeps its \code{item_id}, a number that says
+which item it belongs to (\code{1} = first item, \code{2} = second item, ...). So
+you can still join outside data by number, e.g. with
+\code{join_criterion(res, crit, key_col = "item_id", by = "item_id")}.
+
+\strong{What needs the items again.} Functions that need the texts stop with
+an error on a stripped result. Give them the items through their \code{items}
+argument: \code{\link[=join_criterion]{join_criterion()}} (when joining on item text),
+\code{\link[=extend_simulation]{extend_simulation()}} and \code{\link[=replicate_simulation]{replicate_simulation()}}.
+
+Calling \code{remove_items()} twice does no harm.
+
+\strong{What is removed.} The item vector in the stored settings
+(\code{metadata$call_args$items} becomes \code{NULL}), any copy of the items inside
+the stored function call (\code{metadata$call}), and the \code{raw_response}
+column, because a model's answer can repeat the item text. The number of
+items is kept in \code{metadata$n_items}, so \link[=print.sim_result]{print()} and
+\link[=summary.sim_result]{summary()} can still show it.
+
+\strong{Fingerprint of the run.} \code{metadata$call_args_hash} is a fingerprint of
+the run's settings, computed with the items included. It still describes
+the original run. Recomputing it from a stripped result gives a different
+value; this is expected and not an error.
 }
 \examples{
 \dontrun{
 res <- llm_simulation(design, iterations = 10, provider = "ollama",
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-res <- remove_items(res)          # redact the stimuli before saving
+res <- remove_items(res)          # remove the item texts before saving
 saveRDS(res, "res.rds")
 }
 

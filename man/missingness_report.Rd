@@ -2,29 +2,50 @@
 % Please edit documentation in R/analysis.R
 \name{missingness_report}
 \alias{missingness_report}
-\title{Missingness Report for Simulation Results}
+\title{Report missing answers}
 \usage{
 missingness_report(sim_result, group_by = NULL, threshold = 0.1)
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{NULL}, which auto-detects as \code{"model"} plus all factor
-columns from the design (columns that are neither metadata nor
-schema-derived).}
+\item{group_by}{Names of the columns to count missing answers for, as a
+character vector, e.g. \code{c("model", "system_prompt")}. Default \code{NULL},
+which uses \code{"model"} plus every factor of the design. \code{"item"} stands for the column \code{item_id}.}
 
-\item{threshold}{Numeric in \verb{[0, 1]}. Combinations with NA rate above
-this value are flagged. Default \code{0.1} (10 percent).}
+\item{threshold}{Share of missing answers above which a group is
+flagged, a number between \code{0} and \code{1}. Default \code{0.1} (more than 10
+percent missing).}
 }
 \value{
-A data frame with columns: grouping columns, \code{n}, \code{n_na},
-\code{na_rate}, and \code{flagged} (logical).
+A data frame with one row per \code{group_by} combination, sorted
+from the highest share of missing answers to the lowest, with these
+columns:
+\itemize{
+\item the \code{group_by} columns;
+\item \code{n}: number of calls;
+\item \code{n_na}: number of calls with at least one missing schema field;
+\item \code{na_rate}: \code{n_na} divided by \code{n};
+\item \code{flagged}: \code{TRUE} if \code{na_rate} is above \code{threshold}.
+}
 }
 \description{
-Computes the NA rate for schema-derived columns grouped by model and
-any factor columns supplied via \code{group_by}. Flags combinations where
-the NA rate exceeds \code{threshold}.
+This function answers which models or conditions often fail to give a
+usable answer. A call counts as missing when at least one field of your
+\code{response_schema} (e.g. \code{rating}) is empty (\code{NA}), for example because
+the request failed or the answer did not fit the schema. It counts such
+calls per group and flags groups with many of them.
+
+Use it after a run to spot models or prompt variants that do not work
+well. Missing answers can bias results if they happen more often for
+some items or conditions than for others. The column \code{failure_reason}
+of the result tells you why a call failed.
+}
+\details{
+Columns added by the package (e.g. \code{tokens_in}), factor columns,
+\code{simulation_id} and criterion columns added by \code{\link[=join_criterion]{join_criterion()}} are
+ignored. All other columns are checked; in a result of
+\code{\link[=llm_simulation]{llm_simulation()}} these are the fields of your \code{response_schema}.
 }
 \examples{
 \dontrun{

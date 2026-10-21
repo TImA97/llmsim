@@ -2,30 +2,67 @@
 % Please edit documentation in R/analysis.R
 \name{compute_errors}
 \alias{compute_errors}
-\title{Compute Error Metrics Between LLM and Criterion Ratings}
+\title{Measure how far model ratings are from criterion values}
 \usage{
 compute_errors(sim_result, llm_col, criterion_col, group_by = c("model"))
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
+i.e. a simulation result with criterion columns added.}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}).}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 
-\item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}).}
+\item{criterion_col}{Name of the criterion column to compare with, as a
+string, e.g. \code{"gold_rating"}. It must be one of the columns added by
+\code{\link[=join_criterion]{join_criterion()}}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("model")}.}
+\item{group_by}{Names of the columns to report results for, as a
+character vector. You get one row per combination of their values.
+Default \code{"model"}. Use e.g. \code{c("model", "item")} for the errors of each
+model on each item; \code{"item"} stands for the column \code{item_id}.}
 }
 \value{
-A data frame with columns: the grouping columns, \code{mae}, \code{rmse},
-and \code{n} (number of complete pairs).
+A data frame with one row per \code{group_by} combination and these
+columns:
+\itemize{
+\item the \code{group_by} columns;
+\item \code{mae}: mean absolute error;
+\item \code{rmse}: root mean square error;
+\item \code{n}: number of calls used (those with both a model and a criterion
+rating). \code{mae} and \code{rmse} are \code{NA} when \code{n} is \code{0}.
+}
 }
 \description{
-Groups the simulation data by the specified columns and computes
-Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) between
-LLM ratings and criterion ratings for each group.
+This function answers how large the typical difference is between a
+model's rating and the criterion value of the same item (e.g. a human
+rating or the true value). A correlation (see \code{\link[=compute_correlations]{compute_correlations()}})
+only shows whether the model orders the items like the criterion does.
+Error measures also show whether the model rates too high or too low
+overall, in the units of the rating scale.
+
+Run \code{\link[=join_criterion]{join_criterion()}} first, so that the result contains the criterion
+values (a reference value for each item, e.g. human ratings or known
+true values).
+}
+\details{
+\strong{The two measures.} For every model call, the difference between the
+model's rating and the criterion value of that item is computed.
+\itemize{
+\item MAE (mean absolute error) is the average size of these differences,
+ignoring their sign. An MAE of \code{0.5} on a 1-5 scale means the model
+is off by half a scale point on average.
+\item RMSE (root mean square error) squares the differences, averages them
+and takes the square root. Large differences count more than in the
+MAE, so an RMSE well above the MAE points to a few large misses.
+}
+
+\strong{Which calls are pooled.} All calls with the same \code{group_by} values
+are pooled, across all iterations, items and any conditions not named
+in \code{group_by}. With the default \code{group_by = "model"}, the MAE of a model
+covers all its system prompts, factor levels and iterations. Add those
+columns to \code{group_by} to see them separately. Calls without a model
+rating or without a criterion value are left out.
 }
 \examples{
 \dontrun{
@@ -38,4 +75,8 @@ LLM ratings and criterion ratings for each group.
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 }
+}
+\seealso{
+\code{\link[=compute_correlations]{compute_correlations()}} for agreement in the order of the
+items.
 }

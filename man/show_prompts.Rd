@@ -3,27 +3,25 @@
 \name{show_prompts}
 \alias{show_prompts}
 \alias{show_prompts.sim_design}
-\title{Show all resolved prompts for a sim_design object}
+\title{Show the prompts of a study design}
 \usage{
 show_prompts(x, ...)
 
 \method{show_prompts}{sim_design}(x, ...)
 }
 \arguments{
-\item{x}{A sim_design object}
+\item{x}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{...}{Unused}
+\item{...}{Not used.}
 }
 \value{
-A character vector of filled prompts (see
-\code{\link[=show_prompts.sim_design]{show_prompts.sim_design()}}).
-
-A character vector of filled prompts, one per row of the
-condition grid (i.e., one per model x system prompt x item x
-factor-level combination). The object itself is not modified.
+A vector of text with one filled prompt per condition, in the
+order of the rows of \code{design$design}. The design itself is not
+changed.
 }
 \description{
-Fills the prompt template for every row of the condition grid, so the
-exact text sent to the models can be checked before running a
-simulation.
+Fills the prompt template for every condition of a design, so you can
+read the exact text the models will receive before you start a run. The
+system prompts are sent separately and are not shown here (unless the
+template itself contains \code{{{system_prompt}}}).
 }

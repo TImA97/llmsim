@@ -1,6 +1,6 @@
 #' Build a manual color scale for plot functions
 #'
-#' Internal helper that replaces the duplicated color-scale blocks in
+#' Internal helper that builds the color scale of
 #' [plot_boot_correlations()] and [plot_correlations()].
 #'
 #' @param n_colors Integer number of distinct color categories.
@@ -61,46 +61,76 @@
   criterion_col
 }
 
-#' Plot Bootstrapped Correlation Aggregation Curve
+#' Plot correlation with the criterion by number of iterations
 #'
-#' Shows how the correlation between LLM and criterion ratings improves
-#' as more iterations are averaged. Calls [boot_correlations()] internally,
-#' then displays the mean correlation per sample size as lines with points.
-#' The error bars show the range of correlations across repetitions
-#' (`cor_lb` to `cor_ub`), i.e. how much a study with that many iterations
-#' could vary; they are not confidence intervals of the mean.
+#' @description
+#' This plot answers how many times a model needs to be asked about each
+#' item before its average rating agrees well with the criterion. It shows
+#' the correlation with the criterion (on the y axis) for different numbers
+#' of iterations per item (on the x axis). Usually the curve rises and
+#' then levels off; where it levels off, more iterations add little.
 #'
-#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
-#' @param llm_col Character scalar naming the schema-derived column with LLM
-#'   ratings (e.g. `"rating"`).
-#' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`). If `NULL` (default) and multiple
-#'   criterion columns exist, the first one is auto-selected.
-#' @param group_by Character vector of column names to group by.
-#'   Default `c("model")`.
-#' @param n_iter Integer vector of sample sizes to evaluate.
-#'   Default `c(1, 5, 10, 25, 50, 100)`.
-#' @param repetitions Integer. Number of resampling repetitions.
-#'   Default `100`.
-#' @param seed Integer seed for reproducibility. Default `NULL`.
-#' @param ci_level Numeric in `(0, 1)`. Coverage of the range shown by the
-#'   error bars. Default `0.95`.
-#' @param log_x Logical. If `TRUE` (default), x-axis is log-scaled.
-#' @param colors Character vector of colors for `scale_color_manual`. If a single
-#'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
-#'   `NULL` (default), a colorblind-friendly palette is auto-generated via `hcl()`.
-#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(-1, 1)`.
-#' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
-#'   are set to `seq(-1, 1, by = 0.2)`.
-#' @param y_label String for y-axis label.
-#' @param line_width Line width for the aggregation curves. Default `1`.
-#' @param point_size Size of points. Default `3`.
-#' @param errorbar_width Width of error bar caps. Default `0.15`.
-#' @param errorbar_linewidth Line width of error bars. Default `0.6`.
-#' @param text_size Base text size. Default `18`.
-#' @param legend_position Position for the legend. Default `"bottom"`.
+#' The values come from [boot_correlations()]; see there for how they are
+#' computed. Run [join_criterion()] first.
 #'
-#' @return A ggplot object.
+#' @details
+#' **What the plot shows.** Each point is the mean correlation over the
+#' repetitions of the resampling (column `correlation`). The error bars
+#' run from `cor_lb` to `cor_ub`: the range in which the correlation of a
+#' single study with that many iterations per item would typically fall.
+#' They are not a confidence interval of the point.
+#'
+#' **Colors and panels.** The first `group_by` column sets the line
+#' color. A second column splits the plot into panels, and a third column
+#' arranges the panels in a grid (second column in rows, third in
+#' columns).
+#'
+#' @param sim_result A `sim_result` object returned by [join_criterion()],
+#'   i.e. a simulation result with criterion columns added.
+#' @param llm_col Name of the column that holds the model's ratings, as a
+#'   string, e.g. `"rating"`.
+#' @param criterion_col Name of the criterion column to compare with, as a
+#'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
+#'   added by [join_criterion()] and tells you which one in a message.
+#' @param group_by Names of one to three columns to draw separate curves
+#'   for, as a character vector. Default `"model"`. See Details for how
+#'   they map to colors and panels, e.g. `c("model", "style")` gives one
+#'   colored line per model and one panel per style. `"item"` (the column `item_id`) is accepted but not useful here,
+#'   because each correlation is computed across the items.
+#' @param n_iter The numbers of iterations per item to show on the x axis,
+#'   as a vector of whole numbers. Default `c(1, 5, 10, 25, 50, 100)`.
+#'   Values larger than the number of iterations you collected are left
+#'   out with a warning.
+#' @param repetitions How often the random drawing is repeated for each
+#'   `n_iter` value, a whole number. Default `100`.
+#' @param seed A whole number that fixes the random draws, so the plot
+#'   comes out the same each time, e.g. `seed = 42`. Default `NULL`.
+#' @param ci_level Share of the per-repetition correlations covered by the
+#'   error bars, a number between `0` and `1`. Default `0.95`.
+#' @param log_x Whether the x axis uses a logarithmic scale, `TRUE`
+#'   (default) or `FALSE`. A log scale spreads out small numbers such as
+#'   1, 5 and 10.
+#' @param colors Colors of the lines, as a character vector with one color
+#'   per value of the first `group_by` column, e.g.
+#'   `c("darkblue", "orange")`. A single color is used for all lines.
+#'   Default `NULL` picks evenly spaced hues.
+#' @param y_limits Lowest and highest value of the y axis, as a vector of
+#'   two numbers. Default `c(-1, 1)`.
+#' @param y_breaks Values at which the y axis is labelled, as a numeric
+#'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
+#' @param y_label Title of the y axis, as a string. Default
+#'   `"Correlation with criterion"`.
+#' @param line_width Width of the lines. Default `1`.
+#' @param point_size Size of the points. Default `3`.
+#' @param errorbar_width Width of the small caps at the ends of the error
+#'   bars. Default `0.15`.
+#' @param errorbar_linewidth Line width of the error bars. Default `0.6`.
+#' @param text_size Base font size. Default `18`.
+#' @param legend_position Where the legend goes: `"bottom"` (default),
+#'   `"top"`, `"left"`, `"right"` or `"none"`.
+#'
+#' @return A ggplot object. Print it to show the plot, or add ggplot2
+#'   layers and themes with `+`.
 #' @export
 #' @importFrom grDevices hcl
 #'
@@ -112,6 +142,9 @@
 #'                           factors = list(style = c("formal", "casual")))
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#'   # criterion_df has one row per item: the item text in column
+#'   # "item_text" and the criterion value (e.g. a human rating) in
+#'   # column "gold_rating"
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
 #'   plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #' }
@@ -128,7 +161,7 @@ plot_boot_correlations <- function(
     colors             = NULL,
     y_limits           = c(-1, 1),
     y_breaks           = NULL,
-    y_label            = "Correlation between human and LLM ratings",
+    y_label            = "Correlation with criterion",
     line_width         = 1,
     point_size         = 3,
     errorbar_width     = 0.15,
@@ -140,6 +173,7 @@ plot_boot_correlations <- function(
   criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
 
   # Validate inputs
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
   checkmate::assertLogical(log_x, len = 1)
@@ -232,51 +266,93 @@ plot_boot_correlations <- function(
 
   p
 }
-#' Plot LLM-Criterion Correlations
+#' Plot correlations with the criterion
 #'
-#' Computes Pearson correlations between LLM and criterion ratings per group,
-#' then displays them as points with two layers of uncertainty:
-#' MCSE error bars (CI around the mean correlation) and grey tiles showing
-#' the averaged per-correlation confidence bounds.
+#' @description
+#' This plot answers how closely the ratings of each model agree with the
+#' criterion. It shows the average correlation of single iterations with
+#' the criterion for each model (or other group), together with two kinds
+#' of uncertainty.
 #'
-#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
-#' @param llm_col Character scalar naming the schema-derived column with LLM
-#'   ratings (e.g. `"rating"`).
-#' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`). If `NULL` (default), the first
-#'   criterion column (from [join_criterion()]) is auto-selected.
-#' @param group_by Character vector of one to three column names to group by
-#'   for correlation computation. Default `c("model")`. The first column is
-#'   shown on the x axis.
-#' @param facet_by Character vector of `group_by` columns (other than the
-#'   first) to split the plot into panels. One column gives wrapped panels,
-#'   two give a grid. Default `NULL` uses all remaining `group_by` columns.
-#'   Columns of `group_by` that are neither on the x axis nor in `facet_by`
-#'   appear as several points per panel.
-#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
-#'   intervals. Default `0.95`.
-#' @param min_n Minimum number of observations required to compute a
-#'   correlation. Groups with fewer observations are dropped. Default `3`.
-#' @param color_by Column name (string) to map to color. Must be one of the
-#'   columns in `group_by`.
-#' @param colors Character vector of colors for `scale_color_manual`. If a single
-#'   unnamed string (e.g. `"blue"`) it is recycled across all categories. If
-#'   `NULL` (default), a colorblind-friendly palette is auto-generated via `hcl()`.
-#' @param tile_fill Fill color for uncertainty tiles. Default `"grey"`.
-#' @param tile_alpha Alpha for uncertainty tiles. Default `0.4`.
-#' @param tile_width Width of uncertainty tiles. Default `0.7`.
-#' @param y_limits Numeric vector of length 2 for y-axis limits. Default `c(-1, 1)`.
-#' @param y_breaks Numeric vector of y-axis breaks. If `NULL` (default), breaks
-#'   are set to `seq(-1, 1, by = 0.2)`.
-#' @param y_label String for y-axis label.
-#' @param point_size Size of points. Default `4`.
-#' @param errorbar_width Width of error bar caps. Default `0.5`.
-#' @param errorbar_linewidth Line width of error bars. Default `0.8`.
-#' @param text_size Base text size. Default `18`.
-#' @param legend_position Position for the legend. Default `"bottom"`.
+#' The values come from [compute_correlations()]; see there for how they
+#' are computed. Run [join_criterion()] first.
 #'
-#' @return A ggplot object.
+#' @details
+#' **What the plot shows.**
+#' * Each point is the average correlation (column `cor`).
+#' * The error bar around a point shows how precisely this average is
+#'   known (its Monte Carlo standard error interval, columns
+#'   `cor_mcse_ci_lb` to `cor_mcse_ci_ub`). It gets shorter with more
+#'   iterations.
+#' * The grey tile behind a point shows the average confidence interval
+#'   of a single correlation (columns `cor_lb_mean` to `cor_ub_mean`). It
+#'   shows how uncertain the correlation of one iteration is, mainly
+#'   because of the limited number of items.
+#' * Horizontal lines mark a correlation of `0` and `1`.
+#'
+#' **Axes, colors and panels.** The first `group_by` column is on the x
+#' axis. `color_by` sets the point color. `facet_by` splits the plot into
+#' panels. A `group_by` column that is neither on the x axis nor in
+#' `facet_by` shows up as several points at the same x position.
+#'
+#' @param sim_result A `sim_result` object returned by [join_criterion()],
+#'   i.e. a simulation result with criterion columns added.
+#' @param llm_col Name of the column that holds the model's ratings, as a
+#'   string, e.g. `"rating"`.
+#' @param criterion_col Name of the criterion column to compare with, as a
+#'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
+#'   added by [join_criterion()] and tells you which one in a message.
+#' @param group_by Names of one to three columns to compute correlations
+#'   for, as a character vector. You get one point per combination of
+#'   their values. The first column is shown on the x axis. Default
+#'   `"model"`. `"item"` (the column `item_id`) is accepted but not useful here,
+#'   because each correlation is computed across the items.
+#' @param facet_by Names of up to two `group_by` columns that split the
+#'   plot into panels, e.g. `"style"`. With two columns the panels form a
+#'   grid. The x axis column is ignored here. Default `NULL` uses all
+#'   `group_by` columns except the first.
+#' @param color_by Name of the column that sets the point color, as a
+#'   string. Must be one of the `group_by` columns. Default `"model"`.
+#' @param colors Colors of the points, as a character vector with one color
+#'   per value of `color_by`, e.g. `c("darkblue", "orange")`. A single
+#'   color is used for all points. Default `NULL` picks evenly spaced hues.
+#' @param ci_level Confidence level of the error bars and tiles, a number
+#'   between `0` and `1`. Default `0.95`.
+#' @param min_n Smallest number of items needed to compute a correlation,
+#'   a whole number. Iterations with fewer items are left out of the
+#'   average; a group where this holds for every iteration has no point.
+#'   Default `3`.
+#' @param tile_fill Color of the tiles. Default `"grey"`.
+#' @param tile_alpha Opacity of the tiles, from `0` (invisible) to `1`
+#'   (solid). Default `0.4`.
+#' @param tile_width Width of the tiles. Default `0.7`.
+#' @param y_limits Lowest and highest value of the y axis, as a vector of
+#'   two numbers. Default `c(-1, 1)`.
+#' @param y_breaks Values at which the y axis is labelled, as a numeric
+#'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
+#' @param y_label Title of the y axis, as a string. Default
+#'   `"Correlation with criterion"`.
+#' @param point_size Size of the points. Default `4`.
+#' @param errorbar_width Width of the small caps at the ends of the error
+#'   bars. Default `0.5`.
+#' @param errorbar_linewidth Line width of the error bars. Default `0.8`.
+#' @param text_size Base font size. Default `18`.
+#' @param legend_position Where the legend goes: `"bottom"` (default),
+#'   `"top"`, `"left"`, `"right"` or `"none"`.
+#'
+#' @return A ggplot object. Print it to show the plot, or add ggplot2
+#'   layers and themes with `+`.
 #' @export
+#'
+#' @examples
+#' \dontrun{
+#'   # joined: a result of join_criterion(), see compute_correlations()
+#'   plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'
+#'   # One point per model, one panel per style
+#'   plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                     group_by = c("model", "style"))
+#' }
 plot_correlations <- function(
     sim_result,
     llm_col,
@@ -292,7 +368,7 @@ plot_correlations <- function(
     tile_width         = 0.7,
     y_limits           = c(-1, 1),
     y_breaks           = NULL,
-    y_label            = "Correlation between human and LLM ratings",
+    y_label            = "Correlation with criterion",
     point_size         = 4,
     errorbar_width     = 0.5,
     errorbar_linewidth = 0.8,
@@ -303,6 +379,9 @@ plot_correlations <- function(
   criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
 
   # Check whether input is valid
+  group_by <- ._resolve_item_alias(group_by, sim_result)
+  facet_by <- ._resolve_item_alias(facet_by, sim_result)
+  color_by <- ._resolve_item_alias(color_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
@@ -410,20 +489,31 @@ plot_correlations <- function(
 
   p
 }
-#' Plot Distribution of Ratings
+#' Plot the distribution of ratings
 #'
-#' Produces a histogram with a frequency polygon overlay for a schema-derived column
-#' (default: `rating`). Optionally facets by model or any other column.
+#' @description
+#' This plot answers which ratings a model gives and how often. It shows
+#' how the values of one answer column are spread, as a histogram (bars
+#' counting how often each range of values occurs) or as a smoothed
+#' density curve.
 #'
-#' @param sim_result A `sim_result` object.
-#' @param value_col Column to plot. Default `"rating"`.
-#' @param facet_by Column name to facet by. Default `NULL` (no faceting).
-#' @param geom Character scalar: `"histogram"` or `"density"`. Default `"histogram"`.
-#' @param bin_width Width of histogram bins. Only used when `geom = "histogram"`.
-#'   Default `NULL` (ggplot2 auto).
-#' @param ... Additional arguments passed to the plot layers.
+#' Use it to check the answers before analysing them, e.g. whether a model
+#' uses the whole rating scale or always gives the same rating.
 #'
-#' @return A ggplot2 object.
+#' @param sim_result A `sim_result` object returned by [llm_simulation()].
+#' @param value_col Name of the column to plot, as a string. Usually a
+#'   field of your `response_schema`. Default `"rating"`.
+#' @param facet_by Name of a column that splits the plot into one panel
+#'   per value, as a string, e.g. `"model"`. Default `NULL` (one panel).
+#' @param geom Kind of plot: `"histogram"` (default) or `"density"`.
+#' @param bin_width Width of the histogram bars in rating units, e.g. `1`
+#'   for one bar per point of a 1-5 scale. Only used for histograms.
+#'   Default `NULL` lets ggplot2 choose.
+#' @param ... Further arguments passed to [ggplot2::geom_histogram()] or
+#'   [ggplot2::geom_density()], e.g. `fill = "steelblue"`.
+#'
+#' @return A ggplot object. Print it to show the plot, or add ggplot2
+#'   layers and themes with `+`.
 #'
 #' @export
 #'
@@ -455,6 +545,7 @@ plot_distribution <- function(sim_result,
          "Available: ", paste(names(data), collapse = ", "))
   }
 
+  facet_by <- ._resolve_item_alias(facet_by, data)
   if (!is.null(facet_by) && !facet_by %in% names(data)) {
     stop("facet_by '", facet_by, "' not found in result data.")
   }
@@ -476,12 +567,13 @@ plot_distribution <- function(sim_result,
 
   p + theme_simulation()
 }
-#' Default theme for llmsim plots
+#' Plot theme of llmsim
 #'
-#' Returns a ggplot2 theme used as the base for all package plot functions.
-#' Defaults to [theme_minimal()] and can be extended in future versions.
+#' The ggplot2 theme (the look of axes, background and text) that all plot
+#' functions of this package use. It is [ggplot2::theme_minimal()]. Add it
+#' to your own ggplot2 plots so they match the package plots.
 #'
-#' @return A ggplot2 theme object
+#' @return A ggplot2 theme object.
 #'
 #' @export
 #'

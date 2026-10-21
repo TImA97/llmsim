@@ -1,59 +1,81 @@
-#' Continue a simulation from a checkpoint
+#' Resume an interrupted run
 #'
-#' Convenience wrapper that resumes an interrupted simulation from a checkpoint
-#' directory without re-supplying the original arguments. The function reads
-#' the stored checkpoint, validates the call arguments match, and calls
-#' [llm_simulation()] internally to resume from where the previous run left off.
+#' Use this after a run was interrupted, e.g. because R crashed, the
+#' computer restarted, the server went down or you pressed Esc / Ctrl-C.
+#' The run continues where it stopped: calls that were already saved are
+#' not made again. You only need the folder of the checkpoint; all other
+#' settings are read from it.
 #'
-#' @param checkpoint_dir Path to the checkpoint directory created by a previous
-#'   [llm_simulation()] call with `checkpoint_dir` set.
-#' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
-#'   between checkpoint saves for the resumed run. Default `50`.
-#' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
-#'   file is deleted after a successful run (see [llm_simulation()]). When
-#'   `FALSE`, the checkpoint is retained for audit purposes.
-#' @param verbose Logical. If `TRUE` (default), show a progress bar during
-#'   the resumed simulation and print informational messages. Set to `FALSE` for
-#'   silent execution.
-#' @param show_errors Logical. If `TRUE`, print a message for each LLM call
-#'   that fails. Default `FALSE` — failures are silently recorded in
-#'   `failure_reason` and can be inspected after the run.
-#' @param strip_items Optional logical. Whether the returned result should
-#'   have its item-text vector redacted (see [llm_simulation()]). If `NULL`
-#'   (default), the value stored in the checkpoint is inherited, so a run
-#'   started with `strip_items = TRUE` stays redacted after resuming.
-#' @param ... Additional arguments passed to [ellmer::chat()]. Use these to
-#'   supply provider-specific options like API keys or headers. Credentials
-#'   are never stored in checkpoints and must be re-supplied here when
-#'   resuming (unless they come from environment variables). Other options
-#'   given to the original run (e.g. `api_args`) are stored and reused
-#'   automatically; values given here take precedence.
+#' A checkpoint is a file (`checkpoint.rds`) in which [llm_simulation()]
+#' saves the results so far, together with all settings of the run. It is
+#' written only if you set `checkpoint_dir` when you started the run.
 #'
-#'   Note: `llm_simulation()` parameters cannot be overridden through `...`.
-#'   In particular, `max_retries`, `backoff_base`, and `backoff_max` are
-#'   always taken from the checkpoint: they are part of the checkpoint's
-#'   call-argument hash, so overriding them would invalidate the checkpoint.
-#'   Any such names supplied in `...` are dropped with a warning naming them,
-#'   and names that closely resemble an `llm_simulation()` parameter
-#'   (likely typos) trigger a warning before being forwarded to
-#'   `ellmer::chat()`.
+#' The finished result is the same as if the run had not been interrupted:
+#' same rows, same seeds (the random starting values of the models) and
+#' same settings.
 #'
-#' @return A `sim_result` object with the same rows, seeds and call
-#'   arguments as an uninterrupted run. `iteration_start_time` and
-#'   `duration_ms` record when and how long each call actually ran;
-#'   `metadata$start_time` is the start of the original run, so
-#'   `metadata$total_seconds` includes the time the run was interrupted.
+#' Calling [llm_simulation()] again with exactly the same arguments and the
+#' same `checkpoint_dir` resumes the run as well; `continue_simulation()`
+#' saves you from typing them again.
+#'
+#' @details
+#' **API keys and other credentials.** Credentials (API keys, tokens,
+#' passwords, authentication headers) are never stored in a checkpoint.
+#' If the run needs one and it is not set as an environment variable (e.g.
+#' `OPENAI_API_KEY`), pass it again through `...`. Other options you passed
+#' through `...` in the original run (e.g. `api_args`) are stored and reused
+#' automatically, so you do not need to repeat them. Giving such an option a
+#' different value is refused with an error, because it would change the
+#' remaining calls.
+#'
+#' **Settings that cannot be changed.** All settings of [llm_simulation()]
+#' (models, items, iterations, retries, ...) come from the checkpoint and
+#' cannot be changed through `...`, so that the remaining calls are made
+#' exactly like the saved ones. Use the arguments of this function for the
+#' few settings that may change (saving, messages, item removal). Other
+#' [llm_simulation()] arguments given in `...` are dropped with a warning. Arguments whose names look like a typo of an [llm_simulation()]
+#' argument also give a warning, but are still passed to `ellmer::chat()`.
+#'
+#' **Time stamps.** `iteration_start_time` and `duration_ms` show when and
+#' how long each call actually ran. `metadata$start_time` is the start of the
+#' original run, so `metadata$total_seconds` includes the time during which
+#' the run was stopped.
+#'
+#' @param checkpoint_dir The folder you gave as `checkpoint_dir` when you
+#'   started the run, e.g. `"my_checkpoints"`. It must contain
+#'   `checkpoint.rds`.
+#' @param checkpoint_interval Whole number >= 1: how many model calls are
+#'   made between two saves in the resumed run. Default `50`.
+#' @param cleanup_on_success `TRUE` or `FALSE`. If `TRUE` (default), the
+#'   checkpoint file is deleted once the run has finished. Use `FALSE` to
+#'   keep it.
+#' @param verbose `TRUE` or `FALSE`. If `TRUE` (default), a progress bar and
+#'   messages are shown.
+#' @param show_errors `TRUE` or `FALSE`. If `TRUE`, a message is printed for
+#'   each failed call. Default `FALSE`: failures are recorded in the
+#'   `failure_reason` column, which you can inspect after the run.
+#' @param strip_items Optional `TRUE` or `FALSE`: whether the item texts are
+#'   left out of the finished result (see [remove_items()]). `NULL`
+#'   (default) uses the setting of the original run. The checkpoint itself
+#'   always contains the items, so the run can be resumed either way.
+#' @param ... Further arguments passed to [ellmer::chat()], e.g. an API key
+#'   (see Details).
+#'
+#' @return A `sim_result` object, the same as from an uninterrupted run of
+#'   [llm_simulation()].
 #'
 #' @examples
 #' \dontrun{
-#' # First run with checkpointing enabled
+#' # Start a run that saves its progress in the folder "my_checkpoints"
 #' result <- llm_simulation(design, iterations = 100, provider = "ollama",
 #'                          checkpoint_dir = "my_checkpoints")
 #'
-#' # If the run is interrupted, resume without re-supplying arguments:
+#' # If the run is interrupted, continue it later from that folder:
 #' result <- continue_simulation("my_checkpoints")
 #' }
 #'
+#' @seealso [replicate_simulation()] to repeat a finished run from the
+#'   start; [extend_simulation()] to add new calls to a finished run.
 #' @export
 continue_simulation <- function(checkpoint_dir,
                                 checkpoint_interval = 50,

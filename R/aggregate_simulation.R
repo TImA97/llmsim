@@ -1,71 +1,104 @@
-#' Aggregate Simulation Results
+#' Summarise ratings per item, model or condition
 #'
-#' Extract and aggregate schema-derived columns from a `sim_result` object
-#' at any granularity. Groups by the specified columns, then computes an
-#' aggregation function (default: mean) with standard error and confidence
-#' interval for each numeric content column.
+#' @description
+#' This function answers what the average rating of each item is and how
+#' certain that average is. It groups the model calls, e.g. by item or by
+#' model, and summarises each answer column per group. By default it
+#' reports the mean with its standard error and confidence interval.
 #'
-#' @param sim_result A `sim_result` object.
-#' @param group_by Character vector of column names to group by.
-#'   Default `c("item")` which resolves to the `"item_id"` column.
-#'   Accepts `"item"` as an alias for `"item_id"`. When `NULL` or `""`,
-#'   returns the raw result data frame without aggregation (passthrough).
-#'   When grouping by `item`/`item_id` on a combined result, all runs must
-#'   have used identical items in identical order (otherwise an error is
-#'   raised, since `item_id` is only meaningful relative to each run's own
-#'   items vector).
-#' @param cols Character vector of content columns to aggregate.
-#'   Default `NULL` which uses all numeric schema-derived columns.
-#' @param fun A function applied to each group (default `mean`). It is called
-#'   as `fun(x)`, where `x` is the group's values. When `na_rm = TRUE` (the
-#'   default) `NA`s are removed from `x` before the call, so `fun` can be a
-#'   plain one-argument function such as `mean`, `sd`, or
-#'   `function(x) median(x)`. A one-sided formula is also accepted (e.g.
-#'   `~ median(x)` or `~ quantile(x, probs = c(0.25, 0.5, 0.75))`). When using
-#'   a formula, `x` is the sole argument passed to the body; bare names like
-#'   `mean`, `sd` resolve through R's lexical scope (parent frames), so local
-#'   variables defined inside the function that calls \code{aggregate_simulation}
-#'   are not accessible.
-#'   When \code{na_rm = TRUE}, NAs are stripped before evaluation, so any
-#'   \code{na.rm} argument inside the formula is unnecessary (the values arrive
-#'   clean). If `fun` returns a single value per group, SE and CI are also computed.
-#'   If it returns a vector (multi-value), separate columns are created per value
-#'   position; SE/CI are computed per position (analytically by default, or
-#'   via bootstrap when \code{boot = TRUE}).
-#' @param na_rm Logical. When `TRUE` (default), `NA` values are removed from
-#'   each column before `fun` is called, so `fun` can ignore `NA`s (e.g.
-#'   `mean`, `sd`, `function(x) median(x)`). When `FALSE`, `fun` receives the
-#'   raw values including `NA`s and must handle them itself — for example to
-#'   compute an `na_count` or to apply `na.rm` inside the function.
-#' @param ci_level Numeric strictly in `(0, 1)`. Confidence level for the
-#'   confidence interval. Default `0.95`. Set to `NULL` to skip CI computation.
-#' @param ci_lower_bound Numeric scalar or `NULL` (default). If set, CI lower
-#'   bounds are clipped to be no smaller than this value. Useful for bounded
-#'   scales (e.g. `1` for a 1-5 rating scale).
-#' @param ci_upper_bound Numeric scalar or `NULL` (default). If set, CI upper
-#'   bounds are clipped to be no larger than this value. Useful for bounded
-#'   scales (e.g. `5` for a 1-5 rating scale).
-#' @param boot Logical. When `FALSE` (default), SE and CI use the standard
-#'   analytical formula on the raw data (`agg_val ± t * se`, where `t` is the
-#'   critical value from a `t` distribution with `df = n - 1`). Note: the SE is
-#'   based on the raw values, so this is only correct for `fun = mean`. For
-#'   other functions (e.g. `sd`, `median`), set `boot = TRUE` to bootstrap the
-#'   statistic and get a consistent SE/CI (a warning is issued when
-#'   `boot = FALSE` with a non-mean `fun`). When `TRUE`, bootstrap the statistic
-#'   and use the percentile method (quantiles of the bootstrap distribution).
-#' @param n_boot Integer >= 2. Number of bootstrap resamples. Default `1000`.
+#' Use it to get one value per item (for example to compare with criterion
+#' values yourself), to compare models or prompt variants, or to apply your
+#' own summary such as the median.
 #'
-#' @return A data.frame. When `group_by` is `NULL` or `""`, returns the raw
-#'   result data. Otherwise, returns a data.frame with the `group_by` columns
-#'   plus per-column results. For scalar aggregation functions: `{col}_agg`,
-#'   `{col}_se`, `{col}_ci_lower`, `{col}_ci_upper`, `{col}_n`. For multi-value
-#'   aggregation functions (e.g.\ `quantile`), separate columns are created per
-#'   value position: `{col}_agg.{pos}`, `{col}_se.{pos}`, `{col}_ci_lower.{pos}`,
-#'   `{col}_ci_upper.{pos}`, and `{col}_n`, where `{pos}` is the value name
-#'   (sanitized) or a 1-based index. An attribute
-#'   `aggregate_metadata` contains the grouping columns, aggregated columns,
-#'   function name, CI level, and observation counts.
+#' @details
+#' **Grouping.** All calls with the same values in the `group_by` columns
+#' form one group, and each group becomes one row. Everything not named in
+#' `group_by` is pooled. With the default `group_by = "item"`, the ratings
+#' of all models, system prompts, factor levels and iterations are pooled
+#' per item. To keep models apart, use `group_by = c("model", "item")`.
 #'
+#' **Standard error and confidence interval.** The standard error (SE)
+#' describes how precisely the group mean is known from the calls you
+#' made; it gets smaller with more calls. The confidence interval is a
+#' range around the mean built so that, over many repeated studies, it
+#' contains the true mean in a share of `ci_level` (e.g. 95 percent) of
+#' them. By default both come from the usual formula: SE is the standard
+#' deviation divided by the square root of the number of values, and the
+#' interval is the result of `fun` plus or minus a t quantile times SE.
+#' This formula fits the mean only. For other summaries, use `boot = TRUE`;
+#' a warning reminds you when `fun` is not `mean`.
+#'
+#' **Bootstrap.** With `boot = TRUE`, the values of a group are resampled
+#' with replacement `n_boot` times and `fun` is applied to each resample.
+#' SE is the standard deviation of these results, and the interval runs
+#' from their lower to their upper percentile (e.g. 2.5th and 97.5th for
+#' `ci_level = 0.95`). This works for any summary, e.g. the median.
+#'
+#' **Groups with fewer than two values** get `NA` for SE and interval.
+#'
+#' **Summaries that return several values.** If `fun` returns more than
+#' one value per group, e.g. `~ quantile(x, c(0.25, 0.75))`, each value
+#' gets its own set of columns (see Value).
+#'
+#' **Combined results.** When grouping by item in a result from
+#' [combine_simulations()] or [extend_simulation()], all runs must have
+#' used the same items in the same order, because `item_id` (the position
+#' of an item in the item list) is treated as the same item in every run.
+#' Otherwise the function stops with an error.
+#'
+#' @param sim_result A `sim_result` object returned by [llm_simulation()].
+#' @param group_by Names of the columns that define the groups, as a
+#'   character vector. Default `"item"`: one group per item. Items are
+#'   identified by the column `item_id`, their position in the `items` of
+#'   the design (the item texts are in `result$metadata$call_args$items`). Examples: `"model"`, `c("model", "item")`,
+#'   `c("model", "style", "item")`. `NULL` or `""` returns the data
+#'   unchanged, one row per call.
+#' @param cols Names of the columns to summarise, as a character vector,
+#'   e.g. `"rating"`. Default `NULL` uses all numeric fields of your
+#'   `response_schema` (columns added by the package, factor columns and
+#'   criterion columns from [join_criterion()] are skipped). Columns that
+#'   are not numeric are dropped with a warning.
+#' @param fun The summary to compute per group. Default `mean`. Give a
+#'   function that takes the group's values, e.g. `median`, `sd` or
+#'   `function(x) mean(x > 3)`. A formula using `x` for the values works as
+#'   well, e.g. `~ median(x)` or `~ quantile(x, c(0.25, 0.5, 0.75))`.
+#'   Missing values are removed before `fun` is called (see `na_rm`), so
+#'   `fun` does not need `na.rm = TRUE`. A formula can use the objects
+#'   that exist where the formula was written.
+#' @param na_rm Whether missing values (`NA`, e.g. from failed calls) are
+#'   removed before `fun` is called, `TRUE` or `FALSE`. Default `TRUE`.
+#'   With `FALSE`, `fun` gets the values with `NA`s and must handle them
+#'   itself, e.g. `fun = function(x) sum(is.na(x))` to count them.
+#' @param ci_level Confidence level of the interval, a number between `0`
+#'   and `1` (exclusive). Default `0.95`. `NULL` skips SE and interval.
+#' @param ci_lower_bound,ci_upper_bound Lowest and highest value the
+#'   interval may reach, as numbers, or `NULL` (default) for no limit.
+#'   Use them for bounded rating scales: on a 1-5 scale,
+#'   `ci_lower_bound = 1` and `ci_upper_bound = 5` keep the interval within
+#'   the scale.
+#' @param boot Whether SE and interval come from the bootstrap (`TRUE`) or
+#'   the usual formula (`FALSE`, default). See Details.
+#' @param n_boot Number of bootstrap resamples, a whole number of at least
+#'   `2`. Only used with `boot = TRUE`. Default `1000`.
+#'
+#' @return With `group_by = NULL` or `""`: the result data, one row per
+#'   call. Otherwise a data frame with one row per group: the `group_by`
+#'   columns plus, for each summarised column `col` (e.g. `rating`):
+#'   * `col_agg`: the result of `fun`, e.g. the mean rating;
+#'   * `col_se`: its standard error;
+#'   * `col_ci_lower`, `col_ci_upper`: the confidence interval;
+#'   * `col_n`: the number of non-missing values in the group.
+#'
+#'   If `fun` returns several values, the columns get a suffix per value:
+#'   its name (e.g. `rating_agg.25` for the 25 percent quantile; characters
+#'   other than letters, digits, `.`, `_` and `-` are removed) or its
+#'   position (`.1`, `.2`, ...). `col_n` appears once. The attribute
+#'   `aggregate_metadata` records the settings used (grouping columns,
+#'   summarised columns, `fun`, `ci_level`, bootstrap settings).
+#'
+#' @seealso [summary.sim_result()] for a quick printed overview of a run
+#'   (failures, statistics per model and factor); `aggregate_simulation()`
+#'   returns a table of values per group for further analysis.
 #' @export
 #'
 #' @examples
@@ -80,13 +113,13 @@
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 5,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'
-#'   # Per-item mean ratings
+#'   # Mean rating per item (all models and styles pooled)
 #'   aggregate_simulation(res)
 #'
-#'   # Per model-item breakdown
+#'   # Mean rating per model and item
 #'   aggregate_simulation(res, group_by = c("model", "item"))
 #'
-#'   # Median instead of mean
+#'   # Median instead of mean (boot = TRUE gives a fitting interval)
 #'   aggregate_simulation(res, fun = median)
 #'
 #'   # One-sided formula (data is x; NAs are removed before the call)
@@ -336,15 +369,20 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Resolve "item" alias to "item_id" column name
+#'
+#' The result data has no column `item` (only the index `item_id`), so
+#' `"item"` in a `group_by` or similar argument is read as `"item_id"`.
+#' Accepts the result data or a `sim_result`; anything else, and
+#' non-character input, is returned unchanged so that the caller's own
+#' checks report the problem.
 #' @keywords internal
 ._resolve_item_alias <- function(group_by, data) {
-  ._resolved <- group_by
-  for (i in seq_along(._resolved)) {
-    if (._resolved[i] == "item" && "item_id" %in% names(data)) {
-      ._resolved[i] <- "item_id"
-    }
+  if (inherits(data, "sim_result")) data <- data[["data"]]
+  if (!is.character(group_by) || !is.data.frame(data)) return(group_by)
+  if ("item_id" %in% names(data)) {
+    group_by[!is.na(group_by) & group_by == "item"] <- "item_id"
   }
-  ._resolved
+  unique(group_by)
 }
 
 
@@ -368,9 +406,9 @@ aggregate_simulation <- function(sim_result,
 #' Call fun on a vector, removing NAs first when na_rm is TRUE
 #'
 #' When `na_rm = TRUE` and the group's values are all NA, the (NA-stripped)
-#' input is empty. Calling `fun` on a zero-length vector would return `NaN`
-#' (plus a warning) on R >= 4.4, so return `NA_real_` instead and skip the
-#' call.
+#' input is empty. Many functions return `NaN`, `-Inf` or an error for a
+#' zero-length vector, so `NA_real_` is returned instead and `fun` is not
+#' called.
 #' @keywords internal
 ._call_fun <- function(vals, fun, na_rm) {
   if (na_rm) vals <- vals[!is.na(vals)]

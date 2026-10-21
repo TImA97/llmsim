@@ -15,8 +15,8 @@
 \item{factor_labels}{Named list of pre-generated factor labels from
 \code{sim_design$metadata$factor_labels}.}
 
-\item{max_text_length}{Integer. Factor levels whose unique values exceed
-this character count will be ID'd. Set to \code{NULL} (or \code{0}) to
+\item{max_text_length}{Integer. A factor is slimmed if any of its levels
+is longer than this many characters. Set to \code{NULL} (or \code{0}) to
 disable.}
 }
 \value{
@@ -26,7 +26,9 @@ for every factor in the intersection of factors and result_df columns).
 }
 \description{
 Uses the pre-generated factor labels from the design metadata as the
-authoritative source for IDs. For factors that exceed \code{max_text_length}
-characters, short IDs (e.g. \code{example_1}) are used.
+authoritative source for IDs. If any level of a factor is longer than
+\code{max_text_length} characters, all levels of that factor are replaced
+by their labels (the names of the levels, or IDs such as
+\code{example_1}).
 }
 \keyword{internal}

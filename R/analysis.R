@@ -102,38 +102,92 @@
   }
 }
 
-#' Compute Pearson Correlations Between LLM and Criterion Ratings
+#' Correlate model ratings with criterion values
 #'
-#' For every iteration of every condition (model, system prompt,
-#' temperature, factor levels, and run of a combined result) and every
-#' `group_by` group, computes the Pearson correlation between LLM and
-#' criterion ratings across items. These correlations are then averaged
-#' within the `group_by` groups. Each averaged value is therefore the mean
-#' correlation of a single iteration's ratings, not the correlation of
-#' ratings averaged over iterations (see [boot_correlations()] for that).
-#' Confidence intervals of the single correlations come from
-#' `stats::cor.test()`; it gives none for 3 or fewer items, so these bounds
-#' are `NA` then.
+#' @description
+#' This function answers how closely a model's ratings agree with the
+#' criterion, i.e. a reference value for each item such as a human rating
+#' or a known true value. It does so with a Pearson correlation across
+#' items: a value near `1` means the model orders the items much like the
+#' criterion does, a value near `0` means there is no relation.
 #'
-#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
-#' @param llm_col Character scalar naming the schema-derived column with LLM
-#'   ratings (e.g. `"rating"`).
-#' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`).
-#' @param group_by Character vector of column names to group by.
-#'   Default `c("model")`.
-#' @param ci_level Numeric in `(0, 1)`. Confidence level for correlation
-#'   intervals. Default `0.95`.
-#' @param min_n Integer. Minimum complete pairs required to compute a
-#'   correlation. Below this, returns `NA`. Default `3`.
+#' The correlation is computed for one iteration at a time (an iteration
+#' is one repetition of every call; see [llm_simulation()]) and then
+#' averaged. The result therefore tells you how well a *single* answer per
+#' item agrees with the criterion. To see how agreement improves when you
+#' average several answers per item, use [boot_correlations()].
 #'
-#' @return A data frame with columns: the grouping columns, `cor` (mean correlation),
-#'   `cor_lb_mean`, `cor_ub_mean` (averages of the single correlations'
-#'   CI bounds; not a confidence interval of `cor`), and
-#'   `cor_mcse_ci_lb`, `cor_mcse_ci_ub` (Monte Carlo confidence interval
-#'   for the mean correlation). Sub-groups that fall below `min_n` complete pairs
-#'   contribute `NA` and are excluded from the aggregated means; a group
-#'   where every sub-group is `NA` returns `NA`.
+#' Run [join_criterion()] first, so that the result contains the criterion
+#' values (a reference value for each item, e.g. human ratings or known
+#' true values).
+#'
+#' @details
+#' **How the values are computed.** The data are split into the smallest
+#' units that belong together: one iteration of one condition. A condition
+#' here is one combination of model, system prompt, temperature and factor
+#' levels, plus the run (`simulation_id`) in a combined result; unlike
+#' `condition_id`, it does not include the item, because the correlation
+#' is computed across items. The
+#' `group_by` columns are added to this split as well. Within each unit,
+#' the model's ratings of all items are correlated with the criterion
+#' ratings of the same items. The correlations of all units that share
+#' the same `group_by` values are then averaged. With the default
+#' `group_by = "model"`, you get one averaged correlation per model.
+#'
+#' **Confidence interval of a single correlation.** Each single
+#' correlation gets a confidence interval from `stats::cor.test()`: a
+#' range built so that, over many repeated studies, it contains the true
+#' correlation in a share of `ci_level` (e.g. 95 percent) of them. `cor.test()` gives no interval for 3 or fewer items; these
+#' bounds are `NA` then. `cor_lb_mean` and `cor_ub_mean` are the averages
+#' of these bounds. They describe the uncertainty of a typical single
+#' correlation, not of the averaged value `cor`.
+#'
+#' **Precision of the average.** `cor_mcse_ci_lb` and `cor_mcse_ci_ub`
+#' give an interval for the averaged correlation itself: `cor` plus or
+#' minus a normal quantile times the standard error of the single
+#' correlations (their standard deviation divided by the square root of
+#' their number). This standard error is called the Monte Carlo standard
+#' error (MCSE): it shows how precisely the average is known from the
+#' iterations you ran, and it shrinks as you run more iterations. The
+#' bounds are kept between `-1` and `1`.
+#'
+#' **Too few items.** A unit with fewer than `min_n` items that have both
+#' a model rating and a criterion value gets no correlation (`NA`). Such
+#' units are left out of the averages. If every unit of a group is `NA`,
+#' the whole row is `NA`.
+#'
+#' @param sim_result A `sim_result` object returned by [join_criterion()],
+#'   i.e. a simulation result with criterion columns added.
+#' @param llm_col Name of the column that holds the model's ratings, as a
+#'   string. This is a field of your `response_schema`, e.g. `"rating"`.
+#' @param criterion_col Name of the criterion column to compare with, as a
+#'   string, e.g. `"gold_rating"`. It must be one of the columns added by
+#'   [join_criterion()].
+#' @param group_by Names of the columns to report results for, as a
+#'   character vector. You get one row per combination of their values.
+#'   Default `"model"`. Use e.g. `c("model", "style")` to see each model
+#'   separately for each level of the factor `style`. `"item"` (the column `item_id`) is accepted but not useful here,
+#'   because each correlation is computed across the items.
+#' @param ci_level Confidence level of the intervals, a number between `0`
+#'   and `1`. Default `0.95` (95 percent intervals).
+#' @param min_n Smallest number of items (with both a model and a
+#'   criterion value) needed to compute a correlation, a whole number.
+#'   Default `3`.
+#'
+#' @return A data frame with one row per `group_by` combination and these
+#'   columns:
+#'   * the `group_by` columns;
+#'   * `cor`: the average correlation of single iterations with the
+#'     criterion;
+#'   * `cor_lb_mean`, `cor_ub_mean`: average lower and upper bound of the
+#'     single correlations' confidence intervals (not an interval for
+#'     `cor`);
+#'   * `cor_mcse_ci_lb`, `cor_mcse_ci_ub`: lower and upper bound of the
+#'     interval for `cor` based on its Monte Carlo standard error.
+#'
+#' @seealso [boot_correlations()] for correlations of ratings averaged over
+#'   several iterations, [compute_errors()] for the size of rating
+#'   differences, [plot_correlations()] to plot the result.
 #'
 #' @export
 #'
@@ -145,8 +199,15 @@
 #'                           factors = list(style = c("formal", "casual")))
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 10,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#'   # criterion_df has one row per item: the item text in column
+#'   # "item_text" and the criterion value (e.g. a human rating) in
+#'   # column "gold_rating"
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'
+#'   # One average correlation per model
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'
+#'   # One average correlation per model and style
 #'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                        group_by = c("model", "style"))
 #' }
@@ -157,6 +218,7 @@ compute_correlations <- function(sim_result,
                                  ci_level = 0.95,
                                  min_n = 3) {
   ## Validate function input
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
   checkmate::assertInt(min_n, lower = 1)
@@ -220,16 +282,53 @@ compute_correlations <- function(sim_result,
     )
 }
 
-#' Compute Error Metrics Between LLM and Criterion Ratings
+#' Measure how far model ratings are from criterion values
 #'
-#' Groups the simulation data by the specified columns and computes
-#' Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) between
-#' LLM ratings and criterion ratings for each group.
+#' @description
+#' This function answers how large the typical difference is between a
+#' model's rating and the criterion value of the same item (e.g. a human
+#' rating or the true value). A correlation (see [compute_correlations()])
+#' only shows whether the model orders the items like the criterion does.
+#' Error measures also show whether the model rates too high or too low
+#' overall, in the units of the rating scale.
+#'
+#' Run [join_criterion()] first, so that the result contains the criterion
+#' values (a reference value for each item, e.g. human ratings or known
+#' true values).
+#'
+#' @details
+#' **The two measures.** For every model call, the difference between the
+#' model's rating and the criterion value of that item is computed.
+#' * MAE (mean absolute error) is the average size of these differences,
+#'   ignoring their sign. An MAE of `0.5` on a 1-5 scale means the model
+#'   is off by half a scale point on average.
+#' * RMSE (root mean square error) squares the differences, averages them
+#'   and takes the square root. Large differences count more than in the
+#'   MAE, so an RMSE well above the MAE points to a few large misses.
+#'
+#' **Which calls are pooled.** All calls with the same `group_by` values
+#' are pooled, across all iterations, items and any conditions not named
+#' in `group_by`. With the default `group_by = "model"`, the MAE of a model
+#' covers all its system prompts, factor levels and iterations. Add those
+#' columns to `group_by` to see them separately. Calls without a model
+#' rating or without a criterion value are left out.
 #'
 #' @inheritParams compute_correlations
+#' @param group_by Names of the columns to report results for, as a
+#'   character vector. You get one row per combination of their values.
+#'   Default `"model"`. Use e.g. `c("model", "item")` for the errors of each
+#'   model on each item; `"item"` stands for the column `item_id`.
 #'
-#' @return A data frame with columns: the grouping columns, `mae`, `rmse`,
-#'   and `n` (number of complete pairs).
+#' @return A data frame with one row per `group_by` combination and these
+#'   columns:
+#'   * the `group_by` columns;
+#'   * `mae`: mean absolute error;
+#'   * `rmse`: root mean square error;
+#'   * `n`: number of calls used (those with both a model and a criterion
+#'     rating). `mae` and `rmse` are `NA` when `n` is `0`.
+#'
+#' @seealso [compute_correlations()] for agreement in the order of the
+#'   items.
 #'
 #' @export
 #'
@@ -248,6 +347,7 @@ compute_errors <- function(sim_result,
                            llm_col,
                            criterion_col,
                            group_by = c("model")) {
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
 
   data <- sim_result[["data"]]
@@ -282,49 +382,81 @@ compute_errors <- function(sim_result,
   dplyr::bind_rows(results)
 }
 
-#' Compute Bootstrap Means for LLM Ratings
+#' Simulate average ratings for smaller numbers of iterations
 #'
-#' For each `n_iter` value, repeatedly draws `n_iter` ratings
-#' (with replacement) from the available iterations of each item in each
-#' condition and computes their mean. This produces the raw bootstrap
-#' estimates that can be correlated with criterion data.
+#' @description
+#' This function answers what the average rating of each item would have
+#' been if you had asked the model only 1, 5 or 10 times instead of all
+#' iterations. It does so by resampling: it repeatedly draws a number of
+#' ratings at random from the ratings you collected and averages them.
 #'
-#' A condition is a combination of model, system prompt, temperature,
-#' factor levels and (for combined results) run, plus any `group_by`
-#' columns; ratings of different conditions are never mixed. The output
-#' therefore contains all condition columns, not only `group_by`. Failed
-#' calls (missing ratings) are left out before resampling. `n_iter` values
-#' larger than the number of iterations available per item are dropped with
-#' a warning, because drawing more ratings than were collected only repeats
-#' them. Even at `n_iter` equal to the number of iterations, a draw with
-#' replacement differs from the plain mean of all iterations.
-#'
-#' `seed` makes the draws reproducible without changing the session's
-#' random number state.
+#' Most users do not need to call it directly. [boot_correlations()] and
+#' [plot_boot_correlations()] use it to show how agreement with the
+#' criterion grows with the number of iterations. Call `boot_means()`
+#' yourself to inspect the simulated averages, or to compute them once and
+#' pass them to [boot_correlations()] via `boot_df`.
 #'
 #' @details
-#' For combined results (with a `simulation_id` column), `item_id` is
-#' pooled across runs, so all runs must have used identical items in
-#' identical order — otherwise an error is raised. The common
-#' [extend_simulation()] workflow (same items, more iterations) is
-#' unaffected; combining runs with *different* item sets requires
-#' analyzing each run separately.
+#' **Resampling.** For each value in `n_iter` and each item, `n_iter`
+#' ratings are drawn at random from that item's ratings, with replacement
+#' (the same rating can be drawn more than once). Their mean is one
+#' simulated average. This is repeated `repetitions` times. This technique
+#' is called the bootstrap. Because draws are with replacement, even
+#' `n_iter` equal to the number of iterations gives slightly different
+#' values than the plain mean of all ratings.
 #'
-#' This item-set check runs unconditionally, unlike
-#' [aggregate_simulation()], which verifies it only when `group_by`
-#' contains `item` / `item_id`: `boot_means()` resamples rows per item
-#' regardless of the grouping columns, so `group_by = "model"` on a
-#' combined result still touches the pooled `item_id`.
+#' **Conditions are kept apart.** Ratings are only drawn within one
+#' condition: one combination of model, system prompt, temperature and
+#' factor levels, plus the run (`simulation_id`) in a combined result
+#' (items are kept apart anyway, since each item gets its own mean). The
+#' `group_by` columns are kept apart as well. The output therefore
+#' contains all of these columns, not only `group_by`.
+#'
+#' **Missing ratings.** Failed calls (rating `NA`) are left out before
+#' drawing, so each item is resampled from its valid ratings only.
+#'
+#' **Too large `n_iter` values.** Values of `n_iter` larger than the number
+#' of iterations collected per item are dropped, because drawing more
+#' ratings than were collected only repeats them. A warning tells you when
+#' this happens to values you set yourself; values of the default are
+#' dropped silently. If no value is left, the function stops with an
+#' error.
+#'
+#' **Combined results.** In a result built with [combine_simulations()] or
+#' [extend_simulation()], `item_id` (the position of an item in the item
+#' list) is treated as the same item in every run. All runs must therefore
+#' have used the same items in the same order; otherwise the function
+#' stops with an error. Adding iterations with [extend_simulation()] keeps
+#' the items, so it is not affected. Runs with different items have to be
+#' analysed one at a time. Unlike [aggregate_simulation()], this check
+#' always runs, because resampling always happens per item.
 #'
 #' @inheritParams compute_correlations
-#' @param n_iter Integer vector of sample sizes to evaluate.
-#'   Default `c(1, 5, 10, 25, 50, 100)`.
-#' @param repetitions Integer. Number of resampling repetitions.
-#'   Default `100`.
-#' @param seed Integer seed for reproducibility. Default `NULL` (no seed set).
+#' @param sim_result A `sim_result` object returned by [llm_simulation()]
+#'   (criterion columns are not needed).
+#' @param group_by Names of columns to keep apart, as a character vector.
+#'   Default `"model"`. Conditions (see Details) are always kept apart, so
+#'   this matters only for further columns, e.g. a column you added
+#'   yourself. `"item"` stands for the column `item_id`.
+#' @param n_iter The numbers of iterations to simulate, as a vector of
+#'   whole numbers. Default `c(1, 5, 10, 25, 50, 100)`. For example,
+#'   `n_iter = c(1, 10)` simulates studies that asked the model once and
+#'   ten times per item.
+#' @param repetitions How often the random drawing is repeated for each
+#'   `n_iter` value, a whole number. Default `100`. More repetitions give
+#'   more stable results but take longer.
+#' @param seed A whole number that fixes the random draws, so the same
+#'   call gives the same result again, e.g. `seed = 42`. The random number
+#'   state of your R session is left unchanged. Default `NULL` (different
+#'   draws each time).
 #'
-#' @return A data frame with columns: the grouping columns, `n_iter`,
-#'   `repetition` (bootstrap iteration index), `item_id`, and `boot_mean`.
+#' @return A data frame with one row per condition, `n_iter` value,
+#'   repetition and item, and these columns:
+#'   * the `group_by` and condition columns;
+#'   * `n_iter`: the number of ratings drawn;
+#'   * `repetition`: the number of the repetition (`1` to `repetitions`);
+#'   * `item_id`: the item;
+#'   * `boot_mean`: the mean of the drawn ratings.
 #'
 #' @export
 #'
@@ -336,6 +468,7 @@ compute_errors <- function(sim_result,
 #'                           factors = list(style = c("formal", "casual")))
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#'   # Simulated item means for 1 to 50 ratings per item
 #'   boot_means(res, llm_col = "rating",
 #'              n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
@@ -346,6 +479,7 @@ boot_means <- function(sim_result,
                        repetitions = 100,
                        seed = NULL) {
   checkmate::assertClass(sim_result, "sim_result")
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
@@ -368,8 +502,9 @@ boot_means <- function(sim_result,
   ._assert_identical_item_sets(sim_result, "boot_means()")
 
   # Resampling happens within each condition, so ratings of different
-  # conditions are never mixed in one item mean.
-  cond_cols <- unique(c(group_by, ._condition_cols(sim_result)))
+  # conditions are never mixed in one item mean. item_id is left out here
+  # because the output has one row per item anyway.
+  cond_cols <- setdiff(unique(c(group_by, ._condition_cols(sim_result))), "item_id")
 
   # Sample sizes above the number of iterations collected would only
   # repeat the same ratings, so they are dropped (with a warning when the
@@ -419,44 +554,95 @@ boot_means <- function(sim_result,
   if (is.null(seed)) draw() else ._with_local_seed(seed, draw())
 }
 
-#' Bootstrap Correlation with Criterion Ratings
+#' Correlation with the criterion for different numbers of iterations
 #'
-#' Uses bootstrap means (either pre-computed via [boot_means()] or computed
-#' internally) to estimate how correlation with a criterion improves as
-#' more LLM iterations are averaged. Produces an aggregation-to-stability
-#' curve: how correlation changes as a function of the number of averaged
-#' iterations.
+#' @description
+#' This function answers how many times you need to ask a model about each
+#' item before its average rating agrees well with the criterion. Asking
+#' several times and averaging smooths out random variation in the
+#' answers, so the correlation with the criterion usually rises with the
+#' number of iterations and then levels off. This function shows that
+#' curve.
 #'
-#' For each repetition, the bootstrap means of each condition (see
-#' [boot_means()]) are correlated with the criterion across items; these
-#' correlations are averaged over the conditions that are not in
-#' `group_by`. `correlation` is the mean over repetitions, and `cor_lb` /
-#' `cor_ub` are the `ci_level` percentile range over repetitions: the range
-#' of correlations a study with `n_iter` iterations per item would
-#' typically obtain. This range does not shrink with more `repetitions`;
-#' the precision of `correlation` itself is given by `cor_mcse`.
+#' For each number of iterations in `n_iter`, it simulates studies that
+#' asked the model that many times per item (see [boot_means()]),
+#' correlates the simulated average ratings with the criterion, and
+#' reports the typical correlation and how much it varies. Use it to decide
+#' how many iterations a study needs. [plot_boot_correlations()] draws the
+#' result.
+#'
+#' Run [join_criterion()] first, so that the result contains the criterion
+#' values (a reference value for each item, e.g. human ratings or known
+#' true values).
+#'
+#' @details
+#' **How the values are computed.** For each `n_iter` value, the simulated
+#' item means of one repetition are correlated with the criterion across
+#' items (Pearson correlation). This happens separately for every
+#' condition: one combination of model, system prompt, temperature and
+#' factor levels, plus the run (`simulation_id`) in a combined result (not
+#' including the item, because the correlation is computed across items).
+#' Within each repetition, the correlations of conditions that are not in
+#' `group_by` are averaged. This gives one correlation per repetition and
+#' `group_by` combination. These are then summarised over the repetitions:
+#' * `correlation` is their mean.
+#' * `cor_lb` and `cor_ub` are their percentile range: the middle
+#'   `ci_level` share of them (e.g. the 2.5th and 97.5th percentile for
+#'   `ci_level = 0.95`). This range shows how much the correlation of a
+#'   single study with `n_iter` iterations per item could vary. It is not
+#'   a confidence interval of `correlation` and does not get narrower with
+#'   more `repetitions`.
+#' * `cor_mcse` is the Monte Carlo standard error of `correlation`: the
+#'   standard deviation of the per-repetition correlations divided by the
+#'   square root of their number. It shows how precisely `correlation` is
+#'   known and gets smaller with more `repetitions`.
+#'
+#' A correlation needs at least 3 items with both a simulated mean and a
+#' criterion value; with fewer, it is `NA` and left out of the averages.
+#'
+#' **Reusing resampled values.** Resampling can take a while. You can run
+#' [boot_means()] once and pass its output as `boot_df`. `n_iter` and
+#' `repetitions` are then taken from `boot_df`, and `n_iter`,
+#' `repetitions`, `seed` and `llm_col` are not used for resampling.
+#' Conditions that are in the result but missing from `boot_df` are left
+#' out with a warning.
+#'
+#' **Combined results.** All runs must have used the same items in the
+#' same order; see [boot_means()].
 #'
 #' @inheritParams boot_means
-#' @param sim_result A `sim_result` object (must have criterion columns from [join_criterion()]).
-#'   For combined results, all runs must have used identical items in
-#'   identical order (see [boot_means()]).
-#' @param llm_col Character scalar naming the schema-derived column with LLM
-#'   ratings (e.g. `"rating"`). Required when `boot_df = NULL`; ignored when
-#'   `boot_df` is provided.
-#' @param criterion_col Character scalar naming the criterion column to
-#'   correlate against (e.g. `"gold_rating"`).
-#' @param group_by Character vector of column names to group by.
-#'   Default `c("model")`.
-#' @param ci_level Numeric in `(0, 1)`. Coverage of the percentile range
-#'   `cor_lb` to `cor_ub`. Default `0.95`.
-#' @param boot_df Optional data frame from [boot_means()]. If provided,
-#'   the bootstrap resampling step is skipped, and `n_iter` and `repetitions`
-#'   are derived from the data. Default `NULL` (compute internally).
+#' @param sim_result A `sim_result` object returned by [join_criterion()],
+#'   i.e. a simulation result with criterion columns added.
+#' @param llm_col Name of the column that holds the model's ratings, as a
+#'   string, e.g. `"rating"`. Needed unless you supply `boot_df`.
+#' @param criterion_col Name of the criterion column to compare with, as a
+#'   string, e.g. `"gold_rating"`.
+#' @param group_by Names of the columns to report results for, as a
+#'   character vector. You get one curve per combination of their values.
+#'   Default `"model"`. `"item"` (the column `item_id`) is accepted but not useful here,
+#'   because each correlation is computed across the items.
+#' @param n_iter The numbers of iterations to simulate, as a vector of
+#'   whole numbers, e.g. `c(1, 5, 10, 25)`. Default `NULL`, which uses
+#'   `c(1, 5, 10, 25, 50, 100)` and silently skips values above the number
+#'   of iterations you collected. Values you set yourself that are too
+#'   large are skipped with a warning.
+#' @param repetitions How often the random drawing is repeated for each
+#'   `n_iter` value, a whole number. Default `NULL`, which means `100`.
+#' @param ci_level Share of the per-repetition correlations covered by
+#'   `cor_lb` to `cor_ub`, a number between `0` and `1`. Default `0.95`.
+#' @param boot_df Optional output of [boot_means()] to reuse instead of
+#'   resampling again. Default `NULL` (resample here).
 #'
-#' @return A data frame with columns: the grouping columns, `n_iter`,
-#'   `correlation` (mean over repetitions), `cor_lb`, `cor_ub` (percentile
-#'   range over repetitions), `cor_mcse` (Monte Carlo standard error of
-#'   `correlation`), and `n` (number of items).
+#' @return A data frame with one row per `group_by` combination and
+#'   `n_iter` value, and these columns:
+#'   * the `group_by` columns;
+#'   * `n_iter`: the number of iterations per item;
+#'   * `correlation`: mean correlation with the criterion over the
+#'     repetitions;
+#'   * `cor_lb`, `cor_ub`: lower and upper end of the percentile range of
+#'     correlations over the repetitions;
+#'   * `cor_mcse`: Monte Carlo standard error of `correlation`;
+#'   * `n`: number of items used for the correlations.
 #'
 #' @export
 #'
@@ -469,6 +655,8 @@ boot_means <- function(sim_result,
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#'   # Correlation with the criterion when averaging 1, 5, ..., 50 ratings
+#'   # per item
 #'   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
 #' }
@@ -481,6 +669,7 @@ boot_correlations <- function(sim_result,
                              ci_level = 0.95,
                              seed = NULL,
                              boot_df = NULL) {
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
 
   has_boot_df <- !is.null(boot_df)
@@ -598,22 +787,42 @@ boot_correlations <- function(sim_result,
   as.data.frame(out)
 }
 
-#' Missingness Report for Simulation Results
+#' Report missing answers
 #'
-#' Computes the NA rate for schema-derived columns grouped by model and
-#' any factor columns supplied via `group_by`. Flags combinations where
-#' the NA rate exceeds `threshold`.
+#' @description
+#' This function answers which models or conditions often fail to give a
+#' usable answer. A call counts as missing when at least one field of your
+#' `response_schema` (e.g. `rating`) is empty (`NA`), for example because
+#' the request failed or the answer did not fit the schema. It counts such
+#' calls per group and flags groups with many of them.
 #'
-#' @param sim_result A `sim_result` object.
-#' @param group_by Character vector of column names to group by.
-#'   Default `NULL`, which auto-detects as `"model"` plus all factor
-#'   columns from the design (columns that are neither metadata nor
-#'   schema-derived).
-#' @param threshold Numeric in `[0, 1]`. Combinations with NA rate above
-#'   this value are flagged. Default `0.1` (10 percent).
+#' Use it after a run to spot models or prompt variants that do not work
+#' well. Missing answers can bias results if they happen more often for
+#' some items or conditions than for others. The column `failure_reason`
+#' of the result tells you why a call failed.
 #'
-#' @return A data frame with columns: grouping columns, `n`, `n_na`,
-#'   `na_rate`, and `flagged` (logical).
+#' @details
+#' Columns added by the package (e.g. `tokens_in`), factor columns,
+#' `simulation_id` and criterion columns added by [join_criterion()] are
+#' ignored. All other columns are checked; in a result of
+#' [llm_simulation()] these are the fields of your `response_schema`.
+#'
+#' @param sim_result A `sim_result` object returned by [llm_simulation()].
+#' @param group_by Names of the columns to count missing answers for, as a
+#'   character vector, e.g. `c("model", "system_prompt")`. Default `NULL`,
+#'   which uses `"model"` plus every factor of the design. `"item"` stands for the column `item_id`.
+#' @param threshold Share of missing answers above which a group is
+#'   flagged, a number between `0` and `1`. Default `0.1` (more than 10
+#'   percent missing).
+#'
+#' @return A data frame with one row per `group_by` combination, sorted
+#'   from the highest share of missing answers to the lowest, with these
+#'   columns:
+#'   * the `group_by` columns;
+#'   * `n`: number of calls;
+#'   * `n_na`: number of calls with at least one missing schema field;
+#'   * `na_rate`: `n_na` divided by `n`;
+#'   * `flagged`: `TRUE` if `na_rate` is above `threshold`.
 #'
 #' @export
 #'
@@ -632,6 +841,7 @@ missingness_report <- function(sim_result,
                                threshold = 0.1) {
 
   checkmate::assertClass(sim_result, "sim_result")
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertCharacter(group_by, null.ok = TRUE, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertNumeric(threshold, lower = 0, upper = 1, len = 1)
 
@@ -835,58 +1045,74 @@ missingness_report <- function(sim_result,
   invisible(NULL)
 }
 
-#' Join Simulation Results with Criterion Data
+#' Add criterion values to simulation results
 #'
-#' Matches rows of a criterion data frame against the items stored in a
-#' `sim_result` object, returning the simulation data with criterion
-#' columns appended. The join is performed on the item text;
-#' the user specifies which column of the criterion data corresponds
-#' to the item text.
+#' @description
+#' To judge a model's ratings, you need something to compare them with:
+#' the criterion. These are reference values for the same items, for
+#' example published human norms or values known to be true. This function
+#' adds the criterion to the simulation result, so that each model call is
+#' next to the criterion value of its item.
 #'
-#' Combined results (e.g. from [combine_simulations()] or
-#' [extend_simulation()]) are supported: each row's item text is resolved
-#' from the items vector of its own simulated run, so different runs may
-#' use different item sets.
+#' This is the first step of every comparison. [compute_correlations()],
+#' [compute_errors()], [boot_correlations()] and the plotting functions
+#' expect a result that went through `join_criterion()`.
 #'
-#' @param sim_result A `sim_result` object, either a single simulated run
-#'   or a combined result (with a `simulation_id` column). For combined
-#'   results, each row is matched using the items vector of its own run.
-#' @param criterion A data frame containing criterion / reference data.
-#'   Must contain a column matching `key_col` whose values correspond
-#'   to the item text from the simulation.
-#' @param key_col Character scalar naming the column in `criterion` that
-#'   holds the join key. With `by = "item_text"` (default) this column holds
-#'   the item text; with `by = "item_id"` it holds the integer `item_id`
-#'   index.
-#' @param add_cols Character vector of column names to include from the
-#'   criterion data. If `NULL` (default), all columns except `key_col`
-#'   are added. Use this to exclude large / irrelevant columns.
-#' @param drop_unmatched Logical. If `TRUE` (default), drop simulation
-#'   rows that have no matching criterion row (inner-join behavior).
-#'   If `FALSE`, keep all simulation rows and fill criterion columns
-#'   with `NA` for unmatched items (left-join behavior).
-#' @param by Character scalar: how to join the criterion data.
-#'   - `"item_text"` (default): join on the item text. Requires
-#'     the items vector (stored in the result, or supplied via `items`).
-#'   - `"item_id"`: join on the integer `item_id` index. This works even when
-#'     the result's items have been stripped (`strip_items` /
-#'     [remove_items()]); the criterion `key_col` must then hold the
-#'     `item_id` values (1-based, whole numbers).
-#' @param items Optional character vector of item texts. Overrides the items
-#'   stored in the result's metadata; supply it when the stored items were
-#'   stripped and you still want to join on item text (`by = "item_text"`).
-#'   For a combined result it is applied to every run. Ignored when
-#'   `by = "item_id"`. Default `NULL` (use the stored items).
+#' @details
+#' **Matching items.** By default, items are matched by their text: the
+#' `key_col` column of `criterion` must contain exactly the item texts you
+#' gave to [create_design()]. Each item may appear only once in
+#' `criterion`; if a key appears more than once, the function stops with
+#' an error. If you have several criterion values per item (e.g. ratings
+#' of several people), average them first.
 #'
-#' @return A `sim_result` object (same class as the input) with the
-#'   joined data in the `\code{data}` slot. When `drop_unmatched = TRUE`,
-#'   rows where the criterion key does not match are dropped. When
-#'   `drop_unmatched = FALSE`, all simulation rows are kept and
-#'   criterion columns are `NA` for unmatched items. The
-#'   `\code{metadata}` gains a single `\code{criterion_cols}` entry
-#'   listing which columns originated from the criterion data frame.
-#'   Duplicate column names (other than the join key) are suffixed
-#'   with `".criterion"` to disambiguate.
+#' **Matching by number.** With `by = "item_id"`, items are matched by
+#' their position in the item list instead (`1` for the first item, `2`
+#' for the second, ...). Use this if the item texts were removed from the
+#' result (`strip_items = TRUE` in [llm_simulation()], or
+#' [remove_items()]) and you do not want to supply them again via `items`.
+#'
+#' **Combined results.** In a result built with [combine_simulations()]
+#' or [extend_simulation()], each row is matched using the items of its
+#' own run, so the runs may use different items.
+#'
+#' **Name clashes.** A criterion column whose name already exists in the
+#' result (other than `key_col`) gets the suffix `".criterion"`, e.g.
+#' `model` becomes `model.criterion`.
+#'
+#' @param sim_result A `sim_result` object returned by [llm_simulation()],
+#'   or a combined result from [combine_simulations()] or
+#'   [extend_simulation()].
+#' @param criterion A data frame with one row per item and the criterion
+#'   values, e.g. a table of human norms or of true values. It needs a column that
+#'   identifies the item (see `key_col`).
+#' @param key_col Name of the column in `criterion` that identifies the
+#'   item, as a string. With `by = "item_text"` (the default) it holds the
+#'   item texts, e.g. `key_col = "word"`; with `by = "item_id"` it holds
+#'   the item numbers.
+#' @param add_cols Names of the `criterion` columns to add, as a character
+#'   vector, e.g. `c("gold_rating")`. Default `NULL` adds all columns
+#'   except `key_col`. Use it to leave out columns you do not need.
+#' @param drop_unmatched What to do with calls whose item has no row in
+#'   `criterion`. `TRUE` (default) removes them. `FALSE` keeps them and
+#'   fills the criterion columns with `NA`.
+#' @param by How items are matched, as a string:
+#'   * `"item_text"` (default): by the item text. The result must still
+#'     contain the item texts, or you supply them via `items`.
+#'   * `"item_id"`: by the item's position in the item list (`1`, `2`,
+#'     ...). `key_col` must then hold these whole numbers.
+#' @param items The item texts, as a character vector in the order given
+#'   to [create_design()]. Only needed with `by = "item_text"` when the
+#'   result no longer contains them. They replace the stored items; in a
+#'   combined result they are used for every run. Default `NULL` (use the
+#'   stored items).
+#'
+#' @return The `sim_result` with the criterion columns added to its data.
+#'   Calls are dropped or kept as set by `drop_unmatched`. The names of the
+#'   added columns are stored in `metadata$criterion_cols`; other
+#'   functions use this list to tell criterion columns from model output.
+#'   Renamed columns (see Details) are listed in
+#'   `metadata$criterion_col_renames`.
 #'
 #' @export
 #'
@@ -901,6 +1127,7 @@ missingness_report <- function(sim_result,
 #'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'
+#'   # Criterion: one row per item, identified by its text in column "fruit"
 #'   crit <- data.frame(
 #'     fruit = c("Apple", "Banana"),
 #'     gold_rating = c(4.2, 3.1),

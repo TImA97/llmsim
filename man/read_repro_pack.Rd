@@ -2,20 +2,30 @@
 % Please edit documentation in R/reproducibility.R
 \name{read_repro_pack}
 \alias{read_repro_pack}
-\title{Read a reproducibility bundle}
+\title{Load a reproducibility pack}
 \usage{
 read_repro_pack(path)
 }
 \arguments{
-\item{path}{Path to a \code{.tar.gz} bundle from \code{\link[=repro_pack]{repro_pack()}}.}
+\item{path}{File name of the pack, ending in \code{.tar.gz}, e.g.
+\code{"my_study.tar.gz"}.}
 }
 \value{
-A \code{sim_result} object.
+The stored result, a \code{sim_result} object.
 }
 \description{
-Extract and load a \code{.tar.gz} bundle created by \code{\link[=repro_pack]{repro_pack()}}.
-Warns if the package version differs from the one used to create
-the bundle.
+Opens a reproducibility pack made with \code{\link[=repro_pack]{repro_pack()}} and returns the
+result stored in it. You can then analyse the result as usual, or run
+the study again with \code{\link[=replicate_simulation]{replicate_simulation()}}.
+}
+\details{
+A warning is given if the pack was made with another version of llmsim
+than the one you have installed, because results and behaviour can
+differ between versions.
+
+Only the stored result (\code{sim_result.rds}) is loaded. The other files in
+the pack (settings as text, session information, ...) are for reading;
+open the archive with any archive program to see them.
 }
 \examples{
 \dontrun{

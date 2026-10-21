@@ -1,86 +1,114 @@
-#' Extend a simulation with modified parameters
+#' Add a new run to an existing result
 #'
-#' Take an existing [llm_simulation()] result and re-run the simulation
-#' with modified parameters (e.g., more items, different sampling
-#' parameters, extra iterations) while preserving all original settings (provider,
-#' host URL, retry configuration). The new results are combined with
-#' the original via [combine_simulations()] and returned as a single
-#' `sim_result` object with a `simulation_id` column distinguishing
-#' the two runs.
+#' Runs a new simulation that reuses the settings of an existing result,
+#' with the changes you ask for, and returns both runs together as one
+#' result. Use this to add more items, more models, more iterations or a
+#' different temperature to a study without typing the whole setup again.
 #'
-#' @param sim_result A `sim_result` object from [llm_simulation()] or
-#'   a previous [extend_simulation()] call. If `sim_result` is the output
-#'   of a prior `extend_simulation()`, the parameters of the most recent
-#'   (extended) run are used as the base for the next extension. This
-#'   means you can chain multiple `extend_simulation()` calls, each
-#'   building on the previous run's settings.
-#' @param prompt Optional character string with an updated prompt
-#'   template. If `NULL`, the prompt from the base run is preserved.
-#' @param items Optional character vector of stimuli to rate.
-#'   If `NULL`, the items from the base run are preserved.
-#' @param models Optional character vector of model names.
-#'   If `NULL`, the models from the base run are preserved.
-#' @param system_prompt Optional character vector of system prompts.
-#'   If `NULL`, the system prompt(s) from the base run are preserved.
-#' @param factors Optional named list of experimental factors.
-#'   If `NULL`, the factors from the base run are preserved.
-#' @param iterations Optional integer >= 1. Number of iterations for the
-#'   extended run. If `NULL`, the `iterations` from the base run is preserved.
-#' @param response_schema Optional ellmer `type_object`. If `NULL`,
-#'   the response schema from the base run is preserved.
-#' @param verbose Logical. If `TRUE` (default), show a progress bar
-#'   during the extended simulation. Set to `FALSE` for silent execution.
-#' @param ellmer_params Optional list of additional arguments passed to
-#'   the ellmer chat handle. If `NULL`, the settings from the base run
-#'   are preserved (per-model entries only for models still in the run).
-#' @param provider,host_url Optional provider and endpoint for the new run
-#'   (see [llm_simulation()]). If `NULL`, the base run's settings are kept;
-#'   a per-model `host_url` then only keeps the entries of models still in
-#'   the run.
-#' @param strip_items Optional logical. Whether the extended run's result
-#'   should have its item-text vector redacted (see [llm_simulation()]).
-#'   If `NULL` (default), the base run's state is inherited: extending a
-#'   redacted result keeps the combined result redacted, so item-level
-#'   analyses of the combined object keep working.
-#' @param checkpoint_dir Optional directory path for saving intermediate
-#'   results of the *extended* run, as in [llm_simulation()]. When set, an
-#'   interrupted extension can be resumed without re-running completed calls.
-#' @param checkpoint_interval Integer >= 1. Number of inner-loop iterations
-#'   between checkpoint saves. Default `50`.
-#' @param cleanup_on_success Logical. When `TRUE` (default), the checkpoint
-#'   file is deleted after a successful run (see [llm_simulation()]). When
-#'   `FALSE`, the checkpoint is retained for audit purposes.
+#' Every argument you leave at `NULL` is taken from the existing result.
+#' For example, `extend_simulation(res, models = "qwen3:8b")` runs the same
+#' prompt, items, factors and iterations with a new model. Settings that
+#' are not arguments here (retries, waiting times, call order, energy
+#' tracking, shortening of long factor levels) are always taken from the
+#' existing result.
 #'
-#' @param ... Additional arguments passed to `ellmer::chat()` for the new
-#'   run, e.g. API keys. These override stored options of the same name.
+#' The new run is a separate run with its own new seeds (the random starting
+#' values of the models; see `seeds` in [llm_simulation()]). It does not
+#' repeat or continue the calls of the existing result.
+#'
+#' The two runs are joined with [combine_simulations()]. The column
+#' `simulation_id` tells them apart: `"simulation_1"` for the existing
+#' result and `"simulation_2"` for the new run.
+#'
+#' **Extending several times.** You can extend an extended result again.
+#' The new run then starts from the settings of the most recent run, and
+#' gets the next number, e.g. `"simulation_3"`.
+#'
 #' @details
-#' The extended run inherits the provider, `host_url` (unless given), retry,
-#' and backoff settings from the base run. Set `checkpoint_dir` so that an interrupted
-#' extension does not lose the new results: calling [extend_simulation()]
-#' again with the same arguments and the same `checkpoint_dir` resumes the
-#' extended run from where it stopped.
+#' **Checkpoints.** A checkpoint is a file in which partial results are
+#' saved during a run. If you set `checkpoint_dir` and the new run is
+#' interrupted, call `extend_simulation()` again with the same arguments and
+#' the same `checkpoint_dir`: the new run continues where it stopped
+#' instead of starting over.
 #'
-#' Non-secret `...` options of the original call (e.g. `api_args`) are
-#' stored with the result and reused. Credentials (API keys, tokens, auth
-#' headers) are never stored: pass them again through `...`, or set them as
-#' environment variables (e.g. `OPENAI_API_KEY`), which `ellmer` reads at
-#' call time.
+#' **API keys and other credentials.** Credentials (API keys, tokens,
+#' passwords, authentication headers) are never stored in a result. Pass
+#' them again through `...`, or set them as environment variables (e.g.
+#' `OPENAI_API_KEY`), which `ellmer` reads by itself. Other options you
+#' passed through `...` in the original run (e.g. `api_args`) are stored
+#' and reused.
 #'
-#' @return A `sim_result` object combining the original and extended
-#'   results. The `data` element includes a `simulation_id` column
-#'   with values `"simulation_1"`, `"simulation_2"`, etc. When the input
-#'   `sim_result` is itself the product of a prior `extend_simulation()`,
-#'   the previous `simulation_id` values are preserved and the new run
-#'   receives the next numerical ID.
+#' **Item numbers.** `item_id` numbers the items within each run. If the new
+#' run uses different `items`, `item_id = 1` can mean a different item in
+#' each run, so compare items within a run or by their text.
+#'
+#' @param sim_result The existing result: a `sim_result` object from
+#'   [llm_simulation()], [extend_simulation()] or [combine_simulations()].
+#'   For a combined result, the settings of its last run are used.
+#' @param prompt Optional new prompt template (a character string with
+#'   `{{item}}` and your factor placeholders). `NULL` (default) keeps the
+#'   existing prompt.
+#' @param items Optional character vector of items (the texts to rate) for
+#'   the new run, e.g. `c("new item 1", "new item 2")`. `NULL` (default)
+#'   keeps the existing items. Required if the existing result's items were
+#'   removed with [remove_items()] or `strip_items = TRUE`.
+#' @param models Optional character vector of model names for the new run,
+#'   e.g. `c("llama3.1:8b", "qwen3:8b")`. `NULL` (default) keeps the existing
+#'   models.
+#' @param system_prompt Optional character vector of system prompts for the
+#'   new run. `NULL` (default) keeps the existing ones.
+#' @param factors Optional named list of factors for the new run, as in
+#'   [create_design()], e.g. `list(style = c("formal", "casual"))`. `NULL`
+#'   (default) keeps the existing factors.
+#' @param iterations Optional whole number >= 1: how often each condition is
+#'   repeated in the new run. `NULL` (default) keeps the existing number.
+#' @param response_schema Optional description of the answer format, made
+#'   with `ellmer::type_object()` (see [llm_simulation()]). `NULL` (default)
+#'   keeps the existing schema. A different schema gives different columns,
+#'   which are filled with `NA` where a run has no such column.
+#' @param ellmer_params Optional named list of model settings such as
+#'   temperature, e.g. `list(temperature = 0.2)` (see [llm_simulation()]).
+#'   `NULL` (default) keeps the existing settings; settings for single models
+#'   are kept only for models that are still in the run.
+#' @param provider,host_url Optional service and server address for the new
+#'   run (see [llm_simulation()]). `NULL` (default) keeps the existing ones;
+#'   server addresses given per model are kept only for models that are
+#'   still in the run.
+#' @param strip_items Optional `TRUE` or `FALSE`: whether the item texts are
+#'   left out of the new run's result (see [remove_items()]). `NULL`
+#'   (default) does the same as the existing result: if its items were
+#'   removed, they are removed from the new run too.
+#' @param checkpoint_dir Optional folder where the new run saves its
+#'   progress (see Details), e.g. `"checkpoints/extension"`. `NULL`
+#'   (default) saves nothing.
+#' @param checkpoint_interval Whole number >= 1: how many model calls are
+#'   made between two saves. Default `50`.
+#' @param cleanup_on_success `TRUE` or `FALSE`. If `TRUE` (default), the
+#'   checkpoint file is deleted after the new run has finished. Use `FALSE`
+#'   to keep it.
+#' @param verbose `TRUE` or `FALSE`. If `TRUE` (default), a progress bar and
+#'   messages are shown during the new run.
+#' @param ... Further arguments passed to `ellmer::chat()` for the new run,
+#'   e.g. an API key (see Details). They replace stored options of the same
+#'   name.
+#'
+#' @return A `sim_result` object with the rows of the existing result and of
+#'   the new run, told apart by the `simulation_id` column. Existing
+#'   `simulation_id` values are kept.
 #'
 #' @examples
 #' \dontrun{
 #' result <- llm_simulation(design, iterations = 2, provider = "ollama",
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#'
+#' # Same setup, a second run with 5 iterations
 #' extended <- extend_simulation(result, iterations = 5)
 #' summary(extended)
 #' }
 #'
+#' @seealso [combine_simulations()] to join results that already exist,
+#'   without running anything; [continue_simulation()] to finish a run that
+#'   was interrupted.
 #' @export
 extend_simulation <- function(sim_result,
                               prompt = NULL,

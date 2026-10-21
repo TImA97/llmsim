@@ -2,7 +2,7 @@
 % Please edit documentation in R/plots.R
 \name{plot_correlations}
 \alias{plot_correlations}
-\title{Plot LLM-Criterion Correlations}
+\title{Plot correlations with the criterion}
 \usage{
 plot_correlations(
   sim_result,
@@ -19,7 +19,7 @@ plot_correlations(
   tile_width = 0.7,
   y_limits = c(-1, 1),
   y_breaks = NULL,
-  y_label = "Correlation between human and LLM ratings",
+  y_label = "Correlation with criterion",
   point_size = 4,
   errorbar_width = 0.5,
   errorbar_linewidth = 0.8,
@@ -28,67 +28,110 @@ plot_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
+i.e. a simulation result with criterion columns added.}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}).}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string, e.g. \code{"rating"}.}
 
-\item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}). If \code{NULL} (default), the first
-criterion column (from \code{\link[=join_criterion]{join_criterion()}}) is auto-selected.}
+\item{criterion_col}{Name of the criterion column to compare with, as a
+string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
+added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message.}
 
-\item{group_by}{Character vector of one to three column names to group by
-for correlation computation. Default \code{c("model")}. The first column is
-shown on the x axis.}
+\item{group_by}{Names of one to three columns to compute correlations
+for, as a character vector. You get one point per combination of
+their values. The first column is shown on the x axis. Default
+\code{"model"}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
+because each correlation is computed across the items.}
 
-\item{facet_by}{Character vector of \code{group_by} columns (other than the
-first) to split the plot into panels. One column gives wrapped panels,
-two give a grid. Default \code{NULL} uses all remaining \code{group_by} columns.
-Columns of \code{group_by} that are neither on the x axis nor in \code{facet_by}
-appear as several points per panel.}
+\item{facet_by}{Names of up to two \code{group_by} columns that split the
+plot into panels, e.g. \code{"style"}. With two columns the panels form a
+grid. The x axis column is ignored here. Default \code{NULL} uses all
+\code{group_by} columns except the first.}
 
-\item{color_by}{Column name (string) to map to color. Must be one of the
-columns in \code{group_by}.}
+\item{color_by}{Name of the column that sets the point color, as a
+string. Must be one of the \code{group_by} columns. Default \code{"model"}.}
 
-\item{colors}{Character vector of colors for \code{scale_color_manual}. If a single
-unnamed string (e.g. \code{"blue"}) it is recycled across all categories. If
-\code{NULL} (default), a colorblind-friendly palette is auto-generated via \code{hcl()}.}
+\item{colors}{Colors of the points, as a character vector with one color
+per value of \code{color_by}, e.g. \code{c("darkblue", "orange")}. A single
+color is used for all points. Default \code{NULL} picks evenly spaced hues.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Confidence level for correlation
-intervals. Default \code{0.95}.}
+\item{ci_level}{Confidence level of the error bars and tiles, a number
+between \code{0} and \code{1}. Default \code{0.95}.}
 
-\item{min_n}{Minimum number of observations required to compute a
-correlation. Groups with fewer observations are dropped. Default \code{3}.}
+\item{min_n}{Smallest number of items needed to compute a correlation,
+a whole number. Iterations with fewer items are left out of the
+average; a group where this holds for every iteration has no point.
+Default \code{3}.}
 
-\item{tile_fill}{Fill color for uncertainty tiles. Default \code{"grey"}.}
+\item{tile_fill}{Color of the tiles. Default \code{"grey"}.}
 
-\item{tile_alpha}{Alpha for uncertainty tiles. Default \code{0.4}.}
+\item{tile_alpha}{Opacity of the tiles, from \code{0} (invisible) to \code{1}
+(solid). Default \code{0.4}.}
 
-\item{tile_width}{Width of uncertainty tiles. Default \code{0.7}.}
+\item{tile_width}{Width of the tiles. Default \code{0.7}.}
 
-\item{y_limits}{Numeric vector of length 2 for y-axis limits. Default \code{c(-1, 1)}.}
+\item{y_limits}{Lowest and highest value of the y axis, as a vector of
+two numbers. Default \code{c(-1, 1)}.}
 
-\item{y_breaks}{Numeric vector of y-axis breaks. If \code{NULL} (default), breaks
-are set to \code{seq(-1, 1, by = 0.2)}.}
+\item{y_breaks}{Values at which the y axis is labelled, as a numeric
+vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 
-\item{y_label}{String for y-axis label.}
+\item{y_label}{Title of the y axis, as a string. Default
+\code{"Correlation with criterion"}.}
 
-\item{point_size}{Size of points. Default \code{4}.}
+\item{point_size}{Size of the points. Default \code{4}.}
 
-\item{errorbar_width}{Width of error bar caps. Default \code{0.5}.}
+\item{errorbar_width}{Width of the small caps at the ends of the error
+bars. Default \code{0.5}.}
 
-\item{errorbar_linewidth}{Line width of error bars. Default \code{0.8}.}
+\item{errorbar_linewidth}{Line width of the error bars. Default \code{0.8}.}
 
-\item{text_size}{Base text size. Default \code{18}.}
+\item{text_size}{Base font size. Default \code{18}.}
 
-\item{legend_position}{Position for the legend. Default \code{"bottom"}.}
+\item{legend_position}{Where the legend goes: \code{"bottom"} (default),
+\code{"top"}, \code{"left"}, \code{"right"} or \code{"none"}.}
 }
 \value{
-A ggplot object.
+A ggplot object. Print it to show the plot, or add ggplot2
+layers and themes with \code{+}.
 }
 \description{
-Computes Pearson correlations between LLM and criterion ratings per group,
-then displays them as points with two layers of uncertainty:
-MCSE error bars (CI around the mean correlation) and grey tiles showing
-the averaged per-correlation confidence bounds.
+This plot answers how closely the ratings of each model agree with the
+criterion. It shows the average correlation of single iterations with
+the criterion for each model (or other group), together with two kinds
+of uncertainty.
+
+The values come from \code{\link[=compute_correlations]{compute_correlations()}}; see there for how they
+are computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
+}
+\details{
+\strong{What the plot shows.}
+\itemize{
+\item Each point is the average correlation (column \code{cor}).
+\item The error bar around a point shows how precisely this average is
+known (its Monte Carlo standard error interval, columns
+\code{cor_mcse_ci_lb} to \code{cor_mcse_ci_ub}). It gets shorter with more
+iterations.
+\item The grey tile behind a point shows the average confidence interval
+of a single correlation (columns \code{cor_lb_mean} to \code{cor_ub_mean}). It
+shows how uncertain the correlation of one iteration is, mainly
+because of the limited number of items.
+\item Horizontal lines mark a correlation of \code{0} and \code{1}.
+}
+
+\strong{Axes, colors and panels.} The first \code{group_by} column is on the x
+axis. \code{color_by} sets the point color. \code{facet_by} splits the plot into
+panels. A \code{group_by} column that is neither on the x axis nor in
+\code{facet_by} shows up as several points at the same x position.
+}
+\examples{
+\dontrun{
+  # joined: a result of join_criterion(), see compute_correlations()
+  plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+
+  # One point per model, one panel per style
+  plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                    group_by = c("model", "style"))
+}
 }

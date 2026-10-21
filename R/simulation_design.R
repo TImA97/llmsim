@@ -1,37 +1,75 @@
-#' Create a simulation design object
+#' Create a study design
 #'
-#' Describes WHAT to run: the prompt template, stimuli items, models,
-#' system prompts, and experimental factors.
-#' This object is passed to [llm_simulation()] which adds the HOW
-#' (iterations, provider, checkpoint settings, etc.).
+#' Describes *what* your study sends to the language models: the prompt, the
+#' items to be rated, the experimental factors, the models and the system
+#' prompts. Pass the result to [llm_simulation()], which decides *how* the
+#' study is run (number of repetitions, provider, saving progress, ...).
 #'
-#' @param prompt A character string specifying the prompt structure, a
-#'   character vector (concatenated into one string), or a path to a
-#'   `.md` / `.txt` file containing the prompt. Placeholders use double
-#'   braces, e.g. `{{item}}`, `{{scale}}`, `{{example}}`. The `item`
-#'   placeholder is reserved and is automatically filled from the
-#'   `items` argument; `model` and `system_prompt` are filled from the
-#'   design. Any other placeholder must be defined in `factors`.
-#' @param items Character vector of stimuli to rate. Each item is
-#'   substituted for `item` in the prompt during the simulation loop.
-#' @param models A character vector of model names.
-#' @param system_prompt A character vector of one or more system prompts.
-#' @param factors A named list where each name is a placeholder and each
-#'   value is a character vector of levels. Factor names must not collide
-#'   with any built-in condition-grid or result column — `item`,
-#'   `condition_id`, `simulation_id`, `model`, `system_prompt`,
+#' The design crosses all its parts: every item is combined with every
+#' factor level, every system prompt and every model. Each combination is
+#' one *condition*. The list of all conditions is the *condition grid*,
+#' stored in `design$design`. Check the design with `print()`,
+#' [show_prompts()] or [expand_design()] before you start a run.
+#'
+#' @param prompt The prompt template: the text sent to the model, with
+#'   placeholders in double curly braces, e.g.
+#'   `"Rate {{item}} on a scale from 1 to 5."`. It can be given as:
+#'   - one piece of text,
+#'   - a vector of text, which is joined into one text with spaces,
+#'   - the path to a `.md` or `.txt` file that contains the template.
+#'
+#'   **Placeholders.** `{{item}}` is replaced by each item. `{{model}}` and
+#'   `{{system_prompt}}` are replaced by the model name and system prompt of
+#'   the condition. Every other placeholder, e.g. `{{style}}`, needs a factor
+#'   of the same name in `factors`.
+#' @param items The stimuli to be rated, as a vector of text, e.g.
+#'   `c("a sunny day", "a traffic jam")`. Each item is put into the prompt
+#'   in place of `{{item}}`.
+#' @param models The names of the models to use, as a vector of text, e.g.
+#'   `c("llama3.1:8b", "mistral")`. To use models from several providers,
+#'   put the provider in front of the name, e.g. `"openai/gpt-4.1-nano"`
+#'   (see the `provider` argument of [llm_simulation()]).
+#' @param system_prompt One or more system prompts, as a vector of text. A
+#'   system prompt is a general instruction that the model receives before
+#'   the actual prompt, e.g. `"You are a careful rater."`. Several system
+#'   prompts are treated like a factor: every condition is run with each of
+#'   them. Placeholders are not filled in system prompts.
+#' @param factors The experimental factors, as a named list. Default
+#'   `list()` (no factors). Each name is a placeholder in the prompt, and
+#'   each value is a vector with the levels (versions) of that factor, e.g.
+#'   `list(style = c("formal", "casual"))` fills `{{style}}` once with
+#'   `"formal"` and once with `"casual"`.
+#'
+#'   **Labels for long levels.** You can name the levels, e.g.
+#'   `list(example = c(none = "", long = "Example: a holiday is rated 5."))`.
+#'   [llm_simulation()] uses these names as short labels when the levels are
+#'   too long to store in every row of the result (see its
+#'   `max_text_length` argument).
+#'
+#'   **Rules.** The levels of a factor must all be different. Factor names
+#'   must differ from the built-in columns of the design and the result:
+#'   `item`, `condition_id`, `simulation_id`, `model`, `system_prompt`,
 #'   `temperature`, `item_id`, `iteration`, `number_of_retries`,
 #'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
-#'   `cost_usd`, `energy_kwh_share`, `failure_reason`, `raw_response`, and `seed` are reserved
-#'   (they collide with managed result columns) and cannot be used as
-#'   factor names. Note that `temperature` is *not* a fillable placeholder
-#'   — it is a per-call result column set by the simulation (via
-#'   `ellmer_params`), so `{{temperature}}` is neither a valid factor nor
-#'   a valid placeholder.
+#'   `cost_usd`, `energy_kwh_share`, `failure_reason`, `raw_response` and
+#'   `seed`. In particular, `temperature` cannot be a factor or a
+#'   placeholder; set it with the `ellmer_params` argument of
+#'   [llm_simulation()].
 #'
-#' @return A `sim_design` S3 object containing a `design` data frame
-#'   (one row per unique condition) and a `metadata` list with the
-#'   original arguments.
+#' @return A `sim_design` object, a list with two parts:
+#'   - `design`: the condition grid, a data frame with one row per
+#'     condition. Columns: `condition_id` (row number), `item_id` (the
+#'     position of the item in `items`), `system_prompt`, one column per
+#'     factor, and `model`.
+#'   - `metadata`: the prompt template, items, models, system prompts,
+#'     factors and the labels of the factor levels.
+#'
+#' @section Checks:
+#' `create_design()` stops with an error if the prompt uses a placeholder
+#' that is not defined. It warns if the prompt has no `{{item}}` (all items
+#' would get the same prompt), if a factor is not used in the prompt (its
+#' levels would give identical prompts), if a system prompt contains
+#' `{{...}}`, and if items, models or system prompts contain duplicates.
 #'
 #' @examples
 #' \dontrun{
@@ -176,19 +214,22 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   )
 }
 
-#' Expand a sim_design object with resolved item text and prompts
+#' Show the condition grid with item texts and prompts
 #'
-#' Takes a `sim_design` object and returns its condition grid enriched with
-#' the actual item text and optionally the fully resolved prompt for each row.
+#' Returns the conditions of a design as a table that is easy to read: the
+#' condition grid (`design$design`) plus the text of each item and,
+#' optionally, the complete prompt the model will receive. Use it to check
+#' a design before running it, or to look up what an `item_id` stands for.
 #'
-#' @param design A `sim_design` object as returned by [create_design()].
-#' @param include_prompts Logical. If `TRUE` (default), adds a `filled_prompt`
-#'   column with the complete prompt after placeholder substitution.
+#' @param design A study design, created with [create_design()].
+#' @param include_prompts `TRUE` or `FALSE`. With `TRUE` (default), a column
+#'   `filled_prompt` is added with the complete prompt, i.e. the template
+#'   with all placeholders filled in.
 #'
-#' @return A data frame with one row per condition. Columns include all
-#'   original design columns (`condition_id`, `item_id`, `system_prompt`,
-#'   factor columns, `model`), plus `item_text` and
-#'   optionally `filled_prompt`.
+#' @return A data frame with one row per condition. It has the columns of
+#'   the condition grid (`condition_id`, `item_id`, `system_prompt`, one
+#'   column per factor, `model`), plus `item_text` and, if requested,
+#'   `filled_prompt`.
 #'
 #' @examples
 #' \dontrun{
@@ -219,17 +260,20 @@ expand_design <- function(design, include_prompts = TRUE) {
   df
 }
 
-#' Write the expanded design grid to a CSV file
+#' Save the conditions of a design as a CSV file
 #'
-#' Convenience wrapper around [expand_design()] that saves the result
-#' to a CSV file.
+#' Writes the table from [expand_design()] to a CSV file, which you can open
+#' in a spreadsheet program, e.g. to check the prompts or to share the
+#' design with others.
 #'
-#' @param design A `sim_design` object as returned by [create_design()].
-#' @param path File path for the output CSV.
-#' @param include_prompts Logical. If `TRUE` (default), includes the
-#'   `filled_prompt` column.
+#' @param design A study design, created with [create_design()].
+#' @param path Where to save the file, as text, e.g. `"my_design.csv"`. An
+#'   existing file is overwritten.
+#' @param include_prompts `TRUE` or `FALSE`. With `TRUE` (default), the file
+#'   contains a column `filled_prompt` with the complete prompt of each
+#'   condition.
 #'
-#' @return The `path` (invisibly)
+#' @return The `path`, invisibly (it is not printed).
 #'
 #' @examples
 #' \dontrun{
@@ -254,15 +298,20 @@ write_design_csv <- function(design, path, include_prompts = TRUE) {
 }
 
 
-#' Print a sim_design object
+#' Print an overview of a study design
 #'
-#' @param x A sim_design object
-#' @param max_labels Integer. Maximum number of factor labels to display
-#'   per factor. If a factor has more levels, only the first `max_labels`
-#'   are shown followed by `...`. Default `10`.
-#' @param ... Unused
+#' Shows the number of conditions, the models, the number of items and
+#' system prompts, and the levels of each factor. Factor levels are shown
+#' by their labels: the names you gave them, or the factor name plus a
+#' number (e.g. `style_1`).
 #'
-#' @return The object (invisibly)
+#' @param x A study design, created with [create_design()].
+#' @param max_labels How many labels to show per factor at most: a whole
+#'   number. Default `10`. If a factor has more levels, the first
+#'   `max_labels` are shown, followed by `...`.
+#' @param ... Not used.
+#'
+#' @return The design, invisibly (it is not printed again).
 #'
 #' @export
 print.sim_design <- function(x, max_labels = 10, ...) {
@@ -305,17 +354,19 @@ print.sim_design <- function(x, max_labels = 10, ...) {
   invisible(x)
 }
 
-#' Show all resolved prompts for a sim_design object
+#' Show the prompts of a study design
 #'
-#' Fills the prompt template for every row of the condition grid, so the
-#' exact text sent to the models can be checked before running a
-#' simulation.
+#' Fills the prompt template for every condition of a design, so you can
+#' read the exact text the models will receive before you start a run. The
+#' system prompts are sent separately and are not shown here (unless the
+#' template itself contains `{{system_prompt}}`).
 #'
-#' @param x A sim_design object
-#' @param ... Unused
+#' @param x A study design, created with [create_design()].
+#' @param ... Not used.
 #'
-#' @return A character vector of filled prompts (see
-#'   [show_prompts.sim_design()]).
+#' @return A vector of text with one filled prompt per condition, in the
+#'   order of the rows of `design$design`. The design itself is not
+#'   changed.
 #'
 #' @export
 show_prompts <- function(x, ...) {
@@ -323,13 +374,6 @@ show_prompts <- function(x, ...) {
 }
 
 #' @rdname show_prompts
-#'
-#' @param x A sim_design object
-#' @param ... Unused
-#'
-#' @return A character vector of filled prompts, one per row of the
-#'   condition grid (i.e., one per model x system prompt x item x
-#'   factor-level combination). The object itself is not modified.
 #'
 #' @export
 show_prompts.sim_design <- function(x, ...) {
@@ -346,18 +390,22 @@ show_prompts.sim_design <- function(x, ...) {
   all_prompts
 }
 
-#' Access parts of a sim_design object
+#' Get parts of a study design with `$`
 #'
-#' `design$design` and `design$metadata` return the condition grid and the
-#' metadata list. Any other name returns the matching column of the
-#' condition grid (e.g. `design$model`, one value per condition) or, if
-#' there is no such column, the matching metadata element (e.g.
-#' `design$models`, `design$items`, `design$prompt`, `design$factors`).
+#' `design$design` returns the condition grid and `design$metadata` the
+#' list of settings. Any other name is looked up in this order:
+#' - a column of the condition grid, e.g. `design$model` (one value per
+#'   condition),
+#' - otherwise a part of the settings, e.g. `design$models`,
+#'   `design$items`, `design$prompt` or `design$factors`.
 #'
-#' @param x A sim_design object
-#' @param name A character string naming a column or metadata element
+#' Note the difference: `design$model` has one entry per condition, while
+#' `design$models` lists each model once.
 #'
-#' @return The column or metadata element, or `NULL` if neither exists.
+#' @param x A study design, created with [create_design()].
+#' @param name The name of a column or setting.
+#'
+#' @return The column or setting, or `NULL` if neither exists.
 #'
 #' @export
 `$.sim_design` <- function(x, name) {
@@ -372,8 +420,9 @@ show_prompts.sim_design <- function(x, ...) {
 
 #' Build a condition grid from experimental factors and models
 #'
-#' Crosses all factor levels together with the model names and system
-#' prompts into a data frame where each row is one unique condition.
+#' Crosses the items, system prompts, factor levels and model names into a
+#' data frame where each row is one unique condition. Items vary fastest and
+#' models slowest.
 #' @param items Character vector of stimuli to rate. Each item is
 #'   substituted for `item` in the prompt during the simulation loop.
 #' @param models A character vector of model names.

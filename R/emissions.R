@@ -93,7 +93,7 @@
   ._is_local_host(host_url)
 }
 
-#' Heuristic: does a host URL point at localhost / a private network?
+#' Heuristic check whether a host URL points at localhost / a private network
 #'
 #' @param host_url Character scalar URL (may be NULL or NA).
 #'

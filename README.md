@@ -145,7 +145,7 @@ When factor levels are long text strings, the `max_text_length` parameter replac
 
 ## Analysis
 
-Once you have simulation results, you can compare LLM ratings against criterion data.
+Once you have simulation results, you can compare the LLM ratings with a criterion: a reference value for each item, such as human ratings or known true values. Run `?llmsim` in R for an overview of all functions.
 
 ### Joining Criterion Data
 
@@ -174,7 +174,7 @@ cors <- compute_correlations(
 )
 ```
 
-Computes Pearson correlations per item-group, then aggregates by the columns in `group_by`, including confidence intervals and MCSE bounds on the mean correlation.
+For each iteration of each condition, correlates the model's ratings of all items with the criterion (Pearson correlation), then averages these correlations within the `group_by` groups. `cor` therefore says how well a *single* answer per item agrees with the criterion; to see how agreement grows when several answers per item are averaged, use `boot_correlations()` (below). The output also contains confidence and Monte Carlo bounds for the mean correlation.
 
 ### Computing Error Metrics
 
@@ -196,6 +196,29 @@ missingness_report(results, threshold = 0.1)
 ```
 
 Reports the NA rate for schema-derived columns grouped by model and factor columns, flagging combinations where the NA rate exceeds a threshold.
+
+### Mean Ratings per Group
+
+```r
+aggregate_simulation(results, group_by = c("model", "item"))
+```
+
+Returns one row per group with the mean rating, its standard error, confidence interval and the number of ratings. Other summaries (e.g. `fun = median`, with `boot = TRUE` for the uncertainty) are possible.
+
+### How Many Iterations Are Needed?
+
+```r
+stability <- boot_correlations(
+  combined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  n_iter = c(1, 2, 5, 10, 20)
+)
+plot_boot_correlations(combined, llm_col = "rating", criterion_col = "gold_rating",
+                       n_iter = c(1, 2, 5, 10, 20))
+```
+
+Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran.
 
 ## Plotting
 
@@ -241,7 +264,7 @@ results <- llm_simulation(
 )
 ```
 
-Progress is saved every `checkpoint_interval` calls and also when the run stops because of an error or Ctrl-C. Re-running with the same arguments and `checkpoint_dir` resumes where it left off. The checkpoint validates that the call arguments match — if they differ, the run stops with an error rather than silently resume with mismatched parameters. Settings that do not change the calls (`delay`, `max_text_length`, `track_energy`, `strip_items`) may differ.
+Progress is saved every `checkpoint_interval` calls and also when the run stops because of an error or Ctrl-C. Re-running with the same arguments and `checkpoint_dir` resumes where it left off. The checkpoint validates that the call arguments match — if they differ, the run stops with an error rather than silently resume with mismatched parameters. Settings that do not change the calls may differ: `delay`, `max_text_length`, `track_energy`, `strip_items`, `checkpoint_interval`, `cleanup_on_success`, `verbose`, `show_errors`, and credentials. See `?llm_simulation` (argument `checkpoint_dir`) for the full rules.
 
 You can also resume explicitly with `continue_simulation()`, which reads the checkpoint and reconstructs the original `llm_simulation()` call from the stored arguments:
 
@@ -275,7 +298,19 @@ same <- replicate_simulation(loaded, seeds = "same")
 reproduced <- replicate_simulation(loaded, iterations = 10)
 ```
 
-The archive contains the results data, call arguments, seeds, session info, and the prompt template.
+The archive contains the results data, call arguments, seeds, session info, and the prompt template. If the item texts may not be shared, remove them first with `remove_items(results)` (or run with `strip_items = TRUE`).
+
+### Which Function After a Run?
+
+| Situation | Use | Seeds | Result |
+|---|---|---|---|
+| The run stopped (error, Ctrl-C, crash) | `continue_simulation()` with the checkpoint folder | original | the same run, completed |
+| Check whether a finished run reproduces | `replicate_simulation(seeds = "same")` | original | separate new result |
+| Check whether conclusions hold with new random draws | `replicate_simulation()` | new | separate new result |
+| Add iterations, items, models or conditions | `extend_simulation()` | new | original + new in one result |
+| Put existing results into one object | `combine_simulations()` | — | one result |
+
+In combined results the column `simulation_id` tells which run each row comes from.
 
 ## Example Workflow
 

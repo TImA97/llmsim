@@ -62,32 +62,58 @@ If \code{provider} is one of these services (\code{"openrouter"}, \code{"lmstudi
 add the service name in front:
 \code{models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")}.}
 
-\item{host_url}{Endpoint URL of the provider, or \code{NULL} (default) to use
-the provider's standard endpoint: \code{OLLAMA_BASE_URL} or
-\code{"http://localhost:11434"} for \code{"ollama"}, \code{"http://localhost:1234"} for
-\code{"lmstudio"}, and ellmer's built-in endpoint for cloud providers.
-\code{"openai_compatible"} servers require a URL pointing to the base of the
-API (e.g., \code{"http://your_url/v1"}).
+\item{host_url}{The web address (URL) of the server that runs the models,
+as text. Default \code{NULL}, which uses the provider's usual address:
+\itemize{
+\item \code{"ollama"}: the environment variable \code{OLLAMA_BASE_URL} if it is set,
+otherwise \code{"http://localhost:11434"}.
+\item \code{"lmstudio"}: \code{"http://localhost:1234"}.
+\item Cloud providers (OpenAI, Anthropic, ...): the provider's official
+address, which ellmer knows.
+}
 
-A single URL applies to all models that use \code{provider}. Models whose
-name carries a different provider prefix (e.g. \code{"openai/gpt-4.1-nano"}
-in an Ollama design) use that provider's own endpoint. To give models
-different URLs, pass a vector named by model, e.g.
-\code{c("ollama/llama3.1:8b" = "http://gpu-server:11434", "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")}; models not listed
-use their provider's standard endpoint. The endpoint used for each model
-is stored in \code{result$metadata$endpoints}, together with the model
-digest, parameter size and quantization reported by Ollama servers.}
+\strong{One address for all models.} A single URL, e.g.
+\code{host_url = "http://gpu-server:11434"}, applies to all models that use
+\code{provider}. Models with another provider in front of their name (e.g.
+\code{"openai/gpt-4.1-nano"} in an Ollama design) keep that provider's own
+address.
 
-\item{response_schema}{An ellmer \code{type_object} that defines the expected
-structure of the LLM response. For example,
-\code{type_object(rating = type_integer("Rating"))} instructs the LLM to
-return a single integer rating. Each field becomes a result column of
-the declared type (integer, double, logical, or character for strings
-and enums). Array and object fields are stored as JSON text. A value
-that cannot be converted to its declared type is stored as \code{NA} and
-explained in \code{failure_reason}. Field names must not repeat a built-in
-result column or a factor name. If \code{NULL}, defaults to
-\code{type_object(rating = type_integer("Rating"))} with a warning.}
+\strong{Your own server.} With \code{provider = "openai_compatible"} a URL is
+required. It must point to the base of the server's interface, which
+usually ends in \verb{/v1}, e.g. \code{"http://my-server:8000/v1"}.
+
+\strong{A different address per model.} Pass a vector whose names are the
+model names:
+\code{c("ollama/llama3.1:8b" = "http://gpu-server:11434", "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")}.
+Models that are not listed use their provider's usual address.
+
+The address used for each model is stored in
+\code{result$metadata$endpoints}. For Ollama servers this table also records
+the exact model version (digest), the model size and its quantization
+(how strongly the model was compressed).}
+
+\item{response_schema}{The form the model's answer must take, built with
+ellmer's \verb{type_*()} functions. Default \code{NULL}, which asks for a single
+whole-number rating and gives a warning.
+
+The models are asked for "structured output": instead of free text,
+they fill in fields that you define. You describe the fields as an
+object, e.g.
+\code{ellmer::type_object(rating = ellmer::type_integer("Rating from 1 to 5"))}.
+The text inside \code{type_integer()} tells the model what the field means.
+
+\strong{Result columns.} Each field becomes a column of the result, with a
+matching type: \code{type_integer()} gives whole numbers, \code{type_number()}
+decimal numbers, \code{type_boolean()} \code{TRUE}/\code{FALSE}, and \code{type_string()} or
+\code{type_enum()} text. Lists (\code{type_array()}) and nested objects are stored
+as JSON text, e.g. \verb{["a","b"]}.
+
+\strong{Answers that do not fit.} If a value cannot be converted to its type
+(e.g. \code{"seven"} for a whole number), it is stored as \code{NA} and the
+\code{failure_reason} column says why.
+
+\strong{Field names.} They must differ from the built-in result columns
+(see the Value section) and from your factor names.}
 
 \item{all_seeds}{Seeds in grid order; stored unchanged in checkpoints.}
 
@@ -97,58 +123,105 @@ result column or a factor name. If \code{NULL}, defaults to
 
 \item{resume_results}{Data frame of completed calls from a checkpoint.}
 
-\item{checkpoint_dir}{Optional directory path for saving intermediate
-results during the simulation. When set, partial results are written
-to \code{checkpoint.rds} in this directory every \code{checkpoint_interval} calls,
-and also when the run stops because of an error or a user interrupt
-(Ctrl-C / Esc). An interrupted run can then be resumed with
-\code{\link[=continue_simulation]{continue_simulation()}}, or by calling \code{llm_simulation()} again with the
-same arguments. Use a stable path (not \code{tempfile()}), so the checkpoint
-survives a crashed R session. If \code{NULL} (default), no checkpointing
-occurs -- suitable for short runs only.}
+\item{checkpoint_dir}{A folder for saving progress during the run, as
+text, e.g. \code{"checkpoints/study1"}. Default \code{NULL}: nothing is saved
+during the run, which is fine for short runs.
 
-\item{checkpoint_interval}{Integer >= 1. Number of LLM calls between
-checkpoint saves. Default \code{50}.}
+A checkpoint is a file with all answers collected so far. It is saved
+as \code{checkpoint.rds} in this folder every \code{checkpoint_interval} calls,
+and also when the run stops because of an error or because you
+interrupt it (Ctrl-C or Esc). The folder is created if it does not
+exist.
 
-\item{max_retries}{Integer. Maximum number of retry attempts per LLM call
-before giving up. Only transient errors are retried: rate limits
-(HTTP 429), timeouts, server errors (HTTP 5xx), overloaded servers and
-failed connections. Other errors (e.g. invalid API key, unknown model,
-bad request) fail immediately. The number of retries is recorded in
-\code{number_of_retries}. Default \code{3}.}
+\strong{Continuing a run.} Call \code{\link[=continue_simulation]{continue_simulation()}} with the same folder,
+or call \code{llm_simulation()} again with the same arguments. The run then
+starts after the last saved call. If the folder holds a checkpoint from
+a run with other settings, you get an error instead.
 
-\item{backoff_base}{Numeric. Delay in seconds before the first retry;
-each further retry waits twice as long, up to \code{backoff_max}. Default \code{5}
-(i.e. 5, 10, 20 seconds).}
+\strong{What may change when continuing.} Settings that do not change the
+calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
+\code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
+\code{show_errors}, and credentials such as an API key. Everything else
+(the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
+\code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings and other \code{...}
+options) must be the same as in the interrupted run.
 
-\item{backoff_max}{Numeric. Maximum delay between retries in seconds.
-Default \code{60}.}
+\strong{After a successful run} the checkpoint file is deleted (see
+\code{cleanup_on_success}); after an error or interruption it is kept.
 
-\item{ellmer_params}{Optional named list of parameters passed to
-\code{ellmer::params()} for each LLM call, e.g. \code{list(temperature = 0.7, max_tokens = 200)}. Valid names are the arguments of
-\code{\link[ellmer:params]{ellmer::params()}} (\code{temperature}, \code{top_p}, \code{top_k}, \code{max_tokens},
-\code{stop_sequences}, \code{reasoning_effort}, ...). Other names are sent to the
-provider as extra request fields; a name that looks like a typo of a
-standard one (e.g. \code{tempreature}) gives a warning. \code{temperature} must
-be a number. To set parameters per model, add an
-entry named exactly like the model whose value is a list:
-\code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
-Entries that are not lists apply to all models; a model's own entry
-overrides them. \code{seed} is always set per call (see \code{seeds}) and cannot
-be set here. \code{temperature} must be a single number and is recorded in
-the \code{temperature} result column (\code{NA} when not set). Default \code{NULL}.}
+Use a fixed folder, not \code{tempfile()}, so that the checkpoint is still
+there if R crashes.}
 
-\item{delay}{Numeric >= 0. Seconds to sleep between successive LLM
-calls, across all models. Useful for avoiding rate limits on
-local or cloud providers. Default \code{0} (no delay).}
+\item{checkpoint_interval}{How many calls run between two checkpoint
+saves: a whole number of at least 1. Default \code{50}. A smaller number
+loses less work after a crash, but saves more often. The same number
+also sets the length of the energy measurement blocks (see the section
+"Energy measurement").}
 
-\item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
-the simulation and print informational messages. Set to \code{FALSE} for
-silent execution.}
+\item{max_retries}{How often a failed call is tried again: a whole number
+of 0 or more. Default \code{3}; \code{0} means no second try.
 
-\item{show_errors}{Logical. If \code{TRUE}, print a message for each LLM call
-that fails. Default \code{FALSE} — failures are silently recorded in
-\code{failure_reason} and can be inspected after the run.}
+Only temporary problems are retried: too many requests (rate limits,
+HTTP status 429), timeouts, server errors (status 5xx), overloaded
+servers and failed connections. Other errors, such as a wrong API key,
+an unknown model name or an invalid request, fail at once, because
+trying again would not help.
+
+A call that still fails after all retries is kept as a row with its
+error in \code{failure_reason}. The column \code{number_of_retries} shows how
+many retries each call needed.}
+
+\item{backoff_base}{How long to wait before the first retry, in seconds:
+a number of 0 or more. Default \code{5}.
+
+Each further retry waits twice as long as the one before ("exponential
+backoff"), so the defaults wait 5, 10 and 20 seconds. The waiting gives
+an overloaded or rate-limited server time to recover.}
+
+\item{backoff_max}{The longest wait between two retries, in seconds: a
+number of 0 or more. Default \code{60}. Longer waits are shortened to this
+value.}
+
+\item{ellmer_params}{Model settings, as a named list, e.g.
+\code{list(temperature = 0.7, max_tokens = 200)}. Default \code{NULL}, which keeps
+each model's own defaults.
+
+\strong{Common settings.} \code{temperature} controls how random the answers are:
+\code{0} gives nearly the same answer every time, higher values give more
+varied answers. \code{max_tokens} limits the length of the answer. All
+arguments of \code{\link[ellmer:params]{ellmer::params()}} can be used, e.g. \code{top_p}, \code{top_k},
+\code{stop_sequences} or \code{reasoning_effort}.
+
+\strong{Other names.} They are sent to the provider unchanged, as extra
+fields of the request. A name that looks like a typo of a known setting
+(e.g. \code{tempreature}) gives a warning.
+
+\strong{Settings per model.} Add a list named exactly like the model in the
+design: \code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
+Here \verb{llama3.1:8b} runs with temperature 0.2 and all other models with
+0.7. Entries that are not lists apply to all models; a model's own list
+overrides them. If a model is written with a provider in the design,
+e.g. \code{"ollama/llama3.1:8b"}, use that full name here too; a name that
+matches no model gives an error.
+
+\strong{Temperature and seed.} \code{temperature} must be a single number. It is
+recorded in the \code{temperature} result column (\code{NA} when not set). A
+\code{seed} given here is not used, because each call gets its own seed (see
+\code{seeds}).}
+
+\item{delay}{A pause between two calls, in seconds: a number of 0 or
+more. Default \code{0} (no pause). The pause applies across all models. Use
+it to stay below a provider's rate limit (the maximum number of requests
+allowed per minute), e.g. \code{delay = 1}.}
+
+\item{verbose}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), a progress bar
+with the estimated remaining time and short status messages are shown.
+With \code{FALSE}, these are hidden; warnings still appear.}
+
+\item{show_errors}{\code{TRUE} or \code{FALSE}. With \code{TRUE}, a message is printed
+for each call that fails, as soon as it fails. Default \code{FALSE}: failures
+are only recorded in the \code{failure_reason} column, and one warning at the
+end of the run sums them up.}
 
 \item{seed_order}{Integer vector: for each row of \code{tasks}, its position
 in \code{all_seeds} (the grid position of the call).}
@@ -156,9 +229,17 @@ in \code{all_seeds} (the grid position of the call).}
 \item{per_model_progress}{Logical: show one progress bar per model (calls
 of a model run consecutively) instead of one bar for all calls.}
 
-\item{...}{Additional arguments passed to \code{ellmer::chat()}.
-Use these to supply provider-specific options like API keys,
-headers, or extra request body parameters.}
+\item{...}{Further arguments for the ellmer function that connects to the
+provider (e.g. \code{\link[ellmer:chat_openai]{ellmer::chat_openai()}}). Use them for provider-specific
+options, e.g. \code{credentials} for an API key or \code{api_args} for extra
+fields of the request.
+
+\code{model}, \code{system_prompt}, \code{base_url}, \code{params} and \code{name} cannot be
+given here, because they come from the design, \code{host_url} and
+\code{ellmer_params}. Arguments whose name points to a secret (containing
+e.g. "key", "token", "password", "header" or "auth") are never stored
+with the result; other arguments are stored, because they can change
+the answers.}
 }
 \value{
 A data frame with one row per call, in run order.

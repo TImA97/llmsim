@@ -29,13 +29,17 @@ llm_simulation(
 )
 }
 \arguments{
-\item{design}{A sim_design object created by \code{\link[=create_design]{create_design()}}.
-It describes the prompt template, stimuli items, models, system
-prompts, and experimental factors.}
+\item{design}{The study design, created with \code{\link[=create_design]{create_design()}}. It holds
+the prompt template, the items, the models, the system prompts and the
+factors.}
 
-\item{iterations}{Integer >= 1. Number of iterations per condition x item
-combination. Increasing \code{iterations} allows estimating convergence and
-reducing variance across runs.}
+\item{iterations}{How often each condition is sent to its model: a whole
+number of at least 1. One iteration is one repetition of exactly the
+same prompt. Language models answer with some randomness, so several
+iterations show how much the answers vary.
+
+The run makes (number of conditions) x \code{iterations} calls. For example,
+a design with 12 conditions and \code{iterations = 5} makes 60 calls.}
 
 \item{provider}{The service that runs the models, e.g. \code{"ollama"},
 \code{"lmstudio"}, \code{"openai"}, \code{"anthropic"}, \code{"google_gemini"}, \code{"groq"} or
@@ -62,216 +66,373 @@ If \code{provider} is one of these services (\code{"openrouter"}, \code{"lmstudi
 add the service name in front:
 \code{models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")}.}
 
-\item{host_url}{Endpoint URL of the provider, or \code{NULL} (default) to use
-the provider's standard endpoint: \code{OLLAMA_BASE_URL} or
-\code{"http://localhost:11434"} for \code{"ollama"}, \code{"http://localhost:1234"} for
-\code{"lmstudio"}, and ellmer's built-in endpoint for cloud providers.
-\code{"openai_compatible"} servers require a URL pointing to the base of the
-API (e.g., \code{"http://your_url/v1"}).
-
-A single URL applies to all models that use \code{provider}. Models whose
-name carries a different provider prefix (e.g. \code{"openai/gpt-4.1-nano"}
-in an Ollama design) use that provider's own endpoint. To give models
-different URLs, pass a vector named by model, e.g.
-\code{c("ollama/llama3.1:8b" = "http://gpu-server:11434", "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")}; models not listed
-use their provider's standard endpoint. The endpoint used for each model
-is stored in \code{result$metadata$endpoints}, together with the model
-digest, parameter size and quantization reported by Ollama servers.}
-
-\item{response_schema}{An ellmer \code{type_object} that defines the expected
-structure of the LLM response. For example,
-\code{type_object(rating = type_integer("Rating"))} instructs the LLM to
-return a single integer rating. Each field becomes a result column of
-the declared type (integer, double, logical, or character for strings
-and enums). Array and object fields are stored as JSON text. A value
-that cannot be converted to its declared type is stored as \code{NA} and
-explained in \code{failure_reason}. Field names must not repeat a built-in
-result column or a factor name. If \code{NULL}, defaults to
-\code{type_object(rating = type_integer("Rating"))} with a warning.}
-
-\item{seeds}{Optional vector of whole-number seeds, one per LLM call
-(\code{nrow(design$design) * iterations}, in the order of the condition grid).
-If \code{NULL}, seeds are drawn from \code{1} to \code{1e9} without replacement using
-R's random number generator, so calling \code{\link[=set.seed]{set.seed()}} beforehand makes
-them reproducible. The seeds used are always stored in
-\code{result$metadata$seeds}; pass them back via \code{seeds} (or use
-\code{replicate_simulation(seeds = "same")}) to repeat a run.
-
-A seed makes sampling repeatable only where the provider supports it
-(e.g. Ollama, OpenAI-compatible servers, Gemini). Providers that ignore
-seeds (e.g. OpenAI, Anthropic) get no seed, their rows have \code{seed = NA},
-and a warning is given. Even with a seed, outputs can differ across
-hardware, software versions and model updates.}
-
-\item{checkpoint_dir}{Optional directory path for saving intermediate
-results during the simulation. When set, partial results are written
-to \code{checkpoint.rds} in this directory every \code{checkpoint_interval} calls,
-and also when the run stops because of an error or a user interrupt
-(Ctrl-C / Esc). An interrupted run can then be resumed with
-\code{\link[=continue_simulation]{continue_simulation()}}, or by calling \code{llm_simulation()} again with the
-same arguments. Use a stable path (not \code{tempfile()}), so the checkpoint
-survives a crashed R session. If \code{NULL} (default), no checkpointing
-occurs -- suitable for short runs only.}
-
-\item{checkpoint_interval}{Integer >= 1. Number of LLM calls between
-checkpoint saves. Default \code{50}.}
-
-\item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-file is deleted once the simulation has completed and its result has
-been built; the directory is removed too if nothing else is in it.
-When \code{FALSE}, the checkpoint is kept for audit purposes.}
-
-\item{max_retries}{Integer. Maximum number of retry attempts per LLM call
-before giving up. Only transient errors are retried: rate limits
-(HTTP 429), timeouts, server errors (HTTP 5xx), overloaded servers and
-failed connections. Other errors (e.g. invalid API key, unknown model,
-bad request) fail immediately. The number of retries is recorded in
-\code{number_of_retries}. Default \code{3}.}
-
-\item{backoff_base}{Numeric. Delay in seconds before the first retry;
-each further retry waits twice as long, up to \code{backoff_max}. Default \code{5}
-(i.e. 5, 10, 20 seconds).}
-
-\item{backoff_max}{Numeric. Maximum delay between retries in seconds.
-Default \code{60}.}
-
-\item{max_text_length}{Integer. Factor levels whose text exceeds this
-character count will be replaced with short IDs (e.g. \code{example_1})
-in the result data frame to keep checkpoints lean. The text <-> ID
-mapping is stored in the result metadata. Set to \code{NULL} (or \code{0}) to
-disable slimming. Default \code{20}.}
-
-\item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
-the simulation and print informational messages. Set to \code{FALSE} for
-silent execution.}
-
-\item{show_errors}{Logical. If \code{TRUE}, print a message for each LLM call
-that fails. Default \code{FALSE} — failures are silently recorded in
-\code{failure_reason} and can be inspected after the run.}
-
-\item{ellmer_params}{Optional named list of parameters passed to
-\code{ellmer::params()} for each LLM call, e.g. \code{list(temperature = 0.7, max_tokens = 200)}. Valid names are the arguments of
-\code{\link[ellmer:params]{ellmer::params()}} (\code{temperature}, \code{top_p}, \code{top_k}, \code{max_tokens},
-\code{stop_sequences}, \code{reasoning_effort}, ...). Other names are sent to the
-provider as extra request fields; a name that looks like a typo of a
-standard one (e.g. \code{tempreature}) gives a warning. \code{temperature} must
-be a number. To set parameters per model, add an
-entry named exactly like the model whose value is a list:
-\code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
-Entries that are not lists apply to all models; a model's own entry
-overrides them. \code{seed} is always set per call (see \code{seeds}) and cannot
-be set here. \code{temperature} must be a single number and is recorded in
-the \code{temperature} result column (\code{NA} when not set). Default \code{NULL}.}
-
-\item{delay}{Numeric >= 0. Seconds to sleep between successive LLM
-calls, across all models. Useful for avoiding rate limits on
-local or cloud providers. Default \code{0} (no delay).}
-
-\item{track_energy}{Character scalar controlling energy consumption
-tracking (via the Python \code{codecarbon} package, accessed through
-\code{reticulate}):
+\item{host_url}{The web address (URL) of the server that runs the models,
+as text. Default \code{NULL}, which uses the provider's usual address:
 \itemize{
-\item \code{"auto"} (default): track only when inference is local (e.g.
-\code{provider} is \code{"ollama"}, \code{"lmstudio"}, \code{"openai_compatible"}, or
-\code{host_url} points at localhost / a private network). Skipped for
-commercial providers, where inference runs on remote servers.
-\item \code{"on"}: always track, even for commercial providers (only the
-local hardware overhead is measured).
-\item \code{"off"}: never track.
+\item \code{"ollama"}: the environment variable \code{OLLAMA_BASE_URL} if it is set,
+otherwise \code{"http://localhost:11434"}.
+\item \code{"lmstudio"}: \code{"http://localhost:1234"}.
+\item Cloud providers (OpenAI, Anthropic, ...): the provider's official
+address, which ellmer knows.
 }
 
-Energy is measured in blocks of consecutive calls, because codecarbon
-needs about 1.5 seconds to measure one block (plus a few seconds to
-start and stop). A block ends at each checkpoint save (every
-\code{checkpoint_interval} calls, also without \code{checkpoint_dir}), when the
-next call uses another model (with \code{call_order = "grid"} or
-\code{"random_within_model"}), and when the run ends or stops; blocks at a
-model change can therefore be shorter. The measured
-blocks are stored in \code{result$metadata$energy_blocks} (model, calls
-covered, seconds, \code{energy_kwh}); these are the actual measurements. The
-result column \code{energy_kwh_share} gives each call a share of its block's
-energy in proportion to the call's duration. These shares are estimates,
-not measurements of single calls: they add up to the measured blocks, so
-totals per model are exact, while values per condition, item or call
-within a model are approximate. With \code{call_order = "random"} a block
-can contain several models (model \code{"mixed"}), so per-model totals are
-approximate too. Use \code{track_energy = "off"} when energy is not needed.
-Tracking degrades gracefully: if \code{reticulate} or \code{codecarbon} is
-unavailable, a warning is emitted and the shares are \code{NA}.}
+\strong{One address for all models.} A single URL, e.g.
+\code{host_url = "http://gpu-server:11434"}, applies to all models that use
+\code{provider}. Models with another provider in front of their name (e.g.
+\code{"openai/gpt-4.1-nano"} in an Ollama design) keep that provider's own
+address.
 
-\item{strip_items}{Logical. When \code{TRUE}, the returned \code{sim_result}
-does not store the verbatim item-text vector: \code{call_args$items} is
-set to \code{NULL} (the key is retained) and the item count is recorded
-in \code{metadata$n_items}. Use this when the stimuli are confidential or
-copyrighted and must not persist in a saved result, \code{.rds}, or
-\code{\link[=repro_pack]{repro_pack()}} bundle. The integer \code{item_id} index is unaffected, so
-\code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"} still works; analyses that
-need the text (default \code{join_criterion()}, \code{\link[=extend_simulation]{extend_simulation()}},
-\code{\link[=replicate_simulation]{replicate_simulation()}}) must supply the items separately (both accept
-an \code{items} argument). For a result you already have, use
-\code{\link[=remove_items]{remove_items()}}. Default \code{FALSE} (items are stored).
+\strong{Your own server.} With \code{provider = "openai_compatible"} a URL is
+required. It must point to the base of the server's interface, which
+usually ends in \verb{/v1}, e.g. \code{"http://my-server:8000/v1"}.
 
-Checkpoint interaction: the checkpoint created during the run (see
-\code{checkpoint_dir}) still contains the items, so \code{continue_simulation()}
-from that checkpoint works, and the setting itself is stored in the
-checkpoint's call arguments — a resumed result keeps the redaction.
+\strong{A different address per model.} Pass a vector whose names are the
+model names:
+\code{c("ollama/llama3.1:8b" = "http://gpu-server:11434", "lmstudio/qwen/qwen3-8b" = "http://localhost:1234")}.
+Models that are not listed use their provider's usual address.
 
-Hash invariant: \code{call_args_hash} is computed over the full
-(with-items) call arguments, so it identifies the \emph{run}, not the
-stored (redacted) object. Recomputing the hash from a redacted result's
-metadata will not reproduce it — do not treat a mismatch this way as an
-error.}
+The address used for each model is stored in
+\code{result$metadata$endpoints}. For Ollama servers this table also records
+the exact model version (digest), the model size and its quantization
+(how strongly the model was compressed).}
 
-\item{call_order}{Order in which the LLM calls are run:
+\item{response_schema}{The form the model's answer must take, built with
+ellmer's \verb{type_*()} functions. Default \code{NULL}, which asks for a single
+whole-number rating and gives a warning.
+
+The models are asked for "structured output": instead of free text,
+they fill in fields that you define. You describe the fields as an
+object, e.g.
+\code{ellmer::type_object(rating = ellmer::type_integer("Rating from 1 to 5"))}.
+The text inside \code{type_integer()} tells the model what the field means.
+
+\strong{Result columns.} Each field becomes a column of the result, with a
+matching type: \code{type_integer()} gives whole numbers, \code{type_number()}
+decimal numbers, \code{type_boolean()} \code{TRUE}/\code{FALSE}, and \code{type_string()} or
+\code{type_enum()} text. Lists (\code{type_array()}) and nested objects are stored
+as JSON text, e.g. \verb{["a","b"]}.
+
+\strong{Answers that do not fit.} If a value cannot be converted to its type
+(e.g. \code{"seven"} for a whole number), it is stored as \code{NA} and the
+\code{failure_reason} column says why.
+
+\strong{Field names.} They must differ from the built-in result columns
+(see the Value section) and from your factor names.}
+
+\item{seeds}{The random seeds, as a vector of whole numbers with one seed
+per call. Default \code{NULL}, which draws them for you.
+
+A seed is a number that fixes the model's random choices. The same
+prompt sent with the same seed to the same model should give the same
+answer, so seeds make a run repeatable.
+
+\strong{Drawn seeds.} With \code{seeds = NULL}, different seeds between 1 and
+1,000,000,000 are drawn with R's random number generator. Call
+\code{\link[=set.seed]{set.seed()}} before the run to make this draw repeatable.
+
+\strong{Your own seeds.} Give exactly one seed per call, i.e. (number of
+conditions) x \code{iterations} seeds. They are used in the order of the
+rows of \code{design$design}, with all iterations of a condition next to
+each other.
+
+\strong{Repeating a run.} The seeds used are always stored in
+\code{result$metadata$seeds}. Pass them back through \code{seeds}, or use
+\code{replicate_simulation(seeds = "same")}.
+
+\strong{Limits.} Only some providers use seeds (e.g. Ollama,
+OpenAI-compatible servers, Gemini). Others ignore them (e.g. OpenAI,
+Anthropic): their calls are sent without a seed, their \code{seed} column is
+\code{NA}, and you get a warning. Even with a seed, answers can differ
+between computers, software versions and model updates.}
+
+\item{checkpoint_dir}{A folder for saving progress during the run, as
+text, e.g. \code{"checkpoints/study1"}. Default \code{NULL}: nothing is saved
+during the run, which is fine for short runs.
+
+A checkpoint is a file with all answers collected so far. It is saved
+as \code{checkpoint.rds} in this folder every \code{checkpoint_interval} calls,
+and also when the run stops because of an error or because you
+interrupt it (Ctrl-C or Esc). The folder is created if it does not
+exist.
+
+\strong{Continuing a run.} Call \code{\link[=continue_simulation]{continue_simulation()}} with the same folder,
+or call \code{llm_simulation()} again with the same arguments. The run then
+starts after the last saved call. If the folder holds a checkpoint from
+a run with other settings, you get an error instead.
+
+\strong{What may change when continuing.} Settings that do not change the
+calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
+\code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
+\code{show_errors}, and credentials such as an API key. Everything else
+(the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
+\code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings and other \code{...}
+options) must be the same as in the interrupted run.
+
+\strong{After a successful run} the checkpoint file is deleted (see
+\code{cleanup_on_success}); after an error or interruption it is kept.
+
+Use a fixed folder, not \code{tempfile()}, so that the checkpoint is still
+there if R crashes.}
+
+\item{checkpoint_interval}{How many calls run between two checkpoint
+saves: a whole number of at least 1. Default \code{50}. A smaller number
+loses less work after a crash, but saves more often. The same number
+also sets the length of the energy measurement blocks (see the section
+"Energy measurement").}
+
+\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), the
+checkpoint file is deleted once the run has finished and the result is
+complete; the folder is deleted too if it is then empty. With \code{FALSE},
+the checkpoint is kept, e.g. as a record of the run.}
+
+\item{max_retries}{How often a failed call is tried again: a whole number
+of 0 or more. Default \code{3}; \code{0} means no second try.
+
+Only temporary problems are retried: too many requests (rate limits,
+HTTP status 429), timeouts, server errors (status 5xx), overloaded
+servers and failed connections. Other errors, such as a wrong API key,
+an unknown model name or an invalid request, fail at once, because
+trying again would not help.
+
+A call that still fails after all retries is kept as a row with its
+error in \code{failure_reason}. The column \code{number_of_retries} shows how
+many retries each call needed.}
+
+\item{backoff_base}{How long to wait before the first retry, in seconds:
+a number of 0 or more. Default \code{5}.
+
+Each further retry waits twice as long as the one before ("exponential
+backoff"), so the defaults wait 5, 10 and 20 seconds. The waiting gives
+an overloaded or rate-limited server time to recover.}
+
+\item{backoff_max}{The longest wait between two retries, in seconds: a
+number of 0 or more. Default \code{60}. Longer waits are shortened to this
+value.}
+
+\item{max_text_length}{The longest factor level, in characters, that is
+stored as full text in the result: a whole number. Default \code{20}. \code{NULL}
+or \code{0} turns this off, so all levels are stored as full text.
+
+Factor levels can be long, e.g. a paragraph of example text. Storing
+such text in every row makes results and checkpoints large. So if any
+level of a factor is longer than \code{max_text_length}, all levels of that
+factor are replaced by short labels in the result ("slimming").
+
+\strong{Labels.} If you named the factor levels, the names are used, e.g.
+\code{factors = list(example = c(none = "", long = "Example: ..."))} gives
+the labels \code{none} and \code{long}. Otherwise the labels are the factor name
+plus a number, e.g. \code{example_1}, \code{example_2}. The table of labels and
+full texts is stored in \code{result$metadata$factor_mappings}.}
+
+\item{verbose}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), a progress bar
+with the estimated remaining time and short status messages are shown.
+With \code{FALSE}, these are hidden; warnings still appear.}
+
+\item{show_errors}{\code{TRUE} or \code{FALSE}. With \code{TRUE}, a message is printed
+for each call that fails, as soon as it fails. Default \code{FALSE}: failures
+are only recorded in the \code{failure_reason} column, and one warning at the
+end of the run sums them up.}
+
+\item{ellmer_params}{Model settings, as a named list, e.g.
+\code{list(temperature = 0.7, max_tokens = 200)}. Default \code{NULL}, which keeps
+each model's own defaults.
+
+\strong{Common settings.} \code{temperature} controls how random the answers are:
+\code{0} gives nearly the same answer every time, higher values give more
+varied answers. \code{max_tokens} limits the length of the answer. All
+arguments of \code{\link[ellmer:params]{ellmer::params()}} can be used, e.g. \code{top_p}, \code{top_k},
+\code{stop_sequences} or \code{reasoning_effort}.
+
+\strong{Other names.} They are sent to the provider unchanged, as extra
+fields of the request. A name that looks like a typo of a known setting
+(e.g. \code{tempreature}) gives a warning.
+
+\strong{Settings per model.} Add a list named exactly like the model in the
+design: \code{list(temperature = 0.7, "llama3.1:8b" = list(temperature = 0.2))}.
+Here \verb{llama3.1:8b} runs with temperature 0.2 and all other models with
+0.7. Entries that are not lists apply to all models; a model's own list
+overrides them. If a model is written with a provider in the design,
+e.g. \code{"ollama/llama3.1:8b"}, use that full name here too; a name that
+matches no model gives an error.
+
+\strong{Temperature and seed.} \code{temperature} must be a single number. It is
+recorded in the \code{temperature} result column (\code{NA} when not set). A
+\code{seed} given here is not used, because each call gets its own seed (see
+\code{seeds}).}
+
+\item{delay}{A pause between two calls, in seconds: a number of 0 or
+more. Default \code{0} (no pause). The pause applies across all models. Use
+it to stay below a provider's rate limit (the maximum number of requests
+allowed per minute), e.g. \code{delay = 1}.}
+
+\item{track_energy}{Whether to measure the electricity used by the run:
+\code{"auto"} (default), \code{"on"} or \code{"off"}. Measuring needs the Python
+package \code{codecarbon}, which R uses through the \code{reticulate} package.
 \itemize{
-\item \code{"grid"} (default): condition-grid order. Models run one after
+\item \code{"auto"}: measure only if at least one model runs on your own
+computer or local network, e.g. with Ollama or LM Studio, or with a
+\code{host_url} on \code{localhost} or a private network. Cloud providers are
+not measured, because their computers are out of reach.
+\item \code{"on"}: always measure. For cloud providers this covers only your own
+computer, not the provider's servers.
+\item \code{"off"}: never measure. Use this when you do not need energy values.
+}
+
+If \code{codecarbon} is not available or fails to start, the run continues
+without measuring and the energy values are \code{NA}; with \code{"on"} you also
+get a warning. See the section "Energy measurement" for how the values
+are measured.}
+
+\item{strip_items}{\code{TRUE} or \code{FALSE}. With \code{TRUE}, the item texts are not
+stored in the result. Default \code{FALSE} (the texts are stored).
+
+Use this when the items are confidential or copyrighted and must not end
+up in a saved result, an \code{.rds} file or a \code{\link[=repro_pack]{repro_pack()}} archive. The
+\code{item_id} column (the number of each item) stays, so results can still
+be matched to the items. For a result you already have, use
+\code{\link[=remove_items]{remove_items()}}. See the section "Leaving out the item texts" for what
+this means for later analyses.}
+
+\item{call_order}{The order in which the calls are run:
+\itemize{
+\item \code{"grid"} (default): the order of the design. Models run one after
 another, and all iterations of a condition run back to back.
 \item \code{"random_within_model"}: models run one after another, but the calls
-of each model are shuffled. Recommended for local backends (Ollama,
-LM Studio), where switching models is slow.
-\item \code{"random"}: all calls are shuffled. Recommended for cloud APIs.
+of each model are shuffled. Recommended for models on your own
+computer (Ollama, LM Studio), where switching between models is slow.
+\item \code{"random"}: all calls are shuffled. Recommended for cloud providers.
 }
 
-Shuffling prevents slow changes during a run (server load, rate
-limiting, provider-side model updates) from lining up with particular
-conditions. The order is derived from the seeds, so it is reproducible
-and a resumed run continues in the same order. Results are always
-returned in grid order; the run order is stored in
-\code{result$metadata$run_order} and the start time of each call in
-\code{iteration_start_time}.}
+\strong{Why shuffle?} Things can change slowly during a run, e.g. server
+load, rate limits or a provider updating its model. In a fixed order
+such changes can line up with particular conditions and look like an
+effect of the condition. Shuffling spreads them across all conditions.
 
-\item{...}{Additional arguments passed to \code{ellmer::chat()}.
-Use these to supply provider-specific options like API keys,
-headers, or extra request body parameters.}
+\strong{Reproducible order.} The order is derived from the seeds, so it is
+the same when a run is repeated, and a continued run keeps it. Results
+are always returned in the order of the design. The order in which the
+calls actually ran is stored in \code{result$metadata$run_order}, and the
+start time of each call in the \code{iteration_start_time} column.}
+
+\item{...}{Further arguments for the ellmer function that connects to the
+provider (e.g. \code{\link[ellmer:chat_openai]{ellmer::chat_openai()}}). Use them for provider-specific
+options, e.g. \code{credentials} for an API key or \code{api_args} for extra
+fields of the request.
+
+\code{model}, \code{system_prompt}, \code{base_url}, \code{params} and \code{name} cannot be
+given here, because they come from the design, \code{host_url} and
+\code{ellmer_params}. Arguments whose name points to a secret (containing
+e.g. "key", "token", "password", "header" or "auth") are never stored
+with the result; other arguments are stored, because they can change
+the answers.}
 }
 \value{
-A \code{sim_result} S3 object containing a \code{data} element
-(data frame with one row per LLM call including columns:
-\code{model}, \code{system_prompt}, \code{item_id}, \code{iteration}, \code{temperature},
-\code{condition_id}, \code{number_of_retries}, \code{iteration_start_time}, \code{duration_ms},
-\code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{failure_reason}, \code{raw_response},
-\code{seed}, \code{energy_kwh_share}, plus dynamic columns from \code{response_schema}).
-\code{failure_reason} is \code{NA} for successful calls; for failed or invalid
-calls it holds the error message and \code{raw_response} the model's answer
-as returned (\code{NA} when the request itself failed, at most 10,000
-characters). The \code{metadata} element holds the call (with \code{...}
-values removed), call arguments, call argument hash, condition grid,
-seeds, run order, model endpoints, measured energy blocks, timing, versions, and factor
-slimming mappings.
+A \code{sim_result} object: a list with the parts \code{data} and
+\code{metadata}. Print it for an overview, use \code{\link[=summary]{summary()}} for statistics,
+and \code{result$rating} (or any other column name) to get one column.
+
+\strong{\code{data}} is a data frame with one row per call. Rows are in the order
+of the design. Columns:
+\itemize{
+\item \code{model}, \code{system_prompt}, one column per factor, \code{iteration} (1, 2,
+...) and \code{item_id} (the position of the item in \code{items}, not its
+text): which call this row belongs to.
+\item \code{condition_id}: the row number of the condition in \code{design$design}.
+\item \code{temperature}: the temperature used (\code{NA} when not set).
+\item \code{number_of_retries}: how many retries the call needed.
+\item \code{iteration_start_time}: when the call started.
+\item \code{duration_ms}: how long the call took, in milliseconds.
+\item \code{tokens_in}, \code{tokens_out}: tokens sent to and received from the model.
+Tokens are the word pieces that models read and write.
+\item \code{cost_usd}: the cost in US dollars, where ellmer knows the price.
+\item \code{energy_kwh_share}: estimated energy of the call in kilowatt hours
+(see the section "Energy measurement").
+\item \code{failure_reason}: \code{NA} for successful calls; otherwise the error.
+\item \code{raw_response}: for failed or unusable calls, the model's answer as
+text (at most 10,000 characters); \code{NA} if no answer arrived and for
+successful calls.
+\item \code{seed}: the seed of the call (\code{NA} where the provider ignores seeds).
+\item one column per field of \code{response_schema}, e.g. \code{rating}.
+}
+
+\strong{\code{metadata}} is a list with the settings of the run (values passed
+through \code{...} are left out of the stored function call), a fingerprint
+of these settings, the full list of calls (the conditions with their
+iterations), the seeds, the run order, the address of each model, the
+measured energy blocks, start and end time, the versions of R, llmsim
+and ellmer, information about the R session, and the labels of slimmed
+factor levels.
 }
 \description{
-Accept a \code{\link[=create_design]{create_design()}} object describing what to run, along with
-simulation parameters controlling how the run is executed. The
-function expands the design into a full condition grid (including
-iterations), then iterates over every model x condition x item x
-iteration combination, calling the LLM backend and collecting
-structured ratings.
+Sends every prompt of a study design to the language models and collects
+their answers. Describe your study first with \code{\link[=create_design]{create_design()}}, then pass
+the design to this function.
 }
-\section{Prompt Templates}{
+\details{
+The design lists every \emph{condition}: one combination of model, system
+prompt, item and factor levels. \code{llm_simulation()} sends each condition to
+its model \code{iterations} times. Every one of these requests ("calls") gives
+one row in the result, with the model's answer and information about the
+call, such as its duration, the number of tokens, the cost and any error.
 
-Prompt templates use \code{{{placeholder}}} syntax. The reserved placeholder
-\code{item} is filled from the \code{items} argument in the design. All other
-placeholders must have a matching entry in \code{factors}.
+Long runs can save their progress to disk and continue after a crash or an
+interruption (see \code{checkpoint_dir}). Calls that fail are recorded, not
+dropped, so the result always has one row per planned call.
+}
+\section{Prompt templates}{
+
+Prompt templates use \code{{{placeholder}}} markers. The placeholder
+\code{{{item}}} is filled with each item of the design. Every other
+placeholder needs a factor of the same name in \code{\link[=create_design]{create_design()}}.
+}
+
+\section{Energy measurement}{
+
+Measuring a single call would slow the run down: \code{codecarbon} needs about
+1.5 seconds per measurement, plus a few seconds to start and stop. So
+energy is measured for blocks of consecutive calls. A block ends:
+\itemize{
+\item at each checkpoint save, i.e. every \code{checkpoint_interval} calls (also
+when \code{checkpoint_dir} is \code{NULL}),
+\item when the next call uses another model (with \code{call_order = "grid"} or
+\code{"random_within_model"}), so blocks at a model change can be shorter,
+\item when the run ends or stops.
+}
+
+\strong{Measured values.} The blocks are stored in
+\code{result$metadata$energy_blocks}, with the model, the calls covered, the
+duration in seconds and \code{energy_kwh}. These are the actual measurements.
+
+\strong{Estimated values.} The column \code{energy_kwh_share} gives each call a
+share of its block's energy, in proportion to how long the call took.
+The shares add up to the measured blocks, so totals per model are exact.
+Values per condition, item or call within a model are estimates. With
+\code{call_order = "random"}, a block can contain several models (shown as
+model \code{"mixed"}), so totals per model are estimates as well.
+}
+
+\section{Leaving out the item texts}{
+
+With \code{strip_items = TRUE}, the item texts are removed from the stored
+settings of the result, and the number of items is kept in
+\code{result$metadata$n_items}.
+
+\strong{Analyses.} Everything that only needs \code{item_id} still works, e.g.
+\code{\link[=join_criterion]{join_criterion()}} with \code{by = "item_id"}. Functions that need the texts,
+such as \code{\link[=join_criterion]{join_criterion()}} with its default matching,
+\code{\link[=extend_simulation]{extend_simulation()}} and \code{\link[=replicate_simulation]{replicate_simulation()}}, need the items given
+again through their \code{items} argument.
+
+\strong{Checkpoints.} A checkpoint written during the run still contains the
+items, so \code{\link[=continue_simulation]{continue_simulation()}} works with it. The setting is stored
+with the checkpoint, so a continued run also leaves the texts out of its
+result.
+
+\strong{Fingerprint of the settings.} The stored fingerprint
+(\code{call_args_hash}) is computed from the settings with the item texts. It
+identifies the run, not the stored object. Computing it again from a
+result without item texts gives a different value; this is expected and
+not an error.
 }
 
 \examples{

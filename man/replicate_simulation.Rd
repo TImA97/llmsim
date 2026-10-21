@@ -2,7 +2,7 @@
 % Please edit documentation in R/reproducibility.R
 \name{replicate_simulation}
 \alias{replicate_simulation}
-\title{Re-run a simulation from a stored result}
+\title{Run a study again from its result}
 \usage{
 replicate_simulation(
   sim_result,
@@ -14,36 +14,74 @@ replicate_simulation(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
+\item{sim_result}{The earlier result: a \code{sim_result} object from a single
+\code{\link[=llm_simulation]{llm_simulation()}} run.}
 
-\item{iterations}{Integer >= 1. Number of iterations for the re-run.
-Defaults to the number of iterations of the original run.}
+\item{iterations}{Optional whole number >= 1: how often each condition is
+repeated in the re-run. \code{NULL} (default) uses the original number. Must
+stay at the original number when \code{seeds = "same"}.}
 
-\item{seeds}{Either \code{"new"} (default) to draw fresh seeds, which checks
-whether the results hold up under new random draws, or \code{"same"} to
-reuse the original seeds, which repeats the original run as closely as
-the provider allows (requires the original number of iterations).
-A numeric vector of seeds is also accepted.}
+\item{seeds}{Which seeds to use: \code{"new"} (default) for new random seeds,
+\code{"same"} for the seeds of the original run, or a vector of whole
+numbers with one seed per call (see \code{seeds} in \code{\link[=llm_simulation]{llm_simulation()}}). New
+seeds are drawn with R's random number generator, so call \code{\link[=set.seed]{set.seed()}}
+first if the re-run itself should be repeatable.}
 
-\item{items}{Optional character vector of stimuli. If \code{NULL} (default),
-the items stored in the result's metadata are used. Required when the
-stored items are redacted (see \code{\link[=remove_items]{remove_items()}} /
-\code{llm_simulation(strip_items = TRUE)}): replication of a stripped
-result errors unless the items are supplied here.}
+\item{items}{Optional character vector of items (the texts to rate).
+\code{NULL} (default) uses the items stored in the result. Required if the
+items were removed from the result (with \code{\link[=remove_items]{remove_items()}} or
+\code{strip_items = TRUE}); pass them in the original order, so that
+\code{item_id} means the same item as before.}
 
-\item{verbose}{Logical. Show a progress bar during execution. Default \code{TRUE}.}
+\item{verbose}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), a progress bar and
+messages are shown.}
 
-\item{...}{Additional arguments passed to \code{ellmer::chat()}, such as API
-keys. These are never stored in a result, so they must be supplied again.}
+\item{...}{Further arguments passed to \code{ellmer::chat()}, e.g. an API key
+(see Details). They replace stored options of the same name.}
 }
 \value{
-A \code{sim_result} object from the re-run.
+A \code{sim_result} object with the result of the re-run.
 }
 \description{
-Rebuilds the design from a \code{sim_result} object's metadata and runs
-\code{\link[=llm_simulation]{llm_simulation()}} again with the same prompt, items, models, factors,
-provider settings and response schema. The re-run is a fresh run: no
-\code{checkpoint_dir} is passed.
+Runs a simulation again with the same setup as an earlier result: the
+same prompt, items, models, system prompts, factors, provider, server
+address, model settings and response schema. You do not need the
+original code, only the result, e.g. one loaded with
+\code{\link[=read_repro_pack]{read_repro_pack()}} or \code{readRDS()}.
+}
+\details{
+Use this to check a study. There are two kinds of check:
+
+\strong{Same seeds (\code{seeds = "same"}).} A seed is a number that fixes the
+random choices a model makes when it writes an answer. With the original
+seeds, the re-run repeats the original run as closely as possible. Use
+this to test whether the results can be reproduced. Answers can still
+differ, because results can change with other hardware, software
+versions or model updates. Some providers (e.g. OpenAI, Anthropic) ignore
+seeds altogether: their calls are sent without a seed (the \code{seed} column
+is \code{NA} and a warning is given), so for these models \code{seeds = "same"}
+is not a reproduction test.
+
+\strong{New seeds (\code{seeds = "new"}, the default).} The re-run makes new random
+choices. Use this to test whether your conclusions hold up with new
+answers, optionally with more \code{iterations}.
+
+The re-run is a new, separate run and returns its own result. It does not
+save checkpoints. Only a single run can be re-run; for a combined result
+(from \code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}) you get an error.
+A warning is given if the result was made with another version of
+llmsim.
+
+Settings that are not arguments here (retries, waiting times, call
+order, energy tracking, shortening of long factor levels) are taken from
+the original run. If the original result had its items removed, the
+re-run's result has them removed too.
+
+\strong{API keys and other credentials.} Credentials (API keys, tokens,
+passwords, authentication headers) are never stored in a result. Pass
+them again through \code{...}, or set them as environment variables (e.g.
+\code{OPENAI_API_KEY}). Other options passed through \code{...} in the original run
+(e.g. \code{api_args}) are stored and reused.
 }
 \examples{
 \dontrun{
@@ -58,4 +96,9 @@ all.equal(result$data$rating, same$data$rating)
 fresh <- replicate_simulation(result, iterations = 10)
 }
 
+}
+\seealso{
+\code{\link[=continue_simulation]{continue_simulation()}} to finish an interrupted run from its
+checkpoint (\code{replicate_simulation()} always starts a complete new run);
+\code{\link[=extend_simulation]{extend_simulation()}} to run more and combine it with the original.
 }

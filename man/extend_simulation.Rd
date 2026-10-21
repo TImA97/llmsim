@@ -2,7 +2,7 @@
 % Please edit documentation in R/extend_simulation.R
 \name{extend_simulation}
 \alias{extend_simulation}
-\title{Extend a simulation with modified parameters}
+\title{Add a new run to an existing result}
 \usage{
 extend_simulation(
   sim_result,
@@ -25,102 +25,132 @@ extend_simulation(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}} or
-a previous \code{\link[=extend_simulation]{extend_simulation()}} call. If \code{sim_result} is the output
-of a prior \code{extend_simulation()}, the parameters of the most recent
-(extended) run are used as the base for the next extension. This
-means you can chain multiple \code{extend_simulation()} calls, each
-building on the previous run's settings.}
+\item{sim_result}{The existing result: a \code{sim_result} object from
+\code{\link[=llm_simulation]{llm_simulation()}}, \code{\link[=extend_simulation]{extend_simulation()}} or \code{\link[=combine_simulations]{combine_simulations()}}.
+For a combined result, the settings of its last run are used.}
 
-\item{prompt}{Optional character string with an updated prompt
-template. If \code{NULL}, the prompt from the base run is preserved.}
+\item{prompt}{Optional new prompt template (a character string with
+\code{{{item}}} and your factor placeholders). \code{NULL} (default) keeps the
+existing prompt.}
 
-\item{items}{Optional character vector of stimuli to rate.
-If \code{NULL}, the items from the base run are preserved.}
+\item{items}{Optional character vector of items (the texts to rate) for
+the new run, e.g. \code{c("new item 1", "new item 2")}. \code{NULL} (default)
+keeps the existing items. Required if the existing result's items were
+removed with \code{\link[=remove_items]{remove_items()}} or \code{strip_items = TRUE}.}
 
-\item{models}{Optional character vector of model names.
-If \code{NULL}, the models from the base run are preserved.}
+\item{models}{Optional character vector of model names for the new run,
+e.g. \code{c("llama3.1:8b", "qwen3:8b")}. \code{NULL} (default) keeps the existing
+models.}
 
-\item{system_prompt}{Optional character vector of system prompts.
-If \code{NULL}, the system prompt(s) from the base run are preserved.}
+\item{system_prompt}{Optional character vector of system prompts for the
+new run. \code{NULL} (default) keeps the existing ones.}
 
-\item{factors}{Optional named list of experimental factors.
-If \code{NULL}, the factors from the base run are preserved.}
+\item{factors}{Optional named list of factors for the new run, as in
+\code{\link[=create_design]{create_design()}}, e.g. \code{list(style = c("formal", "casual"))}. \code{NULL}
+(default) keeps the existing factors.}
 
-\item{iterations}{Optional integer >= 1. Number of iterations for the
-extended run. If \code{NULL}, the \code{iterations} from the base run is preserved.}
+\item{iterations}{Optional whole number >= 1: how often each condition is
+repeated in the new run. \code{NULL} (default) keeps the existing number.}
 
-\item{response_schema}{Optional ellmer \code{type_object}. If \code{NULL},
-the response schema from the base run is preserved.}
+\item{response_schema}{Optional description of the answer format, made
+with \code{ellmer::type_object()} (see \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default)
+keeps the existing schema. A different schema gives different columns,
+which are filled with \code{NA} where a run has no such column.}
 
-\item{ellmer_params}{Optional list of additional arguments passed to
-the ellmer chat handle. If \code{NULL}, the settings from the base run
-are preserved (per-model entries only for models still in the run).}
+\item{ellmer_params}{Optional named list of model settings such as
+temperature, e.g. \code{list(temperature = 0.2)} (see \code{\link[=llm_simulation]{llm_simulation()}}).
+\code{NULL} (default) keeps the existing settings; settings for single models
+are kept only for models that are still in the run.}
 
-\item{provider, host_url}{Optional provider and endpoint for the new run
-(see \code{\link[=llm_simulation]{llm_simulation()}}). If \code{NULL}, the base run's settings are kept;
-a per-model \code{host_url} then only keeps the entries of models still in
-the run.}
+\item{provider, host_url}{Optional service and server address for the new
+run (see \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default) keeps the existing ones;
+server addresses given per model are kept only for models that are
+still in the run.}
 
-\item{strip_items}{Optional logical. Whether the extended run's result
-should have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}).
-If \code{NULL} (default), the base run's state is inherited: extending a
-redacted result keeps the combined result redacted, so item-level
-analyses of the combined object keep working.}
+\item{strip_items}{Optional \code{TRUE} or \code{FALSE}: whether the item texts are
+left out of the new run's result (see \code{\link[=remove_items]{remove_items()}}). \code{NULL}
+(default) does the same as the existing result: if its items were
+removed, they are removed from the new run too.}
 
-\item{checkpoint_dir}{Optional directory path for saving intermediate
-results of the \emph{extended} run, as in \code{\link[=llm_simulation]{llm_simulation()}}. When set, an
-interrupted extension can be resumed without re-running completed calls.}
+\item{checkpoint_dir}{Optional folder where the new run saves its
+progress (see Details), e.g. \code{"checkpoints/extension"}. \code{NULL}
+(default) saves nothing.}
 
-\item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
-between checkpoint saves. Default \code{50}.}
+\item{checkpoint_interval}{Whole number >= 1: how many model calls are
+made between two saves. Default \code{50}.}
 
-\item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-file is deleted after a successful run (see \code{\link[=llm_simulation]{llm_simulation()}}). When
-\code{FALSE}, the checkpoint is retained for audit purposes.}
+\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), the
+checkpoint file is deleted after the new run has finished. Use \code{FALSE}
+to keep it.}
 
-\item{verbose}{Logical. If \code{TRUE} (default), show a progress bar
-during the extended simulation. Set to \code{FALSE} for silent execution.}
+\item{verbose}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), a progress bar and
+messages are shown during the new run.}
 
-\item{...}{Additional arguments passed to \code{ellmer::chat()} for the new
-run, e.g. API keys. These override stored options of the same name.}
+\item{...}{Further arguments passed to \code{ellmer::chat()} for the new run,
+e.g. an API key (see Details). They replace stored options of the same
+name.}
 }
 \value{
-A \code{sim_result} object combining the original and extended
-results. The \code{data} element includes a \code{simulation_id} column
-with values \code{"simulation_1"}, \code{"simulation_2"}, etc. When the input
-\code{sim_result} is itself the product of a prior \code{extend_simulation()},
-the previous \code{simulation_id} values are preserved and the new run
-receives the next numerical ID.
+A \code{sim_result} object with the rows of the existing result and of
+the new run, told apart by the \code{simulation_id} column. Existing
+\code{simulation_id} values are kept.
 }
 \description{
-Take an existing \code{\link[=llm_simulation]{llm_simulation()}} result and re-run the simulation
-with modified parameters (e.g., more items, different sampling
-parameters, extra iterations) while preserving all original settings (provider,
-host URL, retry configuration). The new results are combined with
-the original via \code{\link[=combine_simulations]{combine_simulations()}} and returned as a single
-\code{sim_result} object with a \code{simulation_id} column distinguishing
-the two runs.
+Runs a new simulation that reuses the settings of an existing result,
+with the changes you ask for, and returns both runs together as one
+result. Use this to add more items, more models, more iterations or a
+different temperature to a study without typing the whole setup again.
 }
 \details{
-The extended run inherits the provider, \code{host_url} (unless given), retry,
-and backoff settings from the base run. Set \code{checkpoint_dir} so that an interrupted
-extension does not lose the new results: calling \code{\link[=extend_simulation]{extend_simulation()}}
-again with the same arguments and the same \code{checkpoint_dir} resumes the
-extended run from where it stopped.
+Every argument you leave at \code{NULL} is taken from the existing result.
+For example, \code{extend_simulation(res, models = "qwen3:8b")} runs the same
+prompt, items, factors and iterations with a new model. Settings that
+are not arguments here (retries, waiting times, call order, energy
+tracking, shortening of long factor levels) are always taken from the
+existing result.
 
-Non-secret \code{...} options of the original call (e.g. \code{api_args}) are
-stored with the result and reused. Credentials (API keys, tokens, auth
-headers) are never stored: pass them again through \code{...}, or set them as
-environment variables (e.g. \code{OPENAI_API_KEY}), which \code{ellmer} reads at
-call time.
+The new run is a separate run with its own new seeds (the random starting
+values of the models; see \code{seeds} in \code{\link[=llm_simulation]{llm_simulation()}}). It does not
+repeat or continue the calls of the existing result.
+
+The two runs are joined with \code{\link[=combine_simulations]{combine_simulations()}}. The column
+\code{simulation_id} tells them apart: \code{"simulation_1"} for the existing
+result and \code{"simulation_2"} for the new run.
+
+\strong{Extending several times.} You can extend an extended result again.
+The new run then starts from the settings of the most recent run, and
+gets the next number, e.g. \code{"simulation_3"}.
+
+\strong{Checkpoints.} A checkpoint is a file in which partial results are
+saved during a run. If you set \code{checkpoint_dir} and the new run is
+interrupted, call \code{extend_simulation()} again with the same arguments and
+the same \code{checkpoint_dir}: the new run continues where it stopped
+instead of starting over.
+
+\strong{API keys and other credentials.} Credentials (API keys, tokens,
+passwords, authentication headers) are never stored in a result. Pass
+them again through \code{...}, or set them as environment variables (e.g.
+\code{OPENAI_API_KEY}), which \code{ellmer} reads by itself. Other options you
+passed through \code{...} in the original run (e.g. \code{api_args}) are stored
+and reused.
+
+\strong{Item numbers.} \code{item_id} numbers the items within each run. If the new
+run uses different \code{items}, \code{item_id = 1} can mean a different item in
+each run, so compare items within a run or by their text.
 }
 \examples{
 \dontrun{
 result <- llm_simulation(design, iterations = 2, provider = "ollama",
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+
+# Same setup, a second run with 5 iterations
 extended <- extend_simulation(result, iterations = 5)
 summary(extended)
 }
 
+}
+\seealso{
+\code{\link[=combine_simulations]{combine_simulations()}} to join results that already exist,
+without running anything; \code{\link[=continue_simulation]{continue_simulation()}} to finish a run that
+was interrupted.
 }

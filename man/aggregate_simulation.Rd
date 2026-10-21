@@ -2,7 +2,7 @@
 % Please edit documentation in R/aggregate_simulation.R
 \name{aggregate_simulation}
 \alias{aggregate_simulation}
-\title{Aggregate Simulation Results}
+\title{Summarise ratings per item, model or condition}
 \usage{
 aggregate_simulation(
   sim_result,
@@ -18,82 +18,112 @@ aggregate_simulation(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("item")} which resolves to the \code{"item_id"} column.
-Accepts \code{"item"} as an alias for \code{"item_id"}. When \code{NULL} or \code{""},
-returns the raw result data frame without aggregation (passthrough).
-When grouping by \code{item}/\code{item_id} on a combined result, all runs must
-have used identical items in identical order (otherwise an error is
-raised, since \code{item_id} is only meaningful relative to each run's own
-items vector).}
+\item{group_by}{Names of the columns that define the groups, as a
+character vector. Default \code{"item"}: one group per item. Items are
+identified by the column \code{item_id}, their position in the \code{items} of
+the design (the item texts are in \code{result$metadata$call_args$items}). Examples: \code{"model"}, \code{c("model", "item")},
+\code{c("model", "style", "item")}. \code{NULL} or \code{""} returns the data
+unchanged, one row per call.}
 
-\item{cols}{Character vector of content columns to aggregate.
-Default \code{NULL} which uses all numeric schema-derived columns.}
+\item{cols}{Names of the columns to summarise, as a character vector,
+e.g. \code{"rating"}. Default \code{NULL} uses all numeric fields of your
+\code{response_schema} (columns added by the package, factor columns and
+criterion columns from \code{\link[=join_criterion]{join_criterion()}} are skipped). Columns that
+are not numeric are dropped with a warning.}
 
-\item{fun}{A function applied to each group (default \code{mean}). It is called
-as \code{fun(x)}, where \code{x} is the group's values. When \code{na_rm = TRUE} (the
-default) \code{NA}s are removed from \code{x} before the call, so \code{fun} can be a
-plain one-argument function such as \code{mean}, \code{sd}, or
-\code{function(x) median(x)}. A one-sided formula is also accepted (e.g.
-\code{~ median(x)} or \code{~ quantile(x, probs = c(0.25, 0.5, 0.75))}). When using
-a formula, \code{x} is the sole argument passed to the body; bare names like
-\code{mean}, \code{sd} resolve through R's lexical scope (parent frames), so local
-variables defined inside the function that calls \code{aggregate_simulation}
-are not accessible.
-When \code{na_rm = TRUE}, NAs are stripped before evaluation, so any
-\code{na.rm} argument inside the formula is unnecessary (the values arrive
-clean). If \code{fun} returns a single value per group, SE and CI are also computed.
-If it returns a vector (multi-value), separate columns are created per value
-position; SE/CI are computed per position (analytically by default, or
-via bootstrap when \code{boot = TRUE}).}
+\item{fun}{The summary to compute per group. Default \code{mean}. Give a
+function that takes the group's values, e.g. \code{median}, \code{sd} or
+\code{function(x) mean(x > 3)}. A formula using \code{x} for the values works as
+well, e.g. \code{~ median(x)} or \code{~ quantile(x, c(0.25, 0.5, 0.75))}.
+Missing values are removed before \code{fun} is called (see \code{na_rm}), so
+\code{fun} does not need \code{na.rm = TRUE}. A formula can use the objects
+that exist where the formula was written.}
 
-\item{na_rm}{Logical. When \code{TRUE} (default), \code{NA} values are removed from
-each column before \code{fun} is called, so \code{fun} can ignore \code{NA}s (e.g.
-\code{mean}, \code{sd}, \code{function(x) median(x)}). When \code{FALSE}, \code{fun} receives the
-raw values including \code{NA}s and must handle them itself — for example to
-compute an \code{na_count} or to apply \code{na.rm} inside the function.}
+\item{na_rm}{Whether missing values (\code{NA}, e.g. from failed calls) are
+removed before \code{fun} is called, \code{TRUE} or \code{FALSE}. Default \code{TRUE}.
+With \code{FALSE}, \code{fun} gets the values with \code{NA}s and must handle them
+itself, e.g. \code{fun = function(x) sum(is.na(x))} to count them.}
 
-\item{ci_level}{Numeric strictly in \verb{(0, 1)}. Confidence level for the
-confidence interval. Default \code{0.95}. Set to \code{NULL} to skip CI computation.}
+\item{ci_level}{Confidence level of the interval, a number between \code{0}
+and \code{1} (exclusive). Default \code{0.95}. \code{NULL} skips SE and interval.}
 
-\item{ci_lower_bound}{Numeric scalar or \code{NULL} (default). If set, CI lower
-bounds are clipped to be no smaller than this value. Useful for bounded
-scales (e.g. \code{1} for a 1-5 rating scale).}
+\item{ci_lower_bound, ci_upper_bound}{Lowest and highest value the
+interval may reach, as numbers, or \code{NULL} (default) for no limit.
+Use them for bounded rating scales: on a 1-5 scale,
+\code{ci_lower_bound = 1} and \code{ci_upper_bound = 5} keep the interval within
+the scale.}
 
-\item{ci_upper_bound}{Numeric scalar or \code{NULL} (default). If set, CI upper
-bounds are clipped to be no larger than this value. Useful for bounded
-scales (e.g. \code{5} for a 1-5 rating scale).}
+\item{boot}{Whether SE and interval come from the bootstrap (\code{TRUE}) or
+the usual formula (\code{FALSE}, default). See Details.}
 
-\item{boot}{Logical. When \code{FALSE} (default), SE and CI use the standard
-analytical formula on the raw data (\verb{agg_val ± t * se}, where \code{t} is the
-critical value from a \code{t} distribution with \code{df = n - 1}). Note: the SE is
-based on the raw values, so this is only correct for \code{fun = mean}. For
-other functions (e.g. \code{sd}, \code{median}), set \code{boot = TRUE} to bootstrap the
-statistic and get a consistent SE/CI (a warning is issued when
-\code{boot = FALSE} with a non-mean \code{fun}). When \code{TRUE}, bootstrap the statistic
-and use the percentile method (quantiles of the bootstrap distribution).}
-
-\item{n_boot}{Integer >= 2. Number of bootstrap resamples. Default \code{1000}.}
+\item{n_boot}{Number of bootstrap resamples, a whole number of at least
+\code{2}. Only used with \code{boot = TRUE}. Default \code{1000}.}
 }
 \value{
-A data.frame. When \code{group_by} is \code{NULL} or \code{""}, returns the raw
-result data. Otherwise, returns a data.frame with the \code{group_by} columns
-plus per-column results. For scalar aggregation functions: \verb{\{col\}_agg},
-\verb{\{col\}_se}, \verb{\{col\}_ci_lower}, \verb{\{col\}_ci_upper}, \verb{\{col\}_n}. For multi-value
-aggregation functions (e.g.\ \code{quantile}), separate columns are created per
-value position: \verb{\{col\}_agg.\{pos\}}, \verb{\{col\}_se.\{pos\}}, \verb{\{col\}_ci_lower.\{pos\}},
-\verb{\{col\}_ci_upper.\{pos\}}, and \verb{\{col\}_n}, where \code{{pos}} is the value name
-(sanitized) or a 1-based index. An attribute
-\code{aggregate_metadata} contains the grouping columns, aggregated columns,
-function name, CI level, and observation counts.
+With \code{group_by = NULL} or \code{""}: the result data, one row per
+call. Otherwise a data frame with one row per group: the \code{group_by}
+columns plus, for each summarised column \code{col} (e.g. \code{rating}):
+\itemize{
+\item \code{col_agg}: the result of \code{fun}, e.g. the mean rating;
+\item \code{col_se}: its standard error;
+\item \code{col_ci_lower}, \code{col_ci_upper}: the confidence interval;
+\item \code{col_n}: the number of non-missing values in the group.
+}
+
+If \code{fun} returns several values, the columns get a suffix per value:
+its name (e.g. \code{rating_agg.25} for the 25 percent quantile; characters
+other than letters, digits, \code{.}, \verb{_} and \code{-} are removed) or its
+position (\code{.1}, \code{.2}, ...). \code{col_n} appears once. The attribute
+\code{aggregate_metadata} records the settings used (grouping columns,
+summarised columns, \code{fun}, \code{ci_level}, bootstrap settings).
 }
 \description{
-Extract and aggregate schema-derived columns from a \code{sim_result} object
-at any granularity. Groups by the specified columns, then computes an
-aggregation function (default: mean) with standard error and confidence
-interval for each numeric content column.
+This function answers what the average rating of each item is and how
+certain that average is. It groups the model calls, e.g. by item or by
+model, and summarises each answer column per group. By default it
+reports the mean with its standard error and confidence interval.
+
+Use it to get one value per item (for example to compare with criterion
+values yourself), to compare models or prompt variants, or to apply your
+own summary such as the median.
+}
+\details{
+\strong{Grouping.} All calls with the same values in the \code{group_by} columns
+form one group, and each group becomes one row. Everything not named in
+\code{group_by} is pooled. With the default \code{group_by = "item"}, the ratings
+of all models, system prompts, factor levels and iterations are pooled
+per item. To keep models apart, use \code{group_by = c("model", "item")}.
+
+\strong{Standard error and confidence interval.} The standard error (SE)
+describes how precisely the group mean is known from the calls you
+made; it gets smaller with more calls. The confidence interval is a
+range around the mean built so that, over many repeated studies, it
+contains the true mean in a share of \code{ci_level} (e.g. 95 percent) of
+them. By default both come from the usual formula: SE is the standard
+deviation divided by the square root of the number of values, and the
+interval is the result of \code{fun} plus or minus a t quantile times SE.
+This formula fits the mean only. For other summaries, use \code{boot = TRUE};
+a warning reminds you when \code{fun} is not \code{mean}.
+
+\strong{Bootstrap.} With \code{boot = TRUE}, the values of a group are resampled
+with replacement \code{n_boot} times and \code{fun} is applied to each resample.
+SE is the standard deviation of these results, and the interval runs
+from their lower to their upper percentile (e.g. 2.5th and 97.5th for
+\code{ci_level = 0.95}). This works for any summary, e.g. the median.
+
+\strong{Groups with fewer than two values} get \code{NA} for SE and interval.
+
+\strong{Summaries that return several values.} If \code{fun} returns more than
+one value per group, e.g. \code{~ quantile(x, c(0.25, 0.75))}, each value
+gets its own set of columns (see Value).
+
+\strong{Combined results.} When grouping by item in a result from
+\code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}, all runs must have
+used the same items in the same order, because \code{item_id} (the position
+of an item in the item list) is treated as the same item in every run.
+Otherwise the function stops with an error.
 }
 \examples{
 \dontrun{
@@ -107,13 +137,13 @@ interval for each numeric content column.
   res <- llm_simulation(design, provider = "ollama", iterations = 5,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 
-  # Per-item mean ratings
+  # Mean rating per item (all models and styles pooled)
   aggregate_simulation(res)
 
-  # Per model-item breakdown
+  # Mean rating per model and item
   aggregate_simulation(res, group_by = c("model", "item"))
 
-  # Median instead of mean
+  # Median instead of mean (boot = TRUE gives a fitting interval)
   aggregate_simulation(res, fun = median)
 
   # One-sided formula (data is x; NAs are removed before the call)
@@ -125,4 +155,9 @@ interval for each numeric content column.
   # Raw data (no aggregation)
   aggregate_simulation(res, group_by = NULL)
 }
+}
+\seealso{
+\code{\link[=summary.sim_result]{summary.sim_result()}} for a quick printed overview of a run
+(failures, statistics per model and factor); \code{aggregate_simulation()}
+returns a table of values per group for further analysis.
 }

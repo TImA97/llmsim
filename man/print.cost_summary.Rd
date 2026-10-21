@@ -2,18 +2,22 @@
 % Please edit documentation in R/simulation_result.R
 \name{print.cost_summary}
 \alias{print.cost_summary}
-\title{Print a cost_summary object}
+\title{Print a cost summary}
 \usage{
 \method{print}{cost_summary}(x, ...)
 }
 \arguments{
-\item{x}{A cost_summary object}
+\item{x}{A \code{cost_summary} object from \code{\link[=cost_summary]{cost_summary()}}.}
 
-\item{...}{Unused}
+\item{...}{Not used.}
 }
 \value{
-The object (invisibly)
+\code{x}, unchanged and invisibly.
 }
 \description{
-Print a cost_summary object
+Prints the tables made by \code{\link[=cost_summary]{cost_summary()}}: usage per group and in total,
+the extrapolation table (if any), and the total run time. Costs are shown
+in US dollars, energy in kilowatt hours (\code{kWh}) and durations in seconds.
+Missing values are shown as \code{NA}. Group names longer than 30 characters
+are shortened.
 }

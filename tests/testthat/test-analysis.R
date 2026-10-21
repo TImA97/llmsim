@@ -577,3 +577,37 @@ test_that("compute_correlations returns NA when every sub-group is below min_n",
   expect_true(is.na(out$cor_mcse_ci_lb))
   expect_true(is.na(out$cor_mcse_ci_ub))
 })
+
+# --- "item" as an alias for item_id in group_by ---
+
+test_that("group_by = 'item' means item_id in all analysis functions", {
+  res <- mock_sim_result()
+  crit <- data.frame(item_text = c("A", "B"), gold = c(3, 5))
+  res <- llmsim::join_criterion(res, crit, key_col = "item_text")
+
+  expect_equal(
+    llmsim::compute_errors(res, "rating", "gold", group_by = "item"),
+    llmsim::compute_errors(res, "rating", "gold", group_by = "item_id")
+  )
+  expect_equal(
+    llmsim::cost_summary(res, group_by = "item", extrapolate = NULL),
+    llmsim::cost_summary(res, group_by = "item_id", extrapolate = NULL)
+  )
+  expect_equal(
+    llmsim::missingness_report(res, group_by = c("model", "item")),
+    llmsim::missingness_report(res, group_by = c("model", "item_id"))
+  )
+  bm <- llmsim::boot_means(res, "rating", group_by = "item", n_iter = 1,
+                           repetitions = 2, seed = 1)
+  expect_equal(sum(names(bm) == "item_id"), 1)
+  expect_equal(
+    bm,
+    llmsim::boot_means(res, "rating", group_by = "item_id", n_iter = 1,
+                       repetitions = 2, seed = 1)
+  )
+  expect_true("item_id" %in% names(
+    llmsim::compute_correlations(res, "rating", "gold",
+                                 group_by = c("model", "item"))
+  ))
+  expect_s3_class(llmsim::plot_distribution(res, facet_by = "item"), "ggplot")
+})

@@ -2,50 +2,95 @@
 % Please edit documentation in R/simulation_design.R
 \name{create_design}
 \alias{create_design}
-\title{Create a simulation design object}
+\title{Create a study design}
 \usage{
 create_design(prompt, items, models, system_prompt, factors = list())
 }
 \arguments{
-\item{prompt}{A character string specifying the prompt structure, a
-character vector (concatenated into one string), or a path to a
-\code{.md} / \code{.txt} file containing the prompt. Placeholders use double
-braces, e.g. \code{{{item}}}, \code{{{scale}}}, \code{{{example}}}. The \code{item}
-placeholder is reserved and is automatically filled from the
-\code{items} argument; \code{model} and \code{system_prompt} are filled from the
-design. Any other placeholder must be defined in \code{factors}.}
+\item{prompt}{The prompt template: the text sent to the model, with
+placeholders in double curly braces, e.g.
+\code{"Rate {{item}} on a scale from 1 to 5."}. It can be given as:
+\itemize{
+\item one piece of text,
+\item a vector of text, which is joined into one text with spaces,
+\item the path to a \code{.md} or \code{.txt} file that contains the template.
+}
 
-\item{items}{Character vector of stimuli to rate. Each item is
-substituted for \code{item} in the prompt during the simulation loop.}
+\strong{Placeholders.} \code{{{item}}} is replaced by each item. \code{{{model}}} and
+\code{{{system_prompt}}} are replaced by the model name and system prompt of
+the condition. Every other placeholder, e.g. \code{{{style}}}, needs a factor
+of the same name in \code{factors}.}
 
-\item{models}{A character vector of model names.}
+\item{items}{The stimuli to be rated, as a vector of text, e.g.
+\code{c("a sunny day", "a traffic jam")}. Each item is put into the prompt
+in place of \code{{{item}}}.}
 
-\item{system_prompt}{A character vector of one or more system prompts.}
+\item{models}{The names of the models to use, as a vector of text, e.g.
+\code{c("llama3.1:8b", "mistral")}. To use models from several providers,
+put the provider in front of the name, e.g. \code{"openai/gpt-4.1-nano"}
+(see the \code{provider} argument of \code{\link[=llm_simulation]{llm_simulation()}}).}
 
-\item{factors}{A named list where each name is a placeholder and each
-value is a character vector of levels. Factor names must not collide
-with any built-in condition-grid or result column — \code{item},
-\code{condition_id}, \code{simulation_id}, \code{model}, \code{system_prompt},
+\item{system_prompt}{One or more system prompts, as a vector of text. A
+system prompt is a general instruction that the model receives before
+the actual prompt, e.g. \code{"You are a careful rater."}. Several system
+prompts are treated like a factor: every condition is run with each of
+them. Placeholders are not filled in system prompts.}
+
+\item{factors}{The experimental factors, as a named list. Default
+\code{list()} (no factors). Each name is a placeholder in the prompt, and
+each value is a vector with the levels (versions) of that factor, e.g.
+\code{list(style = c("formal", "casual"))} fills \code{{{style}}} once with
+\code{"formal"} and once with \code{"casual"}.
+
+\strong{Labels for long levels.} You can name the levels, e.g.
+\code{list(example = c(none = "", long = "Example: a holiday is rated 5."))}.
+\code{\link[=llm_simulation]{llm_simulation()}} uses these names as short labels when the levels are
+too long to store in every row of the result (see its
+\code{max_text_length} argument).
+
+\strong{Rules.} The levels of a factor must all be different. Factor names
+must differ from the built-in columns of the design and the result:
+\code{item}, \code{condition_id}, \code{simulation_id}, \code{model}, \code{system_prompt},
 \code{temperature}, \code{item_id}, \code{iteration}, \code{number_of_retries},
 \code{iteration_start_time}, \code{duration_ms}, \code{tokens_in}, \code{tokens_out},
-\code{cost_usd}, \code{energy_kwh_share}, \code{failure_reason}, \code{raw_response}, and \code{seed} are reserved
-(they collide with managed result columns) and cannot be used as
-factor names. Note that \code{temperature} is \emph{not} a fillable placeholder
-— it is a per-call result column set by the simulation (via
-\code{ellmer_params}), so \code{{{temperature}}} is neither a valid factor nor
-a valid placeholder.}
+\code{cost_usd}, \code{energy_kwh_share}, \code{failure_reason}, \code{raw_response} and
+\code{seed}. In particular, \code{temperature} cannot be a factor or a
+placeholder; set it with the \code{ellmer_params} argument of
+\code{\link[=llm_simulation]{llm_simulation()}}.}
 }
 \value{
-A \code{sim_design} S3 object containing a \code{design} data frame
-(one row per unique condition) and a \code{metadata} list with the
-original arguments.
+A \code{sim_design} object, a list with two parts:
+\itemize{
+\item \code{design}: the condition grid, a data frame with one row per
+condition. Columns: \code{condition_id} (row number), \code{item_id} (the
+position of the item in \code{items}), \code{system_prompt}, one column per
+factor, and \code{model}.
+\item \code{metadata}: the prompt template, items, models, system prompts,
+factors and the labels of the factor levels.
+}
 }
 \description{
-Describes WHAT to run: the prompt template, stimuli items, models,
-system prompts, and experimental factors.
-This object is passed to \code{\link[=llm_simulation]{llm_simulation()}} which adds the HOW
-(iterations, provider, checkpoint settings, etc.).
+Describes \emph{what} your study sends to the language models: the prompt, the
+items to be rated, the experimental factors, the models and the system
+prompts. Pass the result to \code{\link[=llm_simulation]{llm_simulation()}}, which decides \emph{how} the
+study is run (number of repetitions, provider, saving progress, ...).
 }
+\details{
+The design crosses all its parts: every item is combined with every
+factor level, every system prompt and every model. Each combination is
+one \emph{condition}. The list of all conditions is the \emph{condition grid},
+stored in \code{design$design}. Check the design with \code{print()},
+\code{\link[=show_prompts]{show_prompts()}} or \code{\link[=expand_design]{expand_design()}} before you start a run.
+}
+\section{Checks}{
+
+\code{create_design()} stops with an error if the prompt uses a placeholder
+that is not defined. It warns if the prompt has no \code{{{item}}} (all items
+would get the same prompt), if a factor is not used in the prompt (its
+levels would give identical prompts), if a system prompt contains
+\code{{{...}}}, and if items, models or system prompts contain duplicates.
+}
+
 \examples{
 \dontrun{
 design <- create_design(

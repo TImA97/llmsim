@@ -2,7 +2,7 @@
 % Please edit documentation in R/continue_simulation.R
 \name{continue_simulation}
 \alias{continue_simulation}
-\title{Continue a simulation from a checkpoint}
+\title{Resume an interrupted run}
 \usage{
 continue_simulation(
   checkpoint_dir,
@@ -15,66 +15,90 @@ continue_simulation(
 )
 }
 \arguments{
-\item{checkpoint_dir}{Path to the checkpoint directory created by a previous
-\code{\link[=llm_simulation]{llm_simulation()}} call with \code{checkpoint_dir} set.}
+\item{checkpoint_dir}{The folder you gave as \code{checkpoint_dir} when you
+started the run, e.g. \code{"my_checkpoints"}. It must contain
+\code{checkpoint.rds}.}
 
-\item{checkpoint_interval}{Integer >= 1. Number of inner-loop iterations
-between checkpoint saves for the resumed run. Default \code{50}.}
+\item{checkpoint_interval}{Whole number >= 1: how many model calls are
+made between two saves in the resumed run. Default \code{50}.}
 
-\item{cleanup_on_success}{Logical. When \code{TRUE} (default), the checkpoint
-file is deleted after a successful run (see \code{\link[=llm_simulation]{llm_simulation()}}). When
-\code{FALSE}, the checkpoint is retained for audit purposes.}
+\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), the
+checkpoint file is deleted once the run has finished. Use \code{FALSE} to
+keep it.}
 
-\item{verbose}{Logical. If \code{TRUE} (default), show a progress bar during
-the resumed simulation and print informational messages. Set to \code{FALSE} for
-silent execution.}
+\item{verbose}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), a progress bar and
+messages are shown.}
 
-\item{show_errors}{Logical. If \code{TRUE}, print a message for each LLM call
-that fails. Default \code{FALSE} — failures are silently recorded in
-\code{failure_reason} and can be inspected after the run.}
+\item{show_errors}{\code{TRUE} or \code{FALSE}. If \code{TRUE}, a message is printed for
+each failed call. Default \code{FALSE}: failures are recorded in the
+\code{failure_reason} column, which you can inspect after the run.}
 
-\item{strip_items}{Optional logical. Whether the returned result should
-have its item-text vector redacted (see \code{\link[=llm_simulation]{llm_simulation()}}). If \code{NULL}
-(default), the value stored in the checkpoint is inherited, so a run
-started with \code{strip_items = TRUE} stays redacted after resuming.}
+\item{strip_items}{Optional \code{TRUE} or \code{FALSE}: whether the item texts are
+left out of the finished result (see \code{\link[=remove_items]{remove_items()}}). \code{NULL}
+(default) uses the setting of the original run. The checkpoint itself
+always contains the items, so the run can be resumed either way.}
 
-\item{...}{Additional arguments passed to \code{\link[ellmer:chat]{ellmer::chat()}}. Use these to
-supply provider-specific options like API keys or headers. Credentials
-are never stored in checkpoints and must be re-supplied here when
-resuming (unless they come from environment variables). Other options
-given to the original run (e.g. \code{api_args}) are stored and reused
-automatically; values given here take precedence.
-
-Note: \code{llm_simulation()} parameters cannot be overridden through \code{...}.
-In particular, \code{max_retries}, \code{backoff_base}, and \code{backoff_max} are
-always taken from the checkpoint: they are part of the checkpoint's
-call-argument hash, so overriding them would invalidate the checkpoint.
-Any such names supplied in \code{...} are dropped with a warning naming them,
-and names that closely resemble an \code{llm_simulation()} parameter
-(likely typos) trigger a warning before being forwarded to
-\code{ellmer::chat()}.}
+\item{...}{Further arguments passed to \code{\link[ellmer:chat]{ellmer::chat()}}, e.g. an API key
+(see Details).}
 }
 \value{
-A \code{sim_result} object with the same rows, seeds and call
-arguments as an uninterrupted run. \code{iteration_start_time} and
-\code{duration_ms} record when and how long each call actually ran;
-\code{metadata$start_time} is the start of the original run, so
-\code{metadata$total_seconds} includes the time the run was interrupted.
+A \code{sim_result} object, the same as from an uninterrupted run of
+\code{\link[=llm_simulation]{llm_simulation()}}.
 }
 \description{
-Convenience wrapper that resumes an interrupted simulation from a checkpoint
-directory without re-supplying the original arguments. The function reads
-the stored checkpoint, validates the call arguments match, and calls
-\code{\link[=llm_simulation]{llm_simulation()}} internally to resume from where the previous run left off.
+Use this after a run was interrupted, e.g. because R crashed, the
+computer restarted, the server went down or you pressed Esc / Ctrl-C.
+The run continues where it stopped: calls that were already saved are
+not made again. You only need the folder of the checkpoint; all other
+settings are read from it.
+}
+\details{
+A checkpoint is a file (\code{checkpoint.rds}) in which \code{\link[=llm_simulation]{llm_simulation()}}
+saves the results so far, together with all settings of the run. It is
+written only if you set \code{checkpoint_dir} when you started the run.
+
+The finished result is the same as if the run had not been interrupted:
+same rows, same seeds (the random starting values of the models) and
+same settings.
+
+Calling \code{\link[=llm_simulation]{llm_simulation()}} again with exactly the same arguments and the
+same \code{checkpoint_dir} resumes the run as well; \code{continue_simulation()}
+saves you from typing them again.
+
+\strong{API keys and other credentials.} Credentials (API keys, tokens,
+passwords, authentication headers) are never stored in a checkpoint.
+If the run needs one and it is not set as an environment variable (e.g.
+\code{OPENAI_API_KEY}), pass it again through \code{...}. Other options you passed
+through \code{...} in the original run (e.g. \code{api_args}) are stored and reused
+automatically, so you do not need to repeat them. Giving such an option a
+different value is refused with an error, because it would change the
+remaining calls.
+
+\strong{Settings that cannot be changed.} All settings of \code{\link[=llm_simulation]{llm_simulation()}}
+(models, items, iterations, retries, ...) come from the checkpoint and
+cannot be changed through \code{...}, so that the remaining calls are made
+exactly like the saved ones. Use the arguments of this function for the
+few settings that may change (saving, messages, item removal). Other
+\code{\link[=llm_simulation]{llm_simulation()}} arguments given in \code{...} are dropped with a warning. Arguments whose names look like a typo of an \code{\link[=llm_simulation]{llm_simulation()}}
+argument also give a warning, but are still passed to \code{ellmer::chat()}.
+
+\strong{Time stamps.} \code{iteration_start_time} and \code{duration_ms} show when and
+how long each call actually ran. \code{metadata$start_time} is the start of the
+original run, so \code{metadata$total_seconds} includes the time during which
+the run was stopped.
 }
 \examples{
 \dontrun{
-# First run with checkpointing enabled
+# Start a run that saves its progress in the folder "my_checkpoints"
 result <- llm_simulation(design, iterations = 100, provider = "ollama",
                          checkpoint_dir = "my_checkpoints")
 
-# If the run is interrupted, resume without re-supplying arguments:
+# If the run is interrupted, continue it later from that folder:
 result <- continue_simulation("my_checkpoints")
 }
 
+}
+\seealso{
+\code{\link[=replicate_simulation]{replicate_simulation()}} to repeat a finished run from the
+start; \code{\link[=extend_simulation]{extend_simulation()}} to add new calls to a finished run.
 }

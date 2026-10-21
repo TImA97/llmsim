@@ -2,22 +2,25 @@
 % Please edit documentation in R/simulation_design.R
 \name{print.sim_design}
 \alias{print.sim_design}
-\title{Print a sim_design object}
+\title{Print an overview of a study design}
 \usage{
 \method{print}{sim_design}(x, max_labels = 10, ...)
 }
 \arguments{
-\item{x}{A sim_design object}
+\item{x}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{max_labels}{Integer. Maximum number of factor labels to display
-per factor. If a factor has more levels, only the first \code{max_labels}
-are shown followed by \code{...}. Default \code{10}.}
+\item{max_labels}{How many labels to show per factor at most: a whole
+number. Default \code{10}. If a factor has more levels, the first
+\code{max_labels} are shown, followed by \code{...}.}
 
-\item{...}{Unused}
+\item{...}{Not used.}
 }
 \value{
-The object (invisibly)
+The design, invisibly (it is not printed again).
 }
 \description{
-Print a sim_design object
+Shows the number of conditions, the models, the number of items and
+system prompts, and the levels of each factor. Factor levels are shown
+by their labels: the names you gave them, or the factor name plus a
+number (e.g. \code{style_1}).
 }

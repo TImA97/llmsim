@@ -219,7 +219,7 @@ For a scalar statistic this returns one row per group with `rating_agg`, `rating
 
 ## Join Criterion Data
 
-To compare LLM ratings against human judgments or other reference data, use `join_criterion()`. The join is performed on item text:
+To compare LLM ratings with a criterion, i.e. reference values for each item such as human ratings or known true values, use `join_criterion()`. The join is performed on item text:
 
 ```{r, eval = FALSE}
 criterion_data <- data.frame(
@@ -259,7 +259,7 @@ Each row shows the mean correlation, its confidence interval bounds, and MCSE (M
 
 ## Compute Errors
 
-This answers the question: *how far off are LLM ratings from human judgments on average?* The `compute_errors()` function computes mean absolute error (MAE) and root mean squared error (RMSE) — lower values indicate LLM ratings closer to the criterion.
+This answers the question: *how far off are LLM ratings from the criterion on average?* The `compute_errors()` function computes mean absolute error (MAE) and root mean squared error (RMSE) — lower values indicate LLM ratings closer to the criterion.
 
 ```{r, eval = FALSE}
 errors <- compute_errors(
@@ -331,7 +331,7 @@ plot_distribution(
 
 ### Correlation Plots
 
-Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model isn't tracking human patterns.
+Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion.
 
 ```{r, eval = FALSE}
 plot_correlations(

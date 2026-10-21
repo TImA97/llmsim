@@ -2,7 +2,7 @@
 % Please edit documentation in R/plots.R
 \name{plot_distribution}
 \alias{plot_distribution}
-\title{Plot Distribution of Ratings}
+\title{Plot the distribution of ratings}
 \usage{
 plot_distribution(
   sim_result,
@@ -14,25 +14,35 @@ plot_distribution(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{value_col}{Column to plot. Default \code{"rating"}.}
+\item{value_col}{Name of the column to plot, as a string. Usually a
+field of your \code{response_schema}. Default \code{"rating"}.}
 
-\item{facet_by}{Column name to facet by. Default \code{NULL} (no faceting).}
+\item{facet_by}{Name of a column that splits the plot into one panel
+per value, as a string, e.g. \code{"model"}. Default \code{NULL} (one panel).}
 
-\item{geom}{Character scalar: \code{"histogram"} or \code{"density"}. Default \code{"histogram"}.}
+\item{geom}{Kind of plot: \code{"histogram"} (default) or \code{"density"}.}
 
-\item{bin_width}{Width of histogram bins. Only used when \code{geom = "histogram"}.
-Default \code{NULL} (ggplot2 auto).}
+\item{bin_width}{Width of the histogram bars in rating units, e.g. \code{1}
+for one bar per point of a 1-5 scale. Only used for histograms.
+Default \code{NULL} lets ggplot2 choose.}
 
-\item{...}{Additional arguments passed to the plot layers.}
+\item{...}{Further arguments passed to \code{\link[ggplot2:geom_histogram]{ggplot2::geom_histogram()}} or
+\code{\link[ggplot2:geom_density]{ggplot2::geom_density()}}, e.g. \code{fill = "steelblue"}.}
 }
 \value{
-A ggplot2 object.
+A ggplot object. Print it to show the plot, or add ggplot2
+layers and themes with \code{+}.
 }
 \description{
-Produces a histogram with a frequency polygon overlay for a schema-derived column
-(default: \code{rating}). Optionally facets by model or any other column.
+This plot answers which ratings a model gives and how often. It shows
+how the values of one answer column are spread, as a histogram (bars
+counting how often each range of values occurs) or as a smoothed
+density curve.
+
+Use it to check the answers before analysing them, e.g. whether a model
+uses the whole rating scale or always gives the same rating.
 }
 \examples{
 \dontrun{

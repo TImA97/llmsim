@@ -2,7 +2,7 @@
 % Please edit documentation in R/analysis.R
 \name{boot_correlations}
 \alias{boot_correlations}
-\title{Bootstrap Correlation with Criterion Ratings}
+\title{Correlation with the criterion for different numbers of iterations}
 \usage{
 boot_correlations(
   sim_result,
@@ -17,57 +17,109 @@ boot_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).
-For combined results, all runs must have used identical items in
-identical order (see \code{\link[=boot_means]{boot_means()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
+i.e. a simulation result with criterion columns added.}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}). Required when \code{boot_df = NULL}; ignored when
-\code{boot_df} is provided.}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string, e.g. \code{"rating"}. Needed unless you supply \code{boot_df}.}
 
-\item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}).}
+\item{criterion_col}{Name of the criterion column to compare with, as a
+string, e.g. \code{"gold_rating"}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("model")}.}
+\item{group_by}{Names of the columns to report results for, as a
+character vector. You get one curve per combination of their values.
+Default \code{"model"}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
+because each correlation is computed across the items.}
 
-\item{n_iter}{Integer vector of sample sizes to evaluate.
-Default \code{c(1, 5, 10, 25, 50, 100)}.}
+\item{n_iter}{The numbers of iterations to simulate, as a vector of
+whole numbers, e.g. \code{c(1, 5, 10, 25)}. Default \code{NULL}, which uses
+\code{c(1, 5, 10, 25, 50, 100)} and silently skips values above the number
+of iterations you collected. Values you set yourself that are too
+large are skipped with a warning.}
 
-\item{repetitions}{Integer. Number of resampling repetitions.
-Default \code{100}.}
+\item{repetitions}{How often the random drawing is repeated for each
+\code{n_iter} value, a whole number. Default \code{NULL}, which means \code{100}.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Coverage of the percentile range
-\code{cor_lb} to \code{cor_ub}. Default \code{0.95}.}
+\item{ci_level}{Share of the per-repetition correlations covered by
+\code{cor_lb} to \code{cor_ub}, a number between \code{0} and \code{1}. Default \code{0.95}.}
 
-\item{seed}{Integer seed for reproducibility. Default \code{NULL} (no seed set).}
+\item{seed}{A whole number that fixes the random draws, so the same
+call gives the same result again, e.g. \code{seed = 42}. The random number
+state of your R session is left unchanged. Default \code{NULL} (different
+draws each time).}
 
-\item{boot_df}{Optional data frame from \code{\link[=boot_means]{boot_means()}}. If provided,
-the bootstrap resampling step is skipped, and \code{n_iter} and \code{repetitions}
-are derived from the data. Default \code{NULL} (compute internally).}
+\item{boot_df}{Optional output of \code{\link[=boot_means]{boot_means()}} to reuse instead of
+resampling again. Default \code{NULL} (resample here).}
 }
 \value{
-A data frame with columns: the grouping columns, \code{n_iter},
-\code{correlation} (mean over repetitions), \code{cor_lb}, \code{cor_ub} (percentile
-range over repetitions), \code{cor_mcse} (Monte Carlo standard error of
-\code{correlation}), and \code{n} (number of items).
+A data frame with one row per \code{group_by} combination and
+\code{n_iter} value, and these columns:
+\itemize{
+\item the \code{group_by} columns;
+\item \code{n_iter}: the number of iterations per item;
+\item \code{correlation}: mean correlation with the criterion over the
+repetitions;
+\item \code{cor_lb}, \code{cor_ub}: lower and upper end of the percentile range of
+correlations over the repetitions;
+\item \code{cor_mcse}: Monte Carlo standard error of \code{correlation};
+\item \code{n}: number of items used for the correlations.
+}
 }
 \description{
-Uses bootstrap means (either pre-computed via \code{\link[=boot_means]{boot_means()}} or computed
-internally) to estimate how correlation with a criterion improves as
-more LLM iterations are averaged. Produces an aggregation-to-stability
-curve: how correlation changes as a function of the number of averaged
-iterations.
+This function answers how many times you need to ask a model about each
+item before its average rating agrees well with the criterion. Asking
+several times and averaging smooths out random variation in the
+answers, so the correlation with the criterion usually rises with the
+number of iterations and then levels off. This function shows that
+curve.
+
+For each number of iterations in \code{n_iter}, it simulates studies that
+asked the model that many times per item (see \code{\link[=boot_means]{boot_means()}}),
+correlates the simulated average ratings with the criterion, and
+reports the typical correlation and how much it varies. Use it to decide
+how many iterations a study needs. \code{\link[=plot_boot_correlations]{plot_boot_correlations()}} draws the
+result.
+
+Run \code{\link[=join_criterion]{join_criterion()}} first, so that the result contains the criterion
+values (a reference value for each item, e.g. human ratings or known
+true values).
 }
 \details{
-For each repetition, the bootstrap means of each condition (see
-\code{\link[=boot_means]{boot_means()}}) are correlated with the criterion across items; these
-correlations are averaged over the conditions that are not in
-\code{group_by}. \code{correlation} is the mean over repetitions, and \code{cor_lb} /
-\code{cor_ub} are the \code{ci_level} percentile range over repetitions: the range
-of correlations a study with \code{n_iter} iterations per item would
-typically obtain. This range does not shrink with more \code{repetitions};
-the precision of \code{correlation} itself is given by \code{cor_mcse}.
+\strong{How the values are computed.} For each \code{n_iter} value, the simulated
+item means of one repetition are correlated with the criterion across
+items (Pearson correlation). This happens separately for every
+condition: one combination of model, system prompt, temperature and
+factor levels, plus the run (\code{simulation_id}) in a combined result (not
+including the item, because the correlation is computed across items).
+Within each repetition, the correlations of conditions that are not in
+\code{group_by} are averaged. This gives one correlation per repetition and
+\code{group_by} combination. These are then summarised over the repetitions:
+\itemize{
+\item \code{correlation} is their mean.
+\item \code{cor_lb} and \code{cor_ub} are their percentile range: the middle
+\code{ci_level} share of them (e.g. the 2.5th and 97.5th percentile for
+\code{ci_level = 0.95}). This range shows how much the correlation of a
+single study with \code{n_iter} iterations per item could vary. It is not
+a confidence interval of \code{correlation} and does not get narrower with
+more \code{repetitions}.
+\item \code{cor_mcse} is the Monte Carlo standard error of \code{correlation}: the
+standard deviation of the per-repetition correlations divided by the
+square root of their number. It shows how precisely \code{correlation} is
+known and gets smaller with more \code{repetitions}.
+}
+
+A correlation needs at least 3 items with both a simulated mean and a
+criterion value; with fewer, it is \code{NA} and left out of the averages.
+
+\strong{Reusing resampled values.} Resampling can take a while. You can run
+\code{\link[=boot_means]{boot_means()}} once and pass its output as \code{boot_df}. \code{n_iter} and
+\code{repetitions} are then taken from \code{boot_df}, and \code{n_iter},
+\code{repetitions}, \code{seed} and \code{llm_col} are not used for resampling.
+Conditions that are in the result but missing from \code{boot_df} are left
+out with a warning.
+
+\strong{Combined results.} All runs must have used the same items in the
+same order; see \code{\link[=boot_means]{boot_means()}}.
 }
 \examples{
 \dontrun{
@@ -78,6 +130,8 @@ the precision of \code{correlation} itself is given by \code{cor_mcse}.
   res <- llm_simulation(design, provider = "ollama", iterations = 50,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+  # Correlation with the criterion when averaging 1, 5, ..., 50 ratings
+  # per item
   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
 }

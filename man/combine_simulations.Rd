@@ -2,43 +2,86 @@
 % Please edit documentation in R/combine_simulations.R
 \name{combine_simulations}
 \alias{combine_simulations}
-\title{Combine multiple sim_result objects}
+\title{Combine several results into one}
 \usage{
 combine_simulations(..., force_join = FALSE, names = NULL)
 }
 \arguments{
-\item{...}{Either bare \code{sim_result} objects (\code{combine_simulations(a, b)}) or a
-single \code{list} of \code{sim_result} objects (\code{combine_simulations(list(a, b))}).}
+\item{...}{The results to combine: either separate \code{sim_result} objects,
+e.g. \code{combine_simulations(a, b)}, or one list of them, e.g.
+\code{combine_simulations(list(a, b))}. At least two are needed.}
 
-\item{force_join}{Logical. If \code{FALSE} (default), error when input sims
-have different column sets. If \code{TRUE}, include all unique columns from
-all inputs — missing columns are filled with \code{NA}. The managed
-\code{simulation_id} column is excluded from this comparison: an input that
-already carries a \code{simulation_id} (from a prior
-\code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}) can therefore be
-combined with a fresh result without \code{force_join = TRUE}.}
+\item{force_join}{\code{TRUE} or \code{FALSE}. If \code{FALSE} (default), results with
+different columns give an error. If \code{TRUE}, all columns are kept and
+missing values are filled with \code{NA}. The \code{simulation_id} column does
+not count here, so a combined result can be combined with a new result
+without \code{force_join = TRUE}.
 
-\item{names}{Character vector of simulation IDs \strong{for the inputs that do
-not already carry a \code{simulation_id} column}. If \code{NULL} (default),
-auto-generated as \code{"simulation_1"}, \code{"simulation_2"}, etc. — for
-chained combines the numeric sequence continues over the existing
-\code{"simulation_<n>"} IDs found in all inputs, so combined results never
-contain duplicate \code{simulation_id} values. If supplied, its length must
-equal the number of inputs \emph{without} a \code{simulation_id} column; names
-are applied to those inputs in the order they are passed.}
+Different columns usually mean different response schemas or factors,
+i.e. runs that measured different things. With \code{force_join = TRUE}
+they are combined anyway, so check that the runs are comparable before
+analysing them together, and group by \code{simulation_id} where they are
+not.}
+
+\item{names}{Optional character vector of IDs for the runs, used as
+values of \code{simulation_id}, e.g. \code{c("pilot", "main")}. Give one name
+per input that has no \code{simulation_id} yet (i.e. that is not itself a
+combined result), in the order you pass the inputs. If \code{NULL}
+(default), the IDs are \code{"simulation_1"}, \code{"simulation_2"}, and so on;
+when some inputs are already combined, the numbering continues after
+their highest number.}
 }
 \value{
-A \code{sim_result} object with combined data and list-based metadata.
+A \code{sim_result} object containing the rows of all inputs, with a
+\code{simulation_id} column, and the metadata of all runs.
 }
 \description{
-Merges two or more \code{sim_result} objects into a single \code{sim_result}.
-All simulation data are concatenated (with a \code{simulation_id} column added),
-and all metadata fields are preserved as lists — one entry per input sim.
+Puts the results of two or more runs into a single result, so you can
+analyse them together. Use this when you ran a study in several parts,
+e.g. one run per model, or a second run with more items, and want one
+table of all answers.
+}
+\details{
+The data tables are stacked on top of each other. A new column
+\code{simulation_id} says which run each row came from, e.g.
+\code{"simulation_1"} or a name you choose with \code{names}. The metadata of all
+runs is kept, one entry per run.
+
+\strong{Results that are already combined.} You can combine a combined result
+again, e.g. \code{combine_simulations(combined, res3)}. Rows that already have
+a \code{simulation_id} keep it; only the new runs get one. If two inputs use
+the same automatic ID (e.g. both contain \code{"simulation_1"}), the later
+input's IDs are renumbered so that every run keeps a distinct ID. Two
+inputs with the same custom ID give an error.
+
+\strong{Different columns.} Runs with different response schemas or factors
+have different columns. By default this is an error, so that you do not
+mix unrelated studies by accident. With \code{force_join = TRUE} all columns
+are kept and missing values are filled with \code{NA}.
+
+\strong{Metadata of a combined result.} Most metadata entries become lists
+with one entry per run, in the order of the runs: e.g.
+\code{metadata$call_args[[2]]} holds the settings of the second run and
+\code{metadata$simulation_ids[[2]]} its \code{simulation_id}. The seeds of all runs
+are joined into one vector.
+
+\strong{Shortened factor levels.} Long factor levels are stored as short
+labels such as \code{"style_1"} (see \code{max_text_length} in \code{\link[=llm_simulation]{llm_simulation()}}).
+Each run picks its own labels, so the same label could stand for
+different texts in different runs. When combining, every level text gets
+one label that is the same across all runs, and the data and
+\code{metadata$factor_mappings} are updated to match.
 }
 \examples{
 \dontrun{
   combined <- combine_simulations(result_a, result_b)
   combined <- combine_simulations(list(res1, res2, res3),
                            names = c("batch1", "batch2", "batch3"))
+  table(combined$simulation_id)   # rows per run
 }
+}
+\seealso{
+\code{\link[=extend_simulation]{extend_simulation()}}, which runs a \emph{new} simulation from the
+settings of an existing result and then combines both;
+\code{combine_simulations()} itself only joins results that already exist.
 }

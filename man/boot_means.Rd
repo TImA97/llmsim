@@ -2,7 +2,7 @@
 % Please edit documentation in R/analysis.R
 \name{boot_means}
 \alias{boot_means}
-\title{Compute Bootstrap Means for LLM Ratings}
+\title{Simulate average ratings for smaller numbers of iterations}
 \usage{
 boot_means(
   sim_result,
@@ -14,58 +14,88 @@ boot_means(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}
+(criterion columns are not needed).}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}).}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("model")}.}
+\item{group_by}{Names of columns to keep apart, as a character vector.
+Default \code{"model"}. Conditions (see Details) are always kept apart, so
+this matters only for further columns, e.g. a column you added
+yourself. \code{"item"} stands for the column \code{item_id}.}
 
-\item{n_iter}{Integer vector of sample sizes to evaluate.
-Default \code{c(1, 5, 10, 25, 50, 100)}.}
+\item{n_iter}{The numbers of iterations to simulate, as a vector of
+whole numbers. Default \code{c(1, 5, 10, 25, 50, 100)}. For example,
+\code{n_iter = c(1, 10)} simulates studies that asked the model once and
+ten times per item.}
 
-\item{repetitions}{Integer. Number of resampling repetitions.
-Default \code{100}.}
+\item{repetitions}{How often the random drawing is repeated for each
+\code{n_iter} value, a whole number. Default \code{100}. More repetitions give
+more stable results but take longer.}
 
-\item{seed}{Integer seed for reproducibility. Default \code{NULL} (no seed set).}
+\item{seed}{A whole number that fixes the random draws, so the same
+call gives the same result again, e.g. \code{seed = 42}. The random number
+state of your R session is left unchanged. Default \code{NULL} (different
+draws each time).}
 }
 \value{
-A data frame with columns: the grouping columns, \code{n_iter},
-\code{repetition} (bootstrap iteration index), \code{item_id}, and \code{boot_mean}.
+A data frame with one row per condition, \code{n_iter} value,
+repetition and item, and these columns:
+\itemize{
+\item the \code{group_by} and condition columns;
+\item \code{n_iter}: the number of ratings drawn;
+\item \code{repetition}: the number of the repetition (\code{1} to \code{repetitions});
+\item \code{item_id}: the item;
+\item \code{boot_mean}: the mean of the drawn ratings.
+}
 }
 \description{
-For each \code{n_iter} value, repeatedly draws \code{n_iter} ratings
-(with replacement) from the available iterations of each item in each
-condition and computes their mean. This produces the raw bootstrap
-estimates that can be correlated with criterion data.
+This function answers what the average rating of each item would have
+been if you had asked the model only 1, 5 or 10 times instead of all
+iterations. It does so by resampling: it repeatedly draws a number of
+ratings at random from the ratings you collected and averages them.
+
+Most users do not need to call it directly. \code{\link[=boot_correlations]{boot_correlations()}} and
+\code{\link[=plot_boot_correlations]{plot_boot_correlations()}} use it to show how agreement with the
+criterion grows with the number of iterations. Call \code{boot_means()}
+yourself to inspect the simulated averages, or to compute them once and
+pass them to \code{\link[=boot_correlations]{boot_correlations()}} via \code{boot_df}.
 }
 \details{
-A condition is a combination of model, system prompt, temperature,
-factor levels and (for combined results) run, plus any \code{group_by}
-columns; ratings of different conditions are never mixed. The output
-therefore contains all condition columns, not only \code{group_by}. Failed
-calls (missing ratings) are left out before resampling. \code{n_iter} values
-larger than the number of iterations available per item are dropped with
-a warning, because drawing more ratings than were collected only repeats
-them. Even at \code{n_iter} equal to the number of iterations, a draw with
-replacement differs from the plain mean of all iterations.
+\strong{Resampling.} For each value in \code{n_iter} and each item, \code{n_iter}
+ratings are drawn at random from that item's ratings, with replacement
+(the same rating can be drawn more than once). Their mean is one
+simulated average. This is repeated \code{repetitions} times. This technique
+is called the bootstrap. Because draws are with replacement, even
+\code{n_iter} equal to the number of iterations gives slightly different
+values than the plain mean of all ratings.
 
-\code{seed} makes the draws reproducible without changing the session's
-random number state.
+\strong{Conditions are kept apart.} Ratings are only drawn within one
+condition: one combination of model, system prompt, temperature and
+factor levels, plus the run (\code{simulation_id}) in a combined result
+(items are kept apart anyway, since each item gets its own mean). The
+\code{group_by} columns are kept apart as well. The output therefore
+contains all of these columns, not only \code{group_by}.
 
-For combined results (with a \code{simulation_id} column), \code{item_id} is
-pooled across runs, so all runs must have used identical items in
-identical order — otherwise an error is raised. The common
-\code{\link[=extend_simulation]{extend_simulation()}} workflow (same items, more iterations) is
-unaffected; combining runs with \emph{different} item sets requires
-analyzing each run separately.
+\strong{Missing ratings.} Failed calls (rating \code{NA}) are left out before
+drawing, so each item is resampled from its valid ratings only.
 
-This item-set check runs unconditionally, unlike
-\code{\link[=aggregate_simulation]{aggregate_simulation()}}, which verifies it only when \code{group_by}
-contains \code{item} / \code{item_id}: \code{boot_means()} resamples rows per item
-regardless of the grouping columns, so \code{group_by = "model"} on a
-combined result still touches the pooled \code{item_id}.
+\strong{Too large \code{n_iter} values.} Values of \code{n_iter} larger than the number
+of iterations collected per item are dropped, because drawing more
+ratings than were collected only repeats them. A warning tells you when
+this happens to values you set yourself; values of the default are
+dropped silently. If no value is left, the function stops with an
+error.
+
+\strong{Combined results.} In a result built with \code{\link[=combine_simulations]{combine_simulations()}} or
+\code{\link[=extend_simulation]{extend_simulation()}}, \code{item_id} (the position of an item in the item
+list) is treated as the same item in every run. All runs must therefore
+have used the same items in the same order; otherwise the function
+stops with an error. Adding iterations with \code{\link[=extend_simulation]{extend_simulation()}} keeps
+the items, so it is not affected. Runs with different items have to be
+analysed one at a time. Unlike \code{\link[=aggregate_simulation]{aggregate_simulation()}}, this check
+always runs, because resampling always happens per item.
 }
 \examples{
 \dontrun{
@@ -75,6 +105,7 @@ combined result still touches the pooled \code{item_id}.
                           factors = list(style = c("formal", "casual")))
   res <- llm_simulation(design, provider = "ollama", iterations = 50,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+  # Simulated item means for 1 to 50 ratings per item
   boot_means(res, llm_col = "rating",
              n_iter = c(1, 5, 10, 25, 50), seed = 42)
 }

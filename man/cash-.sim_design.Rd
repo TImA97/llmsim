@@ -2,22 +2,29 @@
 % Please edit documentation in R/simulation_design.R
 \name{$.sim_design}
 \alias{$.sim_design}
-\title{Access parts of a sim_design object}
+\title{Get parts of a study design with \code{$}}
 \usage{
 \method{$}{sim_design}(x, name)
 }
 \arguments{
-\item{x}{A sim_design object}
+\item{x}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{name}{A character string naming a column or metadata element}
+\item{name}{The name of a column or setting.}
 }
 \value{
-The column or metadata element, or \code{NULL} if neither exists.
+The column or setting, or \code{NULL} if neither exists.
 }
 \description{
-\code{design$design} and \code{design$metadata} return the condition grid and the
-metadata list. Any other name returns the matching column of the
-condition grid (e.g. \code{design$model}, one value per condition) or, if
-there is no such column, the matching metadata element (e.g.
-\code{design$models}, \code{design$items}, \code{design$prompt}, \code{design$factors}).
+\code{design$design} returns the condition grid and \code{design$metadata} the
+list of settings. Any other name is looked up in this order:
+\itemize{
+\item a column of the condition grid, e.g. \code{design$model} (one value per
+condition),
+\item otherwise a part of the settings, e.g. \code{design$models},
+\code{design$items}, \code{design$prompt} or \code{design$factors}.
+}
+}
+\details{
+Note the difference: \code{design$model} has one entry per condition, while
+\code{design$models} lists each model once.
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/emissions.R
 \name{._is_local_host}
 \alias{._is_local_host}
-\title{Heuristic: does a host URL point at localhost / a private network?}
+\title{Heuristic check whether a host URL points at localhost / a private network}
 \usage{
 ._is_local_host(host_url)
 }
@@ -14,6 +14,6 @@ Logical scalar: TRUE if the host is confirmed local, FALSE if it
 is remote or cannot be determined (NULL/empty).
 }
 \description{
-Heuristic: does a host URL point at localhost / a private network?
+Heuristic check whether a host URL points at localhost / a private network
 }
 \keyword{internal}

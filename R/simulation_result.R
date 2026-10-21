@@ -154,44 +154,56 @@
 }
 
 
-#' Remove the stored item-text vector from a sim_result
+#' Remove the item texts from a result
 #'
-#' Redacts the verbatim item text (the `items` vector) from a \code{sim_result}
-#' object's metadata so that the stimuli cannot be recovered from the saved
-#' object, its \code{.rds} file, or a [repro_pack()] bundle — including the
-#' stored call, which is sanitized because an inline \code{create_design()}
-#' capture or a \code{do.call()} resume can embed the items in the unevaluated
-#' call. The integer
-#' \code{item_id} index is unaffected, so analyses keyed on \code{item_id}
-#' (e.g. [join_criterion()] with \code{by = "item_id"}) still work. Analyses
-#' and re-runs that need the item text (the default
-#' \code{join_criterion(by = "item_text")}, [extend_simulation()],
-#' [replicate_simulation()]) error clearly on a redacted result and accept the
-#' stimuli via their \code{items} argument.
+#' A result stores a copy of your items (the texts the models rated). This
+#' function removes that copy, so the items cannot be read from the result,
+#' from an `.rds` file you save it to, or from a [repro_pack()] archive. This
+#' is called "stripping" or "redacting" the items.
 #'
-#' Note: `metadata$call_args_hash` was computed over the full (with-items)
-#' call arguments, so it identifies the run, not the redacted object.
-#' Recomputing the hash from a redacted result's metadata will not reproduce
-#' it — do not treat such a mismatch as an error.
+#' Use this when the items are confidential or copyrighted and you want to
+#' share or save the result without them. If you know this before a run,
+#' you can instead set `strip_items = TRUE` in [llm_simulation()]. Use
+#' `remove_items()` for a result you already have, e.g. after
+#' [extend_simulation()] or [combine_simulations()].
 #'
-#' This is the post-hoc counterpart to [llm_simulation()]\code{ strip_items =
-#' TRUE}: prefer that argument when stripping the run you are about to do, and
-#' use this function to strip an already-built result (for example after
-#' [extend_simulation()] or [combine_simulations()]). Calling it more than
-#' once is a no-op.
+#' **What stays usable.** Each row keeps its `item_id`, a number that says
+#' which item it belongs to (`1` = first item, `2` = second item, ...). So
+#' you can still join outside data by number, e.g. with
+#' `join_criterion(res, crit, key_col = "item_id", by = "item_id")`.
 #'
-#' @param sim_result A \code{sim_result} object.
+#' **What needs the items again.** Functions that need the texts stop with
+#' an error on a stripped result. Give them the items through their `items`
+#' argument: [join_criterion()] (when joining on item text),
+#' [extend_simulation()] and [replicate_simulation()].
 #'
-#' @return A \code{sim_result} object with `metadata$call_args$items` set to
-#'   `NULL` (the key is retained), `metadata$n_items` recording the original
-#'   item count, and `raw_response` cleared (it can repeat the stimulus). The
-#'   input object is not modified in place.
+#' Calling `remove_items()` twice does no harm.
+#'
+#' @details
+#' **What is removed.** The item vector in the stored settings
+#' (`metadata$call_args$items` becomes `NULL`), any copy of the items inside
+#' the stored function call (`metadata$call`), and the `raw_response`
+#' column, because a model's answer can repeat the item text. The number of
+#' items is kept in `metadata$n_items`, so [print()][print.sim_result] and
+#' [summary()][summary.sim_result] can still show it.
+#'
+#' **Fingerprint of the run.** `metadata$call_args_hash` is a fingerprint of
+#' the run's settings, computed with the items included. It still describes
+#' the original run. Recomputing it from a stripped result gives a different
+#' value; this is expected and not an error.
+#'
+#' @param sim_result A result from [llm_simulation()] (a `sim_result`
+#'   object), including combined or extended results.
+#'
+#' @return A copy of `sim_result` without the item texts. The object you
+#'   pass in is not changed, so assign the return value
+#'   (`res <- remove_items(res)`).
 #'
 #' @examples
 #' \dontrun{
 #' res <- llm_simulation(design, iterations = 10, provider = "ollama",
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#' res <- remove_items(res)          # redact the stimuli before saving
+#' res <- remove_items(res)          # remove the item texts before saving
 #' saveRDS(res, "res.rds")
 #' }
 #'
@@ -280,12 +292,35 @@ remove_items <- function(sim_result) {
 }
 
 
-#' Print a sim_result object
+#' Print a short overview of a result
 #'
-#' @param x A sim_result object
-#' @param ... Unused
+#' Shows the main facts about a simulation result in the console. R calls
+#' this automatically when you type the name of a result, e.g. `res`.
 #'
-#' @return The object (invisibly)
+#' The overview lists the number of conditions (distinct rows of the design,
+#' i.e. combinations of model, system prompt, item and factor levels), the
+#' number of rows and columns of the data, the models, items, factors and
+#' iterations, and how long the run took.
+#'
+#' **Failed calls** are calls that produced no valid answer, e.g. because
+#' the server was unreachable or the answer did not match the response
+#' schema. Their reason is in the `failure_reason` column.
+#'
+#' **Missing responses** is the share of empty (`NA`) values in the response
+#' columns, i.e. the columns defined by your `response_schema`.
+#'
+#' **Energy** is shown only when energy was measured during the run (see
+#' `track_energy` in [llm_simulation()]).
+#'
+#' For a combined result (from [combine_simulations()] or
+#' [extend_simulation()]) one line per original run is shown.
+#'
+#' @param x A result from [llm_simulation()] (a `sim_result` object).
+#' @param ... Not used.
+#'
+#' @return `x`, unchanged and invisibly (nothing extra is printed).
+#'
+#' @seealso [summary.sim_result()] for statistics of the responses.
 #'
 #' @export
 print.sim_result <- function(x, ...) {
@@ -542,22 +577,64 @@ print.sim_result <- function(x, ...) {
   list(data = df[!outlier_flag, , drop = FALSE], n_removed = n_removed)
 }
 
-#' Summarize a sim_result object
+#' Summarize the responses of a result
 #'
-#' @param object A sim_result object
-#' @param remove_outliers Logical. If `TRUE`, remove outlier values before
-#'   computing summary statistics. Outliers are defined as values whose
-#'   deviation from the per-model group mean exceeds `n_sd` standard deviations.
-#'   Default `FALSE`.
-#' @param n_sd Numeric. Number of standard deviations used as the outlier
-#'   threshold. Default `10`.
-#' @param ... Unused
+#' Prints a detailed summary of a simulation result: when and with which
+#' software it ran, which models, items and factors it used, how many
+#' responses are missing, and descriptive statistics of the answers.
+#' Use `summary(res)` for a first look at the numbers after a run.
 #'
-#' @return After printing the summary, returns invisibly a list with
-#'   elements `data` (the simulation results data frame, with outliers
-#'   removed when `remove_outliers = TRUE`) and `metadata` (the result
-#'   metadata).
+#' The summary has these parts:
 #'
+#' **Run information.** Package and R version, start and end time, duration,
+#' measured energy (if any), number of items and iterations, models and
+#' factors. For a combined result, one line per original run.
+#'
+#' **Missingness report.** How many responses are missing, as returned by
+#' [missingness_report()].
+#'
+#' **Summary statistics.** For each numeric response column (e.g. `rating`):
+#' mean, median (`med`), standard deviation (`sd`), standard error (`se`)
+#' and a 95% confidence interval (mean +/- 1.96 standard errors), over all
+#' rows.
+#'
+#' **Per-factor breakdowns.** The same statistics separately for each level
+#' of `model`, `temperature`, `system_prompt` and your own factors. Columns
+#' with only one level are skipped.
+#'
+#' **Slimmed factors.** Factors whose long level texts were replaced by
+#' short labels in the data (see `max_text_length` in [llm_simulation()]).
+#'
+#' @details
+#' **Outliers.** An outlier is a value far away from the other values. With
+#' `remove_outliers = TRUE`, a value counts as an outlier if it is more than
+#' `n_sd` standard deviations away from the mean of its model (computed
+#' separately for each model and each numeric response column). A row is
+#' removed if any of its values is an outlier. Removal affects only the
+#' summary statistics and per-factor breakdowns, not the missingness report,
+#' and never changes the result itself.
+#'
+#' @param object A result from [llm_simulation()] (a `sim_result` object).
+#' @param remove_outliers `TRUE` or `FALSE`. If `TRUE`, outliers are left out
+#'   of the statistics (see Details). Default `FALSE`.
+#' @param n_sd A number >= 0: how many standard deviations from the model's
+#'   mean a value must be to count as an outlier. Only used when
+#'   `remove_outliers = TRUE`. Default `10`, which removes only extreme
+#'   values; e.g. `n_sd = 3` is stricter.
+#' @param ... Not used.
+#'
+#' @return Invisibly, a list with `data` (the result's data table, without
+#'   the outlier rows when `remove_outliers = TRUE`) and `metadata` (the
+#'   result's metadata). The summary itself is printed.
+#'
+#' @examples
+#' \dontrun{
+#' summary(res)
+#' summary(res, remove_outliers = TRUE, n_sd = 3)
+#' }
+#'
+#' @seealso [aggregate_simulation()] for a table of summary values per
+#'   group (e.g. one mean per item and model) to use in further analyses.
 #' @export
 summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) {
   checkmate::assertFlag(remove_outliers)
@@ -704,12 +781,25 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 }
 
 
-#' Access columns of a sim_result object
+#' Get a column of a result with `$`
 #'
-#' @param x A sim_result object
-#' @param name A character string naming a column
+#' A result has two parts: `data`, the table with one row per model call,
+#' and `metadata`, the stored settings and run information. The `$`
+#' operator gives you both parts and, as a shortcut, any column of the data
+#' table.
 #'
-#' @return The column from the underlying data frame
+#' - `res$data` returns the whole data table.
+#' - `res$metadata` returns the metadata list.
+#' - `res$rating` returns the column `rating` of the data table, the same as
+#'   `res$data$rating`.
+#'
+#' A name that is not a column gives `NULL`, as for a normal data frame.
+#'
+#' @param x A result from [llm_simulation()] (a `sim_result` object).
+#' @param name The name of a column, or `data` or `metadata`. Written
+#'   without quotes after the `$`, e.g. `res$model`.
+#'
+#' @return The data table, the metadata list, or the requested column.
 #'
 #' @export
 `$.sim_result` <- function(x, name) {
@@ -719,33 +809,59 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   x[["data"]][[name]]
 }
 
-#' Cost Summary for Simulation Results
+#' Summarize cost, tokens, time and energy of a run
 #'
-#' Computes a per-group cost and resource usage summary from a `sim_result`
-#' object. For each group (default: per model), it reports call counts, token
-#' usage, costs, and durations. An extrapolation table shows projected costs
-#' for increased iteration counts.
+#' Shows what a run used: number of calls, tokens, money, time and energy,
+#' per model (or per any other grouping) and in total. It also estimates
+#' what a larger run would use. Use this after a small test run to decide
+#' how many iterations you can afford.
 #'
-#' @param sim_result A `sim_result` object.
-#' @param group_by Character vector of column names to group by.
-#'   Default: `"model"`.
-#' @param extrapolate Numeric vector of multipliers for cost extrapolation.
-#'   Each multiplier shows the projected total costs if the simulation were
-#'   run with that many times the iterations. Default: `c(2, 5, 10)`.
-#'   Set to `NULL` to skip extrapolation. The projected cost is the mean
-#'   cost of the calls with a reported cost times the number of calls, so
-#'   calls without a reported cost count as average calls.
+#' **Tokens** are the pieces of text a model reads and writes; providers
+#' charge by them. `tokens_in` counts the prompt, `tokens_out` the answer.
 #'
-#' @return A `cost_summary` list with elements:
+#' **Cost** in US dollars is the price that `ellmer` reports for each call.
+#' It is often missing (`NA`), e.g. for local models (Ollama, LM Studio) or
+#' models without a known price. `n_with_cost` tells you how many calls
+#' have a cost.
+#'
+#' **Energy** in kilowatt hours is available only when energy was measured
+#' during the run (see `track_energy` in [llm_simulation()]); otherwise it is
+#' `NA`.
+#'
+#' **Extrapolation** means estimating a larger run from this one. The
+#' extrapolation table multiplies the totals by each factor in
+#' `extrapolate`: factor `5` shows the expected use of a run with five times
+#' as many calls, e.g. 50 instead of 10 iterations.
+#'
+#' @details
+#' Projected costs are the mean cost of the calls that have a cost, times
+#' the projected number of calls. Calls without a reported cost therefore
+#' count as average calls. Tokens, duration and energy are the observed
+#' totals times the factor.
+#'
+#' @param sim_result A result from [llm_simulation()] (a `sim_result`
+#'   object).
+#' @param group_by Names of the data columns to group by, as a character
+#'   vector. One table row is made per combination of their values. Default
+#'   `"model"`; e.g. `c("model", "temperature")` splits further.
+#'   `"item"` stands for the column `item_id`.
+#' @param extrapolate Numbers to multiply the totals with for the
+#'   extrapolation table (see above). Default `c(2, 5, 10)`. Use `NULL` to
+#'   leave the table out.
+#'
+#' @return A `cost_summary` object, which prints as tables. It is a list
+#'   with these elements:
 #'   \itemize{
-#'     \item `summary` — data frame with one row per group plus a Total row,
-#'       columns: `n`, `n_with_cost`, `total_tokens_in`, `total_tokens_out`,
-#'       `total_cost_usd`, `mean_cost_usd`, `total_energy_kwh`,
-#'       `mean_energy_kwh`, `total_duration_s`, `mean_duration_s`.
-#'       Energy columns are `NA` when no energy was tracked.
-#'     \item `extrapolation` — data frame with one row per extrapolation
-#'       factor, same cost/time columns scaled by the factor. Omitted if
-#'       `extrapolate = NULL`.
+#'     \item `summary`: a data frame with one row per group plus a `"Total"`
+#'       row, with columns `group`, `n` (number of calls), `n_with_cost`,
+#'       `total_tokens_in`, `total_tokens_out`, `total_cost_usd`,
+#'       `mean_cost_usd`, `total_energy_kwh`, `mean_energy_kwh`,
+#'       `total_duration_s` and `mean_duration_s` (seconds the calls took).
+#'     \item `extrapolation`: a data frame with one row per factor in
+#'       `extrapolate` (labelled e.g. `"5x"`) and the same columns. Left
+#'       out when `extrapolate = NULL`.
+#'     \item `wall_clock`: the total run time in seconds, from start to end
+#'       of the run (one value per run for a combined result).
 #'   }
 #'
 #' @export
@@ -765,6 +881,7 @@ cost_summary <- function(sim_result,
                          group_by = "model",
                          extrapolate = c(2, 5, 10)) {
   checkmate::assertClass(sim_result, "sim_result")
+  group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)
   if (!is.null(extrapolate)) {
     checkmate::assertNumeric(extrapolate, lower = 0, any.missing = FALSE)
@@ -963,12 +1080,18 @@ cost_summary <- function(sim_result,
   c(fmt_row(header_vals), sep_line, unlist(body, use.names = FALSE), sep_line)
 }
 
-#' Print a cost_summary object
+#' Print a cost summary
 #'
-#' @param x A cost_summary object
-#' @param ... Unused
+#' Prints the tables made by [cost_summary()]: usage per group and in total,
+#' the extrapolation table (if any), and the total run time. Costs are shown
+#' in US dollars, energy in kilowatt hours (`kWh`) and durations in seconds.
+#' Missing values are shown as `NA`. Group names longer than 30 characters
+#' are shortened.
 #'
-#' @return The object (invisibly)
+#' @param x A `cost_summary` object from [cost_summary()].
+#' @param ... Not used.
+#'
+#' @return `x`, unchanged and invisibly.
 #'
 #' @export
 print.cost_summary <- function(x, ...) {

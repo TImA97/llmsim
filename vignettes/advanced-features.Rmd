@@ -241,6 +241,20 @@ results <- llm_simulation(
 )
 ```
 
+## Which Function After a Run?
+
+Several functions start from an existing run. They differ in the seeds they use and in whether the new calls end up in the same result:
+
+| Situation | Use | Seeds | Result |
+|---|---|---|---|
+| The run stopped (error, Ctrl-C, crash) | `continue_simulation()` with the checkpoint folder, or the same `llm_simulation()` call again | original | the same run, completed |
+| Check whether a finished run reproduces | `replicate_simulation(seeds = "same")` | original | separate new result |
+| Check whether the conclusions hold with new random draws | `replicate_simulation()` | new | separate new result |
+| Add iterations, items, models or conditions | `extend_simulation()` | new | original + new calls in one result |
+| Put existing results into one object | `combine_simulations()` | (no new calls) | one result |
+
+Use `continue_simulation()` only for an interrupted run: `extend_simulation()` starts a new run and does not use the checkpoint. The sections below describe each function; `?llmsim` has the same overview in R's help.
+
 ## Extending a Simulation
 
 Function `extend_simulation()` re-runs a simulation with modified parameters and combines the new results with the original ones. This is useful when you want to add more items, test additional models, or increase iterations without re-running what you already have:

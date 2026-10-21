@@ -2,7 +2,7 @@
 % Please edit documentation in R/analysis.R
 \name{join_criterion}
 \alias{join_criterion}
-\title{Join Simulation Results with Criterion Data}
+\title{Add criterion values to simulation results}
 \usage{
 join_criterion(
   sim_result,
@@ -15,67 +15,81 @@ join_criterion(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object, either a single simulated run
-or a combined result (with a \code{simulation_id} column). For combined
-results, each row is matched using the items vector of its own run.}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}},
+or a combined result from \code{\link[=combine_simulations]{combine_simulations()}} or
+\code{\link[=extend_simulation]{extend_simulation()}}.}
 
-\item{criterion}{A data frame containing criterion / reference data.
-Must contain a column matching \code{key_col} whose values correspond
-to the item text from the simulation.}
+\item{criterion}{A data frame with one row per item and the criterion
+values, e.g. a table of human norms or of true values. It needs a column that
+identifies the item (see \code{key_col}).}
 
-\item{key_col}{Character scalar naming the column in \code{criterion} that
-holds the join key. With \code{by = "item_text"} (default) this column holds
-the item text; with \code{by = "item_id"} it holds the integer \code{item_id}
-index.}
+\item{key_col}{Name of the column in \code{criterion} that identifies the
+item, as a string. With \code{by = "item_text"} (the default) it holds the
+item texts, e.g. \code{key_col = "word"}; with \code{by = "item_id"} it holds
+the item numbers.}
 
-\item{add_cols}{Character vector of column names to include from the
-criterion data. If \code{NULL} (default), all columns except \code{key_col}
-are added. Use this to exclude large / irrelevant columns.}
+\item{add_cols}{Names of the \code{criterion} columns to add, as a character
+vector, e.g. \code{c("gold_rating")}. Default \code{NULL} adds all columns
+except \code{key_col}. Use it to leave out columns you do not need.}
 
-\item{drop_unmatched}{Logical. If \code{TRUE} (default), drop simulation
-rows that have no matching criterion row (inner-join behavior).
-If \code{FALSE}, keep all simulation rows and fill criterion columns
-with \code{NA} for unmatched items (left-join behavior).}
+\item{drop_unmatched}{What to do with calls whose item has no row in
+\code{criterion}. \code{TRUE} (default) removes them. \code{FALSE} keeps them and
+fills the criterion columns with \code{NA}.}
 
-\item{by}{Character scalar: how to join the criterion data.
+\item{by}{How items are matched, as a string:
 \itemize{
-\item \code{"item_text"} (default): join on the item text. Requires
-the items vector (stored in the result, or supplied via \code{items}).
-\item \code{"item_id"}: join on the integer \code{item_id} index. This works even when
-the result's items have been stripped (\code{strip_items} /
-\code{\link[=remove_items]{remove_items()}}); the criterion \code{key_col} must then hold the
-\code{item_id} values (1-based, whole numbers).
+\item \code{"item_text"} (default): by the item text. The result must still
+contain the item texts, or you supply them via \code{items}.
+\item \code{"item_id"}: by the item's position in the item list (\code{1}, \code{2},
+...). \code{key_col} must then hold these whole numbers.
 }}
 
-\item{items}{Optional character vector of item texts. Overrides the items
-stored in the result's metadata; supply it when the stored items were
-stripped and you still want to join on item text (\code{by = "item_text"}).
-For a combined result it is applied to every run. Ignored when
-\code{by = "item_id"}. Default \code{NULL} (use the stored items).}
+\item{items}{The item texts, as a character vector in the order given
+to \code{\link[=create_design]{create_design()}}. Only needed with \code{by = "item_text"} when the
+result no longer contains them. They replace the stored items; in a
+combined result they are used for every run. Default \code{NULL} (use the
+stored items).}
 }
 \value{
-A \code{sim_result} object (same class as the input) with the
-joined data in the \verb{\code{data}} slot. When \code{drop_unmatched = TRUE},
-rows where the criterion key does not match are dropped. When
-\code{drop_unmatched = FALSE}, all simulation rows are kept and
-criterion columns are \code{NA} for unmatched items. The
-\verb{\code{metadata}} gains a single \verb{\code{criterion_cols}} entry
-listing which columns originated from the criterion data frame.
-Duplicate column names (other than the join key) are suffixed
-with \code{".criterion"} to disambiguate.
+The \code{sim_result} with the criterion columns added to its data.
+Calls are dropped or kept as set by \code{drop_unmatched}. The names of the
+added columns are stored in \code{metadata$criterion_cols}; other
+functions use this list to tell criterion columns from model output.
+Renamed columns (see Details) are listed in
+\code{metadata$criterion_col_renames}.
 }
 \description{
-Matches rows of a criterion data frame against the items stored in a
-\code{sim_result} object, returning the simulation data with criterion
-columns appended. The join is performed on the item text;
-the user specifies which column of the criterion data corresponds
-to the item text.
+To judge a model's ratings, you need something to compare them with:
+the criterion. These are reference values for the same items, for
+example published human norms or values known to be true. This function
+adds the criterion to the simulation result, so that each model call is
+next to the criterion value of its item.
+
+This is the first step of every comparison. \code{\link[=compute_correlations]{compute_correlations()}},
+\code{\link[=compute_errors]{compute_errors()}}, \code{\link[=boot_correlations]{boot_correlations()}} and the plotting functions
+expect a result that went through \code{join_criterion()}.
 }
 \details{
-Combined results (e.g. from \code{\link[=combine_simulations]{combine_simulations()}} or
-\code{\link[=extend_simulation]{extend_simulation()}}) are supported: each row's item text is resolved
-from the items vector of its own simulated run, so different runs may
-use different item sets.
+\strong{Matching items.} By default, items are matched by their text: the
+\code{key_col} column of \code{criterion} must contain exactly the item texts you
+gave to \code{\link[=create_design]{create_design()}}. Each item may appear only once in
+\code{criterion}; if a key appears more than once, the function stops with
+an error. If you have several criterion values per item (e.g. ratings
+of several people), average them first.
+
+\strong{Matching by number.} With \code{by = "item_id"}, items are matched by
+their position in the item list instead (\code{1} for the first item, \code{2}
+for the second, ...). Use this if the item texts were removed from the
+result (\code{strip_items = TRUE} in \code{\link[=llm_simulation]{llm_simulation()}}, or
+\code{\link[=remove_items]{remove_items()}}) and you do not want to supply them again via \code{items}.
+
+\strong{Combined results.} In a result built with \code{\link[=combine_simulations]{combine_simulations()}}
+or \code{\link[=extend_simulation]{extend_simulation()}}, each row is matched using the items of its
+own run, so the runs may use different items.
+
+\strong{Name clashes.} A criterion column whose name already exists in the
+result (other than \code{key_col}) gets the suffix \code{".criterion"}, e.g.
+\code{model} becomes \code{model.criterion}.
 }
 \examples{
 \dontrun{
@@ -88,6 +102,7 @@ use different item sets.
   res <- llm_simulation(design, provider = "ollama", iterations = 2,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 
+  # Criterion: one row per item, identified by its text in column "fruit"
   crit <- data.frame(
     fruit = c("Apple", "Banana"),
     gold_rating = c(4.2, 3.1),

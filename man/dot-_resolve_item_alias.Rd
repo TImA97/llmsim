@@ -7,6 +7,10 @@
 ._resolve_item_alias(group_by, data)
 }
 \description{
-Resolve "item" alias to "item_id" column name
+The result data has no column \code{item} (only the index \code{item_id}), so
+\code{"item"} in a \code{group_by} or similar argument is read as \code{"item_id"}.
+Accepts the result data or a \code{sim_result}; anything else, and
+non-character input, is returned unchanged so that the caller's own
+checks report the problem.
 }
 \keyword{internal}

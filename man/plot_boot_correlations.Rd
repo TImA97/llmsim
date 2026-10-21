@@ -2,7 +2,7 @@
 % Please edit documentation in R/plots.R
 \name{plot_boot_correlations}
 \alias{plot_boot_correlations}
-\title{Plot Bootstrapped Correlation Aggregation Curve}
+\title{Plot correlation with the criterion by number of iterations}
 \usage{
 plot_boot_correlations(
   sim_result,
@@ -17,7 +17,7 @@ plot_boot_correlations(
   colors = NULL,
   y_limits = c(-1, 1),
   y_breaks = NULL,
-  y_label = "Correlation between human and LLM ratings",
+  y_label = "Correlation with criterion",
   line_width = 1,
   point_size = 3,
   errorbar_width = 0.15,
@@ -27,64 +27,93 @@ plot_boot_correlations(
 )
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object (must have criterion columns from \code{\link[=join_criterion]{join_criterion()}}).}
+\item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
+i.e. a simulation result with criterion columns added.}
 
-\item{llm_col}{Character scalar naming the schema-derived column with LLM
-ratings (e.g. \code{"rating"}).}
+\item{llm_col}{Name of the column that holds the model's ratings, as a
+string, e.g. \code{"rating"}.}
 
-\item{criterion_col}{Character scalar naming the criterion column to
-correlate against (e.g. \code{"gold_rating"}). If \code{NULL} (default) and multiple
-criterion columns exist, the first one is auto-selected.}
+\item{criterion_col}{Name of the criterion column to compare with, as a
+string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
+added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message.}
 
-\item{group_by}{Character vector of column names to group by.
-Default \code{c("model")}.}
+\item{group_by}{Names of one to three columns to draw separate curves
+for, as a character vector. Default \code{"model"}. See Details for how
+they map to colors and panels, e.g. \code{c("model", "style")} gives one
+colored line per model and one panel per style. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
+because each correlation is computed across the items.}
 
-\item{n_iter}{Integer vector of sample sizes to evaluate.
-Default \code{c(1, 5, 10, 25, 50, 100)}.}
+\item{n_iter}{The numbers of iterations per item to show on the x axis,
+as a vector of whole numbers. Default \code{c(1, 5, 10, 25, 50, 100)}.
+Values larger than the number of iterations you collected are left
+out with a warning.}
 
-\item{repetitions}{Integer. Number of resampling repetitions.
-Default \code{100}.}
+\item{repetitions}{How often the random drawing is repeated for each
+\code{n_iter} value, a whole number. Default \code{100}.}
 
-\item{seed}{Integer seed for reproducibility. Default \code{NULL}.}
+\item{seed}{A whole number that fixes the random draws, so the plot
+comes out the same each time, e.g. \code{seed = 42}. Default \code{NULL}.}
 
-\item{ci_level}{Numeric in \verb{(0, 1)}. Coverage of the range shown by the
-error bars. Default \code{0.95}.}
+\item{ci_level}{Share of the per-repetition correlations covered by the
+error bars, a number between \code{0} and \code{1}. Default \code{0.95}.}
 
-\item{log_x}{Logical. If \code{TRUE} (default), x-axis is log-scaled.}
+\item{log_x}{Whether the x axis uses a logarithmic scale, \code{TRUE}
+(default) or \code{FALSE}. A log scale spreads out small numbers such as
+1, 5 and 10.}
 
-\item{colors}{Character vector of colors for \code{scale_color_manual}. If a single
-unnamed string (e.g. \code{"blue"}) it is recycled across all categories. If
-\code{NULL} (default), a colorblind-friendly palette is auto-generated via \code{hcl()}.}
+\item{colors}{Colors of the lines, as a character vector with one color
+per value of the first \code{group_by} column, e.g.
+\code{c("darkblue", "orange")}. A single color is used for all lines.
+Default \code{NULL} picks evenly spaced hues.}
 
-\item{y_limits}{Numeric vector of length 2 for y-axis limits. Default \code{c(-1, 1)}.}
+\item{y_limits}{Lowest and highest value of the y axis, as a vector of
+two numbers. Default \code{c(-1, 1)}.}
 
-\item{y_breaks}{Numeric vector of y-axis breaks. If \code{NULL} (default), breaks
-are set to \code{seq(-1, 1, by = 0.2)}.}
+\item{y_breaks}{Values at which the y axis is labelled, as a numeric
+vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 
-\item{y_label}{String for y-axis label.}
+\item{y_label}{Title of the y axis, as a string. Default
+\code{"Correlation with criterion"}.}
 
-\item{line_width}{Line width for the aggregation curves. Default \code{1}.}
+\item{line_width}{Width of the lines. Default \code{1}.}
 
-\item{point_size}{Size of points. Default \code{3}.}
+\item{point_size}{Size of the points. Default \code{3}.}
 
-\item{errorbar_width}{Width of error bar caps. Default \code{0.15}.}
+\item{errorbar_width}{Width of the small caps at the ends of the error
+bars. Default \code{0.15}.}
 
-\item{errorbar_linewidth}{Line width of error bars. Default \code{0.6}.}
+\item{errorbar_linewidth}{Line width of the error bars. Default \code{0.6}.}
 
-\item{text_size}{Base text size. Default \code{18}.}
+\item{text_size}{Base font size. Default \code{18}.}
 
-\item{legend_position}{Position for the legend. Default \code{"bottom"}.}
+\item{legend_position}{Where the legend goes: \code{"bottom"} (default),
+\code{"top"}, \code{"left"}, \code{"right"} or \code{"none"}.}
 }
 \value{
-A ggplot object.
+A ggplot object. Print it to show the plot, or add ggplot2
+layers and themes with \code{+}.
 }
 \description{
-Shows how the correlation between LLM and criterion ratings improves
-as more iterations are averaged. Calls \code{\link[=boot_correlations]{boot_correlations()}} internally,
-then displays the mean correlation per sample size as lines with points.
-The error bars show the range of correlations across repetitions
-(\code{cor_lb} to \code{cor_ub}), i.e. how much a study with that many iterations
-could vary; they are not confidence intervals of the mean.
+This plot answers how many times a model needs to be asked about each
+item before its average rating agrees well with the criterion. It shows
+the correlation with the criterion (on the y axis) for different numbers
+of iterations per item (on the x axis). Usually the curve rises and
+then levels off; where it levels off, more iterations add little.
+
+The values come from \code{\link[=boot_correlations]{boot_correlations()}}; see there for how they are
+computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
+}
+\details{
+\strong{What the plot shows.} Each point is the mean correlation over the
+repetitions of the resampling (column \code{correlation}). The error bars
+run from \code{cor_lb} to \code{cor_ub}: the range in which the correlation of a
+single study with that many iterations per item would typically fall.
+They are not a confidence interval of the point.
+
+\strong{Colors and panels.} The first \code{group_by} column sets the line
+color. A second column splits the plot into panels, and a third column
+arranges the panels in a grid (second column in rows, third in
+columns).
 }
 \examples{
 \dontrun{
@@ -94,6 +123,9 @@ could vary; they are not confidence intervals of the mean.
                           factors = list(style = c("formal", "casual")))
   res <- llm_simulation(design, provider = "ollama", iterations = 50,
     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+  # criterion_df has one row per item: the item text in column
+  # "item_text" and the criterion value (e.g. a human rating) in
+  # column "gold_rating"
   joined <- join_criterion(res, criterion_df, key_col = "item_text")
   plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 }

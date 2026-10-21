@@ -2,28 +2,55 @@
 % Please edit documentation in R/reproducibility.R
 \name{repro_pack}
 \alias{repro_pack}
-\title{Create a reproducibility bundle}
+\title{Save a result as a reproducibility pack}
 \usage{
 repro_pack(sim_result, path)
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object from \code{\link[=llm_simulation]{llm_simulation()}}.}
+\item{sim_result}{The result to save: a \code{sim_result} object from
+\code{\link[=llm_simulation]{llm_simulation()}}, \code{\link[=extend_simulation]{extend_simulation()}} or \code{\link[=combine_simulations]{combine_simulations()}}.}
 
-\item{path}{Path for the output tarball (must end in \code{.tar.gz}).}
+\item{path}{File name of the pack, ending in \code{.tar.gz}, e.g.
+\code{"my_study.tar.gz"}.}
 }
 \value{
-Path to the created tarball, invisibly.
+\code{path}, invisibly.
 }
 \description{
-Bundle a \code{sim_result} object into a self-contained \code{.tar.gz}
-archive that can be shared or reloaded later. The archive contains
-the results data, call arguments (including a human-readable description
-of the response schema), seeds, session info, and the prompt template.
+Saves a result together with everything needed to understand and repeat
+the study in one compressed file (a \code{.tar.gz} archive). We call this file
+a reproducibility pack. Use it to archive a study, to share it with
+co-authors or reviewers, or to attach it to a paper.
 }
 \details{
-If the items vector has been redacted (see \code{\link[=remove_items]{remove_items()}} /
-\code{llm_simulation(strip_items = TRUE)}), a warning is issued: the
-bundle can no longer reconstruct the design without the items.
+Load the pack again with \code{\link[=read_repro_pack]{read_repro_pack()}}, e.g. on another computer.
+The loaded result can be analysed as usual or run again with
+\code{\link[=replicate_simulation]{replicate_simulation()}}. The archive can also be opened with any
+archive program; some files in it are plain text, so people without R
+can read the setup.
+
+\strong{Contents of the pack.}
+\itemize{
+\item \code{sim_result.rds}: the complete result (data and metadata).
+\item \code{config.json}: all settings of the run as readable text: prompt,
+items, factors, models, system prompts, provider, server address,
+model settings, iterations, retry settings, a description of the
+response schema, and the versions of llmsim and ellmer.
+\item \code{seeds.rds}: the seeds of all calls.
+\item \code{session_info.txt}: R version, operating system and package
+versions.
+\item \code{prompt_template.txt}: the prompt template.
+\item \code{response_schema.rds}: the response schema as an R object.
+}
+For a combined result, \code{config.json} describes every run, and there is
+one \verb{prompt_template_<n>.txt} and \verb{response_schema_<n>.rds} per run.
+
+\strong{Private data.} The pack contains the item texts in plain text, unless
+they were removed with \code{\link[=remove_items]{remove_items()}} or \code{strip_items = TRUE} in
+\code{\link[=llm_simulation]{llm_simulation()}}. Removing them makes the study harder to repeat, so a
+warning reminds you that the items must then be shared separately. API
+keys and other credentials are never stored in a result, so they are not
+in the pack either.
 }
 \examples{
 \dontrun{

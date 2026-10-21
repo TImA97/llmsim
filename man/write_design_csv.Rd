@@ -2,24 +2,27 @@
 % Please edit documentation in R/simulation_design.R
 \name{write_design_csv}
 \alias{write_design_csv}
-\title{Write the expanded design grid to a CSV file}
+\title{Save the conditions of a design as a CSV file}
 \usage{
 write_design_csv(design, path, include_prompts = TRUE)
 }
 \arguments{
-\item{design}{A \code{sim_design} object as returned by \code{\link[=create_design]{create_design()}}.}
+\item{design}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{path}{File path for the output CSV.}
+\item{path}{Where to save the file, as text, e.g. \code{"my_design.csv"}. An
+existing file is overwritten.}
 
-\item{include_prompts}{Logical. If \code{TRUE} (default), includes the
-\code{filled_prompt} column.}
+\item{include_prompts}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), the file
+contains a column \code{filled_prompt} with the complete prompt of each
+condition.}
 }
 \value{
-The \code{path} (invisibly)
+The \code{path}, invisibly (it is not printed).
 }
 \description{
-Convenience wrapper around \code{\link[=expand_design]{expand_design()}} that saves the result
-to a CSV file.
+Writes the table from \code{\link[=expand_design]{expand_design()}} to a CSV file, which you can open
+in a spreadsheet program, e.g. to check the prompts or to share the
+design with others.
 }
 \examples{
 \dontrun{

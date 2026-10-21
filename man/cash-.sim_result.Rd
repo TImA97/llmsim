@@ -2,18 +2,32 @@
 % Please edit documentation in R/simulation_result.R
 \name{$.sim_result}
 \alias{$.sim_result}
-\title{Access columns of a sim_result object}
+\title{Get a column of a result with \code{$}}
 \usage{
 \method{$}{sim_result}(x, name)
 }
 \arguments{
-\item{x}{A sim_result object}
+\item{x}{A result from \code{\link[=llm_simulation]{llm_simulation()}} (a \code{sim_result} object).}
 
-\item{name}{A character string naming a column}
+\item{name}{The name of a column, or \code{data} or \code{metadata}. Written
+without quotes after the \code{$}, e.g. \code{res$model}.}
 }
 \value{
-The column from the underlying data frame
+The data table, the metadata list, or the requested column.
 }
 \description{
-Access columns of a sim_result object
+A result has two parts: \code{data}, the table with one row per model call,
+and \code{metadata}, the stored settings and run information. The \code{$}
+operator gives you both parts and, as a shortcut, any column of the data
+table.
+}
+\details{
+\itemize{
+\item \code{res$data} returns the whole data table.
+\item \code{res$metadata} returns the metadata list.
+\item \code{res$rating} returns the column \code{rating} of the data table, the same as
+\code{res$data$rating}.
+}
+
+A name that is not a column gives \code{NULL}, as for a normal data frame.
 }

@@ -1,28 +1,66 @@
-#' Re-run a simulation from a stored result
+#' Run a study again from its result
 #'
-#' Rebuilds the design from a \code{sim_result} object's metadata and runs
-#' [llm_simulation()] again with the same prompt, items, models, factors,
-#' provider settings and response schema. The re-run is a fresh run: no
-#' \code{checkpoint_dir} is passed.
+#' Runs a simulation again with the same setup as an earlier result: the
+#' same prompt, items, models, system prompts, factors, provider, server
+#' address, model settings and response schema. You do not need the
+#' original code, only the result, e.g. one loaded with
+#' [read_repro_pack()] or `readRDS()`.
 #'
-#' @param sim_result A \code{sim_result} object from [llm_simulation()].
-#' @param iterations Integer >= 1. Number of iterations for the re-run.
-#'   Defaults to the number of iterations of the original run.
-#' @param seeds Either `"new"` (default) to draw fresh seeds, which checks
-#'   whether the results hold up under new random draws, or `"same"` to
-#'   reuse the original seeds, which repeats the original run as closely as
-#'   the provider allows (requires the original number of iterations).
-#'   A numeric vector of seeds is also accepted.
-#' @param items Optional character vector of stimuli. If `NULL` (default),
-#'   the items stored in the result's metadata are used. Required when the
-#'   stored items are redacted (see [remove_items()] /
-#'   \code{llm_simulation(strip_items = TRUE)}): replication of a stripped
-#'   result errors unless the items are supplied here.
-#' @param verbose Logical. Show a progress bar during execution. Default `TRUE`.
-#' @param ... Additional arguments passed to `ellmer::chat()`, such as API
-#'   keys. These are never stored in a result, so they must be supplied again.
+#' Use this to check a study. There are two kinds of check:
 #'
-#' @return A \code{sim_result} object from the re-run.
+#' **Same seeds (`seeds = "same"`).** A seed is a number that fixes the
+#' random choices a model makes when it writes an answer. With the original
+#' seeds, the re-run repeats the original run as closely as possible. Use
+#' this to test whether the results can be reproduced. Answers can still
+#' differ, because results can change with other hardware, software
+#' versions or model updates. Some providers (e.g. OpenAI, Anthropic) ignore
+#' seeds altogether: their calls are sent without a seed (the `seed` column
+#' is `NA` and a warning is given), so for these models `seeds = "same"`
+#' is not a reproduction test.
+#'
+#' **New seeds (`seeds = "new"`, the default).** The re-run makes new random
+#' choices. Use this to test whether your conclusions hold up with new
+#' answers, optionally with more `iterations`.
+#'
+#' The re-run is a new, separate run and returns its own result. It does not
+#' save checkpoints. Only a single run can be re-run; for a combined result
+#' (from [combine_simulations()] or [extend_simulation()]) you get an error.
+#' A warning is given if the result was made with another version of
+#' llmsim.
+#'
+#' @details
+#' Settings that are not arguments here (retries, waiting times, call
+#' order, energy tracking, shortening of long factor levels) are taken from
+#' the original run. If the original result had its items removed, the
+#' re-run's result has them removed too.
+#'
+#' **API keys and other credentials.** Credentials (API keys, tokens,
+#' passwords, authentication headers) are never stored in a result. Pass
+#' them again through `...`, or set them as environment variables (e.g.
+#' `OPENAI_API_KEY`). Other options passed through `...` in the original run
+#' (e.g. `api_args`) are stored and reused.
+#'
+#' @param sim_result The earlier result: a `sim_result` object from a single
+#'   [llm_simulation()] run.
+#' @param iterations Optional whole number >= 1: how often each condition is
+#'   repeated in the re-run. `NULL` (default) uses the original number. Must
+#'   stay at the original number when `seeds = "same"`.
+#' @param seeds Which seeds to use: `"new"` (default) for new random seeds,
+#'   `"same"` for the seeds of the original run, or a vector of whole
+#'   numbers with one seed per call (see `seeds` in [llm_simulation()]). New
+#'   seeds are drawn with R's random number generator, so call [set.seed()]
+#'   first if the re-run itself should be repeatable.
+#' @param items Optional character vector of items (the texts to rate).
+#'   `NULL` (default) uses the items stored in the result. Required if the
+#'   items were removed from the result (with [remove_items()] or
+#'   `strip_items = TRUE`); pass them in the original order, so that
+#'   `item_id` means the same item as before.
+#' @param verbose `TRUE` or `FALSE`. If `TRUE` (default), a progress bar and
+#'   messages are shown.
+#' @param ... Further arguments passed to `ellmer::chat()`, e.g. an API key
+#'   (see Details). They replace stored options of the same name.
+#'
+#' @return A `sim_result` object with the result of the re-run.
 #'
 #' @examples
 #' \dontrun{
@@ -37,6 +75,9 @@
 #' fresh <- replicate_simulation(result, iterations = 10)
 #' }
 #'
+#' @seealso [continue_simulation()] to finish an interrupted run from its
+#'   checkpoint (`replicate_simulation()` always starts a complete new run);
+#'   [extend_simulation()] to run more and combine it with the original.
 #' @export
 replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
                                  items = NULL, verbose = TRUE, ...) {
@@ -107,21 +148,48 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
   do.call(llm_simulation,
           c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 }
-#' Create a reproducibility bundle
+#' Save a result as a reproducibility pack
 #'
-#' Bundle a \code{sim_result} object into a self-contained \code{.tar.gz}
-#' archive that can be shared or reloaded later. The archive contains
-#' the results data, call arguments (including a human-readable description
-#' of the response schema), seeds, session info, and the prompt template.
+#' Saves a result together with everything needed to understand and repeat
+#' the study in one compressed file (a `.tar.gz` archive). We call this file
+#' a reproducibility pack. Use it to archive a study, to share it with
+#' co-authors or reviewers, or to attach it to a paper.
 #'
-#' If the items vector has been redacted (see [remove_items()] /
-#' \code{llm_simulation(strip_items = TRUE)}), a warning is issued: the
-#' bundle can no longer reconstruct the design without the items.
+#' Load the pack again with [read_repro_pack()], e.g. on another computer.
+#' The loaded result can be analysed as usual or run again with
+#' [replicate_simulation()]. The archive can also be opened with any
+#' archive program; some files in it are plain text, so people without R
+#' can read the setup.
 #'
-#' @param sim_result A \code{sim_result} object from [llm_simulation()].
-#' @param path Path for the output tarball (must end in `.tar.gz`).
+#' **Contents of the pack.**
+#' \itemize{
+#'   \item `sim_result.rds`: the complete result (data and metadata).
+#'   \item `config.json`: all settings of the run as readable text: prompt,
+#'     items, factors, models, system prompts, provider, server address,
+#'     model settings, iterations, retry settings, a description of the
+#'     response schema, and the versions of llmsim and ellmer.
+#'   \item `seeds.rds`: the seeds of all calls.
+#'   \item `session_info.txt`: R version, operating system and package
+#'     versions.
+#'   \item `prompt_template.txt`: the prompt template.
+#'   \item `response_schema.rds`: the response schema as an R object.
+#' }
+#' For a combined result, `config.json` describes every run, and there is
+#' one `prompt_template_<n>.txt` and `response_schema_<n>.rds` per run.
 #'
-#' @return Path to the created tarball, invisibly.
+#' **Private data.** The pack contains the item texts in plain text, unless
+#' they were removed with [remove_items()] or `strip_items = TRUE` in
+#' [llm_simulation()]. Removing them makes the study harder to repeat, so a
+#' warning reminds you that the items must then be shared separately. API
+#' keys and other credentials are never stored in a result, so they are not
+#' in the pack either.
+#'
+#' @param sim_result The result to save: a `sim_result` object from
+#'   [llm_simulation()], [extend_simulation()] or [combine_simulations()].
+#' @param path File name of the pack, ending in `.tar.gz`, e.g.
+#'   `"my_study.tar.gz"`.
+#'
+#' @return `path`, invisibly.
 #'
 #' @examples
 #' \dontrun{
@@ -295,15 +363,24 @@ repro_pack <- function(sim_result, path) {
   c(config, provenance[!vapply(provenance, is.null, logical(1))])
 }
 
-#' Read a reproducibility bundle
+#' Load a reproducibility pack
 #'
-#' Extract and load a \code{.tar.gz} bundle created by [repro_pack()].
-#' Warns if the package version differs from the one used to create
-#' the bundle.
+#' Opens a reproducibility pack made with [repro_pack()] and returns the
+#' result stored in it. You can then analyse the result as usual, or run
+#' the study again with [replicate_simulation()].
 #'
-#' @param path Path to a \code{.tar.gz} bundle from [repro_pack()].
+#' A warning is given if the pack was made with another version of llmsim
+#' than the one you have installed, because results and behaviour can
+#' differ between versions.
 #'
-#' @return A \code{sim_result} object.
+#' Only the stored result (`sim_result.rds`) is loaded. The other files in
+#' the pack (settings as text, session information, ...) are for reading;
+#' open the archive with any archive program to see them.
+#'
+#' @param path File name of the pack, ending in `.tar.gz`, e.g.
+#'   `"my_study.tar.gz"`.
+#'
+#' @return The stored result, a `sim_result` object.
 #'
 #' @examples
 #' \dontrun{

@@ -2,29 +2,72 @@
 % Please edit documentation in R/simulation_result.R
 \name{summary.sim_result}
 \alias{summary.sim_result}
-\title{Summarize a sim_result object}
+\title{Summarize the responses of a result}
 \usage{
 \method{summary}{sim_result}(object, remove_outliers = FALSE, n_sd = 10, ...)
 }
 \arguments{
-\item{object}{A sim_result object}
+\item{object}{A result from \code{\link[=llm_simulation]{llm_simulation()}} (a \code{sim_result} object).}
 
-\item{remove_outliers}{Logical. If \code{TRUE}, remove outlier values before
-computing summary statistics. Outliers are defined as values whose
-deviation from the per-model group mean exceeds \code{n_sd} standard deviations.
-Default \code{FALSE}.}
+\item{remove_outliers}{\code{TRUE} or \code{FALSE}. If \code{TRUE}, outliers are left out
+of the statistics (see Details). Default \code{FALSE}.}
 
-\item{n_sd}{Numeric. Number of standard deviations used as the outlier
-threshold. Default \code{10}.}
+\item{n_sd}{A number >= 0: how many standard deviations from the model's
+mean a value must be to count as an outlier. Only used when
+\code{remove_outliers = TRUE}. Default \code{10}, which removes only extreme
+values; e.g. \code{n_sd = 3} is stricter.}
 
-\item{...}{Unused}
+\item{...}{Not used.}
 }
 \value{
-After printing the summary, returns invisibly a list with
-elements \code{data} (the simulation results data frame, with outliers
-removed when \code{remove_outliers = TRUE}) and \code{metadata} (the result
-metadata).
+Invisibly, a list with \code{data} (the result's data table, without
+the outlier rows when \code{remove_outliers = TRUE}) and \code{metadata} (the
+result's metadata). The summary itself is printed.
 }
 \description{
-Summarize a sim_result object
+Prints a detailed summary of a simulation result: when and with which
+software it ran, which models, items and factors it used, how many
+responses are missing, and descriptive statistics of the answers.
+Use \code{summary(res)} for a first look at the numbers after a run.
+}
+\details{
+The summary has these parts:
+
+\strong{Run information.} Package and R version, start and end time, duration,
+measured energy (if any), number of items and iterations, models and
+factors. For a combined result, one line per original run.
+
+\strong{Missingness report.} How many responses are missing, as returned by
+\code{\link[=missingness_report]{missingness_report()}}.
+
+\strong{Summary statistics.} For each numeric response column (e.g. \code{rating}):
+mean, median (\code{med}), standard deviation (\code{sd}), standard error (\code{se})
+and a 95\% confidence interval (mean +/- 1.96 standard errors), over all
+rows.
+
+\strong{Per-factor breakdowns.} The same statistics separately for each level
+of \code{model}, \code{temperature}, \code{system_prompt} and your own factors. Columns
+with only one level are skipped.
+
+\strong{Slimmed factors.} Factors whose long level texts were replaced by
+short labels in the data (see \code{max_text_length} in \code{\link[=llm_simulation]{llm_simulation()}}).
+
+\strong{Outliers.} An outlier is a value far away from the other values. With
+\code{remove_outliers = TRUE}, a value counts as an outlier if it is more than
+\code{n_sd} standard deviations away from the mean of its model (computed
+separately for each model and each numeric response column). A row is
+removed if any of its values is an outlier. Removal affects only the
+summary statistics and per-factor breakdowns, not the missingness report,
+and never changes the result itself.
+}
+\examples{
+\dontrun{
+summary(res)
+summary(res, remove_outliers = TRUE, n_sd = 3)
+}
+
+}
+\seealso{
+\code{\link[=aggregate_simulation]{aggregate_simulation()}} for a table of summary values per
+group (e.g. one mean per item and model) to use in further analyses.
 }

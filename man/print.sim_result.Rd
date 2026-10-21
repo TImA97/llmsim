@@ -2,18 +2,41 @@
 % Please edit documentation in R/simulation_result.R
 \name{print.sim_result}
 \alias{print.sim_result}
-\title{Print a sim_result object}
+\title{Print a short overview of a result}
 \usage{
 \method{print}{sim_result}(x, ...)
 }
 \arguments{
-\item{x}{A sim_result object}
+\item{x}{A result from \code{\link[=llm_simulation]{llm_simulation()}} (a \code{sim_result} object).}
 
-\item{...}{Unused}
+\item{...}{Not used.}
 }
 \value{
-The object (invisibly)
+\code{x}, unchanged and invisibly (nothing extra is printed).
 }
 \description{
-Print a sim_result object
+Shows the main facts about a simulation result in the console. R calls
+this automatically when you type the name of a result, e.g. \code{res}.
+}
+\details{
+The overview lists the number of conditions (distinct rows of the design,
+i.e. combinations of model, system prompt, item and factor levels), the
+number of rows and columns of the data, the models, items, factors and
+iterations, and how long the run took.
+
+\strong{Failed calls} are calls that produced no valid answer, e.g. because
+the server was unreachable or the answer did not match the response
+schema. Their reason is in the \code{failure_reason} column.
+
+\strong{Missing responses} is the share of empty (\code{NA}) values in the response
+columns, i.e. the columns defined by your \code{response_schema}.
+
+\strong{Energy} is shown only when energy was measured during the run (see
+\code{track_energy} in \code{\link[=llm_simulation]{llm_simulation()}}).
+
+For a combined result (from \code{\link[=combine_simulations]{combine_simulations()}} or
+\code{\link[=extend_simulation]{extend_simulation()}}) one line per original run is shown.
+}
+\seealso{
+\code{\link[=summary.sim_result]{summary.sim_result()}} for statistics of the responses.
 }

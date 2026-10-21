@@ -8,8 +8,8 @@
 }
 \description{
 When \code{na_rm = TRUE} and the group's values are all NA, the (NA-stripped)
-input is empty. Calling \code{fun} on a zero-length vector would return \code{NaN}
-(plus a warning) on R >= 4.4, so return \code{NA_real_} instead and skip the
-call.
+input is empty. Many functions return \code{NaN}, \code{-Inf} or an error for a
+zero-length vector, so \code{NA_real_} is returned instead and \code{fun} is not
+called.
 }
 \keyword{internal}

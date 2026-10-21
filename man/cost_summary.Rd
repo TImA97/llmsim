@@ -2,41 +2,67 @@
 % Please edit documentation in R/simulation_result.R
 \name{cost_summary}
 \alias{cost_summary}
-\title{Cost Summary for Simulation Results}
+\title{Summarize cost, tokens, time and energy of a run}
 \usage{
 cost_summary(sim_result, group_by = "model", extrapolate = c(2, 5, 10))
 }
 \arguments{
-\item{sim_result}{A \code{sim_result} object.}
+\item{sim_result}{A result from \code{\link[=llm_simulation]{llm_simulation()}} (a \code{sim_result}
+object).}
 
-\item{group_by}{Character vector of column names to group by.
-Default: \code{"model"}.}
+\item{group_by}{Names of the data columns to group by, as a character
+vector. One table row is made per combination of their values. Default
+\code{"model"}; e.g. \code{c("model", "temperature")} splits further.
+\code{"item"} stands for the column \code{item_id}.}
 
-\item{extrapolate}{Numeric vector of multipliers for cost extrapolation.
-Each multiplier shows the projected total costs if the simulation were
-run with that many times the iterations. Default: \code{c(2, 5, 10)}.
-Set to \code{NULL} to skip extrapolation. The projected cost is the mean
-cost of the calls with a reported cost times the number of calls, so
-calls without a reported cost count as average calls.}
+\item{extrapolate}{Numbers to multiply the totals with for the
+extrapolation table (see above). Default \code{c(2, 5, 10)}. Use \code{NULL} to
+leave the table out.}
 }
 \value{
-A \code{cost_summary} list with elements:
+A \code{cost_summary} object, which prints as tables. It is a list
+with these elements:
 \itemize{
-\item \code{summary} — data frame with one row per group plus a Total row,
-columns: \code{n}, \code{n_with_cost}, \code{total_tokens_in}, \code{total_tokens_out},
-\code{total_cost_usd}, \code{mean_cost_usd}, \code{total_energy_kwh},
-\code{mean_energy_kwh}, \code{total_duration_s}, \code{mean_duration_s}.
-Energy columns are \code{NA} when no energy was tracked.
-\item \code{extrapolation} — data frame with one row per extrapolation
-factor, same cost/time columns scaled by the factor. Omitted if
-\code{extrapolate = NULL}.
+\item \code{summary}: a data frame with one row per group plus a \code{"Total"}
+row, with columns \code{group}, \code{n} (number of calls), \code{n_with_cost},
+\code{total_tokens_in}, \code{total_tokens_out}, \code{total_cost_usd},
+\code{mean_cost_usd}, \code{total_energy_kwh}, \code{mean_energy_kwh},
+\code{total_duration_s} and \code{mean_duration_s} (seconds the calls took).
+\item \code{extrapolation}: a data frame with one row per factor in
+\code{extrapolate} (labelled e.g. \code{"5x"}) and the same columns. Left
+out when \code{extrapolate = NULL}.
+\item \code{wall_clock}: the total run time in seconds, from start to end
+of the run (one value per run for a combined result).
 }
 }
 \description{
-Computes a per-group cost and resource usage summary from a \code{sim_result}
-object. For each group (default: per model), it reports call counts, token
-usage, costs, and durations. An extrapolation table shows projected costs
-for increased iteration counts.
+Shows what a run used: number of calls, tokens, money, time and energy,
+per model (or per any other grouping) and in total. It also estimates
+what a larger run would use. Use this after a small test run to decide
+how many iterations you can afford.
+}
+\details{
+\strong{Tokens} are the pieces of text a model reads and writes; providers
+charge by them. \code{tokens_in} counts the prompt, \code{tokens_out} the answer.
+
+\strong{Cost} in US dollars is the price that \code{ellmer} reports for each call.
+It is often missing (\code{NA}), e.g. for local models (Ollama, LM Studio) or
+models without a known price. \code{n_with_cost} tells you how many calls
+have a cost.
+
+\strong{Energy} in kilowatt hours is available only when energy was measured
+during the run (see \code{track_energy} in \code{\link[=llm_simulation]{llm_simulation()}}); otherwise it is
+\code{NA}.
+
+\strong{Extrapolation} means estimating a larger run from this one. The
+extrapolation table multiplies the totals by each factor in
+\code{extrapolate}: factor \code{5} shows the expected use of a run with five times
+as many calls, e.g. 50 instead of 10 iterations.
+
+Projected costs are the mean cost of the calls that have a cost, times
+the projected number of calls. Calls without a reported cost therefore
+count as average calls. Tokens, duration and energy are the observed
+totals times the factor.
 }
 \examples{
 \dontrun{

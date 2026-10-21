@@ -2,25 +2,28 @@
 % Please edit documentation in R/simulation_design.R
 \name{expand_design}
 \alias{expand_design}
-\title{Expand a sim_design object with resolved item text and prompts}
+\title{Show the condition grid with item texts and prompts}
 \usage{
 expand_design(design, include_prompts = TRUE)
 }
 \arguments{
-\item{design}{A \code{sim_design} object as returned by \code{\link[=create_design]{create_design()}}.}
+\item{design}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{include_prompts}{Logical. If \code{TRUE} (default), adds a \code{filled_prompt}
-column with the complete prompt after placeholder substitution.}
+\item{include_prompts}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), a column
+\code{filled_prompt} is added with the complete prompt, i.e. the template
+with all placeholders filled in.}
 }
 \value{
-A data frame with one row per condition. Columns include all
-original design columns (\code{condition_id}, \code{item_id}, \code{system_prompt},
-factor columns, \code{model}), plus \code{item_text} and
-optionally \code{filled_prompt}.
+A data frame with one row per condition. It has the columns of
+the condition grid (\code{condition_id}, \code{item_id}, \code{system_prompt}, one
+column per factor, \code{model}), plus \code{item_text} and, if requested,
+\code{filled_prompt}.
 }
 \description{
-Takes a \code{sim_design} object and returns its condition grid enriched with
-the actual item text and optionally the fully resolved prompt for each row.
+Returns the conditions of a design as a table that is easy to read: the
+condition grid (\code{design$design}) plus the text of each item and,
+optionally, the complete prompt the model will receive. Use it to check
+a design before running it, or to look up what an \code{item_id} stands for.
 }
 \examples{
 \dontrun{

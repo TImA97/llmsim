@@ -375,6 +375,8 @@ aggregate_simulation <- function(sim_result,
 #' Accepts the result data or a `sim_result`; anything else, and
 #' non-character input, is returned unchanged so that the caller's own
 #' checks report the problem.
+#' @return `group_by` with `"item"` replaced by `"item_id"`, without
+#'   duplicates.
 #' @keywords internal
 ._resolve_item_alias <- function(group_by, data) {
   if (inherits(data, "sim_result")) data <- data[["data"]]

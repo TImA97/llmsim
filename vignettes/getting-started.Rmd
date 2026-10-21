@@ -46,19 +46,30 @@ library(ellmer)
 
 ## Define Stimuli and Prompt
 
-We will use multi-word items as stimuli, taken from Martinez et al. (2024):
+We will use a set of multi-word expressions as stimuli (the prompt and factor design below follow Martinez et al., 2024):
 
 ```{r}
 items <- c(
   "hit rock bottom",
-  "drug addict",
-  "death penalty",
-  "jail cell",
-  "more the merrier",
-  "chocolate syrup",
-  "gift card",
-  "ice cream cone",
-  "starry sky"
+  "bite the bullet",
+  "break the ice",
+  "spill the beans",
+  "let the cat out of the bag",
+  "on the fence",
+  "once in a blue moon",
+  "kick the bucket",
+  "beat around the bush",
+  "cut corners",
+  "in a nutshell",
+  "sooner or later",
+  "pros and cons",
+  "wild goose chase",
+  "the ball is in your court",
+  "throw in the towel",
+  "a blessing in disguise",
+  "better late than never",
+  "piece of cake",
+  "under the weather"
 )
 ```
 
@@ -224,7 +235,10 @@ To compare LLM ratings with a criterion, i.e. reference values for each item suc
 ```{r, eval = FALSE}
 criterion_data <- data.frame(
   item_text = items,
-  gold_rating = c(1.8, 1.5, 2.0, 2.5, 7.0, 7.5, 8.0, 8.5, 9.0) + rnorm(length(items), 0, 0.5),
+  gold_rating = c(
+    1.5, 3.5, 7.0, 5.0, 4.5, 4.5, 5.0, 1.5, 3.0, 3.0,
+    6.5, 5.0, 5.5, 3.0, 5.5, 2.5, 7.0, 6.0, 7.0, 2.5
+  ) + rnorm(length(items), 0, 0.5),
   stringsAsFactors = FALSE
 )
 

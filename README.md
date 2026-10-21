@@ -314,7 +314,7 @@ In combined results the column `simulation_id` tells which run each row comes fr
 
 ## Example Workflow
 
-The following example replicates a study design from Martínez et al. (2024). Expressions and factor phrasings are taken verbatim.
+The following example follows the study design of Martínez et al. (2024); the prompt and factor phrasings are taken verbatim. The expressions are an illustrative set of English multi-word expressions.
 
 <!--
 @article{martinezUsingLargeLanguage2024,
@@ -333,17 +333,28 @@ The following example replicates a study design from Martínez et al. (2024). Ex
 library(llmsim)
 library(ellmer)
 
-# --- Expressions from Martínez et al. (2024) ---
+# --- Multi-word expressions to rate ---
 expressions <- c(
   "hit rock bottom",
-  "drug addict",
-  "death penalty",
-  "jail cell",
-  "more the merrier",
-  "chocolate syrup",
-  "gift card",
-  "ice cream cone",
-  "starry sky"
+  "bite the bullet",
+  "break the ice",
+  "spill the beans",
+  "let the cat out of the bag",
+  "on the fence",
+  "once in a blue moon",
+  "kick the bucket",
+  "beat around the bush",
+  "cut corners",
+  "in a nutshell",
+  "sooner or later",
+  "pros and cons",
+  "wild goose chase",
+  "the ball is in your court",
+  "throw in the towel",
+  "a blessing in disguise",
+  "better late than never",
+  "piece of cake",
+  "under the weather"
 )
 
 # --- Prompt ---
@@ -393,7 +404,10 @@ print(results)
 # (Using placeholder values for demonstration; replace with real criterion data)
 criterion <- data.frame(
   item = expressions,
-  gold_rating = c(1.5, 2.0, 2.5, 3.0, 6.5, 7.0, 7.5, 8.0, 8.5)
+  gold_rating = c(
+    1.5, 3.5, 7.0, 5.0, 4.5, 4.5, 5.0, 1.5, 3.0, 3.0,
+    6.5, 5.0, 5.5, 3.0, 5.5, 2.5, 7.0, 6.0, 7.0, 2.5
+  ) + rnorm(length(expressions), 0, 0.5)
 )
 
 combined <- join_criterion(

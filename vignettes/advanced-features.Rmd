@@ -31,14 +31,25 @@ library(ellmer)
 
 items <- c(
   "hit rock bottom",
-  "drug addict",
-  "death penalty",
-  "jail cell",
-  "more the merrier",
-  "chocolate syrup",
-  "gift card",
-  "ice cream cone",
-  "starry sky"
+  "bite the bullet",
+  "break the ice",
+  "spill the beans",
+  "let the cat out of the bag",
+  "on the fence",
+  "once in a blue moon",
+  "kick the bucket",
+  "beat around the bush",
+  "cut corners",
+  "in a nutshell",
+  "sooner or later",
+  "pros and cons",
+  "wild goose chase",
+  "the ball is in your court",
+  "throw in the towel",
+  "a blessing in disguise",
+  "better late than never",
+  "piece of cake",
+  "under the weather"
 )
 
 prompt <- paste0(

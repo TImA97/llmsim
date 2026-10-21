@@ -6,6 +6,10 @@
 \usage{
 ._resolve_item_alias(group_by, data)
 }
+\value{
+\code{group_by} with \code{"item"} replaced by \code{"item_id"}, without
+duplicates.
+}
 \description{
 The result data has no column \code{item} (only the index \code{item_id}), so
 \code{"item"} in a \code{group_by} or similar argument is read as \code{"item_id"}.

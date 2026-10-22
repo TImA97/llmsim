@@ -207,12 +207,9 @@
 #'   (`res <- remove_items(res)`).
 #'
 #' @examples
-#' \dontrun{
-#' res <- llm_simulation(design, iterations = 10, provider = "ollama",
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#' res <- remove_items(res)          # remove the item texts before saving
-#' saveRDS(res, "res.rds")
-#' }
+#' res <- remove_items(example_sim)   # remove the item texts before saving
+#' res$metadata$call_args$items       # NULL
+#' res                                # still prints and analyses
 #'
 #' @export
 remove_items <- function(sim_result) {
@@ -333,6 +330,10 @@ remove_items <- function(sim_result) {
 #' @return `x`, unchanged and invisibly (nothing extra is printed).
 #'
 #' @seealso [summary.sim_result()] for statistics of the responses.
+#'
+#' @examples
+#' example_sim
+#' print(example_sim)
 #'
 #' @export
 print.sim_result <- function(x, ...) {
@@ -650,10 +651,8 @@ print.sim_result <- function(x, ...) {
 #'   result's metadata). The summary itself is printed.
 #'
 #' @examples
-#' \dontrun{
-#' summary(res)
-#' summary(res, remove_outliers = TRUE, n_sd = 3)
-#' }
+#' summary(example_sim)
+#' summary(example_sim, remove_outliers = TRUE, n_sd = 3)
 #'
 #' @seealso [aggregate_simulation()] for a table of summary values per
 #'   group (e.g. one mean per item and model) to use in further analyses.
@@ -832,6 +831,14 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return The data table, the metadata list, or the requested column.
 #'
+#' @examples
+#' # A column of the data, e.g. the ratings
+#' head(example_sim$rating)
+#'
+#' # The two parts of the result
+#' names(example_sim$metadata)
+#' dim(example_sim$data)
+#'
 #' @export
 `$.sim_result` <- function(x, name) {
   if (identical(name, "data")) return(x[["data"]])
@@ -898,16 +905,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   cost_summary(res)
-#'   cost_summary(res, extrapolate = c(3, 10, 20))
-#' }
+#' cost_summary(example_sim)
+#' cost_summary(example_sim, group_by = c("model", "example"), extrapolate = NULL)
+#'
 cost_summary <- function(sim_result,
                          group_by = "model",
                          extrapolate = c(2, 5, 10)) {
@@ -1119,6 +1119,10 @@ cost_summary <- function(sim_result,
 #' @param ... Not used.
 #'
 #' @return `x`, unchanged and invisibly.
+#'
+#' @examples
+#' cs <- cost_summary(example_sim, extrapolate = NULL)
+#' print(cs)
 #'
 #' @export
 print.cost_summary <- function(x, ...) {

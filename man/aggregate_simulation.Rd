@@ -126,35 +126,21 @@ of an item in the item list) is treated as the same item in every run.
 Otherwise the function stops with an error.
 }
 \examples{
-\dontrun{
-  design <- create_design(
-    prompt = "Rate {{item}} in a {{style}} tone.",
-    items = c("A", "B", "C"),
-    factors = list(style = c("formal", "casual")),
-    models = "llama3.1:8b",
-    system_prompt = ""
-  )
-  res <- llm_simulation(design, provider = "ollama", iterations = 5,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+# Mean rating per item (all models and levels of `example` pooled)
+aggregate_simulation(example_sim)
 
-  # Mean rating per item (all models and styles pooled)
-  aggregate_simulation(res)
+# Mean rating per model and item
+head(aggregate_simulation(example_sim, group_by = c("model", "item")))
 
-  # Mean rating per model and item
-  aggregate_simulation(res, group_by = c("model", "item"))
+# Mean rating per model, keeping the CI within the 1-9 scale
+aggregate_simulation(example_sim, group_by = "model",
+                     ci_lower_bound = 1, ci_upper_bound = 9)
 
-  # Median instead of mean (boot = TRUE gives a fitting interval)
-  aggregate_simulation(res, fun = median)
+# Share of ratings above 5, as a one-sided formula (data is x; NAs are
+# removed before the call); boot = TRUE gives a fitting interval
+aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
+                     boot = TRUE, n_boot = 200)
 
-  # One-sided formula (data is x; NAs are removed before the call)
-  aggregate_simulation(res, fun = ~ median(x))
-
-  # Clip CIs to a bounded 1-5 rating scale
-  aggregate_simulation(res, ci_lower_bound = 1, ci_upper_bound = 5)
-
-  # Raw data (no aggregation)
-  aggregate_simulation(res, group_by = NULL)
-}
 }
 \seealso{
 \code{\link[=summary.sim_result]{summary.sim_result()}} for a quick printed overview of a run

@@ -135,19 +135,13 @@
 #' @importFrom grDevices hcl
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   # criterion_df has one row per item: the item text in column
-#'   # "item_text" and the criterion value (e.g. a human rating) in
-#'   # column "gold_rating"
-#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
-#'   plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
-#' }
+#' joined <- join_criterion(example_sim, example_criterion,
+#'                          key_col = "item_text", add_cols = "gold_rating")
+#'
+#' # One curve per model (few repetitions to keep the example fast)
+#' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                        n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+#'
 plot_boot_correlations <- function(
     sim_result,
     llm_col,
@@ -345,14 +339,15 @@ plot_boot_correlations <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   # joined: a result of join_criterion(), see compute_correlations()
-#'   plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#' joined <- join_criterion(example_sim, example_criterion,
+#'                          key_col = "item_text", add_cols = "gold_rating")
 #'
-#'   # One point per model, one panel per style
-#'   plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                     group_by = c("model", "style"))
-#' }
+#' plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'
+#' # One point per model, one panel per level of `example`
+#' plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                   group_by = c("model", "example"))
+#'
 plot_correlations <- function(
     sim_result,
     llm_col,
@@ -502,7 +497,9 @@ plot_correlations <- function(
 #'
 #' @param sim_result A `sim_result` object returned by [llm_simulation()].
 #' @param value_col Name of the column to plot, as a string. Usually a
-#'   field of your `response_schema`. Default `"rating"`.
+#'   field of your `response_schema`. Default `"rating"`. Missing values
+#'   (`NA`, e.g. from failed calls or answers outside a `value_range`) are
+#'   left out.
 #' @param facet_by Name of a column that splits the plot into one panel
 #'   per value, as a string, e.g. `"model"`. Default `NULL` (one panel).
 #' @param geom Kind of plot: `"histogram"` (default) or `"density"`.
@@ -518,16 +515,9 @@ plot_correlations <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   plot_distribution(res)
-#'   plot_distribution(res, facet_by = "model")
-#' }
+#' plot_distribution(example_sim)
+#' plot_distribution(example_sim, facet_by = "model", bin_width = 1)
+#'
 plot_distribution <- function(sim_result,
                               value_col = "rating",
                               facet_by = NULL,
@@ -550,10 +540,9 @@ plot_distribution <- function(sim_result,
     stop("facet_by '", facet_by, "' not found in result data.")
   }
 
-  p <- ggplot2::ggplot(
-    data[, c(value_col, facet_by), drop = FALSE],
-    ggplot2::aes(x = .data[[value_col]])
-  )
+  # Rows without a value (failed or rejected answers) have nothing to show
+  plot_data <- data[!is.na(data[[value_col]]), c(value_col, facet_by), drop = FALSE]
+  p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = .data[[value_col]]))
 
   if (geom == "histogram") {
     p <- p + ggplot2::geom_histogram(binwidth = bin_width, ...)

@@ -24,3 +24,15 @@ system prompts, and the levels of each factor. Factor levels are shown
 by their labels: the names you gave them, or the factor name plus a
 number (e.g. \code{style_1}).
 }
+\examples{
+design <- create_design(
+  prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
+  items = c("Item A", "Item B"),
+  models = "llama3.1:8b",
+  system_prompt = "You are a helpful rater.",
+  factors = list(style = c(formal = "formal", casual = "casual"))
+)
+design
+print(design, max_labels = 1)
+
+}

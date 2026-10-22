@@ -53,6 +53,25 @@ Sys.setenv(OPENAI_API_KEY = "sk-...")  # or OPENAI_API_KEY=sk-... in .Renviron
 
 Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes providers: arguments in `...` are forwarded to every model's chat. Keys passed through `...` are never stored in results, checkpoints or reproducibility packs.
 
+### Try It Without an LLM
+
+The package ships the result of the run in the getting-started vignette (`vignette("getting-started", package = "llmsim")`): `example_sim`, 4,800 ratings of 20 multi-word expressions by three local models, and `example_criterion`, made-up criterion values for the same expressions. Use them to try the analysis and plotting functions without running a model:
+
+```r
+library(llmsim)
+
+example_sim                     
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
+compute_correlations(joined, llm_col = "rating",
+                     criterion_col = "gold_rating", group_by = "model")
+plot_boot_correlations(joined, llm_col = "rating",
+                       criterion_col = "gold_rating", group_by = "model",
+                       n_iter = c(1, 2, 5, 10, 20))
+```
+
+See `?example_sim` for how the data was made.
+
 ### Before your first real run
 
 - Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `raw_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.

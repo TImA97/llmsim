@@ -42,6 +42,11 @@ columns, i.e. the columns defined by your \code{response_schema}.
 For a combined result (from \code{\link[=combine_simulations]{combine_simulations()}} or
 \code{\link[=extend_simulation]{extend_simulation()}}) one line per original run is shown.
 }
+\examples{
+example_sim
+print(example_sim)
+
+}
 \seealso{
 \code{\link[=summary.sim_result]{summary.sim_result()}} for statistics of the responses.
 }

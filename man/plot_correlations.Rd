@@ -126,12 +126,13 @@ panels. A \code{group_by} column that is neither on the x axis nor in
 \code{facet_by} shows up as several points at the same x position.
 }
 \examples{
-\dontrun{
-  # joined: a result of join_criterion(), see compute_correlations()
-  plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
 
-  # One point per model, one panel per style
-  plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                    group_by = c("model", "style"))
-}
+plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+
+# One point per model, one panel per level of `example`
+plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                  group_by = c("model", "example"))
+
 }

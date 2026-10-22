@@ -66,12 +66,11 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   combined <- combine_simulations(result_a, result_b)
-#'   combined <- combine_simulations(list(res1, res2, res3),
-#'                            names = c("batch1", "batch2", "batch3"))
-#'   table(combined$simulation_id)   # rows per run
-#' }
+#' # In practice these are separate runs, e.g. a run and its replication;
+#' # here the example result is combined with itself
+#' combined <- combine_simulations(example_sim, example_sim, names = c("run1", "run2"))
+#' table(combined$data$simulation_id)   # rows per run
+#'
 combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   sims <- list(...)
 

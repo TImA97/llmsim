@@ -53,13 +53,11 @@ keys and other credentials are never stored in a result, so they are not
 in the pack either.
 }
 \examples{
-\dontrun{
-result <- llm_simulation(design, iterations = 5, provider = "ollama",
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-repro_pack(result, "my_study.tar.gz")
+# Written to a temporary folder here; use a path of your choice
+pack <- file.path(tempdir(), "my_study.tar.gz")
+repro_pack(example_sim, pack)
 
 # Later, or on another machine
-loaded <- read_repro_pack("my_study.tar.gz")
-}
+loaded <- read_repro_pack(pack)
 
 }

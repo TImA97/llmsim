@@ -61,10 +61,8 @@ summary statistics and per-factor breakdowns, not the missingness report,
 and never changes the result itself.
 }
 \examples{
-\dontrun{
-summary(res)
-summary(res, remove_outliers = TRUE, n_sd = 3)
-}
+summary(example_sim)
+summary(example_sim, remove_outliers = TRUE, n_sd = 3)
 
 }
 \seealso{

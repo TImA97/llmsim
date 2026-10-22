@@ -65,16 +65,10 @@ columns to \code{group_by} to see them separately. Calls without a model
 rating or without a criterion value are left out.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 10,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  joined <- join_criterion(res, criterion_df, key_col = "item_text")
-  compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
-}
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
+compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+
 }
 \seealso{
 \code{\link[=compute_correlations]{compute_correlations()}} for agreement in the order of the

@@ -17,7 +17,9 @@ plot_distribution(
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
 \item{value_col}{Name of the column to plot, as a string. Usually a
-field of your \code{response_schema}. Default \code{"rating"}.}
+field of your \code{response_schema}. Default \code{"rating"}. Missing values
+(\code{NA}, e.g. from failed calls or answers outside a \code{value_range}) are
+left out.}
 
 \item{facet_by}{Name of a column that splits the plot into one panel
 per value, as a string, e.g. \code{"model"}. Default \code{NULL} (one panel).}
@@ -45,14 +47,7 @@ Use it to check the answers before analysing them, e.g. whether a model
 uses the whole rating scale or always gives the same rating.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 2,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  plot_distribution(res)
-  plot_distribution(res, facet_by = "model")
-}
+plot_distribution(example_sim)
+plot_distribution(example_sim, facet_by = "model", bin_width = 1)
+
 }

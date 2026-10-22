@@ -303,12 +303,10 @@
 #'   (`res <- apply_value_range(res, list(rating = c(1, 9)))`).
 #'
 #' @examples
-#' \dontrun{
-#' res <- llm_simulation(design, iterations = 10, provider = "ollama",
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#' res <- apply_value_range(res, list(rating = c(1, 9)))
-#' summary(res)
-#' }
+#' # The example run used c(1, 9); reject the scale ends as well
+#' res <- apply_value_range(example_sim, list(rating = c(2, 8)))
+#' missingness_report(res, group_by = "model")
+#' res$metadata$value_range
 #'
 #' @seealso The `value_range` argument of [llm_simulation()] to check
 #'   during the run; [missingness_report()] for the `n_out_of_range` column.

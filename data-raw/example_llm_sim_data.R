@@ -1,3 +1,18 @@
+# Creates the example data shipped with llmsim: `example_sim` (the result
+# of the run shown in the getting-started vignette) and `example_criterion`
+# (made-up criterion values for its items), saved to data/.
+#
+# The design and the llm_simulation() call must stay identical to the
+# getting-started vignette, the setup of the advanced-features vignette and
+# the README example workflow. Rerun this script when that code changes or
+# when the structure of a sim_result changes (new result columns or
+# metadata fields), so the shipped data matches the package.
+#
+# Requirements: the installed llmsim version to be documented, and a local
+# Ollama server with gemma3:4b, gemma3:12b and llama3.1:8b. The run makes
+# 4,800 calls (about 30 minutes on the machine used for the first run).
+# Run from the package root, so that usethis::use_data() finds data/.
+
 library(llmsim)
 library(ellmer)
 

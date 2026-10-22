@@ -98,15 +98,9 @@ analysed one at a time. Unlike \code{\link[=aggregate_simulation]{aggregate_simu
 always runs, because resampling always happens per item.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 50,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  # Simulated item means for 1 to 50 ratings per item
-  boot_means(res, llm_col = "rating",
-             n_iter = c(1, 5, 10, 25, 50), seed = 42)
-}
+# Simulated item means for 1, 5 and 20 ratings per item
+means <- boot_means(example_sim, llm_col = "rating",
+                    n_iter = c(1, 5, 20), repetitions = 10, seed = 42)
+head(means)
+
 }

@@ -104,25 +104,16 @@ units are left out of the averages. If every unit of a group is \code{NA},
 the whole row is \code{NA}.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 10,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  # criterion_df has one row per item: the item text in column
-  # "item_text" and the criterion value (e.g. a human rating) in
-  # column "gold_rating"
-  joined <- join_criterion(res, criterion_df, key_col = "item_text")
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
 
-  # One average correlation per model
-  compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+# One average correlation per model
+compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
-  # One average correlation per model and style
-  compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                       group_by = c("model", "style"))
-}
+# One average correlation per model and level of the factor `example`
+compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                     group_by = c("model", "example"))
+
 }
 \seealso{
 \code{\link[=boot_correlations]{boot_correlations()}} for correlations of ratings averaged over

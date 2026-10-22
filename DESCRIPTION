@@ -1,6 +1,6 @@
 Package: llmsim
 Title: LLM-Based Simulation Studies
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: 
     person("Tim", "Angelike", , "tim.angelike@uni-duesseldorf.de", role = c("aut", "cre"))
 Description: Runs LLM-based simulation studies. Accepts a prompt template with placeholder markers, a vector of stimuli items, and a list of experimental factors, then crosses all dimensions (models, conditions, items, iterations) and calls an LLM backend via 'ellmer' to collect structured ratings.

@@ -92,7 +92,6 @@ levels would give identical prompts), if a system prompt contains
 }
 
 \examples{
-\dontrun{
 design <- create_design(
   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
   items = c("Item A", "Item B", "Item C"),
@@ -102,6 +101,5 @@ design <- create_design(
 )
 print(design)
 show_prompts(design)
-}
 
 }

@@ -37,6 +37,10 @@ needed). \code{\link[=aggregate_simulation]{aggregate_simulation()}} gives mean 
 \item \strong{Share} the result with \code{\link[=repro_pack]{repro_pack()}}; \code{\link[=remove_items]{remove_items()}} removes the
 item texts first if they may not be shared.
 }
+
+To try steps 3 to 5 without running a model, use the example data
+\link{example_sim} (a finished run) and \link{example_criterion} (criterion values
+for its items).
 }
 
 \section{Which function after a run?}{

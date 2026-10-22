@@ -65,14 +65,7 @@ count as average calls. Tokens, duration and energy are the observed
 totals times the factor.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 2,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  cost_summary(res)
-  cost_summary(res, extrapolate = c(3, 10, 20))
-}
+cost_summary(example_sim)
+cost_summary(example_sim, group_by = c("model", "example"), extrapolate = NULL)
+
 }

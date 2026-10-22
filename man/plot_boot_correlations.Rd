@@ -116,17 +116,11 @@ arranges the panels in a grid (second column in rows, third in
 columns).
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 50,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  # criterion_df has one row per item: the item text in column
-  # "item_text" and the criterion value (e.g. a human rating) in
-  # column "gold_rating"
-  joined <- join_criterion(res, criterion_df, key_col = "item_text")
-  plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
-}
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
+
+# One curve per model (few repetitions to keep the example fast)
+plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                       n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+
 }

@@ -25,3 +25,14 @@ read the exact text the models will receive before you start a run. The
 system prompts are sent separately and are not shown here (unless the
 template itself contains \code{{{system_prompt}}}).
 }
+\examples{
+design <- create_design(
+  prompt = "Rate {{item}} on a scale of 1-5. {{example}}",
+  items = c("happy day", "dark cloud"),
+  models = "llama3.1:8b",
+  system_prompt = "",
+  factors = list(example = c(none = "", anchor = "Examples: vacation is 5."))
+)
+show_prompts(design)
+
+}

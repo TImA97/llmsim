@@ -72,7 +72,6 @@
 #' `{{...}}`, and if items, models or system prompts contain duplicates.
 #'
 #' @examples
-#' \dontrun{
 #' design <- create_design(
 #'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
 #'   items = c("Item A", "Item B", "Item C"),
@@ -82,7 +81,6 @@
 #' )
 #' print(design)
 #' show_prompts(design)
-#' }
 #'
 #' @export
 create_design <- function(prompt, items, models, system_prompt, factors = list()) {
@@ -232,7 +230,6 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'   `filled_prompt`.
 #'
 #' @examples
-#' \dontrun{
 #' design <- create_design(
 #'   prompt = "Rate {{item}} on a scale of 1-5. {{example}}",
 #'   items = c("happy day", "dark cloud"),
@@ -241,7 +238,6 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'   factors = list(example = c("", "Examples: vacation is 5."))
 #' )
 #' expand_design(design)
-#' }
 #'
 #' @export
 expand_design <- function(design, include_prompts = TRUE) {
@@ -276,15 +272,15 @@ expand_design <- function(design, include_prompts = TRUE) {
 #' @return The `path`, invisibly (it is not printed).
 #'
 #' @examples
-#' \dontrun{
 #' design <- create_design(
 #'   prompt = "Rate {{item}} on a scale of 1-5.",
 #'   items = c("happy day", "dark cloud"),
 #'   models = c("llama3"),
 #'   system_prompt = "You are a helpful assistant."
 #' )
-#' write_design_csv(design, path = "my_design.csv")
-#' }
+#' # Written to a temporary folder here; use a path of your choice
+#' path <- write_design_csv(design, path = file.path(tempdir(), "my_design.csv"))
+#' read.csv(path)
 #'
 #' @importFrom utils write.csv
 #' @export
@@ -312,6 +308,17 @@ write_design_csv <- function(design, path, include_prompts = TRUE) {
 #' @param ... Not used.
 #'
 #' @return The design, invisibly (it is not printed again).
+#'
+#' @examples
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
+#'   items = c("Item A", "Item B"),
+#'   models = "llama3.1:8b",
+#'   system_prompt = "You are a helpful rater.",
+#'   factors = list(style = c(formal = "formal", casual = "casual"))
+#' )
+#' design
+#' print(design, max_labels = 1)
 #'
 #' @export
 print.sim_design <- function(x, max_labels = 10, ...) {
@@ -368,6 +375,16 @@ print.sim_design <- function(x, max_labels = 10, ...) {
 #'   order of the rows of `design$design`. The design itself is not
 #'   changed.
 #'
+#' @examples
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5. {{example}}",
+#'   items = c("happy day", "dark cloud"),
+#'   models = "llama3.1:8b",
+#'   system_prompt = "",
+#'   factors = list(example = c(none = "", anchor = "Examples: vacation is 5."))
+#' )
+#' show_prompts(design)
+#'
 #' @export
 show_prompts <- function(x, ...) {
   UseMethod("show_prompts")
@@ -406,6 +423,18 @@ show_prompts.sim_design <- function(x, ...) {
 #' @param name The name of a column or setting.
 #'
 #' @return The column or setting, or `NULL` if neither exists.
+#'
+#' @examples
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
+#'   items = c("Item A", "Item B"),
+#'   models = "llama3.1:8b",
+#'   system_prompt = "You are a helpful rater.",
+#'   factors = list(style = c(formal = "formal", casual = "casual"))
+#' )
+#' design$design     # the condition grid
+#' design$metadata$items
+#' design$model      # a column of the grid
 #'
 #' @export
 `$.sim_design` <- function(x, name) {

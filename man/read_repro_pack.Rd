@@ -28,9 +28,13 @@ the pack (settings as text, session information, ...) are for reading;
 open the archive with any archive program to see them.
 }
 \examples{
+pack <- file.path(tempdir(), "my_study.tar.gz")
+repro_pack(example_sim, pack)
+loaded <- read_repro_pack(pack)
+loaded
+
 \dontrun{
-loaded <- read_repro_pack("my_study.tar.gz")
-summary(loaded)
+# Repeat the run with the same seeds (needs the models of the run)
 same <- replicate_simulation(loaded, seeds = "same")
 }
 

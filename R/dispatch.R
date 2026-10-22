@@ -155,8 +155,9 @@
 
 #' Look up version details of Ollama models
 #'
-#' Queries each Ollama server's `/api/tags` endpoint for the digest (a hash
-#' that identifies the exact model weights), parameter size and
+#' Queries each Ollama server's `/api/tags` endpoint for the digest (a
+#' SHA-256 hash of the model's manifest, which covers the weights, the
+#' prompt template and the default parameters), parameter size and
 #' quantization of the models in `endpoints`, and `/api/version` for the
 #' version of the Ollama server itself. This is a best-effort record: if a
 #' server cannot be reached the values are `NA`. The lookup can be

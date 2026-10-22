@@ -53,11 +53,8 @@ the original run. Recomputing it from a stripped result gives a different
 value; this is expected and not an error.
 }
 \examples{
-\dontrun{
-res <- llm_simulation(design, iterations = 10, provider = "ollama",
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-res <- remove_items(res)          # remove the item texts before saving
-saveRDS(res, "res.rds")
-}
+res <- remove_items(example_sim)   # remove the item texts before saving
+res$metadata$call_args$items       # NULL
+res                                # still prints and analyses
 
 }

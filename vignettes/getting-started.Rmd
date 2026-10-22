@@ -15,6 +15,7 @@ knitr::opts_chunk$set(
   fig.height = 5,
   fig.asp = 0.55
 )
+options(width = 100)
 ```
 
 The `llmsim` package runs LLM-based simulation studies. An LLM simulation lets you investigate how different methodological factors, such as the employed rating scale, impact the quality of the obtained ratings. When using the package, you provide a prompt template, a set of stimuli items, and experimental factors; the `llmsim` package expands everything into a full condition grid and calls an LLM backend to collect structured ratings. This lets you run large-scale experiments reproducibly, and with full control over the prompt and conditions. `llmsim` orchestrates the entire workflow — from expanding your experimental design to calling the LLM, collecting results, and analyzing the output.
@@ -39,7 +40,7 @@ library(ellmer)
 
 ## Define Stimuli and Prompt
 
-We will use a set of multi-word expressions as stimuli (the prompt and factor design below follow Martinez et al., 2024):
+We will use a set of multi-word expressions as stimuli (the prompt and factor design below follow Martínez et al., 2024):
 
 ```{r}
 items <- c(
@@ -113,9 +114,12 @@ The design expands to all combinations of models, system prompts, items, and fac
 
 The condition grid stores `item_id` as an integer index to keep objects compact. To get the full design with actual item text and resolved prompts, use `expand_design()`:
 
-```{r, eval = FALSE}
+```{r}
 expanded <- expand_design(design)
-head(expanded)
+head(expanded[, c("condition_id", "item_text", "model")])
+
+# The complete prompt of the first condition
+expanded$filled_prompt[1]
 ```
 
 This returns a data frame with `item_text` and `filled_prompt` columns — useful for reviewing exactly what each condition will look like before running the simulation. Write it to disk with `write_design_csv()`:
@@ -149,6 +153,12 @@ results <- llm_simulation(
 )
 ```
 
+**Following along without a model.** The result of exactly this run ships with the package as `example_sim`, so you can run the rest of this vignette without Ollama. All output below comes from it:
+
+```{r}
+results <- example_sim
+```
+
 The `iterations` argument controls how many times each condition is repeated. During the run, a progress bar per model shows the share of completed calls and the estimated time remaining. With 240 conditions (20 items × 4 levels of `example` × 3 models) and 20 iterations, this run makes 4,800 calls, which can take an hour or more depending on your hardware. For a quick try, use `iterations = 2`.
 
 Key arguments:
@@ -169,10 +179,10 @@ Checkpointing (`checkpoint_dir`) saves partial results to disk every `checkpoint
 
 The result is a `sim_result` S3 object with a `data` element (one row per LLM call) and a `metadata` element (call info, seeds, timing):
 
-```{r, eval = FALSE}
+```{r}
 print(results)
 summary(results)
-results$data
+head(results$data[, c("model", "example", "item_id", "iteration", "rating")])
 ```
 
 The `summary()` method shows missingness, simulation conditions, overall statistics (mean, median, SD, SE, 95% CI), and per-factor breakdowns for all manipulated factors including model and system prompt.
@@ -183,7 +193,7 @@ Access columns with the `$` operator: `results$data$rating`, `results$data$model
 
 A call that fails (for example because a model name is misspelled, the server is not reachable, or the model's answer does not match the schema) does not stop the run. Its row is kept, with `NA` in the response columns and the error message in `failure_reason`. `llm_simulation()` warns at the end of a run with failures, and `print(results)` reports the number of failed calls. Always check them before analyzing:
 
-```{r, eval = FALSE}
+```{r}
 table(results$data$failure_reason, useNA = "ifany")
 
 # What did the model actually answer when its response could not be used?
@@ -191,13 +201,15 @@ failed <- results$data[!is.na(results$data$failure_reason), ]
 head(failed[, c("model", "failure_reason", "raw_response")])
 ```
 
+In the example run, no call failed for technical reasons, but `llama3.1:8b` answered four times with a negative number (e.g. `-6`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `raw_response` shows the model's answer as it arrived.
+
 To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.
 
 ### Cost Summary
 
 The `cost_summary()` function provides a per-model breakdown of token usage, costs, and durations, along with an extrapolation table that projects costs for larger runs. Local models have no cost, so `cost_usd` is `NA` for them; token counts are shown when the server reports them, and durations are always available since they are measured by `llmsim`.
 
-```{r, eval = FALSE}
+```{r}
 cost_summary(results)
 cost_summary(results, group_by = c("model", "example"))
 cost_summary(results, extrapolate = c(3, 10, 20))
@@ -207,7 +219,7 @@ cost_summary(results, extrapolate = c(3, 10, 20))
 
 This answers the question: *what do the LLM ratings look like when grouped by item, model, or condition?* The `aggregate_simulation()` function computes a per-group summary statistic for every numeric schema column — the mean by default — together with its standard error, confidence interval, and the count of non-missing observations.
 
-```{r, eval = FALSE}
+```{r}
 # Per-item mean with SE and 95% CI
 aggregate_simulation(results)
 
@@ -227,7 +239,7 @@ For a scalar statistic this returns one row per group with `rating_agg`, `rating
 
 To compare LLM ratings with a criterion, i.e. reference values for each item such as human ratings or known true values, use `join_criterion()`. The join is performed on item text:
 
-```{r, eval = FALSE}
+```{r}
 criterion_data <- data.frame(
   item_text = items,
   gold_rating = c(
@@ -246,13 +258,13 @@ joined <- join_criterion(
 )
 ```
 
-The `key_col` specifies which column of the criterion data matches the item text. Use `add_cols` to select only the columns you need. Setting `drop_unmatched = FALSE` keeps all simulation rows even if some items lack criterion values.
+The criterion values here are made up for this example; the same values ship with the package as `example_criterion`. The `key_col` specifies which column of the criterion data matches the item text. Use `add_cols` to select only the columns you need. Setting `drop_unmatched = FALSE` keeps all simulation rows even if some items lack criterion values.
 
 ## Compute Correlations
 
 Function `compute_correlations()` computes Pearson correlations between LLM and criterion ratings, grouped by experimental factors:
 
-```{r, eval = FALSE}
+```{r}
 correlations <- compute_correlations(
   joined,
   llm_col = "rating",
@@ -264,13 +276,13 @@ correlations <- compute_correlations(
 correlations
 ```
 
-Each row shows the mean correlation, its confidence interval bounds, and MCSE (Monte Carlo Standard Error) intervals for the given factor combination.
+Each row shows the mean correlation, its confidence interval bounds, and MCSE (Monte Carlo Standard Error) intervals for the given factor combination. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .8 to .9), those of `llama3.1:8b` clearly less (about .5).
 
 ## Compute Errors
 
 This answers the question: *how far off are LLM ratings from the criterion on average?* The `compute_errors()` function computes mean absolute error (MAE) and root mean squared error (RMSE) — lower values indicate LLM ratings closer to the criterion.
 
-```{r, eval = FALSE}
+```{r}
 errors <- compute_errors(
   joined,
   llm_col = "rating",
@@ -287,7 +299,7 @@ This answers the question: *how many iterations do I need for stable correlation
 
 `n_iter` can be at most the number of iterations you ran (20 in this example; values above that are dropped with a warning). `cor_lb` and `cor_ub` give the range of correlations across repetitions, i.e. how much a study with `n_iter` iterations could vary:
 
-```{r, eval = FALSE}
+```{r}
 agg_results <- boot_correlations(
   joined,
   llm_col = "rating",
@@ -298,12 +310,15 @@ agg_results <- boot_correlations(
   ci_level = 0.95
 )
 
-agg_results
+# One model and one condition, for all numbers of iterations
+agg_results[agg_results$model == "llama3.1:8b" & agg_results$example == "no_example", ]
 ```
+
+For `llama3.1:8b`, single answers correlate only moderately with the criterion, but the average of 20 answers per item correlates much higher: this model profits from more iterations. The correlations of the Gemma models hardly change, because their single answers already agree well with the criterion.
 
 You can also compute the bootstrap means separately using `boot_means()`, which is useful if you want to inspect the raw per-item estimates before correlating them:
 
-```{r, eval = FALSE}
+```{r}
 bdf <- boot_means(
   joined,
   llm_col = "rating",
@@ -326,9 +341,9 @@ When `boot_df` is provided, `boot_correlations()` derives `n_iter` and `repetiti
 
 ### Distribution of Ratings
 
-Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes.
+Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes. In the example run, the models use the scale differently: `gemma3:4b` mostly answers 3 or 6, while `llama3.1:8b` rarely uses the low end of the scale.
 
-```{r, eval = FALSE}
+```{r}
 plot_distribution(
   joined,
   value_col = "rating",
@@ -342,7 +357,7 @@ plot_distribution(
 
 Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion.
 
-```{r, eval = FALSE}
+```{r, fig.asp = 0.8}
 plot_correlations(
   joined,
   llm_col = "rating",
@@ -359,7 +374,7 @@ plot_correlations(
 
 Displays how the correlation stabilizes as more iterations are averaged per item. Use this to determine whether your study has enough iterations for reliable estimates — if the curve plateaus early, additional iterations add little.
 
-```{r, eval = FALSE}
+```{r, fig.asp = 0.8}
 plot_boot_correlations(
   joined,
   llm_col = "rating",
@@ -390,7 +405,7 @@ The archive contains the results data frame, call configuration, seeds, session 
 
 The `missingness_report()` function identifies model-condition combinations with a high rate of missing schema fields, which can indicate prompt issues or model incompatibilities. The `threshold` argument (default `0.1`) sets the NA rate above which a group is marked as `flagged = TRUE`. For example, `threshold = 0.05` flags any combination where more than 5% of calls returned incomplete schema fields.
 
-```{r, eval = FALSE}
+```{r}
 missingness_report(joined)
 missingness_report(joined, group_by = c("model", "example"), threshold = 0.05)
 ```
@@ -470,4 +485,4 @@ The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — i
 
 ## References
 
-Martínez, G., Molero, J.D., González, S. et al. Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. Behav Res 57, 5 (2025). https://doi.org/10.3758/s13428-024-02515-z
+Martínez, G., Molero, J. D., González, S., Conde, J., Brysbaert, M., & Reviriego, P. (2024). Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. *Behavior Research Methods, 57*(1), 5. https://doi.org/10.3758/s13428-024-02515-z

@@ -193,14 +193,12 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
 #' @return `path`, invisibly.
 #'
 #' @examples
-#' \dontrun{
-#' result <- llm_simulation(design, iterations = 5, provider = "ollama",
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#' repro_pack(result, "my_study.tar.gz")
+#' # Written to a temporary folder here; use a path of your choice
+#' pack <- file.path(tempdir(), "my_study.tar.gz")
+#' repro_pack(example_sim, pack)
 #'
 #' # Later, or on another machine
-#' loaded <- read_repro_pack("my_study.tar.gz")
-#' }
+#' loaded <- read_repro_pack(pack)
 #'
 #' @importFrom utils capture.output
 #' @export
@@ -401,9 +399,13 @@ repro_pack <- function(sim_result, path) {
 #' @return The stored result, a `sim_result` object.
 #'
 #' @examples
+#' pack <- file.path(tempdir(), "my_study.tar.gz")
+#' repro_pack(example_sim, pack)
+#' loaded <- read_repro_pack(pack)
+#' loaded
+#'
 #' \dontrun{
-#' loaded <- read_repro_pack("my_study.tar.gz")
-#' summary(loaded)
+#' # Repeat the run with the same seeds (needs the models of the run)
 #' same <- replicate_simulation(loaded, seeds = "same")
 #' }
 #'

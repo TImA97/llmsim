@@ -30,6 +30,10 @@
 #' 6. **Share** the result with [repro_pack()]; [remove_items()] removes the
 #'    item texts first if they may not be shared.
 #'
+#' To try steps 3 to 5 without running a model, use the example data
+#' [example_sim] (a finished run) and [example_criterion] (criterion values
+#' for its items).
+#'
 #' @section Which function after a run?:
 #' Several functions start from an existing run. They differ in which seeds
 #' they use and whether the new calls end up in the same result:

@@ -122,17 +122,11 @@ out with a warning.
 same order; see \code{\link[=boot_means]{boot_means()}}.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 50,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  joined <- join_criterion(res, criterion_df, key_col = "item_text")
-  # Correlation with the criterion when averaging 1, 5, ..., 50 ratings
-  # per item
-  boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                   n_iter = c(1, 5, 10, 25, 50), seed = 42)
-}
+joined <- join_criterion(example_sim, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
+
+# Correlation with the criterion when averaging 1, 5 or 20 ratings per item
+boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                  n_iter = c(1, 5, 20), repetitions = 20, seed = 42)
+
 }

@@ -26,7 +26,6 @@ optionally, the complete prompt the model will receive. Use it to check
 a design before running it, or to look up what an \code{item_id} stands for.
 }
 \examples{
-\dontrun{
 design <- create_design(
   prompt = "Rate {{item}} on a scale of 1-5. {{example}}",
   items = c("happy day", "dark cloud"),
@@ -35,6 +34,5 @@ design <- create_design(
   factors = list(example = c("", "Examples: vacation is 5."))
 )
 expand_design(design)
-}
 
 }

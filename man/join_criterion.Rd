@@ -92,33 +92,16 @@ result (other than \code{key_col}) gets the suffix \code{".criterion"}, e.g.
 \code{model} becomes \code{model.criterion}.
 }
 \examples{
-\dontrun{
-  design <- create_design(
-    prompt = "Rate {{item}}.",
-    items = c("Apple", "Banana"),
-    models = "llama3.1:8b",
-    system_prompt = ""
-  )
-  res <- llm_simulation(design, provider = "ollama", iterations = 2,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+# The criterion has one row per item, identified by its text
+head(example_criterion)
+joined <- join_criterion(example_sim, example_criterion, key_col = "item_text")
+head(joined$data[, c("item_id", "model", "rating", "gold_rating")])
 
-  # Criterion: one row per item, identified by its text in column "fruit"
-  crit <- data.frame(
-    fruit = c("Apple", "Banana"),
-    gold_rating = c(4.2, 3.1),
-    category = c("tropical", "tropical"),
-    stringsAsFactors = FALSE
-  )
+# Join on the integer item_id index instead of the item text. This works
+# even when the result's items have been removed (strip_items / remove_items).
+crit_id <- data.frame(item_id = 1:20,
+                      gold_rating = example_criterion$gold_rating)
+joined_id <- join_criterion(remove_items(example_sim), crit_id,
+                            key_col = "item_id", by = "item_id")
 
-  joined <- join_criterion(res, crit, key_col = "fruit")
-
-  # Join on the integer item_id index instead of the item text. This works
-  # even when the result's items have been stripped (strip_items / remove_items).
-  crit_id <- data.frame(
-    item_id = 1:2,
-    gold_rating = c(4.2, 3.1),
-    stringsAsFactors = FALSE
-  )
-  joined_id <- join_criterion(res, crit_id, key_col = "item_id", by = "item_id")
-}
 }

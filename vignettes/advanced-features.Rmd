@@ -15,6 +15,7 @@ knitr::opts_chunk$set(
   fig.height = 5,
   fig.asp = 0.55
 )
+options(width = 100)
 ```
 
 This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_simulation()`, `combine_simulations()`, `repro_pack()`, `cost_summary()`, and the `delay` parameter.
@@ -99,6 +100,12 @@ results <- llm_simulation(
   checkpoint_interval = 50,
   cleanup_on_success = TRUE
 )
+```
+
+The result of this run ships with the package as `example_sim`. Examples below that only work with an existing result use it, so they run without a model; examples that make new calls need Ollama:
+
+```{r}
+results <- example_sim
 ```
 
 ## Checkpointing and Resume
@@ -248,12 +255,17 @@ A value outside its range becomes `NA` and is therefore left out of all analyses
 
 The range is stored with the run: `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` use it as well (pass `value_range = list()` to `extend_simulation()` to switch it off). To check a result after the run, e.g. with a range you decided on later:
 
-```{r, eval = FALSE}
-results <- apply_value_range(results, list(rating = c(1, 9)))
-missingness_report(results)   # column n_out_of_range
+```{r}
+# The example run already used c(1, 9); a stricter range rejects more answers
+stricter <- apply_value_range(results, list(rating = c(2, 8)))
+missingness_report(stricter, group_by = "model")   # column n_out_of_range
 ```
 
-`apply_value_range()` can only make a result stricter: a value that is already `NA` stays `NA`. The rule in force (run-time range and later checks combined) is in `results$metadata$value_range`, and `extend_simulation()` applies it to the new calls.
+`apply_value_range()` can only make a result stricter: a value that is already `NA` stays `NA`. The rule in force (run-time range and later checks combined) is in the result's `metadata$value_range`, and `extend_simulation()` applies it to the new calls:
+
+```{r}
+stricter$metadata$value_range
+```
 
 ## The Delay Parameter
 
@@ -371,13 +383,14 @@ If the individual results have incompatible columns (e.g., different response sc
 
 Function `repro_pack()` bundles a complete `sim_result` into a portable `.tar.gz` archive. See the **Getting Started** vignette for a basic example; this section covers additional details.
 
-```{r, eval = FALSE}
-# Create a reproducibility pack
-repro_pack(results, path = "my_experiment.tar.gz")
+```{r}
+# Create a reproducibility pack (here in a temporary folder)
+pack <- file.path(tempdir(), "my_experiment.tar.gz")
+repro_pack(results, path = pack)
 
 # Reload it later or on another machine
-loaded <- read_repro_pack("my_experiment.tar.gz")
-summary(loaded)
+loaded <- read_repro_pack(pack)
+loaded
 ```
 
 The archive contains:
@@ -398,9 +411,12 @@ When the stimuli are confidential or copyrighted and must not persist in a saved
 # Redact at run time: the returned sim_result no longer stores the item text
 redacted <- llm_simulation(design, iterations = 2, provider = "ollama",
                            response_schema = schema, strip_items = TRUE)
+```
 
+```{r}
 # Or redact an existing result post-hoc (idempotent)
 redacted <- remove_items(results)
+redacted$metadata$call_args$items   # NULL: the item texts are gone
 ```
 
 Result rows only ever carry the integer `item_id` index, so the data itself is unaffected. The item count is recorded in `metadata$n_items` and shown by `print()` / `summary()`.
@@ -426,8 +442,8 @@ Function `replicate_simulation()` re-runs a simulation from a `sim_result` objec
 # Same calls, same seeds: does the run reproduce?
 same <- replicate_simulation(results, seeds = "same")
 
-# New seeds and more iterations: do the conclusions hold?
-replicated <- replicate_simulation(results, iterations = 10)
+# New seeds: do the conclusions hold?
+replicated <- replicate_simulation(results)
 ```
 
 Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Credentials passed through `...` in the original run are not stored; pass them again (or use environment variables).
@@ -438,7 +454,7 @@ The function extracts the original design from the `sim_result` metadata. A vers
 
 Function `cost_summary()` provides detailed cost and resource usage breakdowns:
 
-```{r, eval = FALSE}
+```{r}
 # Per-model cost summary
 cost_summary(results)
 
@@ -463,19 +479,16 @@ The output includes:
 Pass `track_energy = "on"` to measure energy consumption with [codecarbon](https://github.com/mlco2/codecarbon) (requires a Python environment). The total appears in `print()`, `summary()`, and `cost_summary()`:
 
 ```{r, eval = FALSE}
-results <- llm_simulation(design, iterations = 2, provider = "ollama",
-                          host_url = "http://localhost:11434",
-                          response_schema = schema,
-                          track_energy = "on")
+results_energy <- llm_simulation(design, iterations = 2, provider = "ollama",
+                                 host_url = "http://localhost:11434",
+                                 response_schema = schema,
+                                 track_energy = "on")
+```
 
-# Total energy in the print method
-results
+The example run measured energy as well (`track_energy = "auto"` with local models). The total is shown by `print()` and `summary()`, the total per group by `cost_summary()` (see above), and the measured blocks are stored in the metadata:
 
-# Per-group energy columns in cost_summary
-cost_summary(results)
-
-# The measured blocks
-results$metadata$energy_blocks
+```{r}
+head(results$metadata$energy_blocks)
 ```
 
 How energy is measured: codecarbon needs about 1.5 seconds to measure a stretch of calls, so measuring every call separately would slow a long run down considerably. `llmsim` therefore measures **blocks** of consecutive calls. A block ends at each checkpoint save (every `checkpoint_interval` calls), when the next call uses a different model, and at the end of the run. The measured blocks are stored in `results$metadata$energy_blocks`; these are the actual measurements.
@@ -533,7 +546,7 @@ results <- llm_simulation(
 
 The factor mappings allow you to recover the original text even when slimming is applied:
 
-```{r, eval = FALSE}
+```{r}
 results$metadata$factor_mappings
 ```
 
@@ -579,13 +592,19 @@ design_mixed <- create_design(
   factors = factors
 )
 
-results <- llm_simulation(
+results_mixed <- llm_simulation(
   design = design_mixed,
   iterations = 2,
   response_schema = schema,
   call_order = "random"
 )
-results$metadata$endpoints
+results_mixed$metadata$endpoints
+```
+
+`metadata$endpoints` records the provider and address of each model; for Ollama models also the exact version (digest), size and quantization. For the example run:
+
+```{r}
+results$metadata$endpoints[, c("model", "provider", "base_url", "parameter_size", "quantization")]
 ```
 
 A prefix only counts as a provider if it names an `ellmer` provider (`ollama`, `openai`, `anthropic`, `google_gemini`, `openrouter`, ..., or `lmstudio`). Other model names that contain `/`, such as LM Studio's `"qwen/qwen3-8b"`, are passed to the `provider` as they are.
@@ -613,10 +632,10 @@ By default, calls run in the order of the condition grid: one model after anothe
 - `"random"` shuffles all calls. Use this for cloud APIs.
 
 ```{r, eval = FALSE}
-results <- llm_simulation(design, iterations = 5, provider = "ollama",
-                          response_schema = schema,
-                          call_order = "random_within_model")
-results$metadata$run_order   # grid positions in the order they were run
+results_shuffled <- llm_simulation(design, iterations = 5, provider = "ollama",
+                                   response_schema = schema,
+                                   call_order = "random_within_model")
+results_shuffled$metadata$run_order   # grid positions in the order they were run
 ```
 
 The order is derived from the seeds, so it is reproducible, and a resumed run continues in the same order. Results are always returned in grid order; `iteration_start_time` records when each call was made, so you can check for time trends.
@@ -625,10 +644,10 @@ The order is derived from the seeds, so it is reproducible, and a resumed run co
 
 All plotting functions return `ggplot2` objects. The `theme_simulation()` function provides a minimal theme consistent across the package. Apply it to any `ggplot2` plot:
 
-```{r, eval = FALSE}
+```{r}
 library(ggplot2)
 
-ggplot(results$data, aes(x = rating)) +
+ggplot(results$data[!is.na(results$data$rating), ], aes(x = rating)) +
   geom_histogram(binwidth = 1) +
   theme_simulation()
 ```

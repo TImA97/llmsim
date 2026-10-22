@@ -25,14 +25,14 @@ in a spreadsheet program, e.g. to check the prompts or to share the
 design with others.
 }
 \examples{
-\dontrun{
 design <- create_design(
   prompt = "Rate {{item}} on a scale of 1-5.",
   items = c("happy day", "dark cloud"),
   models = c("llama3"),
   system_prompt = "You are a helpful assistant."
 )
-write_design_csv(design, path = "my_design.csv")
-}
+# Written to a temporary folder here; use a path of your choice
+path <- write_design_csv(design, path = file.path(tempdir(), "my_design.csv"))
+read.csv(path)
 
 }

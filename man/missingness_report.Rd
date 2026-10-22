@@ -52,13 +52,10 @@ ignored. All other columns are checked; in a result of
 \code{\link[=llm_simulation]{llm_simulation()}} these are the fields of your \code{response_schema}.
 }
 \examples{
-\dontrun{
-  design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-                          items = c("A", "B"), models = "llama3.1:8b",
-                          system_prompt = "",
-                          factors = list(style = c("formal", "casual")))
-  res <- llm_simulation(design, provider = "ollama", iterations = 2,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-  missingness_report(res)
-}
+# Missing answers per model and level of `example`
+missingness_report(example_sim)
+
+# Per model only, flagging models with more than 1\% missing answers
+missingness_report(example_sim, group_by = "model", threshold = 0.01)
+
 }

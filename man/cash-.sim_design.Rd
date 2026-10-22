@@ -28,3 +28,16 @@ condition),
 Note the difference: \code{design$model} has one entry per condition, while
 \code{design$models} lists each model once.
 }
+\examples{
+design <- create_design(
+  prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
+  items = c("Item A", "Item B"),
+  models = "llama3.1:8b",
+  system_prompt = "You are a helpful rater.",
+  factors = list(style = c(formal = "formal", casual = "casual"))
+)
+design$design     # the condition grid
+design$metadata$items
+design$model      # a column of the grid
+
+}

@@ -21,3 +21,8 @@ in US dollars, energy in kilowatt hours (\code{kWh}) and durations in seconds.
 Missing values are shown as \code{NA}. Group names longer than 30 characters
 are shortened.
 }
+\examples{
+cs <- cost_summary(example_sim, extrapolate = NULL)
+print(cs)
+
+}

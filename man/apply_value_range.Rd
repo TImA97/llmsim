@@ -48,12 +48,10 @@ each entry is checked in every run whose schema has that field.
 applied here also applies to calls added later.
 }
 \examples{
-\dontrun{
-res <- llm_simulation(design, iterations = 10, provider = "ollama",
-    response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-res <- apply_value_range(res, list(rating = c(1, 9)))
-summary(res)
-}
+# The example run used c(1, 9); reject the scale ends as well
+res <- apply_value_range(example_sim, list(rating = c(2, 8)))
+missingness_report(res, group_by = "model")
+res$metadata$value_range
 
 }
 \seealso{

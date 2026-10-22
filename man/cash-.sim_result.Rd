@@ -31,3 +31,12 @@ table.
 
 A name that is not a column gives \code{NULL}, as for a normal data frame.
 }
+\examples{
+# A column of the data, e.g. the ratings
+head(example_sim$rating)
+
+# The two parts of the result
+names(example_sim$metadata)
+dim(example_sim$data)
+
+}

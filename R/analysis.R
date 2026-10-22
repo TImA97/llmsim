@@ -192,25 +192,16 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 10,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   # criterion_df has one row per item: the item text in column
-#'   # "item_text" and the criterion value (e.g. a human rating) in
-#'   # column "gold_rating"
-#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
+#' joined <- join_criterion(example_sim, example_criterion,
+#'                          key_col = "item_text", add_cols = "gold_rating")
 #'
-#'   # One average correlation per model
-#'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#' # One average correlation per model
+#' compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'
-#'   # One average correlation per model and style
-#'   compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                        group_by = c("model", "style"))
-#' }
+#' # One average correlation per model and level of the factor `example`
+#' compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                      group_by = c("model", "example"))
+#'
 compute_correlations <- function(sim_result,
                                  llm_col,
                                  criterion_col,
@@ -333,16 +324,10 @@ compute_correlations <- function(sim_result,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 10,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
-#'   compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
-#' }
+#' joined <- join_criterion(example_sim, example_criterion,
+#'                          key_col = "item_text", add_cols = "gold_rating")
+#' compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+#'
 compute_errors <- function(sim_result,
                            llm_col,
                            criterion_col,
@@ -461,17 +446,11 @@ compute_errors <- function(sim_result,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   # Simulated item means for 1 to 50 ratings per item
-#'   boot_means(res, llm_col = "rating",
-#'              n_iter = c(1, 5, 10, 25, 50), seed = 42)
-#' }
+#' # Simulated item means for 1, 5 and 20 ratings per item
+#' means <- boot_means(example_sim, llm_col = "rating",
+#'                     n_iter = c(1, 5, 20), repetitions = 10, seed = 42)
+#' head(means)
+#'
 boot_means <- function(sim_result,
                        llm_col,
                        group_by = c("model"),
@@ -647,19 +626,13 @@ boot_means <- function(sim_result,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 50,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   joined <- join_criterion(res, criterion_df, key_col = "item_text")
-#'   # Correlation with the criterion when averaging 1, 5, ..., 50 ratings
-#'   # per item
-#'   boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                    n_iter = c(1, 5, 10, 25, 50), seed = 42)
-#' }
+#' joined <- join_criterion(example_sim, example_criterion,
+#'                          key_col = "item_text", add_cols = "gold_rating")
+#'
+#' # Correlation with the criterion when averaging 1, 5 or 20 ratings per item
+#' boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                   n_iter = c(1, 5, 20), repetitions = 20, seed = 42)
+#'
 boot_correlations <- function(sim_result,
                              llm_col = NULL,
                              criterion_col,
@@ -831,15 +804,12 @@ boot_correlations <- function(sim_result,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(prompt = "Rate {{item}} in a {{style}} tone.",
-#'                           items = c("A", "B"), models = "llama3.1:8b",
-#'                           system_prompt = "",
-#'                           factors = list(style = c("formal", "casual")))
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
-#'   missingness_report(res)
-#' }
+#' # Missing answers per model and level of `example`
+#' missingness_report(example_sim)
+#'
+#' # Per model only, flagging models with more than 1% missing answers
+#' missingness_report(example_sim, group_by = "model", threshold = 0.01)
+#'
 missingness_report <- function(sim_result,
                                group_by = NULL,
                                threshold = 0.1) {
@@ -1125,35 +1095,18 @@ missingness_report <- function(sim_result,
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#'   design <- create_design(
-#'     prompt = "Rate {{item}}.",
-#'     items = c("Apple", "Banana"),
-#'     models = "llama3.1:8b",
-#'     system_prompt = ""
-#'   )
-#'   res <- llm_simulation(design, provider = "ollama", iterations = 2,
-#'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+#' # The criterion has one row per item, identified by its text
+#' head(example_criterion)
+#' joined <- join_criterion(example_sim, example_criterion, key_col = "item_text")
+#' head(joined$data[, c("item_id", "model", "rating", "gold_rating")])
 #'
-#'   # Criterion: one row per item, identified by its text in column "fruit"
-#'   crit <- data.frame(
-#'     fruit = c("Apple", "Banana"),
-#'     gold_rating = c(4.2, 3.1),
-#'     category = c("tropical", "tropical"),
-#'     stringsAsFactors = FALSE
-#'   )
+#' # Join on the integer item_id index instead of the item text. This works
+#' # even when the result's items have been removed (strip_items / remove_items).
+#' crit_id <- data.frame(item_id = 1:20,
+#'                       gold_rating = example_criterion$gold_rating)
+#' joined_id <- join_criterion(remove_items(example_sim), crit_id,
+#'                             key_col = "item_id", by = "item_id")
 #'
-#'   joined <- join_criterion(res, crit, key_col = "fruit")
-#'
-#'   # Join on the integer item_id index instead of the item text. This works
-#'   # even when the result's items have been stripped (strip_items / remove_items).
-#'   crit_id <- data.frame(
-#'     item_id = 1:2,
-#'     gold_rating = c(4.2, 3.1),
-#'     stringsAsFactors = FALSE
-#'   )
-#'   joined_id <- join_criterion(res, crit_id, key_col = "item_id", by = "item_id")
-#' }
 join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
                            drop_unmatched = TRUE, by = "item_text",
                            items = NULL) {

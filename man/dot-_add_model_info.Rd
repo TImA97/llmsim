@@ -14,8 +14,9 @@
 \code{quantization} and \code{server_version} (\code{NA} for non-Ollama models).
 }
 \description{
-Queries each Ollama server's \verb{/api/tags} endpoint for the digest (a hash
-that identifies the exact model weights), parameter size and
+Queries each Ollama server's \verb{/api/tags} endpoint for the digest (a
+SHA-256 hash of the model's manifest, which covers the weights, the
+prompt template and the default parameters), parameter size and
 quantization of the models in \code{endpoints}, and \verb{/api/version} for the
 version of the Ollama server itself. This is a best-effort record: if a
 server cannot be reached the values are \code{NA}. The lookup can be

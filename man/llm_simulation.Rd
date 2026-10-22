@@ -94,8 +94,9 @@ Models that are not listed use their provider's usual address.
 
 The address used for each model is stored in
 \code{result$metadata$endpoints}. For Ollama servers this table also records
-the exact model version (digest), the model size and its quantization
-(how strongly the model was compressed).}
+the exact model version (digest), the model size, its quantization
+(how strongly the model was compressed) and the Ollama version
+(\code{server_version}).}
 
 \item{response_schema}{The form the model's answer must take, built with
 ellmer's \verb{type_*()} functions. Default \code{NULL}, which asks for a single

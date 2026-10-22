@@ -134,8 +134,9 @@
 #'
 #'   The address used for each model is stored in
 #'   `result$metadata$endpoints`. For Ollama servers this table also records
-#'   the exact model version (digest), the model size and its quantization
-#'   (how strongly the model was compressed).
+#'   the exact model version (digest), the model size, its quantization
+#'   (how strongly the model was compressed) and the Ollama version
+#'   (`server_version`).
 #' @param response_schema The form the model's answer must take, built with
 #'   ellmer's `type_*()` functions. Default `NULL`, which asks for a single
 #'   whole-number rating and gives a warning.

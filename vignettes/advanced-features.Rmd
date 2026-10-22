@@ -62,17 +62,17 @@ prompt <- paste0(
 
 factors <- list(
   example = c(
-    "",
-    "Examples of words that would get a rating of 1 are grain, dull, and rest.",
-    "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+    no_example = "",
+    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
+    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
+    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
   )
 )
 
 design <- create_design(
   prompt = prompt,
   items = items,
-  models = c("gemma3:4b", "llama3.1:8b"),
+  models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b"),
   system_prompt = "",
   factors = factors
 )
@@ -82,12 +82,23 @@ schema <- ellmer::type_object(
 )
 ```
 
-Examples that work with an existing result use this run (it needs a running Ollama server with both models):
+Examples that work with an existing result use the run of the "Getting Started" vignette (it needs a running Ollama server with the three models; with 4,800 calls it can take an hour or more, so use `iterations = 2` for a quick try):
 
 ```{r, eval = FALSE}
-results <- llm_simulation(design, iterations = 2, provider = "ollama",
-                          host_url = "http://localhost:11434",
-                          response_schema = schema)
+results <- llm_simulation(
+  design = design,
+  iterations = 20,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
+  value_range = list(rating = c(1, 9)),
+  ellmer_params = list(temperature = 1),
+  max_text_length = 20,
+  call_order = "grid",
+  checkpoint_dir = "checkpoints/getting-started",
+  checkpoint_interval = 50,
+  cleanup_on_success = TRUE
+)
 ```
 
 ## Checkpointing and Resume
@@ -187,6 +198,7 @@ Entries whose value is a plain value apply to all models. To set parameters for 
 ellmer_params <- list(
   temperature = 0.7,
   "gemma3:4b" = list(max_tokens = 100),
+  "gemma3:12b" = list(max_tokens = 100),
   "llama3.1:8b" = list(max_tokens = 500)
 )
 
@@ -315,7 +327,7 @@ extended <- extend_simulation(results, items = c(items, "new item 1", "new item 
 extended <- extend_simulation(results, ellmer_params = list(temperature = 0.5))
 
 # Extend with additional models
-extended <- extend_simulation(results, models = c("gemma3:4b", "llama3.1:8b", "mistral"))
+extended <- extend_simulation(results, models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b", "mistral"))
 ```
 
 All original settings (provider, host URL, retry configuration, response schema) are preserved. Only the parameters you explicitly override change.
@@ -483,7 +495,7 @@ Long factor levels (e.g., multi-sentence instructions) can make result data fram
 When factor levels are provided as a **named vector**, those names are used as IDs instead of generating short identifiers. This lets you supply meaningful labels without the text-length penalty:
 
 ```{r, eval = FALSE}
-# Provide a named vector so names are used as IDs regardless of length
+# Named levels, as in the setup above: the names are used as IDs regardless of length
 factors <- list(
   example = c(
     no_example = "",

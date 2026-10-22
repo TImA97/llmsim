@@ -275,6 +275,7 @@ test_that("Ollama model versions are recorded from the server's model list", {
          details = list(parameter_size = "8.0B", quantization_level = "Q4_K_M")),
     list(name = "gemma3:latest", digest = "def456", details = list())
   )), auto_unbox = TRUE), file.path(server, "api", "tags"))
+  writeLines('{"version":"0.12.9"}', file.path(server, "api", "version"))
   path <- normalizePath(server, winslash = "/")
   url <- paste0("file://", if (startsWith(path, "/")) "" else "/", path)
 
@@ -283,10 +284,13 @@ test_that("Ollama model versions are recorded from the server's model list", {
   info <- llmsim:::._add_model_info(ep)
   expect_equal(info$model_digest, c("abc123", "def456", NA, NA))
   expect_equal(info$quantization, c("Q4_K_M", NA, NA, NA))
+  # The server version applies to every model of that server
+  expect_equal(info$server_version, c("0.12.9", "0.12.9", "0.12.9", NA))
 
   # An unreachable server leaves the values missing
   ep2 <- llmsim:::._model_endpoints("llama3.1:8b", "ollama", "http://127.0.0.1:9")
   expect_true(is.na(llmsim:::._add_model_info(ep2)$model_digest))
+  expect_true(is.na(llmsim:::._add_model_info(ep2)$server_version))
 })
 
 test_that("routers and OpenAI-compatible servers keep vendor prefixes in model IDs", {

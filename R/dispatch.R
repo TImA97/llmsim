@@ -157,37 +157,46 @@
 #'
 #' Queries each Ollama server's `/api/tags` endpoint for the digest (a hash
 #' that identifies the exact model weights), parameter size and
-#' quantization of the models in `endpoints`. This is a best-effort record:
-#' if a server cannot be reached the values are `NA`. The lookup can be
+#' quantization of the models in `endpoints`, and `/api/version` for the
+#' version of the Ollama server itself. This is a best-effort record: if a
+#' server cannot be reached the values are `NA`. The lookup can be
 #' switched off with `options(llmsim.record_model_info = FALSE)`.
 #'
 #' @param endpoints Data frame as returned by [._model_endpoints()].
 #'
-#' @return `endpoints` with added columns `model_digest`, `parameter_size`
-#'   and `quantization` (`NA` for non-Ollama models).
+#' @return `endpoints` with added columns `model_digest`, `parameter_size`,
+#'   `quantization` and `server_version` (`NA` for non-Ollama models).
 #'
 #' @keywords internal
 ._add_model_info <- function(endpoints) {
   endpoints$model_digest <- NA_character_
   endpoints$parameter_size <- NA_character_
   endpoints$quantization <- NA_character_
+  endpoints$server_version <- NA_character_
   if (!isTRUE(getOption("llmsim.record_model_info", TRUE))) return(endpoints)
 
   # Short timeout: an unreachable server should not delay the run
   old_timeout <- options(timeout = 5)
   on.exit(options(old_timeout), add = TRUE)
 
-  is_ollama <- tolower(endpoints$provider) == "ollama" & !is.na(endpoints$base_url)
-  for (url in unique(endpoints$base_url[is_ollama])) {
-    tags <- tryCatch({
-      con <- base::url(paste0(sub("/+$", "", url), "/api/tags"))
+  # Parsed JSON answer of an Ollama API endpoint, or NULL if unavailable
+  read_api <- function(url, endpoint) {
+    tryCatch({
+      con <- base::url(paste0(sub("/+$", "", url), endpoint))
       txt <- tryCatch(paste(readLines(con, warn = FALSE), collapse = "\n"),
                       finally = close(con))
-      jsonlite::fromJSON(txt, simplifyVector = FALSE)$models
+      jsonlite::fromJSON(txt, simplifyVector = FALSE)
     }, error = function(e) NULL, warning = function(w) NULL)
+  }
+
+  is_ollama <- tolower(endpoints$provider) == "ollama" & !is.na(endpoints$base_url)
+  for (url in unique(endpoints$base_url[is_ollama])) {
+    tags <- read_api(url, "/api/tags")$models
     if (is.null(tags)) next
-    tag_names <- vapply(tags, function(t) as.character(t$name), character(1))
     rows <- which(is_ollama & endpoints$base_url == url)
+    version <- read_api(url, "/api/version")$version
+    if (!is.null(version)) endpoints$server_version[rows] <- as.character(version)
+    tag_names <- vapply(tags, function(t) as.character(t$name), character(1))
     for (i in rows) {
       # Ollama lists untagged models with an explicit ":latest" tag
       name <- sub("^ollama/", "", endpoints$chat_name[i])

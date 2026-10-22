@@ -10,14 +10,15 @@
 \item{endpoints}{Data frame as returned by \code{\link[=._model_endpoints]{._model_endpoints()}}.}
 }
 \value{
-\code{endpoints} with added columns \code{model_digest}, \code{parameter_size}
-and \code{quantization} (\code{NA} for non-Ollama models).
+\code{endpoints} with added columns \code{model_digest}, \code{parameter_size},
+\code{quantization} and \code{server_version} (\code{NA} for non-Ollama models).
 }
 \description{
 Queries each Ollama server's \verb{/api/tags} endpoint for the digest (a hash
 that identifies the exact model weights), parameter size and
-quantization of the models in \code{endpoints}. This is a best-effort record:
-if a server cannot be reached the values are \code{NA}. The lookup can be
+quantization of the models in \code{endpoints}, and \verb{/api/version} for the
+version of the Ollama server itself. This is a best-effort record: if a
+server cannot be reached the values are \code{NA}. The lookup can be
 switched off with \code{options(llmsim.record_model_info = FALSE)}.
 }
 \keyword{internal}

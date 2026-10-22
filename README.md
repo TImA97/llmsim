@@ -343,7 +343,7 @@ library(llmsim)
 library(ellmer)
 
 # --- Multi-word expressions to rate ---
-expressions <- c(
+items <- c(
   "hit rock bottom",
   "bite the bullet",
   "break the ice",
@@ -367,45 +367,51 @@ expressions <- c(
 )
 
 # --- Prompt ---
-prompt <- paste0(c(
-  "Could you please rate how reading the following multi-word expression makes a person feel.",
-  "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good.",
-  "{{example}}",
-  "The expression is: {{item}}.",
+prompt <- paste0(
+  "Could you please rate how reading the following multi-word expression makes a person feel. ",
+  "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
+  "{{example}} ",
+  "The expression is: {{item}}. ",
   "Only answer a number from 1 to 9. Please limit your answer to numbers."
-), collapse = " ")
+)
 
 # --- Experimental factors ---
 factors <- list(
   example = c(
-    "",
-    "Examples of words that would get a rating of 1 are grain, dull, and rest.",
-    "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+    no_example = "",
+    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
+    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
+    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
   )
 )
 
 # --- Build design ---
 design <- create_design(
   prompt = prompt,
-  items = expressions,
-  factors = factors,
-  models = c("gemma3:4b", "llama3.1:8b"),
-  system_prompt = ""
+  items = items,
+  models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b"),
+  system_prompt = "",
+  factors = factors
 )
 
-# --- Run simulation ---
+# --- Run simulation (4,800 calls; use iterations = 2 for a quick try) ---
+schema <- ellmer::type_object(
+  rating = ellmer::type_integer("Rating on a scale of 1 to 9")
+)
+
 results <- llm_simulation(
   design = design,
-  iterations = 5,
-  response_schema = ellmer::type_object(
-    rating = ellmer::type_integer("Rating")
-  ),
+  iterations = 20,
+  provider = "ollama",
+  host_url = "http://localhost:11434",
+  response_schema = schema,
   value_range = list(rating = c(1, 9)),
+  ellmer_params = list(temperature = 1),
   max_text_length = 20,
-  call_order = "random_within_model",
-  checkpoint_dir = "checkpoints/martinez",
-  checkpoint_interval = 10
+  call_order = "grid",
+  checkpoint_dir = "checkpoints/getting-started",
+  checkpoint_interval = 50,
+  cleanup_on_success = TRUE
 )
 
 print(results)
@@ -413,11 +419,11 @@ print(results)
 # --- Join with criterion data ---
 # (Using placeholder values for demonstration; replace with real criterion data)
 criterion_data <- data.frame(
-  item_text = expressions,
+  item_text = items,
   gold_rating = c(
     1.5, 3.5, 7.0, 5.0, 4.5, 4.5, 5.0, 1.5, 3.0, 3.0,
     6.5, 5.0, 5.5, 3.0, 5.5, 2.5, 7.0, 6.0, 7.0, 2.5
-  ) + rnorm(length(expressions), 0, 0.5)
+  )
 )
 
 joined <- join_criterion(
@@ -465,9 +471,9 @@ plot_correlations(
 # --- Save reproducibility pack ---
 repro_pack(results, path = "my_results.tar.gz")
 
-# Reload and re-run with new seeds and more iterations
+# Reload and re-run with new seeds (do the conclusions hold?)
 loaded <- read_repro_pack("my_results.tar.gz")
-reproduced <- replicate_simulation(loaded, iterations = 10)
+reproduced <- replicate_simulation(loaded)
 ```
 
 ## Mixing Providers
@@ -477,7 +483,7 @@ Models can carry their own provider as a prefix, so one design can compare local
 ```r
 design <- create_design(
   prompt = "Rate {{item}} from 1 to 9.",
-  items = expressions,
+  items = items,
   models = c("ollama/llama3.1:8b", "openai/gpt-4.1-nano"),
   system_prompt = ""
 )

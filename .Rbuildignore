@@ -5,3 +5,4 @@
 ^Meta$
 ^\.github$
 ^data-raw$
+^checkpoints$

@@ -25,6 +25,7 @@ llm_simulation(
   track_energy = "auto",
   strip_items = FALSE,
   call_order = "grid",
+  value_range = NULL,
   ...
 )
 }
@@ -165,8 +166,10 @@ calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
 \code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
 \code{show_errors}, and credentials such as an API key. Everything else
 (the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
-\code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings and other \code{...}
-options) must be the same as in the interrupted run.
+\code{value_range}, \code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings
+and other \code{...} options) must be the same as in the interrupted run.
+To apply a different \code{value_range} afterwards, use
+\code{\link[=apply_value_range]{apply_value_range()}} on the finished result.
 
 \strong{After a successful run} the checkpoint file is deleted (see
 \code{cleanup_on_success}); after an error or interruption it is kept.
@@ -314,6 +317,29 @@ are always returned in the order of the design. The order in which the
 calls actually ran is stored in \code{result$metadata$run_order}, and the
 start time of each call in the \code{iteration_start_time} column.}
 
+\item{value_range}{Which numeric answers are valid, as a named list with
+one \code{c(minimum, maximum)} entry per field of \code{response_schema}, e.g.
+\code{list(rating = c(1, 9), confidence = c(0, NA))}. Default \code{NULL}: no
+check. Both bounds are part of the valid range (for \code{c(1, 9)}, both
+1 and 9 are valid answers); \code{NA} leaves one end open, so \code{c(0, NA)}
+means "at least 0".
+
+\strong{Only numbers.} Entries are allowed only for fields declared with
+\code{ellmer::type_integer()} or \code{ellmer::type_number()}. To restrict text
+answers to a set of words, use \code{ellmer::type_enum()} in the schema.
+
+\strong{Answers outside the range} are not used in the analyses: the value
+becomes \code{NA}, \code{failure_reason} says what the model answered and why it
+was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
+answers. The other fields of the same call are kept. There are no
+retries: with the same seed a retry would usually give the same answer
+again, and a new seed would break reproducibility.
+
+\strong{Tip.} The check does not tell the model anything: state the range
+in the prompt or in the schema description as well (e.g.
+\code{type_integer("Rating from 1 to 9")}). To check a result you already
+have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
+
 \item{...}{Further arguments for the ellmer function that connects to the
 provider (e.g. \code{\link[ellmer:chat_openai]{ellmer::chat_openai()}}). Use them for provider-specific
 options, e.g. \code{credentials} for an API key or \code{api_args} for extra
@@ -348,7 +374,10 @@ Tokens are the word pieces that models read and write.
 \item \code{energy_kwh_share}: estimated energy of the call in kilowatt hours
 (see the section "Energy measurement").
 \item \code{failure_reason}: \code{NA} for successful calls; otherwise the error.
-\item \code{raw_response}: for failed or unusable calls, the model's answer as
+Answers that did not fit their type, their enum, or a declared
+\code{value_range} are reported here as well, with the rejected value.
+\item \code{raw_response}: for failed or unusable calls (including answers
+rejected by a \code{value_range}), the model's answer as
 text (at most 10,000 characters); \code{NA} if no answer arrived and for
 successful calls.
 \item \code{seed}: the seed of the call (\code{NA} where the provider ignores seeds).

@@ -41,7 +41,7 @@
                                condition_grid, seeds, factor_mappings,
                                start_time, end_time, endpoints = NULL,
                                run_order = NULL, energy_blocks = NULL) {
-  structure(
+  result <- structure(
     list(
       data = data,
       metadata = list(
@@ -65,6 +65,13 @@
     ),
     class = "sim_result"
   )
+  # Record a value_range applied during the run right in the metadata
+  # (apply_value_range() later stores its ranges in the same place). Left
+  # out when no range was checked, so old metadata shapes stay unchanged.
+  if (!is.null(call_args[["value_range"]])) {
+    result$metadata$value_range <- call_args[["value_range"]]
+  }
+  result
 }
 
 
@@ -306,6 +313,11 @@ remove_items <- function(sim_result) {
 #' the server was unreachable or the answer did not match the response
 #' schema. Their reason is in the `failure_reason` column.
 #'
+#' **Values outside value_range** is shown only when numeric answers were
+#' rejected because they lay outside a `value_range` (set in
+#' [llm_simulation()] or applied later with [apply_value_range()]). Those
+#' values are `NA` and already counted in the two lines above.
+#'
 #' **Missing responses** is the share of empty (`NA`) values in the response
 #' columns, i.e. the columns defined by your `response_schema`.
 #'
@@ -343,6 +355,14 @@ print.sim_result <- function(x, ...) {
   n_failed <- sum(!is.na(data$failure_reason))
   failed_line <- sprintf("  Failed calls: %d of %d (%.1f%%)\n", n_failed, n_rows,
                          if (n_rows > 0) 100 * n_failed / n_rows else 0)
+  # Calls whose answer was rejected by a value_range (during the run or
+  # later by apply_value_range()); detected via the failure_reason wording.
+  n_out_of_range <- sum(._out_of_range_rows(data))
+  oor_line <- if (n_out_of_range > 0) {
+    sprintf("  Values outside value_range: %d of %d calls (%.1f%%)\n",
+            n_out_of_range, n_rows,
+            if (n_rows > 0) 100 * n_out_of_range / n_rows else 0)
+  }
 
   is_combined <- "simulation_id" %in% names(data)
 
@@ -395,6 +415,7 @@ print.sim_result <- function(x, ...) {
       cat(sprintf("  Energy:     %.4f kWh\n", sum(energy, na.rm = TRUE)))
     }
     cat(failed_line)
+    if (!is.null(oor_line)) cat(oor_line)
     cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
     cat(sprintf("  Durations:  %s seconds\n",
                 paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
@@ -411,6 +432,7 @@ print.sim_result <- function(x, ...) {
     }
     cat(sprintf("  Iterations: %d\n", n_iterations))
     cat(failed_line)
+    if (!is.null(oor_line)) cat(oor_line)
     cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
     cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
     if (has_energy) {
@@ -714,6 +736,15 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   }
   cat("\n")
 
+  # Extra line when a value_range rejected numeric answers (during the
+  # run or later through apply_value_range()).
+  n_out_of_range <- sum(._out_of_range_rows(data))
+  if (n_out_of_range > 0) {
+    cat(sprintf("Values outside value_range: %d of %d calls (%.1f%%)\n\n",
+                n_out_of_range, nrow(data),
+                if (nrow(data) > 0) 100 * n_out_of_range / nrow(data) else 0))
+  }
+
   # Outlier removal (applies to summary stats + per-factor breakdowns only)
   numeric_content <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
   analysis_data <- data
@@ -855,8 +886,8 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'     \item `summary`: a data frame with one row per group plus a `"Total"`
 #'       row, with columns `group`, `n` (number of calls), `n_with_cost`,
 #'       `total_tokens_in`, `total_tokens_out`, `total_cost_usd`,
-#'       `mean_cost_usd`, `total_energy_kwh`, `mean_energy_kwh`,
-#'       `total_duration_s` and `mean_duration_s` (seconds the calls took).
+#'       `mean_cost_usd`, `total_energy_kwh` (divide by `n` for the energy
+#'       per call), `total_duration_s` and `mean_duration_s` (seconds the calls took).
 #'     \item `extrapolation`: a data frame with one row per factor in
 #'       `extrapolate` (labelled e.g. `"5x"`) and the same columns. Left
 #'       out when `extrapolate = NULL`.
@@ -938,7 +969,6 @@ cost_summary <- function(sim_result,
     t_cost <- safe_sum(sub$cost_usd)
     m_cost <- safe_mean(sub$cost_usd)
     t_energy <- safe_sum(._energy_values(sub))
-    m_energy <- safe_mean(._energy_values(sub))
     t_dur_ms <- safe_sum(sub$duration_ms)
     m_dur_ms <- safe_mean(sub$duration_ms)
 
@@ -951,7 +981,6 @@ cost_summary <- function(sim_result,
       total_cost_usd = t_cost,
       mean_cost_usd = m_cost,
       total_energy_kwh = t_energy,
-      mean_energy_kwh = m_energy,
       total_duration_s = if (!is.na(t_dur_ms)) t_dur_ms / 1000 else NA_real_,
       mean_duration_s = if (!is.na(m_dur_ms)) m_dur_ms / 1000 else NA_real_,
       stringsAsFactors = FALSE
@@ -970,7 +999,6 @@ cost_summary <- function(sim_result,
     total_cost_usd = safe_sum(data$cost_usd),
     mean_cost_usd = safe_mean(data$cost_usd),
     total_energy_kwh = safe_sum(._energy_values(data)),
-    mean_energy_kwh = safe_mean(._energy_values(data)),
     total_duration_s = safe_sum(data$duration_ms) / 1000,
     mean_duration_s = safe_mean(data$duration_ms) / 1000,
     stringsAsFactors = FALSE
@@ -995,7 +1023,6 @@ cost_summary <- function(sim_result,
         total_cost_usd = if (!is.na(total_row$mean_cost_usd)) total_row$mean_cost_usd * total_row$n * fac else NA_real_,
         mean_cost_usd = total_row$mean_cost_usd,
         total_energy_kwh = if (!is.na(total_row$total_energy_kwh)) total_row$total_energy_kwh * fac else NA_real_,
-        mean_energy_kwh = total_row$mean_energy_kwh,
         total_duration_s = if (!is.na(total_row$total_duration_s)) total_row$total_duration_s * fac else NA_real_,
         mean_duration_s = total_row$mean_duration_s,
         stringsAsFactors = FALSE
@@ -1098,7 +1125,7 @@ print.cost_summary <- function(x, ...) {
   fmt_num <- scales::number_format()
 
   header <- c("group", "n_calls", "n_with_cost", "tokens_in", "tokens_out",
-              "total_cost", "mean_cost", "total_energy", "mean_energy",
+              "total_cost", "mean_cost", "total_energy",
               "total_dur", "mean_dur")
 
   display_df <- function(df, label_col) {
@@ -1111,7 +1138,6 @@ print.cost_summary <- function(x, ...) {
       total_cost = ifelse(is.na(df$total_cost_usd), "NA", sprintf("$%.4f", df$total_cost_usd)),
       mean_cost = ifelse(is.na(df$mean_cost_usd), "NA", sprintf("$%.4f", df$mean_cost_usd)),
       total_energy = ifelse(is.na(df$total_energy_kwh), "NA", sprintf("%.4fkWh", df$total_energy_kwh)),
-      mean_energy = ifelse(is.na(df$mean_energy_kwh), "NA", sprintf("%.4fkWh", df$mean_energy_kwh)),
       total_dur = ifelse(is.na(df$total_duration_s), "NA", sprintf("%.1fs", df$total_duration_s)),
       mean_dur = ifelse(is.na(df$mean_duration_s), "NA", sprintf("%.1fs", df$mean_duration_s)),
       stringsAsFactors = FALSE

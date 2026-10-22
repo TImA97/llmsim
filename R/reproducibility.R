@@ -133,6 +133,7 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
     provider        = call_args$provider,
     host_url        = call_args$host_url,
     response_schema = call_args$response_schema,
+    value_range     = call_args$value_range,
     seeds           = seeds,
     max_text_length = call_args$max_text_length,
     max_retries     = call_args$max_retries,
@@ -266,6 +267,20 @@ repro_pack <- function(sim_result, path) {
     ))
     sess_text <- ._render_session_info(meta$session_info)
   }
+  # The value-range rule in force (run-time range plus later checks), per run for a
+  # combined result; open ends are written as null.
+  if (!is.null(meta$value_range)) {
+    if (is_combined) {
+      vr_runs <- ._value_range_by_run(meta, length(meta$call_args))
+      for (i in seq_along(config$runs)) {
+        if (!is.null(vr_runs[[i]])) {
+          config$runs[[i]]$value_range <- ._value_range_json(vr_runs[[i]])
+        }
+      }
+    } else {
+      config$value_range <- ._value_range_json(meta$value_range)
+    }
+  }
   jsonlite::write_json(config, file.path(tmp, "config.json"),
                        auto_unbox = TRUE, pretty = TRUE)
 
@@ -360,6 +375,9 @@ repro_pack <- function(sim_result, path) {
     strip_items     = isTRUE(ca$strip_items),
     response_schema = ._describe_response_schema(ca$response_schema)
   )
+  # Ranges checked during the run; left out when no range was used, so
+  # config.json keeps the shape older packs had.
+  if (!is.null(ca$value_range)) config$value_range <- ._value_range_json(ca$value_range)
   c(config, provenance[!vapply(provenance, is.null, logical(1))])
 }
 

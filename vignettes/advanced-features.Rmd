@@ -218,6 +218,28 @@ Schema fields become columns in the result data frame, with the declared type: i
 
 Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 
+### Valid ranges for numeric answers
+
+The schema types make sure that `rating` is a whole number, but not that it lies on the scale. `value_range` declares the valid range of each numeric field as `c(minimum, maximum)`; both bounds are valid, and `NA` leaves one end open:
+
+```{r, eval = FALSE}
+results <- llm_simulation(design, iterations = 10,
+  response_schema = complex_schema,
+  value_range = list(rating = c(1, 9), confidence = c(1, 5))
+)
+```
+
+A value outside its range becomes `NA` and is therefore left out of all analyses. `failure_reason` records the rejected value (e.g. `Field 'rating': 12 is outside the value range 1 to 9`), `raw_response` keeps the model's answer, and the other fields of the call (here `reasoning`, `category`, ...) are kept. Calls are not repeated: with the same seed, a model usually gives the same answer again. Only `type_integer()` and `type_number()` fields can be checked; for text answers, `type_enum()` already rejects values that are not in its list.
+
+The range is stored with the run: `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` use it as well (pass `value_range = list()` to `extend_simulation()` to switch it off). To check a result after the run, e.g. with a range you decided on later:
+
+```{r, eval = FALSE}
+results <- apply_value_range(results, list(rating = c(1, 9)))
+missingness_report(results)   # column n_out_of_range
+```
+
+`apply_value_range()` can only make a result stricter: a value that is already `NA` stays `NA`. The rule in force (run-time range and later checks combined) is in `results$metadata$value_range`, and `extend_simulation()` applies it to the new calls.
+
 ## The Delay Parameter
 
 When making many sequential API calls, some rate-limited providers benefit from a small delay between requests:

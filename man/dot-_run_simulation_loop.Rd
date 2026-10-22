@@ -13,6 +13,7 @@
   response_schema,
   all_seeds,
   seed_idx,
+  value_range = NULL,
   result_count,
   resume_results = NULL,
   checkpoint_counter,
@@ -119,6 +120,29 @@ as JSON text, e.g. \verb{["a","b"]}.
 
 \item{seed_idx}{Position in \code{tasks} of the first call still to run.}
 
+\item{value_range}{Which numeric answers are valid, as a named list with
+one \code{c(minimum, maximum)} entry per field of \code{response_schema}, e.g.
+\code{list(rating = c(1, 9), confidence = c(0, NA))}. Default \code{NULL}: no
+check. Both bounds are part of the valid range (for \code{c(1, 9)}, both
+1 and 9 are valid answers); \code{NA} leaves one end open, so \code{c(0, NA)}
+means "at least 0".
+
+\strong{Only numbers.} Entries are allowed only for fields declared with
+\code{ellmer::type_integer()} or \code{ellmer::type_number()}. To restrict text
+answers to a set of words, use \code{ellmer::type_enum()} in the schema.
+
+\strong{Answers outside the range} are not used in the analyses: the value
+becomes \code{NA}, \code{failure_reason} says what the model answered and why it
+was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
+answers. The other fields of the same call are kept. There are no
+retries: with the same seed a retry would usually give the same answer
+again, and a new seed would break reproducibility.
+
+\strong{Tip.} The check does not tell the model anything: state the range
+in the prompt or in the schema description as well (e.g.
+\code{type_integer("Rating from 1 to 9")}). To check a result you already
+have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
+
 \item{result_count}{Number of calls already completed.}
 
 \item{resume_results}{Data frame of completed calls from a checkpoint.}
@@ -143,8 +167,10 @@ calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
 \code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
 \code{show_errors}, and credentials such as an API key. Everything else
 (the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
-\code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings and other \code{...}
-options) must be the same as in the interrupted run.
+\code{value_range}, \code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings
+and other \code{...} options) must be the same as in the interrupted run.
+To apply a different \code{value_range} afterwards, use
+\code{\link[=apply_value_range]{apply_value_range()}} on the finished result.
 
 \strong{After a successful run} the checkpoint file is deleted (see
 \code{cleanup_on_success}); after an error or interruption it is kept.

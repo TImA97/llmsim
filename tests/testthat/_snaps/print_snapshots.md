@@ -46,13 +46,13 @@
         example:      2 levels
       
       Missingness report:
-      # A tibble: 4 x 6
-        model   example     n  n_na na_rate flagged
-        <chr>   <chr>   <int> <int>   <dbl> <lgl>  
-      1 model-a none        6     1   0.167 TRUE   
-      2 model-a anchor      6     0   0     FALSE  
-      3 model-b anchor      6     0   0     FALSE  
-      4 model-b none        6     0   0     FALSE  
+      # A tibble: 4 x 7
+        model   example     n  n_na n_out_of_range na_rate flagged
+        <chr>   <chr>   <int> <int>          <int>   <dbl> <lgl>  
+      1 model-a none        6     1              0   0.167 TRUE   
+      2 model-a anchor      6     0              0   0     FALSE  
+      3 model-b anchor      6     0              0   0     FALSE  
+      4 model-b none        6     0              0   0     FALSE  
       
       Summary statistics (across all items):
         column      mean  med   sd   se       95% CI 
@@ -82,20 +82,20 @@
       print(llmsim::cost_summary(res))
     Output
       Cost summary
-        group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  mean_energy  total_dur  mean_dur
-      ------------------------------------------------------------------------------------------------------------------------------------------
-        model-a                    12           11        220          44     $0.0110    $0.0010            NA           NA       1.1s      0.1s
-        model-b                    12           12        240          48     $0.0120    $0.0010            NA           NA       1.2s      0.1s
-        Total                      24           23        460          92     $0.0230    $0.0010            NA           NA       2.3s      0.1s
-      ------------------------------------------------------------------------------------------------------------------------------------------
+        group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
+      -----------------------------------------------------------------------------------------------------------------------------
+        model-a                    12           11        220          44     $0.0110    $0.0010            NA       1.1s      0.1s
+        model-b                    12           12        240          48     $0.0120    $0.0010            NA       1.2s      0.1s
+        Total                      24           23        460          92     $0.0230    $0.0010            NA       2.3s      0.1s
+      -----------------------------------------------------------------------------------------------------------------------------
       
       Extrapolated costs (Total x factor)
-        factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  mean_energy  total_dur  mean_dur
-      ------------------------------------------------------------------------------------------------------------------------------------------
-        2x                         48           46        920         184     $0.0480    $0.0010            NA           NA       4.6s      0.1s
-        5x                        120          115      2 300         460     $0.1200    $0.0010            NA           NA      11.5s      0.1s
-        10x                       240          230      4 600         920     $0.2400    $0.0010            NA           NA      23.0s      0.1s
-      ------------------------------------------------------------------------------------------------------------------------------------------
+        factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
+      -----------------------------------------------------------------------------------------------------------------------------
+        2x                         48           46        920         184     $0.0480    $0.0010            NA       4.6s      0.1s
+        5x                        120          115      2 300         460     $0.1200    $0.0010            NA      11.5s      0.1s
+        10x                       240          230      4 600         920     $0.2400    $0.0010            NA      23.0s      0.1s
+      -----------------------------------------------------------------------------------------------------------------------------
       
       Wall-clock time: <time>
 

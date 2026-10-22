@@ -821,6 +821,10 @@ boot_correlations <- function(sim_result,
 #'   * the `group_by` columns;
 #'   * `n`: number of calls;
 #'   * `n_na`: number of calls with at least one missing schema field;
+#'   * `n_out_of_range`: number of calls where at least one numeric answer
+#'     was rejected because it lay outside a `value_range` (set in
+#'     [llm_simulation()] or applied later with [apply_value_range()]);
+#'     these are also counted in `n_na`, because the value becomes `NA`;
 #'   * `na_rate`: `n_na` divided by `n`;
 #'   * `flagged`: `TRUE` if `na_rate` is above `threshold`.
 #'
@@ -873,13 +877,17 @@ missingness_report <- function(sim_result,
 
   # Per-row NA count across all schema-derived columns
   na_count <- rowSums(is.na(data[, content_cols, drop = FALSE]))
+  # Calls with an answer rejected by a value_range (recognized through the
+  # package's own failure_reason wording; counted separately from n_na)
+  out_of_range <- ._out_of_range_rows(data)
 
   data |>
-    dplyr::mutate(na_count = na_count) |>
+    dplyr::mutate(na_count = na_count, out_of_range = out_of_range) |>
     dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
     dplyr::summarise(
       n = dplyr::n(),
       n_na = sum(na_count > 0),
+      n_out_of_range = sum(out_of_range),
       na_rate = n_na / n,
       .groups = "drop"
     ) |>

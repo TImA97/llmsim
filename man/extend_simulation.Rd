@@ -13,6 +13,7 @@ extend_simulation(
   factors = NULL,
   iterations = NULL,
   response_schema = NULL,
+  value_range = NULL,
   ellmer_params = NULL,
   provider = NULL,
   host_url = NULL,
@@ -56,6 +57,12 @@ repeated in the new run. \code{NULL} (default) keeps the existing number.}
 with \code{ellmer::type_object()} (see \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default)
 keeps the existing schema. A different schema gives different columns,
 which are filled with \code{NA} where a run has no such column.}
+
+\item{value_range}{Optional valid ranges for numeric answers, as a named
+list (see \code{value_range} in \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default) keeps
+the existing rule: the range of the original run together with any
+range applied afterwards with \code{\link[=apply_value_range]{apply_value_range()}}. Use \code{list()} to
+check no ranges in the new run.}
 
 \item{ellmer_params}{Optional named list of model settings such as
 temperature, e.g. \code{list(temperature = 0.2)} (see \code{\link[=llm_simulation]{llm_simulation()}}).

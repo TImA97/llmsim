@@ -138,7 +138,8 @@ continue_simulation <- function(checkpoint_dir,
   # The existing llm_simulation() resume logic handles hash validation, seed restore, etc.
   # Filter out llm_simulation() parameters from ... to avoid duplicates
   llm_params <- c("design", "iterations", "provider", "host_url", "response_schema",
-                  "seeds", "checkpoint_dir", "checkpoint_interval", "cleanup_on_success",
+                  "value_range", "seeds", "checkpoint_dir", "checkpoint_interval",
+                  "cleanup_on_success",
                   "max_retries", "backoff_base", "backoff_max", "max_text_length",
                   "verbose", "show_errors", "ellmer_params", "delay", "track_energy",
                   "strip_items", "call_order")
@@ -164,6 +165,7 @@ continue_simulation <- function(checkpoint_dir,
       provider          = call_args$provider,
       host_url          = call_args$host_url,
       response_schema   = call_args$response_schema,
+      value_range       = call_args$value_range,
       seeds             = call_args$seeds,
       checkpoint_dir    = checkpoint_dir,
       checkpoint_interval = checkpoint_interval,

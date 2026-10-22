@@ -25,6 +25,10 @@ columns:
 \item the \code{group_by} columns;
 \item \code{n}: number of calls;
 \item \code{n_na}: number of calls with at least one missing schema field;
+\item \code{n_out_of_range}: number of calls where at least one numeric answer
+was rejected because it lay outside a \code{value_range} (set in
+\code{\link[=llm_simulation]{llm_simulation()}} or applied later with \code{\link[=apply_value_range]{apply_value_range()}});
+these are also counted in \code{n_na}, because the value becomes \code{NA};
 \item \code{na_rate}: \code{n_na} divided by \code{n};
 \item \code{flagged}: \code{TRUE} if \code{na_rate} is above \code{threshold}.
 }

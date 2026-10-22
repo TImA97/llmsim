@@ -146,6 +146,7 @@ results <- llm_simulation(
   provider = "ollama",
   host_url = "http://localhost:11434",
   response_schema = schema,
+  value_range = list(rating = c(1, 9)),
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
   call_order = "grid",
@@ -161,6 +162,7 @@ Key arguments:
 - **`provider`** — The LLM backend (`"ollama"`, `"openai"`, `"anthropic"`, etc.)
 - **`host_url`** — The server URL (default for Ollama is `http://localhost:11434`)
 - **`response_schema`** — An `ellmer::type_object()` that defines the structure the LLM should return. Schema fields become columns in your results
+- **`value_range`** — The valid range of numeric answers, here 1 to 9 (both included). A rating outside it, e.g. `12`, becomes `NA`, and `failure_reason` records what the model answered. The check does not tell the model about the range, so the prompt and the field description state it as well
 - **`ellmer_params`** — Parameters passed to the LLM backend, e.g. `temperature` (globally or per model). See the advanced-features vignette
 - **`call_order`** — Order of the calls. `"random_within_model"` shuffles the calls of each model, so that changes during the run (e.g. server load) do not line up with particular conditions. Use `"random"` for cloud APIs, where switching models is free
 - **`checkpoint_dir`** — Directory for saving partial results. If the run is interrupted, you can resume from where it left off. Use a stable folder, not `tempfile()`, so the checkpoint survives a crashed R session

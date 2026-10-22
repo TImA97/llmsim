@@ -26,6 +26,8 @@ prompts with \code{\link[=show_prompts]{show_prompts()}} or \code{\link[=expand_
 runs, so that progress is saved.
 \item \strong{Look at the result} with \code{print()}, \code{summary()} and
 \code{\link[=cost_summary]{cost_summary()}}; check failed calls in the \code{failure_reason} column.
+Numeric answers outside a declared range are rejected by
+\code{value_range} (during the run) or \code{\link[=apply_value_range]{apply_value_range()}} (afterwards).
 \item \strong{Compare with a criterion:} add the criterion with
 \code{\link[=join_criterion]{join_criterion()}}, then use \code{\link[=compute_correlations]{compute_correlations()}},
 \code{\link[=compute_errors]{compute_errors()}} and \code{\link[=boot_correlations]{boot_correlations()}} (how many iterations are

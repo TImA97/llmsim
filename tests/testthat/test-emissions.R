@@ -465,14 +465,13 @@ test_that("print.sim_result shows per-simulation energy for combined results", {
   expect_equal(combined$metadata$energy_blocks[[2]]$energy_kwh, 0.002)
 })
 
-test_that("cost_summary reports total and mean energy per group and total", {
+test_that("cost_summary reports total energy per group and in total", {
   result <- run_tracked_sim()
   cs <- llmsim::cost_summary(result)
-  expect_true(all(c("total_energy_kwh", "mean_energy_kwh") %in% names(cs$summary)))
-  expect_true(all(cs$summary$mean_energy_kwh == 0.0021 / 4))
+  expect_true("total_energy_kwh" %in% names(cs$summary))
+  expect_false("mean_energy_kwh" %in% names(cs$summary))
   total <- cs$summary[cs$summary$group == "Total", ]
   expect_equal(total$total_energy_kwh, 0.0021)
-  expect_equal(total$mean_energy_kwh, 0.0021 / 4)
 })
 
 test_that("cost_summary energy columns are NA when energy was not tracked", {
@@ -492,7 +491,6 @@ test_that("cost_summary energy columns are NA when energy was not tracked", {
   )
   cs <- llmsim::cost_summary(result)
   expect_true(all(is.na(cs$summary$total_energy_kwh)))
-  expect_true(all(is.na(cs$summary$mean_energy_kwh)))
 })
 
 test_that("cost_summary extrapolation scales total energy by the factor", {
@@ -500,7 +498,6 @@ test_that("cost_summary extrapolation scales total energy by the factor", {
   cs <- llmsim::cost_summary(result, extrapolate = 3)
   # one measured block of 0.0021 kWh for the 4 calls
   expect_equal(cs$extrapolation$total_energy_kwh, 0.0021 * 3)
-  expect_equal(cs$extrapolation$mean_energy_kwh, 0.0021 / 4)
 })
 
 test_that("print.cost_summary shows the energy columns", {
@@ -508,7 +505,7 @@ test_that("print.cost_summary shows the energy columns", {
   cs <- llmsim::cost_summary(result)
   out <- capture.output(print(cs))
   expect_true(any(grepl("total_energy", out)))
-  expect_true(any(grepl("mean_energy", out)))
+  expect_false(any(grepl("mean_energy", out)))
   expect_true(any(grepl("kWh", out)))
 })
 

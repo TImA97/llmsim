@@ -389,6 +389,18 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   combined_metadata$run_order         <- ._flatten_vectors(combined_metadata$run_order)
   combined_metadata$ellmer_version    <- ._flatten_metadata(combined_metadata$ellmer_version)
   combined_metadata$n_items           <- ._flatten_metadata(combined_metadata$n_items)
+  # value_range: one rule (or NULL) per run. An input without any range has
+  # no entry at all, so the number of runs comes from its call_args (one
+  # argument list for a single run, a list of them for a combined input).
+  combined_metadata$value_range <- do.call(c, lapply(metas, function(m) {
+    ca <- m[["call_args"]]
+    n_runs <- if (is.list(ca) && "prompt" %in% names(ca)) 1L else max(1L, length(ca))
+    ._value_range_by_run(m, n_runs)
+  }))
+  # Without any range the field is left out, as in a single run
+  if (all(vapply(combined_metadata$value_range, is.null, logical(1)))) {
+    combined_metadata$value_range <- NULL
+  }
 
   # Criterion columns: union of all criterion column names
   crit_cols <- lapply(metas, `[[`, "criterion_cols")

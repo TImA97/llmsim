@@ -66,6 +66,11 @@
 #'   with `ellmer::type_object()` (see [llm_simulation()]). `NULL` (default)
 #'   keeps the existing schema. A different schema gives different columns,
 #'   which are filled with `NA` where a run has no such column.
+#' @param value_range Optional valid ranges for numeric answers, as a named
+#'   list (see `value_range` in [llm_simulation()]). `NULL` (default) keeps
+#'   the existing rule: the range of the original run together with any
+#'   range applied afterwards with [apply_value_range()]. Use `list()` to
+#'   check no ranges in the new run.
 #' @param ellmer_params Optional named list of model settings such as
 #'   temperature, e.g. `list(temperature = 0.2)` (see [llm_simulation()]).
 #'   `NULL` (default) keeps the existing settings; settings for single models
@@ -118,6 +123,7 @@ extend_simulation <- function(sim_result,
                               factors = NULL,
                               iterations = NULL,
                               response_schema = NULL,
+                              value_range = NULL,
                               ellmer_params = NULL,
                               provider = NULL,
                               host_url = NULL,
@@ -139,6 +145,13 @@ extend_simulation <- function(sim_result,
   } else {
     call_args <- raw_ca
   }
+  n_runs <- if (is.list(raw_ca[[1]])) length(raw_ca) else 1L
+
+  # The value range in force for that run: the one set during the run plus
+  # any applied afterwards with apply_value_range(), so the new calls are
+  # checked like the existing ones.
+  recorded_range <- ._value_range_by_run(sim_result$metadata, n_runs)[[n_runs]]
+  stored_range <- ._merge_value_ranges(call_args$value_range, recorded_range)
 
   # Redaction state of the base run, detected before any items override
   base_stripped <- is.null(call_args$items)
@@ -150,6 +163,25 @@ extend_simulation <- function(sim_result,
   if (!is.null(system_prompt)) call_args$system_prompt <- system_prompt
   if (!is.null(factors)) call_args$factors <- factors
   if (!is.null(response_schema)) call_args$response_schema <- response_schema
+  if (!is.null(value_range)) {
+    # list() switches the check off for the new run
+    call_args$value_range <- ._validate_value_range_structure(value_range)
+  } else {
+    call_args$value_range <- stored_range
+    # A new schema may no longer have the fields of the stored range
+    missing_fields <- if (inherits(response_schema, "ellmer::TypeObject")) {
+      setdiff(names(stored_range), names(response_schema@properties))
+    } else {
+      character()
+    }
+    if (length(missing_fields) > 0) {
+      stop("The value_range of the existing result checks field(s) that the ",
+           "new response_schema does not have: ",
+           paste(missing_fields, collapse = ", "), ". Pass value_range for the ",
+           "new schema, or value_range = list() to check no ranges.",
+           call. = FALSE)
+    }
+  }
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
   if (!is.null(provider)) call_args$provider <- provider
   if (!is.null(host_url)) call_args$host_url <- host_url
@@ -197,6 +229,7 @@ extend_simulation <- function(sim_result,
     provider        = call_args$provider,
     host_url        = host_url,
     response_schema = call_args$response_schema,
+    value_range     = call_args$value_range,
     seeds           = NULL,
     max_text_length = call_args$max_text_length,
     max_retries     = call_args$max_retries,

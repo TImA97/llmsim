@@ -19,6 +19,8 @@
 #'    runs, so that progress is saved.
 #' 3. **Look at the result** with `print()`, `summary()` and
 #'    [cost_summary()]; check failed calls in the `failure_reason` column.
+#'    Numeric answers outside a declared range are rejected by
+#'    `value_range` (during the run) or [apply_value_range()] (afterwards).
 #' 4. **Compare with a criterion:** add the criterion with
 #'    [join_criterion()], then use [compute_correlations()],
 #'    [compute_errors()] and [boot_correlations()] (how many iterations are

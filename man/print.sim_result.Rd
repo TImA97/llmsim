@@ -28,6 +28,11 @@ iterations, and how long the run took.
 the server was unreachable or the answer did not match the response
 schema. Their reason is in the \code{failure_reason} column.
 
+\strong{Values outside value_range} is shown only when numeric answers were
+rejected because they lay outside a \code{value_range} (set in
+\code{\link[=llm_simulation]{llm_simulation()}} or applied later with \code{\link[=apply_value_range]{apply_value_range()}}). Those
+values are \code{NA} and already counted in the two lines above.
+
 \strong{Missing responses} is the share of empty (\code{NA}) values in the response
 columns, i.e. the columns defined by your \code{response_schema}.
 

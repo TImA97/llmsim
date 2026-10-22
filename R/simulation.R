@@ -158,6 +158,29 @@
 #'
 #'   **Field names.** They must differ from the built-in result columns
 #'   (see the Value section) and from your factor names.
+#' @param value_range Which numeric answers are valid, as a named list with
+#'   one `c(minimum, maximum)` entry per field of `response_schema`, e.g.
+#'   `list(rating = c(1, 9), confidence = c(0, NA))`. Default `NULL`: no
+#'   check. Both bounds are part of the valid range (for `c(1, 9)`, both
+#'   1 and 9 are valid answers); `NA` leaves one end open, so `c(0, NA)`
+#'   means "at least 0".
+#'
+#'   **Only numbers.** Entries are allowed only for fields declared with
+#'   `ellmer::type_integer()` or `ellmer::type_number()`. To restrict text
+#'   answers to a set of words, use `ellmer::type_enum()` in the schema.
+#'
+#'   **Answers outside the range** are not used in the analyses: the value
+#'   becomes `NA`, `failure_reason` says what the model answered and why it
+#'   was rejected (e.g. `Field 'rating': 12 is outside the value range 1 to
+#'   9`), and `raw_response` keeps the model's answer, as for other invalid
+#'   answers. The other fields of the same call are kept. There are no
+#'   retries: with the same seed a retry would usually give the same answer
+#'   again, and a new seed would break reproducibility.
+#'
+#'   **Tip.** The check does not tell the model anything: state the range
+#'   in the prompt or in the schema description as well (e.g.
+#'   `type_integer("Rating from 1 to 9")`). To check a result you already
+#'   have, use [apply_value_range()].
 #' @param seeds The random seeds, as a vector of whole numbers with one seed
 #'   per call. Default `NULL`, which draws them for you.
 #'
@@ -203,8 +226,10 @@
 #'   `strip_items`, `checkpoint_interval`, `cleanup_on_success`, `verbose`,
 #'   `show_errors`, and credentials such as an API key. Everything else
 #'   (the design, `iterations`, `provider`, `host_url`, `response_schema`,
-#'   `seeds`, `ellmer_params`, `call_order`, retry settings and other `...`
-#'   options) must be the same as in the interrupted run.
+#'   `value_range`, `seeds`, `ellmer_params`, `call_order`, retry settings
+#'   and other `...` options) must be the same as in the interrupted run.
+#'   To apply a different `value_range` afterwards, use
+#'   [apply_value_range()] on the finished result.
 #'
 #'   **After a successful run** the checkpoint file is deleted (see
 #'   `cleanup_on_success`); after an error or interruption it is kept.
@@ -366,7 +391,10 @@
 #'   - `energy_kwh_share`: estimated energy of the call in kilowatt hours
 #'     (see the section "Energy measurement").
 #'   - `failure_reason`: `NA` for successful calls; otherwise the error.
-#'   - `raw_response`: for failed or unusable calls, the model's answer as
+#'     Answers that did not fit their type, their enum, or a declared
+#'     `value_range` are reported here as well, with the rejected value.
+#'   - `raw_response`: for failed or unusable calls (including answers
+#'     rejected by a `value_range`), the model's answer as
 #'     text (at most 10,000 characters); `NA` if no answer arrived and for
 #'     successful calls.
 #'   - `seed`: the seed of the call (`NA` where the provider ignores seeds).
@@ -462,6 +490,7 @@ llm_simulation <- function(design,
                            track_energy = "auto",
                            strip_items = FALSE,
                            call_order = "grid",
+                           value_range = NULL,
                            ...) {
 
   # Validate design object
@@ -549,6 +578,10 @@ llm_simulation <- function(design,
     )
   }
 
+  # Validate value_range against the schema before the first call; the
+  # check itself runs in ._run_single_call() on each extracted answer.
+  value_range <- ._validate_value_range(value_range, response_schema)
+
   # Capture call arguments for checkpoint validation on resume
   call_args <- list(
     prompt          = prompt,
@@ -560,6 +593,7 @@ llm_simulation <- function(design,
     system_prompt   = design$metadata$system_prompt,
     iterations          = iterations,
     response_schema = response_schema,
+    value_range     = value_range,
     seeds           = seeds,
     max_text_length = max_text_length,
     max_retries     = max_retries,
@@ -696,6 +730,7 @@ llm_simulation <- function(design,
     provider = provider,
     host_url = host_url,
     response_schema = response_schema,
+    value_range = value_range,
     all_seeds = all_seeds,
     seed_idx = seed_idx,
     result_count = result_count,
@@ -884,6 +919,13 @@ llm_simulation <- function(design,
   # The default order is hashed like a missing value, so checkpoints
   # without a call_order entry still match.
   if (identical(hashed$call_order, "grid")) hashed$call_order <- NULL
+  # value_range = NULL is hashed like a missing entry, so checkpoints
+  # written before value ranges existed (or without one) stay valid.
+  if (is.null(hashed$value_range)) hashed$value_range <- NULL
+  # The order of the entries does not change the check
+  if (!is.null(hashed$value_range)) {
+    hashed$value_range <- hashed$value_range[order(names(hashed$value_range))]
+  }
   hashed$response_schema <- ._describe_response_schema(hashed$response_schema)
   # 10 and 10L describe the same run
   for (nm in c("iterations", "max_retries")) {
@@ -1038,6 +1080,7 @@ llm_simulation <- function(design,
 #' @keywords internal
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
+                                  value_range = NULL,
                                   result_count,
                                   resume_results = NULL,
                                   checkpoint_counter,
@@ -1204,6 +1247,7 @@ llm_simulation <- function(design,
           item_id   = task$item_id,
           filled_prompt = filled_prompt,
           response_schema = response_schema,
+          value_range = value_range,
           seed = all_seeds[seed_order[t]],
           provider = provider,
           host_url = host_url,
@@ -1276,7 +1320,8 @@ llm_simulation <- function(design,
 # ------------------------------------------------------------------
 
 ._run_single_call <- function(condition, item_id, filled_prompt,
-                              response_schema, seed, provider, host_url,
+                              response_schema, value_range = NULL, seed,
+                              provider, host_url,
                               max_retries, backoff_base, backoff_max,
                               ellmer_params,
                               show_errors,
@@ -1317,6 +1362,15 @@ llm_simulation <- function(design,
   schema_fields <- ._extract_schema_fields(llm_result$parsed, response_schema)
   problems <- attr(schema_fields, "problems")
   attr(schema_fields, "problems") <- NULL
+  # Values outside a declared value_range are rejected the same way: NA +
+  # problem text, while the other fields of the call are kept. The check
+  # runs here, while the model's answer is still available, so the
+  # raw_response rule below keeps it for these rows without extra code.
+  if (!is.null(value_range)) {
+    vr_check <- ._check_value_range(schema_fields, value_range)
+    schema_fields <- vr_check$fields
+    problems <- c(problems, vr_check$problems)
+  }
   failure_reason <- llm_result$metadata$failure_reason
   if (length(problems) > 0) {
     failure_reason <- paste(c(if (!is.na(failure_reason)) failure_reason, problems),
@@ -1600,7 +1654,8 @@ NULL
 
 utils::globalVariables(
   c(".data", "across", "all_of", "cur_data", "desc",
-    "n", "n_na", "na_rate", "sd",
+    "n", "n_na", "n_out_of_range", "na_rate", "sd",
+    "out_of_range",
     "cor", "correlation", "cor_lb", "cor_ub",
     "cor_mcse_ci_lb", "cor_mcse_ci_ub",
     "cor_lb_mean", "cor_ub_mean",

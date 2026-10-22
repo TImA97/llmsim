@@ -134,8 +134,8 @@ Each row describes one LLM call:
 | `iteration_start_time`, `duration_ms` | Start time and duration of the call |
 | `tokens_in`, `tokens_out`, `cost_usd` | Usage as reported by the provider |
 | `energy_kwh_share` | Estimated share of the measured energy (see `track_energy`; the measured blocks are in `metadata$energy_blocks`) |
-| `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success) |
-| `raw_response` | The model's answer as returned, for failed or invalid calls only |
+| `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success); also lists answers rejected because of their type, enum or `value_range` |
+| `raw_response` | The model's answer as returned, for failed or invalid calls only (including answers outside a `value_range`) |
 
 plus one column per field of the response schema.
 
@@ -195,7 +195,7 @@ Returns Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) per group.
 missingness_report(results, threshold = 0.1)
 ```
 
-Reports the NA rate for schema-derived columns grouped by model and factor columns, flagging combinations where the NA rate exceeds a threshold.
+Reports the NA rate for schema-derived columns grouped by model and factor columns, flagging combinations where the NA rate exceeds a threshold. The column `n_out_of_range` counts calls whose answer was rejected by a `value_range` (these are also part of `n_na`).
 
 ### Mean Ratings per Group
 
@@ -392,6 +392,7 @@ results <- llm_simulation(
   response_schema = ellmer::type_object(
     rating = ellmer::type_integer("Rating")
   ),
+  value_range = list(rating = c(1, 9)),
   max_text_length = 20,
   call_order = "random_within_model",
   checkpoint_dir = "checkpoints/martinez",

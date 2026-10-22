@@ -85,10 +85,10 @@ You can also load a prompt from a `.md` or `.txt` file by passing the file path 
 
 ### Response Schemas
 
-The model's answer is requested as structured output. Describe the fields you want with an `ellmer` type object via `response_schema` (without one, `llm_simulation()` warns and asks for a single integer `rating`):
+The model's answer is requested as structured output. Describe the fields you want with an `ellmer` type object and pass it as `response_schema` (without one, `llm_simulation()` warns and asks for a single integer `rating`):
 
 ```r
-response_schema = ellmer::type_object(
+schema <- ellmer::type_object(
   rating = ellmer::type_integer("Rating"),
   confidence = ellmer::type_integer("Confidence 1-5")
 )
@@ -150,15 +150,22 @@ Once you have simulation results, you can compare the LLM ratings with a criteri
 ### Joining Criterion Data
 
 ```r
-combined <- join_criterion(
+# Criterion values for the three Quick Start items (made up for this example)
+criterion_data <- data.frame(
+  item_text = c("happy day", "dark cloud", "bright smile"),
+  gold_rating = c(90, 20, 85)
+)
+
+joined <- join_criterion(
   sim_result = results,
-  criterion = criterion_df,
-  key_col = "item",      # column in criterion that matches item text
-  drop_unmatched = FALSE # keep all simulation rows
+  criterion = criterion_data,
+  key_col = "item_text",   # column in criterion_data that holds the item text
+  add_cols = "gold_rating",
+  drop_unmatched = FALSE   # keep all simulation rows
 )
 ```
 
-This appends criterion columns to the simulation data, matched on item text.
+This appends criterion columns to the simulation data, matched on item text. The examples below use `joined`.
 
 It also works on combined results (e.g. from `combine_simulations()` or `extend_simulation()`): each row is matched using the items vector of its own simulated run, so different runs may use different item sets.
 
@@ -166,7 +173,7 @@ It also works on combined results (e.g. from `combine_simulations()` or `extend_
 
 ```r
 cors <- compute_correlations(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model", "example"),
@@ -180,7 +187,7 @@ For each iteration of each condition, correlates the model's ratings of all item
 
 ```r
 errs <- compute_errors(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model")
@@ -209,13 +216,13 @@ Returns one row per group with the mean rating, its standard error, confidence i
 
 ```r
 stability <- boot_correlations(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
-  n_iter = c(1, 2, 5, 10, 20)
+  n_iter = c(1, 2, 3)
 )
-plot_boot_correlations(combined, llm_col = "rating", criterion_col = "gold_rating",
-                       n_iter = c(1, 2, 5, 10, 20))
+plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                       n_iter = c(1, 2, 3))
 ```
 
 Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran.
@@ -226,7 +233,7 @@ Simulates studies that asked each model 1, 2, 5, ... times per item, averages th
 
 ```r
 plot_distribution(
-  combined,
+  joined,
   value_col = "rating",
   facet_by = "model",
   geom = "histogram",
@@ -238,7 +245,7 @@ plot_distribution(
 
 ```r
 plot_correlations(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model"),
@@ -258,6 +265,7 @@ For long runs, enable checkpointing to resume after interruptions:
 results <- llm_simulation(
   design = design,
   iterations = 50,
+  response_schema = schema,
   checkpoint_dir = "my_checkpoint/",
   checkpoint_interval = 10,
   cleanup_on_success = TRUE
@@ -269,11 +277,12 @@ Progress is saved every `checkpoint_interval` calls and also when the run stops 
 You can also resume explicitly with `continue_simulation()`, which reads the checkpoint and reconstructs the original `llm_simulation()` call from the stored arguments:
 
 ```r
+# After the run above was interrupted (error, Ctrl-C, crash):
 results <- continue_simulation("my_checkpoint/")
 
 # Credentials are never stored in the checkpoint; if they were passed
-# via `...` (rather than environment variables), supply them again:
-results <- continue_simulation("my_checkpoint/", api_key = "sk-...")
+# via `...` (rather than environment variables), supply them again instead:
+# results <- continue_simulation("my_checkpoint/", api_key = "sk-...")
 ```
 
 Note that `max_retries`, `backoff_base`, and `backoff_max` are always taken from the checkpoint (they are part of its call-argument hash), so they cannot be overridden through `...`.
@@ -403,24 +412,25 @@ print(results)
 
 # --- Join with criterion data ---
 # (Using placeholder values for demonstration; replace with real criterion data)
-criterion <- data.frame(
-  item = expressions,
+criterion_data <- data.frame(
+  item_text = expressions,
   gold_rating = c(
     1.5, 3.5, 7.0, 5.0, 4.5, 4.5, 5.0, 1.5, 3.0, 3.0,
     6.5, 5.0, 5.5, 3.0, 5.5, 2.5, 7.0, 6.0, 7.0, 2.5
   ) + rnorm(length(expressions), 0, 0.5)
 )
 
-combined <- join_criterion(
+joined <- join_criterion(
   sim_result = results,
-  criterion = criterion,
-  key_col = "item",
+  criterion = criterion_data,
+  key_col = "item_text",
+  add_cols = "gold_rating",
   drop_unmatched = FALSE
 )
 
 # --- Compute correlations per model and example condition ---
 cors <- compute_correlations(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model", "example"),
@@ -429,7 +439,7 @@ cors <- compute_correlations(
 
 # --- Compute error metrics per model ---
 errs <- compute_errors(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model")
@@ -437,7 +447,7 @@ errs <- compute_errors(
 
 # --- Plot ---
 plot_distribution(
-  combined,
+  joined,
   value_col = "rating",
   facet_by = "model",
   geom = "histogram",
@@ -445,7 +455,7 @@ plot_distribution(
 )
 
 plot_correlations(
-  combined,
+  joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
   group_by = c("model"),

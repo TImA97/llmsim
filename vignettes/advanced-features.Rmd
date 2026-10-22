@@ -80,11 +80,14 @@ design <- create_design(
 schema <- ellmer::type_object(
   rating = ellmer::type_integer("Rating on a scale of 1 to 9")
 )
+```
 
-# The remaining examples assume a completed simulation result:
-# results <- llm_simulation(design, iterations = 2, provider = "ollama",
-#                           host_url = "http://localhost:11434",
-#                           response_schema = schema)
+Examples that work with an existing result use this run (it needs a running Ollama server with both models):
+
+```{r, eval = FALSE}
+results <- llm_simulation(design, iterations = 2, provider = "ollama",
+                          host_url = "http://localhost:11434",
+                          response_schema = schema)
 ```
 
 ## Checkpointing and Resume
@@ -140,8 +143,8 @@ Note: The arguments must match exactly. If the hash validation fails, check that
 results <- continue_simulation("my_checkpoint_dir")
 
 # Credentials passed via `...` (rather than environment variables) are
-# not stored in the checkpoint and must be re-supplied:
-results <- continue_simulation("my_checkpoint_dir", api_key = "sk-...")
+# not stored in the checkpoint; in that case, supply them again instead:
+# results <- continue_simulation("my_checkpoint_dir", api_key = "sk-...")
 ```
 
 `continue_simulation()` deliberately does not accept overrides for `max_retries`, `backoff_base`, or `backoff_max`: these are part of the checkpoint's call-argument hash, so they are always taken from the stored checkpoint. Any such names supplied through `...` are dropped.
@@ -245,11 +248,20 @@ missingness_report(results)   # column n_out_of_range
 When making many sequential API calls, some rate-limited providers benefit from a small delay between requests:
 
 ```{r, eval = FALSE}
-# Ensure API key is set via environment variable
+# Ensure API key is set via environment variable (replace with your own key)
 Sys.setenv(OPENAI_API_KEY = "sk-...")
 
-results <- llm_simulation(
-  design = design,
+# OpenAI models have their own names, so the design needs them
+design_openai <- create_design(
+  prompt = prompt,
+  items = items,
+  models = "gpt-4.1-nano",
+  system_prompt = "",
+  factors = factors
+)
+
+results_openai <- llm_simulation(
+  design = design_openai,
   iterations = 5,
   provider = "openai",
   response_schema = schema,
@@ -522,8 +534,17 @@ The `provider` argument accepts any provider name recognized by `ellmer`. Common
 Many services and self-hosted solutions expose an OpenAI-compatible API at `/v1/chat/completions`. For any such server — vLLM, SGLang, LM Studio, an OpenAI proxy, or a custom deployment — set `provider = "openai_compatible"` and point `host_url` to the server base URL:
 
 ```{r, eval = FALSE}
-results <- llm_simulation(
-  design = design,
+# Replace the model name and the URL with those of your server
+design_server <- create_design(
+  prompt = prompt,
+  items = items,
+  models = "meta-llama/Llama-3.1-8B-Instruct",
+  system_prompt = "",
+  factors = factors
+)
+
+results_server <- llm_simulation(
+  design = design_server,
   iterations = 2,
   provider = "openai_compatible",
   host_url = "http://your_url/v1",

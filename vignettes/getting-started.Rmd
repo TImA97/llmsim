@@ -28,14 +28,7 @@ The examples below use **Ollama** as the LLM backend with locally-hosted models.
 - Ollama is running (`ollama serve`)
 - The models you reference are pulled (`ollama pull gemma3:4b`, `ollama pull llama3.1:8b`)
 
-In your R session, you specify the provider and host URL like this:
-
-```{r, eval = FALSE}
-llm_simulation(design, iterations = 2, provider = "ollama",
-               host_url = "http://localhost:11434", response_schema = schema)
-```
-
-The `provider = "ollama"` argument tells `llmsim` to use `ellmer::chat_ollama()`. Other providers (openai, anthropic, lmstudio) work the same way — just change the `provider` value.
+In `llm_simulation()` you choose the backend with `provider = "ollama"` and its address with `host_url = "http://localhost:11434"` (the default for Ollama). The `provider = "ollama"` argument tells `llmsim` to use `ellmer::chat_ollama()`. Other providers (openai, anthropic, lmstudio) work the same way — just change the `provider` value (see "Setting API Keys" at the end).
 
 ## Load Libraries
 
@@ -409,11 +402,20 @@ You can use any provider supported by `ellmer` (OpenAI, Anthropic, LM Studio, et
 With OpenAI:
 
 ```{r, eval = FALSE}
-# Ensure API key is set
+# Ensure API key is set (replace with your own key)
 Sys.setenv(OPENAI_API_KEY = "sk-...")
 
+# OpenAI models have their own names, so the design needs them
+design_openai <- create_design(
+  prompt = prompt,
+  items = items,
+  models = "gpt-4.1-nano",
+  system_prompt = "",
+  factors = factors
+)
+
 results <- llm_simulation(
-  design = design,
+  design = design_openai,
   iterations = 2,
   provider = "openai",
   response_schema = schema
@@ -423,8 +425,17 @@ results <- llm_simulation(
 Or with LM Studio running locally:
 
 ```{r, eval = FALSE}
+# Use the model identifier shown in LM Studio
+design_lmstudio <- create_design(
+  prompt = prompt,
+  items = items,
+  models = "google/gemma-3-4b",
+  system_prompt = "",
+  factors = factors
+)
+
 results <- llm_simulation(
-  design = design,
+  design = design_lmstudio,
   iterations = 2,
   provider = "lmstudio",
   host_url = "http://127.0.0.1:1234",
@@ -437,9 +448,18 @@ The `lmstudio` provider maps to `ellmer::chat_openai_compatible()` internally, a
 **Using custom OpenAI-compatible servers:** Many services and self-hosted solutions (vLLM, SGLang, OpenAI proxies, academic cloud endpoints) expose an OpenAI-compatible API at `/v1/chat/completions`. For these, set `provider = "openai_compatible"` and point `host_url` to your server's base URL:
 
 ```{r, eval = FALSE}
+# Replace the model name and the URL with those of your server
+design_server <- create_design(
+  prompt = prompt,
+  items = items,
+  models = "meta-llama/Llama-3.1-8B-Instruct",
+  system_prompt = "",
+  factors = factors
+)
+
 results <- llm_simulation(
-  design = design,
-  iterations = 2,
+  design = design_server,
+  iterations = 10,
   provider = "openai_compatible",
   host_url = "http://your_url/v1",
   response_schema = schema

@@ -240,6 +240,12 @@ Schema fields become columns in the result data frame, with the declared type: i
 
 Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 
+With several numeric fields, `aggregate_simulation()` summarises all of them; `cols` selects the ones you need, e.g. for a run with `complex_schema`:
+
+```{r, eval = FALSE}
+aggregate_simulation(results, group_by = "model", cols = "confidence")
+```
+
 ### Valid ranges for numeric answers
 
 The schema types make sure that `rating` is a whole number, but not that it lies on the scale. `value_range` declares the valid range of each numeric field as `c(minimum, maximum)`; both bounds are valid, and `NA` leaves one end open:
@@ -342,7 +348,7 @@ extended <- extend_simulation(results, ellmer_params = list(temperature = 0.5))
 extended <- extend_simulation(results, models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b", "mistral"))
 ```
 
-All original settings (provider, host URL, retry configuration, response schema) are preserved. Only the parameters you explicitly override change.
+All original settings (provider, host URL, retry configuration, response schema) are preserved. Only the parameters you explicitly override change. Besides `iterations`, `items`, `ellmer_params` and `models`, you can override `prompt`, `system_prompt`, `factors`, `response_schema`, `value_range`, `provider` and `host_url`.
 
 The function works by extracting the original call arguments from the `sim_result` metadata, applying your overrides, running the new simulation, and combining both via `combine_simulations()`.
 
@@ -371,9 +377,13 @@ results_c <- llm_simulation(design_c, iterations = 2, provider = "ollama",
 combined <- combine_simulations(results_a, results_b, results_c)
 print(combined)
 summary(combined)
+
+# Name the runs instead of numbering them
+combined <- combine_simulations(results_a, results_b, results_c,
+                                names = c("gemma", "gemma_t05", "mistral"))
 ```
 
-Each original result is tagged with a `simulation_id` column so you can trace which run produced which row. The metadata is merged, preserving call arguments, seeds, and timing information from all inputs.
+Each original result is tagged with a `simulation_id` column so you can trace which run produced which row. By default the runs are numbered (`simulation_1`, `simulation_2`, ...); `names` gives them names of your choice. The metadata is merged, preserving call arguments, seeds, and timing information from all inputs.
 
 Combined results can be combined again -- the function handles chained combinations by recursively flattening nested structures. New runs always receive unique `simulation_id` values: the automatic `"simulation_<n>"` sequence continues over the IDs already present in all inputs (and an input whose IDs collide with an earlier input's is renumbered), so a combined result never contains duplicate `simulation_id` values.
 
@@ -444,9 +454,12 @@ same <- replicate_simulation(results, seeds = "same")
 
 # New seeds: do the conclusions hold?
 replicated <- replicate_simulation(results)
+
+# New seeds and a different number of iterations
+replicated_40 <- replicate_simulation(results, iterations = 40)
 ```
 
-Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Credentials passed through `...` in the original run are not stored; pass them again (or use environment variables).
+`seeds = "same"` repeats exactly the original calls, so it needs the original number of iterations; with a different `iterations`, new seeds are used. Unlike `extend_simulation()`, this creates a fresh run -- it does not combine with the original results. Credentials passed through `...` in the original run are not stored; pass them again (or use environment variables).
 
 The function extracts the original design from the `sim_result` metadata. A version mismatch warning is issued if the package version has changed since the original run.
 
@@ -579,6 +592,19 @@ results_server <- llm_simulation(
 
 The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL if missing. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
+### Extra arguments (`...`)
+
+Arguments that `llm_simulation()` does not know are passed on to `ellmer::chat()`, which connects to the model. This is how you give an API key directly (`api_key = ...`) or add options of the provider's API (`api_args = list(...)`). Credentials are never stored in results, checkpoints or reproducibility packs; other options are stored and reused by `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` (see `?llmsim`, section "Extra arguments").
+
+A name that is close to an argument of `llm_simulation()` is probably a typo and gives a warning, because it would otherwise be passed on to `ellmer::chat()` without effect:
+
+```{r, eval = FALSE}
+llm_simulation(design, iterations = 2, response_schema = schema,
+               checkpoint_dri = "checkpoints")
+#> Warning: 'checkpoint_dri' is not an argument of llm_simulation() but
+#> closely matches 'checkpoint_dir'. Did you mean 'checkpoint_dir'?
+```
+
 ### Mixing providers
 
 A model name can carry its provider as a prefix, `"provider/model"`, overriding the `provider` argument for that model. This lets you compare local and cloud models in a single run:
@@ -640,9 +666,53 @@ results_shuffled$metadata$run_order   # grid positions in the order they were ru
 
 The order is derived from the seeds, so it is reproducible, and a resumed run continues in the same order. Results are always returned in grid order; `iteration_start_time` records when each call was made, so you can check for time trends.
 
-## Theme Customization
+## Customizing Plots
 
-All plotting functions return `ggplot2` objects. The `theme_simulation()` function provides a minimal theme consistent across the package. Apply it to any `ggplot2` plot:
+The plot functions have arguments for the most common changes; the examples use the example data. First the criterion is joined:
+
+```{r}
+joined <- join_criterion(results, example_criterion,
+                         key_col = "item_text", add_cols = "gold_rating")
+```
+
+**Colors and order of the groups.** Colors are assigned in the order of the groups: the factor levels if the column is a factor, otherwise alphabetical. A named `colors` vector assigns them by value instead, so the order does not matter. To change the order of the groups (e.g. on the x axis), turn the column into a factor in the data you plot:
+
+```{r}
+joined$data$model <- factor(joined$data$model,
+                            levels = c("gemma3:4b", "gemma3:12b", "llama3.1:8b"))
+
+plot_correlations(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  colors = c("gemma3:4b" = "purple", "gemma3:12b" = "purple", "llama3.1:8b" = "orange")
+)
+```
+
+**Panels.** `facet_by` chooses the columns that split the plot into panels (up to two; two form a grid), and `color_by` the column that sets the color. Here each model gets a panel and the levels of `example` are colored; a logarithmic x axis and a narrower y range make the lines easier to tell apart. The plot functions return `ggplot2` objects, so the panel layout can be changed afterwards, e.g. into one row:
+
+```{r, fig.asp = 0.45}
+plot_boot_correlations(
+  joined,
+  llm_col = "rating",
+  criterion_col = "gold_rating",
+  group_by = c("model", "example"),
+  facet_by = "model",
+  color_by = "example",
+  x_scale = "log2",
+  y_limits = c(0, 1),
+  y_breaks = seq(0, 1, by = 0.2),
+  repetitions = 20,
+  seed = 1
+) +
+  ggplot2::facet_wrap(ggplot2::vars(model), nrow = 1, labeller = ggplot2::label_both)
+```
+
+**x axis of `plot_boot_correlations()`.** `x_scale = "linear"` (default) places the numbers of iterations at their values, `"log2"` and `"log10"` on a logarithmic scale and `"categorical"` evenly spaced. Lines with similar values are shifted slightly sideways so they do not hide each other; `dodge_width = 0` turns this off.
+
+**Other arguments.** `x_label` and `y_label` set the axis titles, `y_limits` and `y_breaks` the range and labels of the y axis, `point_size`, `line_width` (`plot_boot_correlations()`), `errorbar_width` and `text_size` the sizes, and `legend_position` where the legend goes (`"none"` hides it). See the help pages of the plot functions for all arguments.
+
+**Theme.** The `theme_simulation()` function provides the minimal theme used by all plots of the package. Apply it to any `ggplot2` plot:
 
 ```{r}
 library(ggplot2)
@@ -678,5 +748,3 @@ What a seed can and cannot do:
 - A seed only takes effect if the provider supports it. Ollama, OpenAI-compatible servers (vLLM, LM Studio, ...), Gemini and OpenRouter do; OpenAI and Anthropic do not. For providers without seed support, calls are sent without a seed, their `seed` column is `NA`, and `llm_simulation()` warns once.
 - Even with a seed, outputs can differ across hardware, drivers, software versions, batch sizes, and model updates. Record the exact model versions (e.g. with `ollama show <model>` or the provider's dated model names) together with your results.
 - `replicate_simulation(results, seeds = "same")` re-runs the original calls with the original seeds -- the closest possible reproduction. `replicate_simulation(results)` uses new seeds, which tests whether your conclusions hold up under new random draws.
-
-```

@@ -437,31 +437,38 @@ read_repro_pack <- function(path) {
 #'
 #' @keywords internal
 ._warn_version_mismatch <- function(sim_result) {
-  stored_ver <- sim_result$metadata$package_version
-  current_ver <- as.character(utils::packageVersion("llmsim"))
-  if (length(stored_ver) == 0) return(invisible(NULL))
+  current <- c(llmsim = as.character(utils::packageVersion("llmsim")),
+               ellmer = as.character(utils::packageVersion("ellmer")))
+  stored <- list(llmsim = sim_result$metadata$package_version,
+                 ellmer  = sim_result$metadata$ellmer_version)
 
-  if (is.list(stored_ver)) {
-    if (any(vapply(stored_ver, `!=`, logical(1), current_ver))) {
-      warning(
-        sprintf(
-          "Result was created with llmsim versions %s, current version is %s.",
-          paste(stored_ver, collapse = ", "), current_ver
-        ),
-        call. = FALSE
-      )
-    }
-  } else {
-    if (stored_ver != current_ver) {
-      warning(
-        sprintf(
-          "Result was created with llmsim %s, current version is %s.",
-          stored_ver, current_ver
-        ),
-        call. = FALSE
-      )
-    }
+  # Stored versions: missing (older results), one version, several (run
+  # resumed after an update) or one entry per run (combined results).
+  # They are reduced to the distinct versions and compared with the
+  # installed one.
+  made_with <- list()
+  differs <- FALSE
+  for (pkg in names(current)) {
+    versions <- unique(unlist(stored[[pkg]], use.names = FALSE))
+    if (length(versions) == 0) next
+    made_with[[pkg]] <- versions
+    if (!identical(versions, current[[pkg]])) differs <- TRUE
   }
+  if (!differs) return(invisible(NULL))
+
+  pkgs <- names(made_with)
+  fmt <- function(fun) {
+    paste(vapply(pkgs, function(pkg) paste0(pkg, " ", fun(pkg)), character(1)),
+          collapse = " and ")
+  }
+  warning(
+    sprintf(
+      "Result was created with %s; installed are %s. Results of new calls may differ.",
+      fmt(function(pkg) paste(made_with[[pkg]], collapse = ", ")),
+      fmt(function(pkg) current[[pkg]])
+    ),
+    call. = FALSE
+  )
 }
 
 #' Render a sessionInfo object to its printed text form
@@ -493,10 +500,14 @@ read_repro_pack <- function(path) {
     return(NULL)
   }
 
+  # Missing `required` / `additional_properties` properties (deprecated
+  # arguments of ellmer::type_object()) are described with ellmer's
+  # defaults, TRUE and FALSE.
   list(
     fields = lapply(schema@properties, ._describe_type),
-    required = schema@required,
-    additional_properties = schema@additional_properties
+    required = tryCatch(schema@required, error = function(e) TRUE),
+    additional_properties = tryCatch(schema@additional_properties,
+                                     error = function(e) FALSE)
   )
 }
 
@@ -513,7 +524,9 @@ read_repro_pack <- function(path) {
 #'
 #' @keywords internal
 ._describe_type <- function(type) {
-  base <- list(description = type@description, required = type@required)
+  # A missing `required` property is described as TRUE
+  base <- list(description = type@description,
+               required = tryCatch(type@required, error = function(e) TRUE))
 
   if (inherits(type, "ellmer::TypeBasic")) {
     c(list(type = type@type), base)

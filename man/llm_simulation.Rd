@@ -50,8 +50,11 @@ Default \code{"ollama"}.
 \strong{Your own server.} If you run models on a server that offers the
 OpenAI interface (vLLM, SGLang, a university service, ...), use
 \code{provider = "openai_compatible"} together with the server's address in
-\code{host_url}, e.g. \code{host_url = "http://my-server:8000/v1"}. For LM Studio,
-\code{provider = "lmstudio"} does the same and adds the \verb{/v1} for you.
+\code{host_url}, e.g. \code{host_url = "http://my-server:8000/v1"}. For LM
+Studio, \code{provider = "lmstudio"} uses \code{ellmer::chat_lmstudio()}: give
+the address with or without a trailing \verb{/v1}, both work. Before each
+call, 'ellmer' checks that LM Studio is running and that the model is
+available there; if not, the run stops with 'ellmer's message.
 
 \strong{Models from different providers in one design.} Put the provider in
 front of the model name, separated by \code{/}:
@@ -72,7 +75,8 @@ as text. Default \code{NULL}, which uses the provider's usual address:
 \itemize{
 \item \code{"ollama"}: the environment variable \code{OLLAMA_BASE_URL} if it is set,
 otherwise \code{"http://localhost:11434"}.
-\item \code{"lmstudio"}: \code{"http://localhost:1234"}.
+\item \code{"lmstudio"}: the environment variable \code{LMSTUDIO_BASE_URL} if it is
+set, otherwise \code{"http://localhost:1234"}.
 \item Cloud providers (OpenAI, Anthropic, ...): the provider's official
 address, which ellmer knows.
 }
@@ -246,6 +250,10 @@ each model's own defaults.
 varied answers. \code{max_tokens} limits the length of the answer. All
 arguments of \code{\link[ellmer:params]{ellmer::params()}} can be used, e.g. \code{top_p}, \code{top_k},
 \code{stop_sequences} or \code{reasoning_effort}.
+
+\strong{Provider support.} Which settings a provider accepts depends on the
+installed 'ellmer' version; a setting the provider does not support is
+dropped by 'ellmer' with a warning (e.g. \code{top_k} for OpenAI).
 
 \strong{Other names.} They are sent to the provider unchanged, as extra
 fields of the request. A name that looks like a typo of a known setting

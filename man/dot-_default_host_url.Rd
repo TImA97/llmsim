@@ -14,7 +14,8 @@ Character scalar URL or \code{NULL}.
 }
 \description{
 Ollama uses the \code{OLLAMA_BASE_URL} environment variable if set, otherwise
-its standard local port; LM Studio uses its standard local port. All other
-providers return \code{NULL}, so ellmer uses their built-in endpoint.
+its standard local port; LM Studio likewise uses \code{LMSTUDIO_BASE_URL},
+defaulting to its standard local port. All other providers return \code{NULL},
+so ellmer uses their built-in endpoint.
 }
 \keyword{internal}

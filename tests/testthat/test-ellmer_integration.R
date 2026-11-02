@@ -177,3 +177,79 @@ test_that("no raw response is recorded when the request itself fails", {
   ))
   expect_true(all(is.na(res$data$raw_response)))
 })
+
+# --- LM Studio through ellmer's own chat_lmstudio() ------------------------
+
+lmstudio_design <- function(models = "qwen/qwen3-8b") {
+  llmsim::create_design(
+    prompt = "Rate {{item}}.", items = "gift card",
+    models = models, system_prompt = "You are a rater."
+  )
+}
+
+# Answers the model-list requests chat_lmstudio() makes at chat creation
+# (has_lmstudio() and models_lmstudio()) plus the chat request, recording
+# URLs and bodies.
+local_lmstudio_server <- function(model_ids, env = parent.frame()) {
+  seen <- list()
+  httr2::local_mocked_responses(function(req) {
+    seen[[length(seen) + 1]] <<- list(url = req$url, body = req$body$data)
+    if (grepl("/v1/models$", req$url)) {
+      return(httr2::response_json(body = list(
+        object = "list",
+        data = lapply(model_ids, function(id) list(id = id))
+      )))
+    }
+    completion('{"rating": 7, "label": "positive"}')
+  }, env = env)
+  withr::local_envvar(LMSTUDIO_API_KEY = "", .local_envir = env)
+  withr::local_options(ellmer_max_tries = 1, .local_envir = env)
+  function() seen
+}
+
+test_that("lmstudio runs end to end through ellmer's chat_lmstudio()", {
+  seen <- local_lmstudio_server("qwen/qwen3-8b")
+
+  res <- llmsim::llm_simulation(
+    lmstudio_design(), iterations = 1, seeds = 42, verbose = FALSE,
+    provider = "lmstudio", host_url = "http://localhost:1234",
+    response_schema = schema, track_energy = "off"
+  )
+  reqs <- seen()
+  urls <- vapply(reqs, function(r) r$url, character(1))
+
+  # Two model-list requests per chat creation (server check + model list),
+  # then the chat; ellmer appends /v1 itself, exactly once.
+  expect_length(reqs, 3)
+  expect_true(all(grepl("^http://localhost:1234/v1/", urls, fixed = FALSE)))
+  expect_false(any(grepl("/v1/v1|1234//", urls)))
+  expect_equal(sub("^http://localhost:1234/v1/", "", urls),
+               c("models", "models", "chat/completions"))
+
+  chat_req <- reqs[[3]]$body
+  expect_equal(chat_req$seed, 42)
+  expect_equal(chat_req$model, "qwen/qwen3-8b")
+
+  expect_equal(res$data$rating, 7L)
+  expect_equal(res$data$label, "positive")
+  expect_true(is.na(res$data$failure_reason))
+  # The endpoint is stored as the user gave it (without /v1)
+  expect_equal(res$metadata$endpoints$base_url, "http://localhost:1234")
+})
+
+test_that("an unknown LM Studio model stops the run before the first call", {
+  seen <- local_lmstudio_server("qwen/qwen3-8b")
+
+  expect_error(
+    suppressMessages(llmsim::llm_simulation(
+      lmstudio_design(models = "not/loaded-model"), iterations = 1,
+      verbose = FALSE, max_retries = 0,
+      provider = "lmstudio", host_url = "http://localhost:1234",
+      response_schema = schema, track_energy = "off"
+    )),
+    "not available in LM Studio"
+  )
+  # Only the model list was requested - no chat completion was made
+  urls <- vapply(seen(), function(r) r$url, character(1))
+  expect_false(any(grepl("chat/completions", urls)))
+})

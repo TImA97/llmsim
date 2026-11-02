@@ -11,7 +11,8 @@
   call_args_hash,
   checkpoint_dir,
   call_args = NULL,
-  energy_blocks = NULL
+  energy_blocks = NULL,
+  versions = NULL
 )
 }
 \arguments{
@@ -32,10 +33,15 @@ reconstruction.}
 
 \item{energy_blocks}{Data frame of measured energy blocks so far (see
 \code{\link[=llm_simulation]{llm_simulation()}}, \code{track_energy}), or \code{NULL}.}
+
+\item{versions}{Named list with elements \code{llmsim} and \code{ellmer}: the
+package versions the stored calls were made with (several when the run
+was resumed after an update). Stored outside the call-argument hash.}
 }
 \description{
 Writes results, seed array, current position, a hash of the call
-arguments, and the full call arguments to disk. Atomic write via
+arguments, the full call arguments, and the package versions the saved
+calls were made with to disk. Atomic write via
 temp file + rename to avoid corruption on crash.
 }
 \keyword{internal}

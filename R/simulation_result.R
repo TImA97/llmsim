@@ -671,8 +671,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   if (is_combined) {
     n_sims <- length(meta$call_args)
     cat(sprintf("  Simulations: %d\n", n_sims))
-    cat(sprintf("  Package versions: %s\n",
-                paste(meta$package_version, collapse = ", ")))
+    cat(sprintf("  Package versions: %s\n", ._fmt_versions(meta)))
     cat(sprintf("  R versions: %s\n",
                 paste(meta$r_version, collapse = ", ")))
     for (i in seq_len(n_sims)) {
@@ -686,7 +685,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
       cat(sprintf("  Energy:    %.4f kWh total\n", sum(._energy_values(data), na.rm = TRUE)))
     }
   } else {
-    cat(sprintf("  Package:   llmsim %s\n", meta$package_version))
+    cat(sprintf("  Package:   %s\n", ._fmt_versions(meta)))
     cat(sprintf("  R:         %s\n", meta$r_version))
     cat(sprintf("  Run:       %s to %s\n",
                 format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
@@ -1173,3 +1172,26 @@ print.cost_summary <- function(x, ...) {
 }
 
 
+
+
+#' Format the llmsim and ellmer versions of a result for printing
+#'
+#' A result can hold one version per package, several (a run resumed after
+#' an update records each version that made calls) or one entry per run
+#' (combined results). Each distinct version is shown once; ellmer is left
+#' out for results made before its version was recorded.
+#'
+#' @param meta The `metadata` element of a `sim_result`.
+#'
+#' @return Character scalar, e.g. `"llmsim 0.1.0; ellmer 0.4.0, 0.5.0"`.
+#'
+#' @keywords internal
+._fmt_versions <- function(meta) {
+  fmt <- function(pkg, versions) {
+    versions <- unique(unlist(versions, use.names = FALSE))
+    if (length(versions) == 0) NULL else
+      paste0(pkg, " ", paste(versions, collapse = ", "))
+  }
+  paste(c(fmt("llmsim", meta$package_version),
+          fmt("ellmer", meta$ellmer_version)), collapse = "; ")
+}

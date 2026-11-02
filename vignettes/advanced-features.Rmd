@@ -590,7 +590,7 @@ results_server <- llm_simulation(
 )
 ```
 
-The `"lmstudio"` provider is a convenience alias for `"openai_compatible"` — it does the same thing but also auto-appends `/v1` to the URL if missing. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
+The `"lmstudio"` provider uses 'ellmer's own LM Studio provider (built on the OpenAI-compatible one); the model must be listed in LM Studio, and `host_url` works with or without the `/v1` path. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
 ### Extra arguments (`...`)
 
@@ -637,7 +637,7 @@ A prefix only counts as a provider if it names an `ellmer` provider (`ollama`, `
 
 Routers and OpenAI-compatible servers are an exception: with `provider = "openrouter"`, `"lmstudio"`, `"openai_compatible"` or `"vllm"`, model IDs like `"openai/gpt-oss-20b"` or `"deepseek/deepseek-r1"` name the model's vendor, so they are always used as they are and never sent to OpenAI or DeepSeek directly. To mix such a server with other providers, use a direct provider as `provider` and prefix the server's models with its name, e.g. `models = c("ollama/llama3.1:8b", "openrouter/openai/gpt-4o-mini")` with `provider = "ollama"`.
 
-A single `host_url` applies to the models of the default `provider` only; models with a different provider prefix use that provider's standard endpoint (Ollama: `OLLAMA_BASE_URL` or `http://localhost:11434`; LM Studio: `http://localhost:1234`; cloud providers: their public API). To send models to different servers, name the URLs by model:
+A single `host_url` applies to the models of the default `provider` only; models with a different provider prefix use that provider's standard endpoint (Ollama: `OLLAMA_BASE_URL` or `http://localhost:11434`; LM Studio: `LMSTUDIO_BASE_URL` or `http://localhost:1234`; cloud providers: their public API). To send models to different servers, name the URLs by model:
 
 ```{r, eval = FALSE}
 results <- llm_simulation(

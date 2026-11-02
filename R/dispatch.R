@@ -1,13 +1,14 @@
 #' Providers that can be named as a prefix in a model string
 #'
-#' Every `ellmer::chat_<provider>()` function, plus the `"lmstudio"` alias.
+#' Every `ellmer::chat_<provider>()` function (including `"lmstudio"`).
 #'
 #' @return Character vector of provider names.
 #'
 #' @keywords internal
 ._known_providers <- function() {
   exports <- getNamespaceExports("ellmer")
-  c(sub("^chat_", "", grep("^chat_", exports, value = TRUE)), "lmstudio")
+  # "lmstudio" (chat_lmstudio(), ellmer >= 0.4.1) is also added explicitly
+  unique(c(sub("^chat_", "", grep("^chat_", exports, value = TRUE)), "lmstudio"))
 }
 
 #' Providers whose model IDs contain other vendors' names
@@ -21,14 +22,15 @@
 #' @keywords internal
 ._router_providers <- function() {
   c("openrouter", "lmstudio", "openai_compatible", "vllm", "portkey",
-    "huggingface", "github", "cloudflare")
+    "huggingface", "cloudflare")
 }
 
 #' Default endpoint for a provider when no host_url is given
 #'
 #' Ollama uses the `OLLAMA_BASE_URL` environment variable if set, otherwise
-#' its standard local port; LM Studio uses its standard local port. All other
-#' providers return `NULL`, so ellmer uses their built-in endpoint.
+#' its standard local port; LM Studio likewise uses `LMSTUDIO_BASE_URL`,
+#' defaulting to its standard local port. All other providers return `NULL`,
+#' so ellmer uses their built-in endpoint.
 #'
 #' @param provider Character scalar provider name.
 #'
@@ -41,7 +43,10 @@
            url <- Sys.getenv("OLLAMA_BASE_URL")
            if (nzchar(url)) url else "http://localhost:11434"
          },
-         lmstudio = "http://localhost:1234",
+         lmstudio = {
+           url <- Sys.getenv("LMSTUDIO_BASE_URL")
+           if (nzchar(url)) url else "http://localhost:1234"
+         },
          NULL)
 }
 
@@ -111,11 +116,10 @@
 
   ellmer_provider <- tolower(model_provider)
   if (ellmer_provider == "lmstudio") {
-    ellmer_provider <- "openai_compatible"
+    # chat_lmstudio() appends "/v1" to the base URL; a trailing slash and
+    # "/v1" are removed here
     base_url <- sub("/+$", "", base_url)
-    if (!endsWith(base_url, "/v1")) {
-      base_url <- paste0(base_url, "/v1")
-    }
+    base_url <- sub("/v1$", "", base_url)
   }
 
   if (ellmer_provider == "openai_compatible" && is.null(base_url)) {

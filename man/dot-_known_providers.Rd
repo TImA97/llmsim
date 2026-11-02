@@ -10,6 +10,6 @@
 Character vector of provider names.
 }
 \description{
-Every \verb{ellmer::chat_<provider>()} function, plus the \code{"lmstudio"} alias.
+Every \verb{ellmer::chat_<provider>()} function (including \code{"lmstudio"}).
 }
 \keyword{internal}

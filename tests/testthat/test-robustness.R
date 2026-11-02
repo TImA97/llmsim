@@ -241,6 +241,151 @@ test_that("an inconsistent checkpoint is rejected on load", {
   expect_error(llmsim:::._load_checkpoint(dir, "hash"), "inconsistent")
 })
 
+test_that("a checkpoint records the versions the calls were made with", {
+  dir <- withr::local_tempdir()
+  local_mock_dispatch(function(n) list(rating = n))
+  llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                         response_schema = rating_schema, checkpoint_dir = dir,
+                         cleanup_on_success = FALSE)
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(ckpt$llmsim_version, as.character(utils::packageVersion("llmsim")))
+  expect_equal(ckpt$ellmer_version, as.character(utils::packageVersion("ellmer")))
+})
+
+test_that("resuming across an ellmer version warns and records both versions", {
+  dir <- withr::local_tempdir()
+  local_mock_dispatch(function(n) list(rating = n))
+  suppressWarnings(llmsim::llm_simulation(
+    small_design(), iterations = 2, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir,
+    cleanup_on_success = FALSE
+  ))
+  # Pretend the run stopped after 3 calls made with old llmsim/ellmer
+  # versions, so the resume adds calls made with the installed ones
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  ckpt$results <- ckpt$results[1:3, ]
+  ckpt$seed_idx <- 4
+  ckpt$llmsim_version <- "0.0.0.1"
+  ckpt$ellmer_version <- "0.0.0.2"
+  saveRDS(ckpt, file.path(dir, "checkpoint.rds"))
+
+  warnings_seen <- character()
+  res <- withCallingHandlers(
+    suppressMessages(llmsim::llm_simulation(
+      small_design(), iterations = 2, verbose = FALSE,
+      response_schema = rating_schema, checkpoint_dir = dir,
+      cleanup_on_success = FALSE
+    )),
+    warning = function(w) {
+      warnings_seen <<- c(warnings_seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_match(paste(warnings_seen, collapse = " | "),
+               "checkpoint was written with llmsim 0\\.0\\.0\\.1")
+  expect_match(paste(warnings_seen, collapse = " | "),
+               "checkpoint was written with ellmer 0\\.0\\.0\\.2")
+  expect_equal(res$metadata$ellmer_version,
+               c("0.0.0.2", as.character(utils::packageVersion("ellmer"))))
+  expect_equal(res$metadata$package_version,
+               c("0.0.0.1", as.character(utils::packageVersion("llmsim"))))
+})
+
+# Runs a small design to completion, keeps the checkpoint and rewrites its
+# versions (and optionally cuts it back to `keep` calls); returns the folder.
+versioned_checkpoint <- function(ellmer_version, keep = NULL, env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  suppressWarnings(llmsim::llm_simulation(
+    small_design(), iterations = 2, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir,
+    cleanup_on_success = FALSE
+  ))
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  if (!is.null(keep)) {
+    ckpt$results <- ckpt$results[seq_len(keep), ]
+    ckpt$seed_idx <- keep + 1
+  }
+  ckpt$ellmer_version <- ellmer_version
+  saveRDS(ckpt, file.path(dir, "checkpoint.rds"))
+  dir
+}
+
+resume_warnings <- function(dir) {
+  seen <- character()
+  res <- withCallingHandlers(
+    suppressMessages(llmsim::llm_simulation(
+      small_design(), iterations = 2, verbose = FALSE,
+      response_schema = rating_schema, checkpoint_dir = dir,
+      cleanup_on_success = FALSE
+    )),
+    warning = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  list(result = res, warnings = seen)
+}
+
+test_that("a second resume keeps the versions recorded by earlier sessions", {
+  local_mock_dispatch(function(n) list(rating = n))
+  installed <- as.character(utils::packageVersion("ellmer"))
+  # A first resume already recorded the old and the installed version
+  dir <- versioned_checkpoint(c("0.0.0.2", installed), keep = 3)
+  out <- resume_warnings(dir)
+  # Nothing new to report, but the old version is not forgotten
+  expect_false(any(grepl("checkpoint was written with ellmer", out$warnings)))
+  expect_equal(out$result$metadata$ellmer_version, c("0.0.0.2", installed))
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  expect_equal(ckpt$ellmer_version, c("0.0.0.2", installed))
+})
+
+test_that("a complete checkpoint from an older version adds no version", {
+  local_mock_dispatch(function(n) list(rating = n))
+  dir <- versioned_checkpoint("0.0.0.2")
+  out <- resume_warnings(dir)
+  # No new calls are made, so nothing is mixed
+  expect_false(any(grepl("mixes calls", out$warnings)))
+  expect_equal(out$result$metadata$ellmer_version, "0.0.0.2")
+})
+
+test_that("summary shows each recorded version once in one line", {
+  local_mock_dispatch(function(n) list(rating = n))
+  res <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                                response_schema = rating_schema)
+  res$metadata$package_version <- c("0.0.9", "0.1.0")
+  res$metadata$ellmer_version <- c("0.4.0", "0.5.0")
+  out <- capture.output(summary(res))
+  pkg_lines <- grep("Package:", out, value = TRUE)
+  expect_length(pkg_lines, 1)
+  expect_match(pkg_lines, "llmsim 0.0.9, 0.1.0; ellmer 0.4.0, 0.5.0", fixed = TRUE)
+})
+
+test_that("an old checkpoint without version elements resumes without warning", {
+  dir <- withr::local_tempdir()
+  local_mock_dispatch(function(n) list(rating = n))
+  suppressWarnings(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE,
+    response_schema = rating_schema, checkpoint_dir = dir,
+    cleanup_on_success = FALSE
+  ))
+  # Simulate a checkpoint written before versions were recorded
+  ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
+  ckpt$llmsim_version <- NULL
+  ckpt$ellmer_version <- NULL
+  saveRDS(ckpt, file.path(dir, "checkpoint.rds"))
+
+  res <- expect_warning(
+    suppressMessages(llmsim::llm_simulation(
+      small_design(), iterations = 1, verbose = FALSE,
+      response_schema = rating_schema, checkpoint_dir = dir,
+      cleanup_on_success = FALSE
+    )),
+    NA
+  )
+  expect_identical(res$metadata$ellmer_version,
+                   as.character(utils::packageVersion("ellmer")))
+})
+
 test_that("re-running a finished run with a kept checkpoint makes no new calls", {
   dir <- withr::local_tempdir()
   calls <- 0
@@ -745,7 +890,7 @@ test_that("edited condition grids and mismatched checkpoints are rejected", {
 
 test_that("endpoint defaults handle trailing slashes and empty variables", {
   expect_equal(llmsim:::._resolve_endpoint("lmstudio", "m", "http://localhost:1234/v1/")$base_url,
-               "http://localhost:1234/v1")
+               "http://localhost:1234")
   withr::local_envvar(OLLAMA_BASE_URL = "")
   expect_equal(llmsim:::._default_host_url("ollama"), "http://localhost:11434")
   expect_false(llmsim:::._is_retryable_error("parse error: premature EOF"))

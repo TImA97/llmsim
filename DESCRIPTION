@@ -17,7 +17,7 @@ Imports:
     checkmate,
     digest,
     dplyr,
-    ellmer (>= 0.4.0),
+    ellmer (>= 0.5.0),
     ggplot2 (>= 3.5.0),
     grDevices,
     jsonlite,

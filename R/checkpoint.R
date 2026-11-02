@@ -1,7 +1,8 @@
 #' Save a checkpoint of partial simulation results
 #'
 #' Writes results, seed array, current position, a hash of the call
-#' arguments, and the full call arguments to disk. Atomic write via
+#' arguments, the full call arguments, and the package versions the saved
+#' calls were made with to disk. Atomic write via
 #' temp file + rename to avoid corruption on crash.
 #'
 #' @param result_df The current results data frame.
@@ -15,6 +16,9 @@
 #'   reconstruction.
 #' @param energy_blocks Data frame of measured energy blocks so far (see
 #'   [llm_simulation()], `track_energy`), or `NULL`.
+#' @param versions Named list with elements `llmsim` and `ellmer`: the
+#'   package versions the stored calls were made with (several when the run
+#'   was resumed after an update). Stored outside the call-argument hash.
 #'
 #' @keywords internal
 ._save_checkpoint <- function(result_df,
@@ -23,7 +27,8 @@
                               call_args_hash,
                               checkpoint_dir,
                               call_args = NULL,
-                              energy_blocks = NULL) {
+                              energy_blocks = NULL,
+                              versions = NULL) {
 
   if (is.null(checkpoint_dir)) {
     return(invisible(NULL))
@@ -39,7 +44,9 @@
     seed_idx       = seed_idx,
     call_args_hash = call_args_hash,
     call_args      = call_args,
-    energy_blocks  = energy_blocks
+    energy_blocks  = energy_blocks,
+    llmsim_version = versions[["llmsim"]],
+    ellmer_version = versions[["ellmer"]]
   )
 
   # Atomic write: save to temp file, then rename

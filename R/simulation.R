@@ -92,8 +92,11 @@
 #'   **Your own server.** If you run models on a server that offers the
 #'   OpenAI interface (vLLM, SGLang, a university service, ...), use
 #'   `provider = "openai_compatible"` together with the server's address in
-#'   `host_url`, e.g. `host_url = "http://my-server:8000/v1"`. For LM Studio,
-#'   `provider = "lmstudio"` does the same and adds the `/v1` for you.
+#'   `host_url`, e.g. `host_url = "http://my-server:8000/v1"`. For LM
+#'   Studio, `provider = "lmstudio"` uses `ellmer::chat_lmstudio()`: give
+#'   the address with or without a trailing `/v1`, both work. Before each
+#'   call, 'ellmer' checks that LM Studio is running and that the model is
+#'   available there; if not, the run stops with 'ellmer's message.
 #'
 #'   **Models from different providers in one design.** Put the provider in
 #'   front of the model name, separated by `/`:
@@ -112,7 +115,8 @@
 #'   as text. Default `NULL`, which uses the provider's usual address:
 #'   - `"ollama"`: the environment variable `OLLAMA_BASE_URL` if it is set,
 #'     otherwise `"http://localhost:11434"`.
-#'   - `"lmstudio"`: `"http://localhost:1234"`.
+#'   - `"lmstudio"`: the environment variable `LMSTUDIO_BASE_URL` if it is
+#'     set, otherwise `"http://localhost:1234"`.
 #'   - Cloud providers (OpenAI, Anthropic, ...): the provider's official
 #'     address, which ellmer knows.
 #'
@@ -297,6 +301,10 @@
 #'   varied answers. `max_tokens` limits the length of the answer. All
 #'   arguments of [ellmer::params()] can be used, e.g. `top_p`, `top_k`,
 #'   `stop_sequences` or `reasoning_effort`.
+#'
+#'   **Provider support.** Which settings a provider accepts depends on the
+#'   installed 'ellmer' version; a setting the provider does not support is
+#'   dropped by 'ellmer' with a warning (e.g. `top_k` for OpenAI).
 #'
 #'   **Other names.** They are sent to the provider unchanged, as extra
 #'   fields of the request. A name that looks like a typo of a known setting
@@ -667,6 +675,39 @@ llm_simulation <- function(design,
     result_count <- 0
   }
 
+  # Versions recorded in the checkpoint are compared with the installed
+  # ones. A resume that adds calls with another llmsim or ellmer version
+  # gives a warning, and the result records all versions. Checkpoints
+  # without recorded versions are not compared.
+  current_versions <- list(
+    llmsim = as.character(utils::packageVersion("llmsim")),
+    ellmer = as.character(utils::packageVersion("ellmer"))
+  )
+  run_versions <- current_versions
+  if (resuming) {
+    # A complete checkpoint gets no new calls; its recorded versions are
+    # kept as they are
+    adds_calls <- result_count < total_calls
+    for (pkg in names(current_versions)) {
+      stored_ver <- checkpoint[[paste0(pkg, "_version")]]
+      if (is.null(stored_ver)) next
+      # Recorded versions are kept on every resume
+      run_versions[[pkg]] <- if (adds_calls) {
+        unique(c(stored_ver, current_versions[[pkg]]))
+      } else {
+        stored_ver
+      }
+      if (adds_calls && !current_versions[[pkg]] %in% stored_ver) {
+        warning(
+          "The checkpoint was written with ", pkg, " ",
+          paste(stored_ver, collapse = ", "), ", installed is ",
+          current_versions[[pkg]], ". The resumed result mixes calls made ",
+          "with both versions.", call. = FALSE
+        )
+      }
+    }
+  }
+
   # Order in which the calls are run. Results are always returned in grid
   # order; the run order is derived from the seeds, so a resumed run
   # continues in the same order.
@@ -742,6 +783,7 @@ llm_simulation <- function(design,
     checkpoint_interval = checkpoint_interval,
     call_args_hash = call_args_hash,
     call_args = call_args,
+    versions = run_versions,
     max_retries = max_retries,
     backoff_base = backoff_base,
     backoff_max = backoff_max,
@@ -814,6 +856,13 @@ llm_simulation <- function(design,
     run_order       = run_order,
     energy_blocks   = energy_blocks
   )
+
+  # After a resume across versions, all versions that made calls are
+  # recorded (checkpoint's first, installed last)
+  if (resuming && !identical(run_versions, current_versions)) {
+    result$metadata$package_version <- run_versions$llmsim
+    result$metadata$ellmer_version  <- run_versions$ellmer
+  }
 
   # Optionally redact the item-text vector from the result's metadata. This
   # runs after the call_args_hash above (computed over the full with-items
@@ -1074,6 +1123,8 @@ llm_simulation <- function(design,
 #' @param seed_idx Position in `tasks` of the first call still to run.
 #' @param result_count Number of calls already completed.
 #' @param resume_results Data frame of completed calls from a checkpoint.
+#' @param versions Named list of llmsim/ellmer versions to record in
+#'   checkpoints (see [._save_checkpoint()]).
 #' @inheritParams llm_simulation
 #'
 #' @return A data frame with one row per call, in run order.
@@ -1088,6 +1139,7 @@ llm_simulation <- function(design,
                                   checkpoint_dir, checkpoint_interval,
                                   call_args_hash,
                                   call_args,
+                                  versions = NULL,
                                   max_retries, backoff_base, backoff_max,
                                   ellmer_params,
                                   delay,
@@ -1196,7 +1248,7 @@ llm_simulation <- function(design,
     saved <- tryCatch({
       ._save_checkpoint(completed_results(), all_seeds, result_count + 1,
                         call_args_hash, checkpoint_dir, call_args,
-                        energy_blocks = energy_blocks)
+                        energy_blocks = energy_blocks, versions = versions)
       TRUE
     }, error = function(e) {
       warning("Could not save checkpoint: ", conditionMessage(e), call. = FALSE)
@@ -1289,7 +1341,7 @@ llm_simulation <- function(design,
         if (save_now) {
           ._save_checkpoint(completed_results(), all_seeds,
                            result_count + 1, call_args_hash, checkpoint_dir, call_args,
-                           energy_blocks = energy_blocks)
+                           energy_blocks = energy_blocks, versions = versions)
           checkpoint_counter <- 0
         }
       }
@@ -1309,7 +1361,7 @@ llm_simulation <- function(design,
   if (!is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, all_seeds,
                       total_calls + 1, call_args_hash, checkpoint_dir, call_args,
-                      energy_blocks = energy_blocks)
+                      energy_blocks = energy_blocks, versions = versions)
   }
 
   attr(result_df, "energy_blocks") <- energy_blocks

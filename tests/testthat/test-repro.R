@@ -91,6 +91,42 @@ test_that("._describe_response_schema output is JSON-serializable", {
   expect_true(nchar(json_str) > 0)
 })
 
+test_that("._describe_response_schema keeps a stable hash for a normal schema", {
+  # Fixed digest: the description (and with it the checkpoint hash of any
+  # run using it) must not change when the description code is edited.
+  # The values also depend on R's serialization, digest and ellmer's type
+  # objects: if this test fails after updating one of these (with no change
+  # to llmsim), checkpoints of older runs no longer match - check that
+  # first before updating the values.
+  schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating 1-7"),
+    label  = ellmer::type_enum(c("pos", "neg"), "Sentiment")
+  )
+  desc <- llmsim:::._describe_response_schema(schema)
+  expect_equal(digest::digest(desc), "629c21f8b75ed3d5b53ab71cb015c4af")
+  expect_equal(llmsim:::._hash_call_args(list(iterations = 1L,
+                                              response_schema = schema)),
+               "6102c5014dcf3411c6e6082aeb657f01")
+})
+
+test_that("._describe_response_schema survives missing deprecated properties", {
+  # S7 objects whose @required / @additional_properties slots are gone
+  # (the properties behind these are deprecated in ellmer's type_object()).
+  # Such a schema must still describe, with ellmer's current defaults as
+  # fallback, and the nested type's @required must fall back the same way.
+  setClass("llmsim_stub_schema", slots = c(properties = "list"),
+           where = environment())
+  setClass("llmsim_stub_type", slots = c(description = "character"),
+           where = environment())
+  stub <- new("llmsim_stub_schema",
+              properties = list(field_a = new("llmsim_stub_type",
+                                              description = "d")))
+  desc <- llmsim:::._describe_response_schema(stub)
+  expect_identical(desc$required, TRUE)
+  expect_identical(desc$additional_properties, FALSE)
+  expect_identical(desc$fields$field_a$required, TRUE)
+})
+
 # ---- repro_pack ----
 
 test_that("repro_pack creates a tarball with expected files", {
@@ -256,6 +292,30 @@ test_that("warn_version_mismatch does not warn on matching version", {
   res <- mock_sim_result()
   # metadata already has the current package version from mock_sim_result
   expect_silent(llmsim:::._warn_version_mismatch(res))
+})
+
+test_that("warn_version_mismatch warns on an ellmer version difference", {
+  res <- mock_sim_result()
+  res$metadata$ellmer_version <- "0.0.0.1"
+  expect_warning(llmsim:::._warn_version_mismatch(res), "ellmer 0\\.0\\.0\\.1")
+})
+
+test_that("warn_version_mismatch warns when a result mixes ellmer versions", {
+  # A run resumed across an ellmer update records both versions; the
+  # comparison must not break on the length-2 vector.
+  res <- mock_sim_result()
+  res$metadata$ellmer_version <- c("0.0.0.1",
+                                   as.character(utils::packageVersion("ellmer")))
+  expect_warning(llmsim:::._warn_version_mismatch(res), "ellmer 0\\.0\\.0\\.1")
+})
+
+test_that("warn_version_mismatch warns when one combined ellmer version differs", {
+  res <- mock_sim_result()
+  res2 <- mock_sim_result()
+  res2$metadata$ellmer_version <- "0.0.0.1"
+  combined <- llmsim::combine_simulations(res, res2)
+
+  expect_warning(llmsim:::._warn_version_mismatch(combined))
 })
 
 # ---- replicate_simulation ----

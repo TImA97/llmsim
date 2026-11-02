@@ -53,7 +53,7 @@ test_that("a 0-row get_tokens() records success with NA usage", {
   expect_true(is.na(result$metadata$failure_reason))
 })
 
-test_that("lmstudio provider maps to openai_compatible and adds /v1 to host_url", {
+test_that("lmstudio provider uses chat_lmstudio and passes the server root", {
   testthat::local_mocked_bindings(
     chat = function(name, system_prompt, params, base_url, ...) {
       structure(list(name = name, base_url = base_url), class = "mock_chat")
@@ -69,10 +69,12 @@ test_that("lmstudio provider maps to openai_compatible and adds /v1 to host_url"
     seed = 42
   )
 
-  expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
+  expect_equal(handle$name, "lmstudio/qwen/model_name")
+  # ellmer's chat_lmstudio() appends /v1 itself, so it must not be included
+  expect_equal(handle$base_url, "http://127.0.0.1:1234")
 })
 
-test_that("lmstudio provider does not duplicate /v1 if already present", {
+test_that("lmstudio provider strips a trailing /v1 or slash from host_url", {
   testthat::local_mocked_bindings(
     chat = function(name, system_prompt, params, base_url, ...) {
       structure(list(name = name, base_url = base_url), class = "mock_chat")
@@ -88,7 +90,16 @@ test_that("lmstudio provider does not duplicate /v1 if already present", {
     seed = 42
   )
 
-  expect_equal(handle$base_url, "http://127.0.0.1:1234/v1")
+  expect_equal(handle$base_url, "http://127.0.0.1:1234")
+
+  handle2 <- llmsim:::._create_chat_handle(
+    provider = "lmstudio",
+    model = "qwen/model_name",
+    host_url = "http://127.0.0.1:1234/",
+    system_prompt = "",
+    seed = 42
+  )
+  expect_equal(handle2$base_url, "http://127.0.0.1:1234")
 })
 
 test_that("non-lmstudio providers pass through unchanged", {
@@ -156,8 +167,8 @@ test_that("lmstudio without host_url uses LM Studio's default port", {
     system_prompt = "",
     seed = 42
   )
-  expect_equal(handle$name, "openai_compatible/qwen/model_name")
-  expect_equal(handle$base_url, "http://localhost:1234/v1")
+  expect_equal(handle$name, "lmstudio/qwen/model_name")
+  expect_equal(handle$base_url, "http://localhost:1234")
 })
 
 test_that("openai_compatible without host_url raises a clear error", {
@@ -196,16 +207,16 @@ test_that("host_url can be given per model", {
                  "lmstudio/qwen/qwen3-8b" = "http://localhost:4321")
   )
   expect_equal(ep$chat_name, c("ollama/llama3.1:8b",
-                               "openai_compatible/qwen/qwen3-8b",
+                               "lmstudio/qwen/qwen3-8b",
                                "openai/gpt-4.1-nano"))
   expect_equal(ep$base_url, c("http://gpu-server:11434",
-                              "http://localhost:4321/v1", NA))
+                              "http://localhost:4321", NA))
 })
 
 test_that("a slash in a model name is only a provider prefix for known providers", {
   ep <- llmsim:::._resolve_endpoint("lmstudio", "qwen/qwen3-8b", "http://localhost:1234")
-  expect_equal(ep$chat_name, "openai_compatible/qwen/qwen3-8b")
-  expect_equal(ep$base_url, "http://localhost:1234/v1")
+  expect_equal(ep$chat_name, "lmstudio/qwen/qwen3-8b")
+  expect_equal(ep$base_url, "http://localhost:1234")
 
   ep2 <- llmsim:::._resolve_endpoint("openrouter", "meta-llama/llama-3-8b", NULL)
   expect_equal(ep2$chat_name, "openrouter/meta-llama/llama-3-8b")
@@ -216,6 +227,15 @@ test_that("ollama models without host_url honour OLLAMA_BASE_URL", {
   withr::local_envvar(OLLAMA_BASE_URL = "http://remote:11434")
   ep <- llmsim:::._resolve_endpoint("openai", "ollama/llama3", NULL)
   expect_equal(ep$base_url, "http://remote:11434")
+})
+
+test_that("lmstudio honours LMSTUDIO_BASE_URL and ignores an empty variable", {
+  withr::local_envvar(LMSTUDIO_BASE_URL = "http://gpu-box:1234")
+  ep <- llmsim:::._resolve_endpoint("lmstudio", "qwen/qwen3-8b", NULL)
+  expect_equal(ep$base_url, "http://gpu-box:1234")
+
+  withr::local_envvar(LMSTUDIO_BASE_URL = "")
+  expect_equal(llmsim:::._default_host_url("lmstudio"), "http://localhost:1234")
 })
 
 test_that("mixed-provider designs send each model to its own endpoint", {
@@ -295,8 +315,8 @@ test_that("Ollama model versions are recorded from the server's model list", {
 
 test_that("routers and OpenAI-compatible servers keep vendor prefixes in model IDs", {
   ep <- llmsim:::._resolve_endpoint("lmstudio", "openai/gpt-oss-20b")
-  expect_equal(ep$chat_name, "openai_compatible/openai/gpt-oss-20b")
-  expect_equal(ep$base_url, "http://localhost:1234/v1")
+  expect_equal(ep$chat_name, "lmstudio/openai/gpt-oss-20b")
+  expect_equal(ep$base_url, "http://localhost:1234")
 
   ep <- llmsim:::._resolve_endpoint("openrouter", "openai/gpt-4o-mini")
   expect_equal(ep$chat_name, "openrouter/openai/gpt-4o-mini")

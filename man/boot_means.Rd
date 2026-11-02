@@ -8,7 +8,7 @@ boot_means(
   sim_result,
   llm_col,
   group_by = c("model"),
-  n_iter = c(1, 5, 10, 25, 50, 100),
+  n_iter = NULL,
   repetitions = 100,
   seed = NULL
 )
@@ -26,9 +26,11 @@ this matters only for further columns, e.g. a column you added
 yourself. \code{"item"} stands for the column \code{item_id}.}
 
 \item{n_iter}{The numbers of iterations to simulate, as a vector of
-whole numbers. Default \code{c(1, 5, 10, 25, 50, 100)}. For example,
-\code{n_iter = c(1, 10)} simulates studies that asked the model once and
-ten times per item.}
+whole numbers. For example, \code{n_iter = c(1, 10)} simulates studies that
+asked the model once and ten times per item. Default \code{NULL}: the steps
+1, 2, 5, 10, 20, 50, 100, ... up to the number of iterations you
+collected per item, plus that number itself (e.g. 1, 2, 5, 10, 20 for
+a run with 20 iterations).}
 
 \item{repetitions}{How often the random drawing is repeated for each
 \code{n_iter} value, a whole number. Default \code{100}. More repetitions give
@@ -82,11 +84,9 @@ contains all of these columns, not only \code{group_by}.
 drawing, so each item is resampled from its valid ratings only.
 
 \strong{Too large \code{n_iter} values.} Values of \code{n_iter} larger than the number
-of iterations collected per item are dropped, because drawing more
-ratings than were collected only repeats them. A warning tells you when
-this happens to values you set yourself; values of the default are
-dropped silently. If no value is left, the function stops with an
-error.
+of iterations collected per item are dropped with a warning, because
+drawing more ratings than were collected only repeats them. If no value
+is left, the function stops with an error. The default (\code{n_iter = NULL}) only uses values that fit.
 
 \strong{Combined results.} In a result built with \code{\link[=combine_simulations]{combine_simulations()}} or
 \code{\link[=extend_simulation]{extend_simulation()}}, \code{item_id} (the position of an item in the item

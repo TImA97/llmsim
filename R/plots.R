@@ -6,13 +6,18 @@
 #' @param n_colors Integer number of distinct color categories.
 #' @param colors Character vector of colors. If a single unnamed string it is
 #'   recycled across all categories. If `NULL`, an hcl palette is generated.
+#'   A named vector is matched to the values by name.
 #' @param is_fill Logical. If `TRUE`, returns a fill scale instead of a color
 #'   scale.
+#' @param group_values Optional character vector of the values that get a
+#'   color; used to warn when named `colors` leave some of them out (they
+#'   would be drawn in grey).
 #'
 #' @return A `ggplot2::scale_color_manual` or `scale_fill_manual` object.
 #'
 #' @keywords internal
-._build_color_scale <- function(n_colors, colors = NULL, is_fill = FALSE) {
+._build_color_scale <- function(n_colors, colors = NULL, is_fill = FALSE,
+                                group_values = NULL) {
   if (!is.null(colors)) {
     if (length(colors) == 1 && is.null(names(colors))) {
       color_values <- rep(colors, n_colors)
@@ -24,7 +29,17 @@
                         c = 100, l = 65)
   }
 
-  if (!is.null(colors) && length(colors) > 1 && length(colors) != n_colors) {
+  # Named colors are matched by value, so their number may differ; values
+  # without a color would silently be drawn in grey
+  if (!is.null(names(colors)) && !is.null(group_values)) {
+    uncolored <- setdiff(group_values, names(colors))
+    if (length(uncolored) > 0) {
+      warning("No color given for: ", paste(uncolored, collapse = ", "),
+              ". These are drawn in grey.", call. = FALSE)
+    }
+  }
+  if (!is.null(colors) && length(colors) > 1 && is.null(names(colors)) &&
+      length(colors) != n_colors) {
     warning("length(colors) = ", length(colors), " does not match number of groups (",
             n_colors, "). Colors may be recycled or mismatched.")
   }
@@ -71,49 +86,103 @@
 #' then levels off; where it levels off, more iterations add little.
 #'
 #' The values come from [boot_correlations()]; see there for how they are
-#' computed. Run [join_criterion()] first.
+#' computed. Run [join_criterion()] first, or pass a table you already
+#' computed with [boot_correlations()] as `boot_result`.
 #'
 #' @details
 #' **What the plot shows.** Each point is the mean correlation over the
 #' repetitions of the resampling (column `correlation`). The error bars
 #' run from `cor_lb` to `cor_ub`: the range in which the correlation of a
 #' single study with that many iterations per item would typically fall.
-#' They are not a confidence interval of the point.
+#' They are not a confidence interval of the point. Columns of the result
+#' that are not in `group_by` (e.g. a factor of your design) are averaged
+#' over, so they never produce extra lines.
 #'
-#' **Colors and panels.** The first `group_by` column sets the line
-#' color. A second column splits the plot into panels, and a third column
-#' arranges the panels in a grid (second column in rows, third in
-#' columns).
+#' **Colors, lines and panels.** `color_by` sets the line color and
+#' `facet_by` splits the plot into panels. A `group_by` column that is
+#' neither `color_by` nor in `facet_by` gives separate lines in the same
+#' color. By default the first `group_by` column sets the color and the
+#' others make the panels.
+#'
+#' **x axis.** `x_scale` decides how the numbers of iterations are spaced:
+#' * `"linear"` (default): at their actual values, so 20 is twice as far
+#'   from 0 as 10.
+#' * `"log2"` or `"log10"`: on a logarithmic scale, which spreads out small
+#'   numbers. Both give the same spacing; `"log2"` reads best for doubling
+#'   steps (1, 2, 4, 8, ...), `"log10"` for steps like 1, 10, 100.
+#' * `"categorical"`: evenly spaced, one position per value, in increasing
+#'   order.
+#'
+#' The axis is labelled exactly at the `n_iter` values used.
+#'
+#' **Overlapping lines.** Lines with similar values would hide each other's
+#' points and error bars, so they are shifted slightly sideways
+#' (`dodge_width`). The shift is only for readability; the values do not
+#' change. It is measured in the smallest distance between two x positions,
+#' so with very uneven steps on a linear axis (e.g. `n_iter = c(1, 2, 100)`)
+#' it is small; `x_scale = "log10"` or `"categorical"` suits such steps.
 #'
 #' @param sim_result A `sim_result` object returned by [join_criterion()],
-#'   i.e. a simulation result with criterion columns added.
+#'   i.e. a simulation result with criterion columns added. Not needed if
+#'   you supply `boot_result`.
 #' @param llm_col Name of the column that holds the model's ratings, as a
-#'   string, e.g. `"rating"`.
+#'   string, e.g. `"rating"`. Not used with `boot_result`.
 #' @param criterion_col Name of the criterion column to compare with, as a
 #'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
-#'   added by [join_criterion()] and tells you which one in a message.
-#' @param group_by Names of one to three columns to draw separate curves
+#'   added by [join_criterion()] and tells you which one in a message. Not
+#'   used with `boot_result`.
+#' @param group_by Names of one to three columns to draw separate lines
 #'   for, as a character vector. Default `"model"`. See Details for how
 #'   they map to colors and panels, e.g. `c("model", "style")` gives one
-#'   colored line per model and one panel per style. `"item"` (the column `item_id`) is accepted but not useful here,
-#'   because each correlation is computed across the items.
+#'   colored line per model and one panel per style. With `boot_result`,
+#'   use the `group_by` of the [boot_correlations()] call. `"item"` (the
+#'   column `item_id`) is accepted but not useful here, because each
+#'   correlation is computed across the items.
+#' @param facet_by Names of up to two `group_by` columns that split the
+#'   plot into panels, e.g. `"style"`. With two columns the panels form a
+#'   grid. Default `NULL` uses all `group_by` columns except `color_by`.
+#'   Use `character(0)` for a single panel.
+#' @param color_by Name of the `group_by` column that sets the line color,
+#'   as a string. Default `NULL` uses the first `group_by` column.
 #' @param n_iter The numbers of iterations per item to show on the x axis,
-#'   as a vector of whole numbers. Default `c(1, 5, 10, 25, 50, 100)`.
-#'   Values larger than the number of iterations you collected are left
-#'   out with a warning.
+#'   as a vector of whole numbers, e.g. `c(1, 2, 5, 10, 20)`. Default
+#'   `NULL`: the steps 1, 2, 5, 10, 20, 50, ... up to the number of
+#'   iterations you collected per item, plus that number itself. Values
+#'   larger than the number of iterations you collected are left out with
+#'   a warning. Not used with `boot_result`.
 #' @param repetitions How often the random drawing is repeated for each
-#'   `n_iter` value, a whole number. Default `100`.
+#'   `n_iter` value, a whole number. Default `100`. Not used with
+#'   `boot_result`.
 #' @param seed A whole number that fixes the random draws, so the plot
-#'   comes out the same each time, e.g. `seed = 42`. Default `NULL`.
+#'   comes out the same each time, e.g. `seed = 42`. Default `NULL`. Not
+#'   used with `boot_result`.
 #' @param ci_level Share of the per-repetition correlations covered by the
-#'   error bars, a number between `0` and `1`. Default `0.95`.
-#' @param log_x Whether the x axis uses a logarithmic scale, `TRUE`
-#'   (default) or `FALSE`. A log scale spreads out small numbers such as
-#'   1, 5 and 10.
+#'   error bars, a number between `0` and `1`. Default `0.95`. Not used
+#'   with `boot_result`.
+#' @param min_n Smallest number of items needed to compute a correlation,
+#'   a whole number (see [boot_correlations()]). Default `3`. Not used with
+#'   `boot_result`.
+#' @param boot_result Optional table returned by [boot_correlations()].
+#'   The plot then shows exactly these numbers and nothing is recomputed,
+#'   so a table you printed and the plot always agree. Arguments that only
+#'   matter for the computation (`llm_col`, `criterion_col`, `n_iter`,
+#'   `repetitions`, `seed`, `ci_level`, `min_n`) are then ignored, with a
+#'   warning if you give them. Default `NULL` (compute the values here).
+#' @param x_scale How the x axis is spaced: `"linear"` (default), `"log2"`,
+#'   `"log10"` or `"categorical"` (see Details).
+#' @param x_label Title of the x axis, as a string. Default `NULL` gives
+#'   `"Number of iterations averaged"`, with `" (log scale)"` added for the
+#'   logarithmic scales.
+#' @param dodge_width How far lines are shifted sideways so that they do
+#'   not hide each other, as a share of the smallest distance between two
+#'   neighbouring x positions: a number between `0` and `1`. Default
+#'   `0.25`; `0` switches the shift off.
 #' @param colors Colors of the lines, as a character vector with one color
-#'   per value of the first `group_by` column, e.g.
-#'   `c("darkblue", "orange")`. A single color is used for all lines.
-#'   Default `NULL` picks evenly spaced hues.
+#'   per value of `color_by`, e.g. `c("darkblue", "orange")`, in the order
+#'   of the values (the order of the factor levels, or alphabetical for
+#'   text). A named vector assigns colors by value instead, e.g.
+#'   `c("llama3.1:8b" = "orange", "gemma3:4b" = "purple")`. A single color
+#'   is used for all lines. Default `NULL` picks evenly spaced hues.
 #' @param y_limits Lowest and highest value of the y axis, as a vector of
 #'   two numbers. Default `c(-1, 1)`.
 #' @param y_breaks Values at which the y axis is labelled, as a numeric
@@ -123,7 +192,8 @@
 #' @param line_width Width of the lines. Default `1`.
 #' @param point_size Size of the points. Default `3`.
 #' @param errorbar_width Width of the small caps at the ends of the error
-#'   bars. Default `0.15`.
+#'   bars, as a share of the length of the x axis, so they look the same on
+#'   every `x_scale`. Default `0.02` (2 percent of the axis).
 #' @param errorbar_linewidth Line width of the error bars. Default `0.6`.
 #' @param text_size Base font size. Default `18`.
 #' @param legend_position Where the legend goes: `"bottom"` (default),
@@ -138,109 +208,184 @@
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
 #'
-#' # One curve per model (few repetitions to keep the example fast)
+#' # One line per model (few repetitions to keep the example fast)
 #' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                        n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+#'                        n_iter = c(1, 2, 5, 10, 20), repetitions = 20, seed = 1)
+#'
+#' # One panel per level of `example`, logarithmic x axis
+#' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                        group_by = c("model", "example"), x_scale = "log2",
+#'                        n_iter = c(1, 2, 4, 8, 16), repetitions = 20, seed = 1)
+#'
+#' # Plot a table computed before, so table and plot show the same numbers
+#' tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#'                          n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+#' plot_boot_correlations(boot_result = tab)
 #'
 plot_boot_correlations <- function(
-    sim_result,
-    llm_col,
-    criterion_col = NULL,
+    sim_result         = NULL,
+    llm_col            = NULL,
+    criterion_col      = NULL,
     group_by           = c("model"),
-    n_iter          = c(1, 5, 10, 25, 50, 100),
+    n_iter             = NULL,
     repetitions        = 100,
     seed               = NULL,
     ci_level           = 0.95,
-    log_x              = TRUE,
+    x_scale            = c("linear", "log2", "log10", "categorical"),
+    facet_by           = NULL,
+    color_by           = NULL,
+    min_n              = 3,
+    boot_result        = NULL,
+    x_label            = NULL,
+    dodge_width        = 0.25,
     colors             = NULL,
     y_limits           = c(-1, 1),
     y_breaks           = NULL,
     y_label            = "Correlation with criterion",
     line_width         = 1,
     point_size         = 3,
-    errorbar_width     = 0.15,
+    errorbar_width     = 0.02,
     errorbar_linewidth = 0.6,
     text_size          = 18,
     legend_position    = "bottom"
 ) {
-  # Auto-pick criterion column when none specified
-  criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
+  x_scale <- match.arg(x_scale)
+  checkmate::assertNumber(dodge_width, lower = 0, upper = 1)
+  checkmate::assertNumber(errorbar_width, lower = 0)
+  checkmate::assertString(x_label, null.ok = TRUE)
 
-  # Validate inputs
-  group_by <- ._resolve_item_alias(group_by, sim_result)
-  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
-  checkmate::assertLogical(log_x, len = 1)
+  if (!is.null(boot_result)) {
+    # The settings of the computation belong to the boot_correlations()
+    # call that made the table; given here, they change nothing, so the
+    # user is told that they are ignored.
+    given <- c(llm_col = !missing(llm_col), criterion_col = !missing(criterion_col),
+               n_iter = !missing(n_iter), repetitions = !missing(repetitions),
+               seed = !missing(seed), ci_level = !missing(ci_level),
+               min_n = !missing(min_n))
+    if (any(given)) {
+      warning("With boot_result, the values are not recomputed, so these ",
+              "arguments are ignored: ", paste(names(given)[given], collapse = ", "),
+              ". The plot shows the table as it is; to change these settings, ",
+              "set them in the boot_correlations() call that made the table.",
+              call. = FALSE)
+    }
+    checkmate::assertDataFrame(boot_result)
+    agg_df <- as.data.frame(boot_result)
+    group_by <- ._resolve_item_alias(group_by, agg_df)
+    checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
+                               any.missing = FALSE)
+    required <- c("n_iter", "correlation", "cor_lb", "cor_ub", group_by)
+    missing_cols <- setdiff(required, names(agg_df))
+    if (length(missing_cols) > 0) {
+      stop("boot_result lacks the column(s) ", paste(missing_cols, collapse = ", "),
+           ". Pass a table returned by boot_correlations() and use the group_by ",
+           "of that call.", call. = FALSE)
+    }
+    if (anyDuplicated(agg_df[, c(group_by, "n_iter"), drop = FALSE])) {
+      stop("boot_result has several rows per group_by combination and n_iter. ",
+           "Use the group_by of the boot_correlations() call that made it.",
+           call. = FALSE)
+    }
+  } else {
+    if (is.null(sim_result)) {
+      stop("Supply sim_result (a result of join_criterion()) or boot_result ",
+           "(a table of boot_correlations()).", call. = FALSE)
+    }
+    # Auto-pick criterion column when none specified
+    criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
+    group_by <- ._resolve_item_alias(group_by, sim_result)
+    ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
+    checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
+                               any.missing = FALSE)
+    agg_df <- boot_correlations(
+      sim_result = sim_result,
+      llm_col = llm_col,
+      criterion_col = criterion_col,
+      group_by = group_by,
+      n_iter = n_iter,
+      repetitions = repetitions,
+      ci_level = ci_level,
+      seed = seed,
+      min_n = min_n
+    )
+  }
 
-  # Always color by the first group_by column to avoid vertical lines
-  # when faceting by a different column
-  color_by <- group_by[1]
+  # Colors, panels and lines
+  color_by <- ._resolve_item_alias(color_by, agg_df)
+  if (is.null(color_by)) color_by <- group_by[1]
+  checkmate::assertString(color_by)
+  if (!color_by %in% group_by) {
+    stop("color_by must be one of the group_by columns, got: ", color_by,
+         call. = FALSE)
+  }
+  facet_by <- ._resolve_item_alias(facet_by, agg_df)
+  if (is.null(facet_by)) facet_by <- setdiff(group_by, color_by)
+  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
+  not_grouped <- setdiff(facet_by, group_by)
+  if (length(not_grouped) > 0) {
+    stop("facet_by columns must be part of group_by: ",
+         paste(not_grouped, collapse = ", "), call. = FALSE)
+  }
+  # One line per combination of the group_by columns within a panel
+  line_cols <- setdiff(group_by, facet_by)
+  agg_df$.line <- interaction(agg_df[line_cols], drop = TRUE, lex.order = TRUE)
 
-  # Compute aggregation curve
-  agg_df <- boot_correlations(
-    sim_result = sim_result,
-    llm_col = llm_col,
-    criterion_col = criterion_col,
-    group_by = group_by,
-    n_iter = n_iter,
-    repetitions = repetitions,
-    ci_level = ci_level,
-    seed = seed
-  )
+  color_values <- unique(as.character(agg_df[[color_by]]))
+  color_scale <- ._build_color_scale(length(color_values), colors,
+                                     group_values = color_values)
 
-  # Build color scale
-  n_colors <- length(unique(agg_df[[color_by]]))
-  color_scale <- ._build_color_scale(n_colors, colors)
-
-  # Default y_breaks
   if (is.null(y_breaks)) {
     y_breaks <- seq(-1, 1, by = 0.2)
   }
 
-  # X-axis scale
-  x_label <- if (log_x) "Number of samples (log scale)" else "Number of samples"
-  x_scale <- if (log_x) {
-    ggplot2::scale_x_log10(
-      labels = scales::comma_format()
-    )
-  } else {
-    NULL
+  # x axis: positions in the units the plot is drawn in. The sideways
+  # shift is a share of the smallest gap, so shifted lines never reach the
+  # neighbouring position; the error bar caps are a share of the axis
+  # length, so they look equally wide on every scale.
+  iter_values <- sort(unique(agg_df$n_iter))
+  positions <- switch(x_scale,
+                      linear      = iter_values,
+                      log2        = log2(iter_values),
+                      log10       = log10(iter_values),
+                      categorical = seq_along(iter_values))
+  gaps <- diff(positions)
+  unit <- if (length(gaps) > 0) min(gaps) else 1
+  axis_length <- if (length(positions) > 1) diff(range(positions)) else 1
+  if (is.null(x_label)) {
+    x_label <- paste0("Number of iterations averaged",
+                      if (x_scale %in% c("log2", "log10")) " (log scale)")
   }
-
-  # Facet layer for multi-group comparisons
-  row_var <- if (length(group_by) >= 2) group_by[2] else NULL
-  col_var <- if (length(group_by) == 3) group_by[3] else NULL
-
-  facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {
-    ggplot2::facet_grid(
-      rows     = ggplot2::vars(.data[[row_var]]),
-      cols     = ggplot2::vars(.data[[col_var]]),
-      labeller = ggplot2::label_both
-    )
-  } else if (!is.null(row_var)) {
-    ggplot2::facet_wrap(
-      ggplot2::vars(.data[[row_var]]),
-      labeller = ggplot2::label_both
-    )
+  if (x_scale == "categorical") {
+    agg_df$n_iter <- factor(agg_df$n_iter, levels = iter_values)
+    x_scale_layer <- ggplot2::scale_x_discrete(name = x_label)
   } else {
-    NULL
+    x_scale_layer <- ggplot2::scale_x_continuous(
+      name = x_label,
+      breaks = iter_values,
+      transform = if (x_scale == "linear") "identity" else x_scale
+    )
   }
+  dodge <- ggplot2::position_dodge(width = dodge_width * unit)
+
+  facet_layer <- ._facet_layer(facet_by)
 
   p <- ggplot2::ggplot(
     agg_df,
     ggplot2::aes(
-      x   = .data$n_iter,
-      y   = .data$correlation,
-      col = .data[[color_by]]
+      x     = .data$n_iter,
+      y     = .data$correlation,
+      col   = .data[[color_by]],
+      group = .data$.line
     )
   ) +
     theme_simulation() +
-    ggplot2::geom_line(linewidth = line_width) +
-    ggplot2::geom_point(size = point_size) +
+    ggplot2::geom_line(linewidth = line_width, position = dodge) +
+    ggplot2::geom_point(size = point_size, position = dodge) +
     ggplot2::geom_errorbar(
       ggplot2::aes(ymin = .data$cor_lb, ymax = .data$cor_ub),
-      width     = errorbar_width,
-      linewidth = errorbar_linewidth
+      width     = errorbar_width * axis_length,
+      linewidth = errorbar_linewidth,
+      position  = dodge
     ) +
     ggplot2::scale_y_continuous(
       name   = y_label,
@@ -249,7 +394,7 @@ plot_boot_correlations <- function(
       labels = scales::number_format(accuracy = 0.01),
       expand = FALSE
     ) +
-    x_scale +
+    x_scale_layer +
     facet_layer +
     color_scale +
     ggplot2::theme(
@@ -260,6 +405,32 @@ plot_boot_correlations <- function(
 
   p
 }
+
+#' Panel layer for one or two facet columns
+#'
+#' @param facet_by Character vector of up to two column names (possibly
+#'   empty).
+#'
+#' @return A ggplot2 facet layer, or `NULL` for a single panel.
+#'
+#' @keywords internal
+._facet_layer <- function(facet_by) {
+  if (length(facet_by) == 2) {
+    ggplot2::facet_grid(
+      rows     = ggplot2::vars(.data[[facet_by[1]]]),
+      cols     = ggplot2::vars(.data[[facet_by[2]]]),
+      labeller = ggplot2::label_both
+    )
+  } else if (length(facet_by) == 1) {
+    ggplot2::facet_wrap(
+      ggplot2::vars(.data[[facet_by[1]]]),
+      labeller = ggplot2::label_both
+    )
+  } else {
+    NULL
+  }
+}
+
 #' Plot correlations with the criterion
 #'
 #' @description
@@ -308,8 +479,11 @@ plot_boot_correlations <- function(
 #' @param color_by Name of the column that sets the point color, as a
 #'   string. Must be one of the `group_by` columns. Default `"model"`.
 #' @param colors Colors of the points, as a character vector with one color
-#'   per value of `color_by`, e.g. `c("darkblue", "orange")`. A single
-#'   color is used for all points. Default `NULL` picks evenly spaced hues.
+#'   per value of `color_by`, e.g. `c("darkblue", "orange")`, in the order
+#'   of the values (the order of the factor levels, or alphabetical for
+#'   text). A named vector assigns colors by value instead, e.g.
+#'   `c("llama3.1:8b" = "orange", "gemma3:4b" = "purple")`. A single color
+#'   is used for all points. Default `NULL` picks evenly spaced hues.
 #' @param ci_level Confidence level of the error bars and tiles, a number
 #'   between `0` and `1`. Default `0.95`.
 #' @param min_n Smallest number of items needed to compute a correlation,
@@ -407,28 +581,12 @@ plot_correlations <- function(
     min_n = min_n
   )
 
-  row_var <- if (length(facet_by) >= 1) facet_by[1] else NULL
-  col_var <- if (length(facet_by) == 2) facet_by[2] else NULL
-
-  # Facet layer
-  facet_layer <- if (!is.null(row_var) && !is.null(col_var)) {
-    ggplot2::facet_grid(
-      rows     = ggplot2::vars(.data[[row_var]]),
-      cols     = ggplot2::vars(.data[[col_var]]),
-      labeller = ggplot2::label_both
-    )
-  } else if (!is.null(row_var)) {
-    ggplot2::facet_wrap(
-      ggplot2::vars(.data[[row_var]]),
-      labeller = ggplot2::label_both
-    )
-  } else {
-    NULL
-  }
+  facet_layer <- ._facet_layer(facet_by)
 
   # Build color scale
-  n_colors <- length(unique(cor_df[[color_by]]))
-  color_scale <- ._build_color_scale(n_colors, colors)
+  color_values <- unique(as.character(cor_df[[color_by]]))
+  color_scale <- ._build_color_scale(length(color_values), colors,
+                                     group_values = color_values)
 
   # Default y_breaks to fixed -1 to 1 in steps of 0.2
   if (is.null(y_breaks)) {

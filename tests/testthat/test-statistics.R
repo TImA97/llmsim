@@ -47,9 +47,9 @@ test_that("n_iter above the available iterations is dropped", {
     "10 exceed the 3 iterations"
   )
   expect_setequal(unique(bm$n_iter), c(1, 3))
-  # The default sample sizes are trimmed without a warning
+  # The default sample sizes fit the data, so there is no warning
   expect_silent(bm2 <- llmsim::boot_means(res, "rating", repetitions = 2))
-  expect_setequal(unique(bm2$n_iter), 1)
+  expect_setequal(unique(bm2$n_iter), c(1, 2, 3))
 })
 
 test_that("boot_means keeps factor levels apart", {

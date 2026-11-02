@@ -401,11 +401,10 @@ compute_errors <- function(sim_result,
 #' drawing, so each item is resampled from its valid ratings only.
 #'
 #' **Too large `n_iter` values.** Values of `n_iter` larger than the number
-#' of iterations collected per item are dropped, because drawing more
-#' ratings than were collected only repeats them. A warning tells you when
-#' this happens to values you set yourself; values of the default are
-#' dropped silently. If no value is left, the function stops with an
-#' error.
+#' of iterations collected per item are dropped with a warning, because
+#' drawing more ratings than were collected only repeats them. If no value
+#' is left, the function stops with an error. The default (`n_iter =
+#' NULL`) only uses values that fit.
 #'
 #' **Combined results.** In a result built with [combine_simulations()] or
 #' [extend_simulation()], `item_id` (the position of an item in the item
@@ -424,9 +423,11 @@ compute_errors <- function(sim_result,
 #'   this matters only for further columns, e.g. a column you added
 #'   yourself. `"item"` stands for the column `item_id`.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
-#'   whole numbers. Default `c(1, 5, 10, 25, 50, 100)`. For example,
-#'   `n_iter = c(1, 10)` simulates studies that asked the model once and
-#'   ten times per item.
+#'   whole numbers. For example, `n_iter = c(1, 10)` simulates studies that
+#'   asked the model once and ten times per item. Default `NULL`: the steps
+#'   1, 2, 5, 10, 20, 50, 100, ... up to the number of iterations you
+#'   collected per item, plus that number itself (e.g. 1, 2, 5, 10, 20 for
+#'   a run with 20 iterations).
 #' @param repetitions How often the random drawing is repeated for each
 #'   `n_iter` value, a whole number. Default `100`. More repetitions give
 #'   more stable results but take longer.
@@ -454,14 +455,14 @@ compute_errors <- function(sim_result,
 boot_means <- function(sim_result,
                        llm_col,
                        group_by = c("model"),
-                       n_iter = c(1, 5, 10, 25, 50, 100),
+                       n_iter = NULL,
                        repetitions = 100,
                        seed = NULL) {
   checkmate::assertClass(sim_result, "sim_result")
   group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
-  checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1)
+  checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1, null.ok = TRUE)
   checkmate::assertInt(repetitions, lower = 1)
   checkmate::assertInt(seed, null.ok = TRUE)
 
@@ -486,12 +487,12 @@ boot_means <- function(sim_result,
   cond_cols <- setdiff(unique(c(group_by, ._condition_cols(sim_result))), "item_id")
 
   # Sample sizes above the number of iterations collected would only
-  # repeat the same ratings, so they are dropped (with a warning when the
-  # user chose them).
-  n_iter_given <- !missing(n_iter)
+  # repeat the same ratings, so they are dropped with a warning. The
+  # default only contains sizes that fit.
   max_iter <- max(table(._group_keys(data, c(cond_cols, "item_id"))))
+  if (is.null(n_iter)) n_iter <- ._default_n_iter(max_iter)
   too_large <- n_iter[n_iter > max_iter]
-  if (length(too_large) > 0 && n_iter_given) {
+  if (length(too_large) > 0) {
     warning("n_iter value(s) ", paste(too_large, collapse = ", "),
             " exceed the ", max_iter, " iterations available per item and are dropped.",
             call. = FALSE)
@@ -531,6 +532,22 @@ boot_means <- function(sim_result,
   }
 
   if (is.null(seed)) draw() else ._with_local_seed(seed, draw())
+}
+
+#' Default numbers of iterations for the resampling functions
+#'
+#' The steps 1, 2, 5, 10, 20, 50, 100, ... up to `max_iter`, plus `max_iter`
+#' itself, so the curve always ends at the number of iterations collected.
+#'
+#' @param max_iter Largest number of iterations per item in the data.
+#'
+#' @return Sorted numeric vector (numeric like values given by the user,
+#'   so the `n_iter` column has the same type either way).
+#'
+#' @keywords internal
+._default_n_iter <- function(max_iter) {
+  steps <- as.vector(outer(c(1, 2, 5), 10^(0:ceiling(log10(max_iter)))))
+  sort(unique(c(steps[steps <= max_iter], as.numeric(max_iter))))
 }
 
 #' Correlation with the criterion for different numbers of iterations
@@ -576,8 +593,9 @@ boot_means <- function(sim_result,
 #'   square root of their number. It shows how precisely `correlation` is
 #'   known and gets smaller with more `repetitions`.
 #'
-#' A correlation needs at least 3 items with both a simulated mean and a
-#' criterion value; with fewer, it is `NA` and left out of the averages.
+#' A correlation needs at least `min_n` items (default 3) with both a
+#' simulated mean and a criterion value; with fewer, it is `NA` and left
+#' out of the averages.
 #'
 #' **Reusing resampled values.** Resampling can take a while. You can run
 #' [boot_means()] once and pass its output as `boot_df`. `n_iter` and
@@ -601,16 +619,20 @@ boot_means <- function(sim_result,
 #'   Default `"model"`. `"item"` (the column `item_id`) is accepted but not useful here,
 #'   because each correlation is computed across the items.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
-#'   whole numbers, e.g. `c(1, 5, 10, 25)`. Default `NULL`, which uses
-#'   `c(1, 5, 10, 25, 50, 100)` and silently skips values above the number
-#'   of iterations you collected. Values you set yourself that are too
-#'   large are skipped with a warning.
+#'   whole numbers, e.g. `c(1, 5, 10, 25)`. Default `NULL`: the steps 1,
+#'   2, 5, 10, 20, 50, 100, ... up to the number of iterations you
+#'   collected per item, plus that number itself. Values you set yourself
+#'   that are too large are skipped with a warning.
 #' @param repetitions How often the random drawing is repeated for each
 #'   `n_iter` value, a whole number. Default `NULL`, which means `100`.
 #' @param ci_level Share of the per-repetition correlations covered by
 #'   `cor_lb` to `cor_ub`, a number between `0` and `1`. Default `0.95`.
 #' @param boot_df Optional output of [boot_means()] to reuse instead of
 #'   resampling again. Default `NULL` (resample here).
+#' @param min_n Smallest number of items needed to compute a correlation,
+#'   a whole number. Repetitions with fewer items (e.g. because of missing
+#'   ratings or criterion values) give no correlation and are left out of
+#'   the averages. Default `3`.
 #'
 #' @return A data frame with one row per `group_by` combination and
 #'   `n_iter` value, and these columns:
@@ -641,9 +663,11 @@ boot_correlations <- function(sim_result,
                              repetitions = NULL,
                              ci_level = 0.95,
                              seed = NULL,
-                             boot_df = NULL) {
+                             boot_df = NULL,
+                             min_n = 3) {
   group_by <- ._resolve_item_alias(group_by, sim_result)
   checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
+  checkmate::assertInt(min_n, lower = 1)
 
   has_boot_df <- !is.null(boot_df)
 
@@ -655,12 +679,10 @@ boot_correlations <- function(sim_result,
     checkmate::assertIntegerish(repetitions, len = 1, lower = 1)
 
     ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-    # Without n_iter, boot_means() uses its default sample sizes and drops
-    # those above the available iterations without a warning.
-    boot_args <- list(sim_result = sim_result, llm_col = llm_col,
-                      group_by = group_by, repetitions = repetitions, seed = seed)
-    if (!is.null(n_iter)) boot_args$n_iter <- n_iter
-    boot_df <- do.call(boot_means, boot_args)
+    # n_iter = NULL lets boot_means() choose sizes that fit the data
+    boot_df <- boot_means(sim_result = sim_result, llm_col = llm_col,
+                          group_by = group_by, n_iter = n_iter,
+                          repetitions = repetitions, seed = seed)
   } else {
     # Validate inputs when boot_df is provided
     checkmate::assertClass(sim_result, "sim_result")
@@ -730,7 +752,7 @@ boot_correlations <- function(sim_result,
     dplyr::group_by(boot_df, dplyr::across(dplyr::all_of(c(cond_cols, "n_iter", "repetition")))),
     cor = {
       ok <- stats::complete.cases(boot_mean, criterion)
-      if (sum(ok) < 3) NA_real_ else
+      if (sum(ok) < min_n) NA_real_ else
         suppressWarnings(stats::cor(boot_mean[ok], criterion[ok]))
     },
     n_items = sum(stats::complete.cases(boot_mean, criterion)),

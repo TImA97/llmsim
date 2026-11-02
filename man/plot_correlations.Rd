@@ -53,8 +53,11 @@ grid. The x axis column is ignored here. Default \code{NULL} uses all
 string. Must be one of the \code{group_by} columns. Default \code{"model"}.}
 
 \item{colors}{Colors of the points, as a character vector with one color
-per value of \code{color_by}, e.g. \code{c("darkblue", "orange")}. A single
-color is used for all points. Default \code{NULL} picks evenly spaced hues.}
+per value of \code{color_by}, e.g. \code{c("darkblue", "orange")}, in the order
+of the values (the order of the factor levels, or alphabetical for
+text). A named vector assigns colors by value instead, e.g.
+\code{c("llama3.1:8b" = "orange", "gemma3:4b" = "purple")}. A single color
+is used for all points. Default \code{NULL} picks evenly spaced hues.}
 
 \item{ci_level}{Confidence level of the error bars and tiles, a number
 between \code{0} and \code{1}. Default \code{0.95}.}

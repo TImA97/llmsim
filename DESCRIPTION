@@ -18,7 +18,7 @@ Imports:
     digest,
     dplyr,
     ellmer (>= 0.4.0),
-    ggplot2,
+    ggplot2 (>= 3.5.0),
     grDevices,
     jsonlite,
     scales,

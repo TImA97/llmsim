@@ -91,23 +91,47 @@ test_that("contains line, point and errorbar layers", {
   expect_true(any(grepl("Errorbar", layer_geoms)))
 })
 
-test_that("log_x = TRUE gives log-scaled x axis", {
+test_that("x_scale sets the axis and the ticks are the n_iter values", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
-  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42)
-  x_scale <- p$scales$get_scales("x")
-  expect_equal(x_scale$trans$name, "log-10")
+  plot_with <- function(x_scale) {
+    plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 2, 5, 10), repetitions = 5, seed = 42,
+                           x_scale = x_scale)
+  }
+  trans_name <- function(p) p$scales$get_scales("x")$get_transformation()$name
+  breaks <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$get_labels()
+
+  p_lin <- plot_with("linear")
+  expect_equal(trans_name(p_lin), "identity")
+  expect_equal(as.numeric(breaks(p_lin)), c(1, 2, 5, 10))
+  expect_equal(p_lin$scales$get_scales("x")$name, "Number of iterations averaged")
+
+  p_log2 <- plot_with("log2")
+  expect_equal(trans_name(p_log2), "log-2")
+  expect_equal(as.numeric(breaks(p_log2)), c(1, 2, 5, 10))
+  expect_match(p_log2$scales$get_scales("x")$name, "log scale")
+
+  p_log10 <- plot_with("log10")
+  expect_equal(trans_name(p_log10), "log-10")
+  expect_equal(as.numeric(breaks(p_log10)), c(1, 2, 5, 10))
+
+  p_cat <- plot_with("categorical")
+  expect_true(p_cat$scales$get_scales("x")$is_discrete())
+  expect_equal(levels(p_cat$data$n_iter), c("1", "2", "5", "10"))
+
+  expect_error(plot_with("log"), "should be one of")
 })
 
-test_that("log_x = FALSE gives identity x axis", {
+test_that("the default x axis is linear and x_label sets its title", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                        n_iter = c(1, 5, 10), repetitions = 5, seed = 42,
-                        log_x = FALSE)
+                              n_iter = c(1, 5), repetitions = 5, seed = 42,
+                              x_label = "Iterations")
   x_scale <- p$scales$get_scales("x")
-  expect_false(identical(x_scale$trans$name, "log-10"))
+  expect_equal(x_scale$get_transformation()$name, "identity")
+  expect_equal(x_scale$name, "Iterations")
 })
 
 test_that("colors = NULL auto-generates palette", {
@@ -226,4 +250,172 @@ test_that("plot_boot_correlations works with scalar n_iter", {
   p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                               n_iter = 5, repetitions = 5, seed = 42)
   expect_s3_class(p, "gg")
+})
+
+
+## color_by, facet_by, lines
+
+test_that("color_by and facet_by follow plot_correlations()", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  # Default: color by the first group_by column, panels from the others
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                              group_by = c("model", "style"),
+                              n_iter = c(1, 5), repetitions = 5, seed = 1)
+  expect_s3_class(p$facet, "FacetWrap")
+  colour_values <- ggplot2::ggplot_build(p)$plot$scales$get_scales("colour")$get_limits()
+  expect_equal(colour_values, unique(joined$data$model))
+
+  # Color by style, one panel: one line per model x style
+  p2 <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                               group_by = c("model", "style"), color_by = "style",
+                               facet_by = character(0),
+                               n_iter = c(1, 5), repetitions = 5, seed = 1)
+  expect_s3_class(p2$facet, "FacetNull")
+  expect_equal(nlevels(p2$data$.line), 2)
+
+  expect_error(
+    plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = "model", color_by = "style",
+                           n_iter = 1, repetitions = 2, seed = 1),
+    "color_by must be one of the group_by columns"
+  )
+  expect_error(
+    plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = "model", facet_by = "style",
+                           n_iter = 1, repetitions = 2, seed = 1),
+    "facet_by columns must be part of group_by"
+  )
+})
+
+test_that("dodge_width shifts lines sideways and 0 switches it off", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  x_of <- function(dodge) {
+    p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                group_by = c("model", "style"), facet_by = character(0),
+                                color_by = "style", n_iter = c(1, 5, 10),
+                                repetitions = 5, seed = 1, dodge_width = dodge)
+    ggplot2::layer_data(p, 2)$x   # the points
+  }
+  expect_setequal(unique(x_of(0)), c(1, 5, 10))
+  shifted <- x_of(0.5)
+  expect_false(all(shifted %in% c(1, 5, 10)))
+  # The shift stays within the given share of the smallest gap (4)
+  expect_true(all(abs(shifted - round(shifted)) <= 0.5 * 4 / 2 + 1e-9))
+})
+
+## n_iter default, min_n, boot_result
+
+test_that("n_iter = NULL uses steps up to the available iterations without a warning", {
+  res <- mock_sim_result_pa()   # 15 iterations
+  joined <- get_joined_pa(res)
+  expect_no_warning(
+    p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                repetitions = 3, seed = 1)
+  )
+  expect_equal(sort(unique(p$data$n_iter)), c(1, 2, 5, 10, 15))
+})
+
+test_that("min_n is passed on to boot_correlations()", {
+  res <- mock_sim_result_pa()   # 8 items
+  joined <- get_joined_pa(res)
+  tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 5), repetitions = 3, seed = 1, min_n = 9)
+  expect_true(all(is.na(tab$correlation)))
+  p <- suppressWarnings(
+    plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 5), repetitions = 3, seed = 1, min_n = 9)
+  )
+  expect_true(all(is.na(p$data$correlation)))
+})
+
+test_that("boot_result plots a precomputed table unchanged", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = c("model", "style"),
+                           n_iter = c(1, 5), repetitions = 5, seed = 1)
+  p <- plot_boot_correlations(boot_result = tab, group_by = c("model", "style"))
+  expect_equal(p$data$correlation, tab$correlation)
+  expect_equal(p$data$cor_lb, tab$cor_lb)
+
+  # Settings of the computation are ignored with a warning
+  expect_warning(
+    p2 <- plot_boot_correlations(boot_result = tab, group_by = c("model", "style"),
+                                 repetitions = 10, min_n = 3),
+    "arguments are ignored: repetitions, min_n"
+  )
+  expect_equal(p2$data$correlation, tab$correlation)
+  # A group_by that does not match the table
+  expect_error(plot_boot_correlations(boot_result = tab, group_by = "model"),
+               "several rows per group_by combination")
+  expect_error(plot_boot_correlations(boot_result = tab, group_by = "temperature"),
+               "lacks the column")
+  # Neither input
+  expect_error(plot_boot_correlations(), "Supply sim_result")
+})
+
+test_that("named colors are matched by value", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  expect_no_warning(
+    p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                n_iter = c(1, 5), repetitions = 3, seed = 1,
+                                colors = c(llama3 = "orange", other = "blue"))
+  )
+  expect_equal(unique(ggplot2::layer_data(p, 2)$colour), "orange")
+})
+
+## Compatibility and type stability
+
+test_that("the first eight arguments keep their positions", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  expect_equal(
+    names(formals(plot_boot_correlations))[1:8],
+    c("sim_result", "llm_col", "criterion_col", "group_by", "n_iter",
+      "repetitions", "seed", "ci_level")
+  )
+  p <- plot_boot_correlations(joined, "rating", "gold_rating", "model", c(1, 5), 3, 1)
+  expect_equal(sort(unique(p$data$n_iter)), c(1, 5))
+})
+
+test_that("named colors that leave out values give a warning", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  expect_warning(
+    plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = c("model", "style"), color_by = "style",
+                           n_iter = c(1, 5), repetitions = 3, seed = 1,
+                           colors = c(formal = "red")),
+    "No color given for: informal"
+  )
+})
+
+test_that("n_iter has the same type with and without the default", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  given <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                             n_iter = c(1, 5), repetitions = 2, seed = 1)
+  default <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                               repetitions = 2, seed = 1)
+  expect_identical(class(given$n_iter), class(default$n_iter))
+})
+
+test_that("error bar caps are the same share of the axis on every scale", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           n_iter = c(1, 2, 5, 10), repetitions = 3, seed = 1)
+  cap_share <- function(x_scale, axis_length) {
+    p <- plot_boot_correlations(boot_result = tab, x_scale = x_scale,
+                                errorbar_width = 0.05)
+    bars <- ggplot2::layer_data(p, 3)   # the error bars
+    unique(round((bars$xmax - bars$xmin) / axis_length, 10))
+  }
+  expect_equal(cap_share("linear", 10 - 1), 0.05)
+  expect_equal(cap_share("log2", log2(10)), 0.05)
+  expect_equal(cap_share("log10", log10(10)), 0.05)
+  expect_equal(cap_share("categorical", 4 - 1), 0.05)
 })

@@ -13,7 +13,8 @@ boot_correlations(
   repetitions = NULL,
   ci_level = 0.95,
   seed = NULL,
-  boot_df = NULL
+  boot_df = NULL,
+  min_n = 3
 )
 }
 \arguments{
@@ -32,10 +33,10 @@ Default \code{"model"}. \code{"item"} (the column \code{item_id}) is accepted bu
 because each correlation is computed across the items.}
 
 \item{n_iter}{The numbers of iterations to simulate, as a vector of
-whole numbers, e.g. \code{c(1, 5, 10, 25)}. Default \code{NULL}, which uses
-\code{c(1, 5, 10, 25, 50, 100)} and silently skips values above the number
-of iterations you collected. Values you set yourself that are too
-large are skipped with a warning.}
+whole numbers, e.g. \code{c(1, 5, 10, 25)}. Default \code{NULL}: the steps 1,
+2, 5, 10, 20, 50, 100, ... up to the number of iterations you
+collected per item, plus that number itself. Values you set yourself
+that are too large are skipped with a warning.}
 
 \item{repetitions}{How often the random drawing is repeated for each
 \code{n_iter} value, a whole number. Default \code{NULL}, which means \code{100}.}
@@ -50,6 +51,11 @@ draws each time).}
 
 \item{boot_df}{Optional output of \code{\link[=boot_means]{boot_means()}} to reuse instead of
 resampling again. Default \code{NULL} (resample here).}
+
+\item{min_n}{Smallest number of items needed to compute a correlation,
+a whole number. Repetitions with fewer items (e.g. because of missing
+ratings or criterion values) give no correlation and are left out of
+the averages. Default \code{3}.}
 }
 \value{
 A data frame with one row per \code{group_by} combination and
@@ -108,8 +114,9 @@ square root of their number. It shows how precisely \code{correlation} is
 known and gets smaller with more \code{repetitions}.
 }
 
-A correlation needs at least 3 items with both a simulated mean and a
-criterion value; with fewer, it is \code{NA} and left out of the averages.
+A correlation needs at least \code{min_n} items (default 3) with both a
+simulated mean and a criterion value; with fewer, it is \code{NA} and left
+out of the averages.
 
 \strong{Reusing resampled values.} Resampling can take a while. You can run
 \code{\link[=boot_means]{boot_means()}} once and pass its output as \code{boot_df}. \code{n_iter} and

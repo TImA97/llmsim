@@ -5,22 +5,28 @@
 \title{Plot correlation with the criterion by number of iterations}
 \usage{
 plot_boot_correlations(
-  sim_result,
-  llm_col,
+  sim_result = NULL,
+  llm_col = NULL,
   criterion_col = NULL,
   group_by = c("model"),
-  n_iter = c(1, 5, 10, 25, 50, 100),
+  n_iter = NULL,
   repetitions = 100,
   seed = NULL,
   ci_level = 0.95,
-  log_x = TRUE,
+  x_scale = c("linear", "log2", "log10", "categorical"),
+  facet_by = NULL,
+  color_by = NULL,
+  min_n = 3,
+  boot_result = NULL,
+  x_label = NULL,
+  dodge_width = 0.25,
   colors = NULL,
   y_limits = c(-1, 1),
   y_breaks = NULL,
   y_label = "Correlation with criterion",
   line_width = 1,
   point_size = 3,
-  errorbar_width = 0.15,
+  errorbar_width = 0.02,
   errorbar_linewidth = 0.6,
   text_size = 18,
   legend_position = "bottom"
@@ -28,43 +34,81 @@ plot_boot_correlations(
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
-i.e. a simulation result with criterion columns added.}
+i.e. a simulation result with criterion columns added. Not needed if
+you supply \code{boot_result}.}
 
 \item{llm_col}{Name of the column that holds the model's ratings, as a
-string, e.g. \code{"rating"}.}
+string, e.g. \code{"rating"}. Not used with \code{boot_result}.}
 
 \item{criterion_col}{Name of the criterion column to compare with, as a
 string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
-added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message.}
+added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message. Not
+used with \code{boot_result}.}
 
-\item{group_by}{Names of one to three columns to draw separate curves
+\item{group_by}{Names of one to three columns to draw separate lines
 for, as a character vector. Default \code{"model"}. See Details for how
 they map to colors and panels, e.g. \code{c("model", "style")} gives one
-colored line per model and one panel per style. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
-because each correlation is computed across the items.}
+colored line per model and one panel per style. With \code{boot_result},
+use the \code{group_by} of the \code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the
+column \code{item_id}) is accepted but not useful here, because each
+correlation is computed across the items.}
 
 \item{n_iter}{The numbers of iterations per item to show on the x axis,
-as a vector of whole numbers. Default \code{c(1, 5, 10, 25, 50, 100)}.
-Values larger than the number of iterations you collected are left
-out with a warning.}
+as a vector of whole numbers, e.g. \code{c(1, 2, 5, 10, 20)}. Default
+\code{NULL}: the steps 1, 2, 5, 10, 20, 50, ... up to the number of
+iterations you collected per item, plus that number itself. Values
+larger than the number of iterations you collected are left out with
+a warning. Not used with \code{boot_result}.}
 
 \item{repetitions}{How often the random drawing is repeated for each
-\code{n_iter} value, a whole number. Default \code{100}.}
+\code{n_iter} value, a whole number. Default \code{100}. Not used with
+\code{boot_result}.}
 
 \item{seed}{A whole number that fixes the random draws, so the plot
-comes out the same each time, e.g. \code{seed = 42}. Default \code{NULL}.}
+comes out the same each time, e.g. \code{seed = 42}. Default \code{NULL}. Not
+used with \code{boot_result}.}
 
 \item{ci_level}{Share of the per-repetition correlations covered by the
-error bars, a number between \code{0} and \code{1}. Default \code{0.95}.}
+error bars, a number between \code{0} and \code{1}. Default \code{0.95}. Not used
+with \code{boot_result}.}
 
-\item{log_x}{Whether the x axis uses a logarithmic scale, \code{TRUE}
-(default) or \code{FALSE}. A log scale spreads out small numbers such as
-1, 5 and 10.}
+\item{x_scale}{How the x axis is spaced: \code{"linear"} (default), \code{"log2"},
+\code{"log10"} or \code{"categorical"} (see Details).}
+
+\item{facet_by}{Names of up to two \code{group_by} columns that split the
+plot into panels, e.g. \code{"style"}. With two columns the panels form a
+grid. Default \code{NULL} uses all \code{group_by} columns except \code{color_by}.
+Use \code{character(0)} for a single panel.}
+
+\item{color_by}{Name of the \code{group_by} column that sets the line color,
+as a string. Default \code{NULL} uses the first \code{group_by} column.}
+
+\item{min_n}{Smallest number of items needed to compute a correlation,
+a whole number (see \code{\link[=boot_correlations]{boot_correlations()}}). Default \code{3}. Not used with
+\code{boot_result}.}
+
+\item{boot_result}{Optional table returned by \code{\link[=boot_correlations]{boot_correlations()}}.
+The plot then shows exactly these numbers and nothing is recomputed,
+so a table you printed and the plot always agree. Arguments that only
+matter for the computation (\code{llm_col}, \code{criterion_col}, \code{n_iter},
+\code{repetitions}, \code{seed}, \code{ci_level}, \code{min_n}) are then ignored, with a
+warning if you give them. Default \code{NULL} (compute the values here).}
+
+\item{x_label}{Title of the x axis, as a string. Default \code{NULL} gives
+\code{"Number of iterations averaged"}, with \code{" (log scale)"} added for the
+logarithmic scales.}
+
+\item{dodge_width}{How far lines are shifted sideways so that they do
+not hide each other, as a share of the smallest distance between two
+neighbouring x positions: a number between \code{0} and \code{1}. Default
+\code{0.25}; \code{0} switches the shift off.}
 
 \item{colors}{Colors of the lines, as a character vector with one color
-per value of the first \code{group_by} column, e.g.
-\code{c("darkblue", "orange")}. A single color is used for all lines.
-Default \code{NULL} picks evenly spaced hues.}
+per value of \code{color_by}, e.g. \code{c("darkblue", "orange")}, in the order
+of the values (the order of the factor levels, or alphabetical for
+text). A named vector assigns colors by value instead, e.g.
+\code{c("llama3.1:8b" = "orange", "gemma3:4b" = "purple")}. A single color
+is used for all lines. Default \code{NULL} picks evenly spaced hues.}
 
 \item{y_limits}{Lowest and highest value of the y axis, as a vector of
 two numbers. Default \code{c(-1, 1)}.}
@@ -80,7 +124,8 @@ vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 \item{point_size}{Size of the points. Default \code{3}.}
 
 \item{errorbar_width}{Width of the small caps at the ends of the error
-bars. Default \code{0.15}.}
+bars, as a share of the length of the x axis, so they look the same on
+every \code{x_scale}. Default \code{0.02} (2 percent of the axis).}
 
 \item{errorbar_linewidth}{Line width of the error bars. Default \code{0.6}.}
 
@@ -101,26 +146,60 @@ of iterations per item (on the x axis). Usually the curve rises and
 then levels off; where it levels off, more iterations add little.
 
 The values come from \code{\link[=boot_correlations]{boot_correlations()}}; see there for how they are
-computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
+computed. Run \code{\link[=join_criterion]{join_criterion()}} first, or pass a table you already
+computed with \code{\link[=boot_correlations]{boot_correlations()}} as \code{boot_result}.
 }
 \details{
 \strong{What the plot shows.} Each point is the mean correlation over the
 repetitions of the resampling (column \code{correlation}). The error bars
 run from \code{cor_lb} to \code{cor_ub}: the range in which the correlation of a
 single study with that many iterations per item would typically fall.
-They are not a confidence interval of the point.
+They are not a confidence interval of the point. Columns of the result
+that are not in \code{group_by} (e.g. a factor of your design) are averaged
+over, so they never produce extra lines.
 
-\strong{Colors and panels.} The first \code{group_by} column sets the line
-color. A second column splits the plot into panels, and a third column
-arranges the panels in a grid (second column in rows, third in
-columns).
+\strong{Colors, lines and panels.} \code{color_by} sets the line color and
+\code{facet_by} splits the plot into panels. A \code{group_by} column that is
+neither \code{color_by} nor in \code{facet_by} gives separate lines in the same
+color. By default the first \code{group_by} column sets the color and the
+others make the panels.
+
+\strong{x axis.} \code{x_scale} decides how the numbers of iterations are spaced:
+\itemize{
+\item \code{"linear"} (default): at their actual values, so 20 is twice as far
+from 0 as 10.
+\item \code{"log2"} or \code{"log10"}: on a logarithmic scale, which spreads out small
+numbers. Both give the same spacing; \code{"log2"} reads best for doubling
+steps (1, 2, 4, 8, ...), \code{"log10"} for steps like 1, 10, 100.
+\item \code{"categorical"}: evenly spaced, one position per value, in increasing
+order.
+}
+
+The axis is labelled exactly at the \code{n_iter} values used.
+
+\strong{Overlapping lines.} Lines with similar values would hide each other's
+points and error bars, so they are shifted slightly sideways
+(\code{dodge_width}). The shift is only for readability; the values do not
+change. It is measured in the smallest distance between two x positions,
+so with very uneven steps on a linear axis (e.g. \code{n_iter = c(1, 2, 100)})
+it is small; \code{x_scale = "log10"} or \code{"categorical"} suits such steps.
 }
 \examples{
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
 
-# One curve per model (few repetitions to keep the example fast)
+# One line per model (few repetitions to keep the example fast)
 plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                       n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+                       n_iter = c(1, 2, 5, 10, 20), repetitions = 20, seed = 1)
+
+# One panel per level of `example`, logarithmic x axis
+plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                       group_by = c("model", "example"), x_scale = "log2",
+                       n_iter = c(1, 2, 4, 8, 16), repetitions = 20, seed = 1)
+
+# Plot a table computed before, so table and plot show the same numbers
+tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                         n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+plot_boot_correlations(boot_result = tab)
 
 }

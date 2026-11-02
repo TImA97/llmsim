@@ -240,11 +240,10 @@ stability <- boot_correlations(
   criterion_col = "gold_rating",
   n_iter = c(1, 2, 3)
 )
-plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                       n_iter = c(1, 2, 3))
+plot_boot_correlations(boot_result = stability)
 ```
 
-Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran.
+Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran; without `n_iter`, both functions choose steps up to that number. Passing the table as `boot_result` plots exactly its numbers; `plot_boot_correlations(joined, ...)` computes them itself. `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
 
 ## Plotting
 

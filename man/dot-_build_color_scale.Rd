@@ -4,16 +4,26 @@
 \alias{._build_color_scale}
 \title{Build a manual color scale for plot functions}
 \usage{
-._build_color_scale(n_colors, colors = NULL, is_fill = FALSE)
+._build_color_scale(
+  n_colors,
+  colors = NULL,
+  is_fill = FALSE,
+  group_values = NULL
+)
 }
 \arguments{
 \item{n_colors}{Integer number of distinct color categories.}
 
 \item{colors}{Character vector of colors. If a single unnamed string it is
-recycled across all categories. If \code{NULL}, an hcl palette is generated.}
+recycled across all categories. If \code{NULL}, an hcl palette is generated.
+A named vector is matched to the values by name.}
 
 \item{is_fill}{Logical. If \code{TRUE}, returns a fill scale instead of a color
 scale.}
+
+\item{group_values}{Optional character vector of the values that get a
+color; used to warn when named \code{colors} leave some of them out (they
+would be drawn in grey).}
 }
 \value{
 A \code{ggplot2::scale_color_manual} or \code{scale_fill_manual} object.

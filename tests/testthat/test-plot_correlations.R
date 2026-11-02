@@ -216,3 +216,21 @@ test_that("plot_correlations throws on missing llm_col", {
     )
   )
 })
+
+test_that("panels are unchanged by the shared facet helper", {
+  joined <- join_criterion(example_sim, example_criterion,
+                           key_col = "item_text", add_cols = "gold_rating")
+  one <- plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = c("model", "example"))
+  expect_s3_class(one$facet, "FacetWrap")
+  expect_equal(names(one$facet$params$facets), "example")
+  # Two panel columns form a grid: rows from the first, columns from the second
+  joined$data$half <- ifelse(joined$data$item_id <= 10, "first", "second")
+  two <- plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                           group_by = c("model", "example", "half"))
+  expect_s3_class(two$facet, "FacetGrid")
+  expect_equal(names(two$facet$params$rows), "example")
+  expect_equal(names(two$facet$params$cols), "half")
+  none <- plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  expect_s3_class(none$facet, "FacetNull")
+})

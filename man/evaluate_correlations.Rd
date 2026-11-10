@@ -39,17 +39,21 @@ Default \code{3}.}
 }
 \value{
 A data frame with one row per \code{group_by} combination and these
-columns:
+columns (see Details):
 \itemize{
 \item the \code{group_by} columns;
-\item \code{cor}: the average correlation of single iterations with the
-criterion;
-\item \code{cor_lb_mean}, \code{cor_ub_mean}: average lower and upper bound of the
-single correlations' confidence intervals (not an interval for
-\code{cor});
-\item \code{cor_mcse_ci_lb}, \code{cor_mcse_ci_ub}: lower and upper bound of the
-interval for \code{cor} based on its Monte Carlo standard error.
+\item \code{correlation}: the average correlation of single iterations with
+the criterion;
+\item \code{se}: standard error of \code{correlation};
+\item \code{ci_lower}, \code{ci_upper}: confidence interval of \code{correlation}, based
+on \code{se};
+\item \code{avg_ci_lower}, \code{avg_ci_upper}: the confidence intervals of the
+single iterations' correlations, averaged (the typical uncertainty
+of one iteration's correlation, not an interval for \code{correlation});
+\item \code{n}: the largest number of items used in a single correlation.
 }
+
+The same names mean the same in \code{\link[=boot_correlations]{boot_correlations()}}.
 }
 \description{
 This function answers how closely a model's ratings agree with the
@@ -81,22 +85,23 @@ ratings of the same items. The correlations of all units that share
 the same \code{group_by} values are then averaged. With the default
 \code{group_by = "model"}, you get one averaged correlation per model.
 
-\strong{Confidence interval of a single correlation.} Each single
-correlation gets a confidence interval from \code{stats::cor.test()}: a
-range built so that, over many repeated studies, it contains the true
-correlation in a share of \code{ci_level} (e.g. 95 percent) of them. \code{cor.test()} gives no interval for 3 or fewer items; these
-bounds are \code{NA} then. \code{cor_lb_mean} and \code{cor_ub_mean} are the averages
-of these bounds. They describe the uncertainty of a typical single
-correlation, not of the averaged value \code{cor}.
+\strong{Precision of the average (\code{se}, \code{ci_lower}, \code{ci_upper}).} \code{se} is
+the standard error of \code{correlation}: the standard deviation of the
+single correlations divided by the square root of their number. It
+shows how precisely the average is known from the iterations you ran
+and shrinks as you run more iterations. \code{ci_lower} and \code{ci_upper} are a
+confidence interval for \code{correlation}: \code{correlation} plus or minus a
+normal quantile times \code{se}, kept between \code{-1} and \code{1}.
 
-\strong{Precision of the average.} \code{cor_mcse_ci_lb} and \code{cor_mcse_ci_ub}
-give an interval for the averaged correlation itself: \code{cor} plus or
-minus a normal quantile times the standard error of the single
-correlations (their standard deviation divided by the square root of
-their number). This standard error is called the Monte Carlo standard
-error (MCSE): it shows how precisely the average is known from the
-iterations you ran, and it shrinks as you run more iterations. The
-bounds are kept between \code{-1} and \code{1}.
+\strong{Uncertainty of a single correlation (\code{avg_ci_lower},
+\code{avg_ci_upper}).} Each single correlation also gets its own confidence
+interval from \code{stats::cor.test()}, which depends mainly on the number of
+items. \code{avg_ci_lower} and \code{avg_ci_upper} are the averages of these
+bounds: the typical confidence interval of the correlation of one
+iteration, i.e. of a study that asked the model once per item. Unlike
+\code{ci_lower} and \code{ci_upper}, they do not get narrower with more
+iterations. \code{cor.test()} gives no interval for 3 or fewer items; these
+bounds are \code{NA} then.
 
 \strong{Too few items.} A unit with fewer than \code{min_n} items that have both
 a model rating and a criterion value gets no correlation (\code{NA}). Such

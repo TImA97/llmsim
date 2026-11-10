@@ -134,22 +134,23 @@
 #' the same `group_by` values are then averaged. With the default
 #' `group_by = "model"`, you get one averaged correlation per model.
 #'
-#' **Confidence interval of a single correlation.** Each single
-#' correlation gets a confidence interval from `stats::cor.test()`: a
-#' range built so that, over many repeated studies, it contains the true
-#' correlation in a share of `ci_level` (e.g. 95 percent) of them. `cor.test()` gives no interval for 3 or fewer items; these
-#' bounds are `NA` then. `cor_lb_mean` and `cor_ub_mean` are the averages
-#' of these bounds. They describe the uncertainty of a typical single
-#' correlation, not of the averaged value `cor`.
+#' **Precision of the average (`se`, `ci_lower`, `ci_upper`).** `se` is
+#' the standard error of `correlation`: the standard deviation of the
+#' single correlations divided by the square root of their number. It
+#' shows how precisely the average is known from the iterations you ran
+#' and shrinks as you run more iterations. `ci_lower` and `ci_upper` are a
+#' confidence interval for `correlation`: `correlation` plus or minus a
+#' normal quantile times `se`, kept between `-1` and `1`.
 #'
-#' **Precision of the average.** `cor_mcse_ci_lb` and `cor_mcse_ci_ub`
-#' give an interval for the averaged correlation itself: `cor` plus or
-#' minus a normal quantile times the standard error of the single
-#' correlations (their standard deviation divided by the square root of
-#' their number). This standard error is called the Monte Carlo standard
-#' error (MCSE): it shows how precisely the average is known from the
-#' iterations you ran, and it shrinks as you run more iterations. The
-#' bounds are kept between `-1` and `1`.
+#' **Uncertainty of a single correlation (`avg_ci_lower`,
+#' `avg_ci_upper`).** Each single correlation also gets its own confidence
+#' interval from `stats::cor.test()`, which depends mainly on the number of
+#' items. `avg_ci_lower` and `avg_ci_upper` are the averages of these
+#' bounds: the typical confidence interval of the correlation of one
+#' iteration, i.e. of a study that asked the model once per item. Unlike
+#' `ci_lower` and `ci_upper`, they do not get narrower with more
+#' iterations. `cor.test()` gives no interval for 3 or fewer items; these
+#' bounds are `NA` then.
 #'
 #' **Too few items.** A unit with fewer than `min_n` items that have both
 #' a model rating and a criterion value gets no correlation (`NA`). Such
@@ -175,15 +176,19 @@
 #'   Default `3`.
 #'
 #' @return A data frame with one row per `group_by` combination and these
-#'   columns:
+#'   columns (see Details):
 #'   * the `group_by` columns;
-#'   * `cor`: the average correlation of single iterations with the
-#'     criterion;
-#'   * `cor_lb_mean`, `cor_ub_mean`: average lower and upper bound of the
-#'     single correlations' confidence intervals (not an interval for
-#'     `cor`);
-#'   * `cor_mcse_ci_lb`, `cor_mcse_ci_ub`: lower and upper bound of the
-#'     interval for `cor` based on its Monte Carlo standard error.
+#'   * `correlation`: the average correlation of single iterations with
+#'     the criterion;
+#'   * `se`: standard error of `correlation`;
+#'   * `ci_lower`, `ci_upper`: confidence interval of `correlation`, based
+#'     on `se`;
+#'   * `avg_ci_lower`, `avg_ci_upper`: the confidence intervals of the
+#'     single iterations' correlations, averaged (the typical uncertainty
+#'     of one iteration's correlation, not an interval for `correlation`);
+#'   * `n`: the largest number of items used in a single correlation.
+#'
+#'   The same names mean the same in [boot_correlations()].
 #'
 #' @seealso [boot_correlations()] for correlations of ratings averaged over
 #'   several iterations, [evaluate_errors()] for the size of rating
@@ -236,8 +241,9 @@ evaluate_correlations <- function(sim_result,
     if (n_complete < min_n) {
       row <- grp[1, group_by, drop = FALSE]
       row[["correlation"]] <- NA_real_
-      row[["cor_lb"]] <- NA_real_
-      row[["cor_ub"]] <- NA_real_
+      row[["single_lower"]] <- NA_real_
+      row[["single_upper"]] <- NA_real_
+      row[["n_items"]] <- n_complete
       return(row)
     }
 
@@ -250,27 +256,30 @@ evaluate_correlations <- function(sim_result,
     ci <- if (is.null(ct$conf.int)) c(NA_real_, NA_real_) else ct$conf.int
     row <- grp[1, group_by, drop = FALSE]
     row[["correlation"]] <- as.numeric(ct$estimate)
-    row[["cor_lb"]] <- ci[1]
-    row[["cor_ub"]] <- ci[2]
+    row[["single_lower"]] <- ci[1]
+    row[["single_upper"]] <- ci[2]
+    row[["n_items"]] <- n_complete
     row
   })
 
   raw_correlations <- dplyr::bind_rows(results)
 
-  ## compute average correlation and confidence bounds for all combinations of grouping factors
-  ## Sub-groups with too few complete pairs (correlation = NA) are ignored
-  ## in the aggregated means, consistent with the MCSE bounds below. Groups
-  ## where *all* sub-groups are NA remain NA.
+  ## Average per group_by combination. Units with too few complete pairs
+  ## (correlation = NA) are left out of all averages; groups in which every
+  ## unit is NA stay NA.
   raw_correlations |>
     dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
     dplyr::summarize(
-      cor = if (all(is.na(correlation))) NA_real_ else mean(correlation, na.rm = TRUE),
-      cor_lb_mean = if (all(is.na(cor_lb))) NA_real_ else mean(cor_lb, na.rm = TRUE),
-      cor_ub_mean = if (all(is.na(cor_ub))) NA_real_ else mean(cor_ub, na.rm = TRUE),
-      cor_mcse_ci_lb = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "lower"),
-      cor_mcse_ci_ub = if (all(is.na(correlation))) NA_real_ else ._clip_ci(correlation, p = ci_level, which = "upper"),
+      correlation_mean = if (all(is.na(correlation))) NA_real_ else mean(correlation, na.rm = TRUE),
+      se = if (sum(!is.na(correlation)) < 2) NA_real_ else ._se(correlation),
+      ci_lower = if (all(is.na(correlation))) NA_real_ else unname(._clip_ci(correlation, p = ci_level, which = "lower")),
+      ci_upper = if (all(is.na(correlation))) NA_real_ else unname(._clip_ci(correlation, p = ci_level, which = "upper")),
+      avg_ci_lower = if (all(is.na(single_lower))) NA_real_ else mean(single_lower, na.rm = TRUE),
+      avg_ci_upper = if (all(is.na(single_upper))) NA_real_ else mean(single_upper, na.rm = TRUE),
+      n = max(n_items),
       .groups = "drop"
-    )
+    ) |>
+    dplyr::rename(correlation = correlation_mean)
 }
 
 #' Measure how far model ratings are from criterion values
@@ -582,16 +591,22 @@ boot_means <- function(sim_result,
 #' `group_by` are averaged. This gives one correlation per repetition and
 #' `group_by` combination. These are then summarised over the repetitions:
 #' * `correlation` is their mean.
-#' * `cor_lb` and `cor_ub` are their percentile range: the middle
-#'   `ci_level` share of them (e.g. the 2.5th and 97.5th percentile for
-#'   `ci_level = 0.95`). This range shows how much the correlation of a
-#'   single study with `n_iter` iterations per item could vary. It is not
-#'   a confidence interval of `correlation` and does not get narrower with
-#'   more `repetitions`.
-#' * `cor_mcse` is the Monte Carlo standard error of `correlation`: the
-#'   standard deviation of the per-repetition correlations divided by the
-#'   square root of their number. It shows how precisely `correlation` is
-#'   known and gets smaller with more `repetitions`.
+#' * `se` is the standard error of `correlation`: the standard deviation
+#'   of the per-repetition correlations divided by the square root of
+#'   their number. It shows how precisely `correlation` is known and gets
+#'   smaller with more `repetitions`.
+#' * `ci_lower` and `ci_upper` are a confidence interval for
+#'   `correlation`: `correlation` plus or minus a normal quantile times
+#'   `se`, kept between `-1` and `1`.
+#' * `boot_ci_lower` and `boot_ci_upper` are a percentile bootstrap
+#'   interval of the correlation of a **single study** with `n_iter`
+#'   iterations per item: the middle `ci_level` share of the
+#'   per-repetition correlations (e.g. their 2.5th and 97.5th percentile
+#'   for `ci_level = 0.95`). It shows how much one such study's result
+#'   could vary. Only the model's answers are resampled; the items stay
+#'   the same, so the interval reflects the randomness of the answers, not
+#'   the choice of items. It is not an interval for `correlation` and does
+#'   not get narrower with more `repetitions`.
 #'
 #' A correlation needs at least `min_n` items (default 3) with both a
 #' simulated mean and a criterion value; with fewer, it is `NA` and left
@@ -625,8 +640,9 @@ boot_means <- function(sim_result,
 #'   that are too large are skipped with a warning.
 #' @param repetitions How often the random drawing is repeated for each
 #'   `n_iter` value, a whole number. Default `NULL`, which means `100`.
-#' @param ci_level Share of the per-repetition correlations covered by
-#'   `cor_lb` to `cor_ub`, a number between `0` and `1`. Default `0.95`.
+#' @param ci_level Confidence level of `ci_lower`/`ci_upper` and share of
+#'   the per-repetition correlations covered by `boot_ci_lower` to
+#'   `boot_ci_upper`, a number between `0` and `1`. Default `0.95`.
 #' @param boot_df Optional output of [boot_means()] to reuse instead of
 #'   resampling again. Default `NULL` (resample here).
 #' @param min_n Smallest number of items needed to compute a correlation,
@@ -640,10 +656,15 @@ boot_means <- function(sim_result,
 #'   * `n_iter`: the number of iterations per item;
 #'   * `correlation`: mean correlation with the criterion over the
 #'     repetitions;
-#'   * `cor_lb`, `cor_ub`: lower and upper end of the percentile range of
-#'     correlations over the repetitions;
-#'   * `cor_mcse`: Monte Carlo standard error of `correlation`;
+#'   * `se`: standard error of `correlation`;
+#'   * `ci_lower`, `ci_upper`: confidence interval of `correlation`, based
+#'     on `se`;
+#'   * `boot_ci_lower`, `boot_ci_upper`: percentile bootstrap interval of
+#'     the correlation of a single study with `n_iter` iterations per item
+#'     (not an interval for `correlation`);
 #'   * `n`: number of items used for the correlations.
+#'
+#'   The same names mean the same in [evaluate_correlations()].
 #'
 #' @export
 #'
@@ -771,11 +792,15 @@ boot_correlations <- function(sim_result,
   out <- dplyr::summarize(
     dplyr::group_by(per_group, dplyr::across(dplyr::all_of(c(group_by, "n_iter")))),
     correlation = if (all(is.na(cor))) NA_real_ else mean(cor, na.rm = TRUE),
-    cor_lb = if (all(is.na(cor))) NA_real_ else
+    se = if (sum(!is.na(cor)) < 2) NA_real_ else ._se(cor),
+    ci_lower = if (sum(!is.na(cor)) < 2) NA_real_ else
+      unname(._clip_ci(cor, p = ci_level, which = "lower")),
+    ci_upper = if (sum(!is.na(cor)) < 2) NA_real_ else
+      unname(._clip_ci(cor, p = ci_level, which = "upper")),
+    boot_ci_lower = if (all(is.na(cor))) NA_real_ else
       unname(stats::quantile(cor, alpha, na.rm = TRUE)),
-    cor_ub = if (all(is.na(cor))) NA_real_ else
+    boot_ci_upper = if (all(is.na(cor))) NA_real_ else
       unname(stats::quantile(cor, 1 - alpha, na.rm = TRUE)),
-    cor_mcse = if (sum(!is.na(cor)) < 2) NA_real_ else ._se(cor),
     n = max(n_items),
     .groups = "drop"
   )

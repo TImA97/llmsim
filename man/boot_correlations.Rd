@@ -41,8 +41,9 @@ that are too large are skipped with a warning.}
 \item{repetitions}{How often the random drawing is repeated for each
 \code{n_iter} value, a whole number. Default \code{NULL}, which means \code{100}.}
 
-\item{ci_level}{Share of the per-repetition correlations covered by
-\code{cor_lb} to \code{cor_ub}, a number between \code{0} and \code{1}. Default \code{0.95}.}
+\item{ci_level}{Confidence level of \code{ci_lower}/\code{ci_upper} and share of
+the per-repetition correlations covered by \code{boot_ci_lower} to
+\code{boot_ci_upper}, a number between \code{0} and \code{1}. Default \code{0.95}.}
 
 \item{seed}{A whole number that fixes the random draws, so the same
 call gives the same result again, e.g. \code{seed = 42}. The random number
@@ -65,11 +66,16 @@ A data frame with one row per \code{group_by} combination and
 \item \code{n_iter}: the number of iterations per item;
 \item \code{correlation}: mean correlation with the criterion over the
 repetitions;
-\item \code{cor_lb}, \code{cor_ub}: lower and upper end of the percentile range of
-correlations over the repetitions;
-\item \code{cor_mcse}: Monte Carlo standard error of \code{correlation};
+\item \code{se}: standard error of \code{correlation};
+\item \code{ci_lower}, \code{ci_upper}: confidence interval of \code{correlation}, based
+on \code{se};
+\item \code{boot_ci_lower}, \code{boot_ci_upper}: percentile bootstrap interval of
+the correlation of a single study with \code{n_iter} iterations per item
+(not an interval for \code{correlation});
 \item \code{n}: number of items used for the correlations.
 }
+
+The same names mean the same in \code{\link[=evaluate_correlations]{evaluate_correlations()}}.
 }
 \description{
 This function answers how many times you need to ask a model about each
@@ -102,16 +108,22 @@ Within each repetition, the correlations of conditions that are not in
 \code{group_by} combination. These are then summarised over the repetitions:
 \itemize{
 \item \code{correlation} is their mean.
-\item \code{cor_lb} and \code{cor_ub} are their percentile range: the middle
-\code{ci_level} share of them (e.g. the 2.5th and 97.5th percentile for
-\code{ci_level = 0.95}). This range shows how much the correlation of a
-single study with \code{n_iter} iterations per item could vary. It is not
-a confidence interval of \code{correlation} and does not get narrower with
-more \code{repetitions}.
-\item \code{cor_mcse} is the Monte Carlo standard error of \code{correlation}: the
-standard deviation of the per-repetition correlations divided by the
-square root of their number. It shows how precisely \code{correlation} is
-known and gets smaller with more \code{repetitions}.
+\item \code{se} is the standard error of \code{correlation}: the standard deviation
+of the per-repetition correlations divided by the square root of
+their number. It shows how precisely \code{correlation} is known and gets
+smaller with more \code{repetitions}.
+\item \code{ci_lower} and \code{ci_upper} are a confidence interval for
+\code{correlation}: \code{correlation} plus or minus a normal quantile times
+\code{se}, kept between \code{-1} and \code{1}.
+\item \code{boot_ci_lower} and \code{boot_ci_upper} are a percentile bootstrap
+interval of the correlation of a \strong{single study} with \code{n_iter}
+iterations per item: the middle \code{ci_level} share of the
+per-repetition correlations (e.g. their 2.5th and 97.5th percentile
+for \code{ci_level = 0.95}). It shows how much one such study's result
+could vary. Only the model's answers are resampled; the items stay
+the same, so the interval reflects the randomness of the answers, not
+the choice of items. It is not an interval for \code{correlation} and does
+not get narrower with more \code{repetitions}.
 }
 
 A correlation needs at least \code{min_n} items (default 3) with both a

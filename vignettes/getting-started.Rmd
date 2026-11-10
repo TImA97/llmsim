@@ -291,7 +291,7 @@ correlations <- evaluate_correlations(
 correlations
 ```
 
-Each row shows the mean correlation, its confidence interval bounds, and MCSE (Monte Carlo Standard Error) intervals for the given factor combination. A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .8 to .9), those of `llama3.1:8b` clearly less (about .5).
+Each row shows, for one combination of model and `example` level, the mean correlation (`correlation`), its standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`), the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`; it shows how precise one study with one answer per item would be), and the number of items (`n`). A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .8 to .9), those of `llama3.1:8b` clearly less (about .5).
 
 ## Compute Errors
 
@@ -312,7 +312,7 @@ errors
 
 This answers the question: *how many iterations do I need for stable correlations?* The `boot_correlations()` function estimates how correlation changes as a function of the number of averaged iterations. It repeatedly draws random subsamples of different sizes, computes mean ratings for the items across the selected subsamples, and then computes correlations with a criterion.
 
-The numbers of iterations to simulate are set with `n_iter`. Without it, the function chooses the steps 1, 2, 5, 10, 20, 50, ... up to the number of iterations you ran, plus that number itself (here 1, 2, 5, 10 and 20). Values you set yourself above the iterations you ran are dropped with a warning. `cor_lb` and `cor_ub` give the range of correlations across repetitions, i.e. how much a study with `n_iter` iterations could vary:
+The numbers of iterations to simulate are set with `n_iter`. Without it, the function chooses the steps 1, 2, 5, 10, 20, 50, ... up to the number of iterations you ran, plus that number itself (here 1, 2, 5, 10 and 20). Values you set yourself above the iterations you ran are dropped with a warning. Besides the mean correlation with its standard error and confidence interval (`se`, `ci_lower`, `ci_upper`, as in `evaluate_correlations()`), `boot_ci_lower` and `boot_ci_upper` give a percentile bootstrap interval: how much the correlation of a single study with `n_iter` iterations per item could vary:
 
 ```{r}
 agg_results <- boot_correlations(
@@ -369,7 +369,7 @@ plot_distribution(
 
 ### Correlation Plots
 
-Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `cor` of `evaluate_correlations()`). Its error bar shows how precisely this average is known (Monte Carlo standard error), and the grey tile behind it the average confidence interval of a single correlation, which mainly reflects the number of items. The plot takes the same arguments as `evaluate_correlations()` and computes the table itself.
+Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `correlation` of `evaluate_correlations()`). Its error bar shows how precisely this average is known (`ci_lower` to `ci_upper`), and the grey tile behind it the average confidence interval of a single correlation (`avg_ci_lower` to `avg_ci_upper`), which mainly reflects the number of items. The plot takes the same arguments as `evaluate_correlations()` and computes the table itself.
 
 ```{r, fig.asp = 0.8}
 plot_correlations(

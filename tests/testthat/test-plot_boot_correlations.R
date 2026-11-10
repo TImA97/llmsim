@@ -338,7 +338,7 @@ test_that("boot_result plots a precomputed table unchanged", {
                            n_iter = c(1, 5), repetitions = 5, seed = 1)
   p <- plot_boot_correlations(boot_result = tab, group_by = c("model", "style"))
   expect_equal(p$data$correlation, tab$correlation)
-  expect_equal(p$data$cor_lb, tab$cor_lb)
+  expect_equal(p$data$boot_ci_lower, tab$boot_ci_lower)
 
   # Settings of the computation are ignored with a warning
   expect_warning(

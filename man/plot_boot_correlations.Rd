@@ -153,10 +153,11 @@ computed with \code{\link[=boot_correlations]{boot_correlations()}} as \code{boo
 }
 \details{
 \strong{What the plot shows.} Each point is the mean correlation over the
-repetitions of the resampling (column \code{correlation}). The error bars
-run from \code{cor_lb} to \code{cor_ub}: the range in which the correlation of a
-single study with that many iterations per item would typically fall.
-They are not a confidence interval of the point. Columns of the result
+repetitions of the resampling (column \code{correlation} of
+\code{\link[=boot_correlations]{boot_correlations()}}). The error bars run from \code{boot_ci_lower} to
+\code{boot_ci_upper}: the percentile bootstrap interval in which the
+correlation of a single study with that many iterations per item would
+typically fall. They are not a confidence interval of the point. Columns of the result
 that are not in \code{group_by} (e.g. a factor of your design) are averaged
 over, so they never produce extra lines.
 

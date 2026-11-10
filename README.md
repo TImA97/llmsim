@@ -200,7 +200,7 @@ cors <- evaluate_correlations(
 )
 ```
 
-For each iteration of each condition, correlates the model's ratings of all items with the criterion (Pearson correlation), then averages these correlations within the `group_by` groups. `cor` therefore says how well a *single* answer per item agrees with the criterion; to see how agreement grows when several answers per item are averaged, use `boot_correlations()` (below). The output also contains confidence and Monte Carlo bounds for the mean correlation.
+For each iteration of each condition, correlates the model's ratings of all items with the criterion (Pearson correlation), then averages these correlations within the `group_by` groups. `correlation` therefore says how well a *single* answer per item agrees with the criterion; to see how agreement grows when several answers per item are averaged, use `boot_correlations()` (below). The output also contains the standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`) of the mean correlation, and the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`).
 
 ### Computing Error Metrics
 
@@ -271,7 +271,7 @@ plot_correlations(
 )
 ```
 
-Displays mean correlations as points with MCSE error bars and grey tiles showing averaged per-correlation confidence bounds.
+Displays mean correlations as points, with their confidence interval as error bars (`ci_lower`, `ci_upper`) and the averaged confidence interval of a single correlation as grey tiles (`avg_ci_lower`, `avg_ci_upper`).
 
 ## Reproducibility
 

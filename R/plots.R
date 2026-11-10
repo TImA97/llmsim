@@ -91,10 +91,11 @@
 #'
 #' @details
 #' **What the plot shows.** Each point is the mean correlation over the
-#' repetitions of the resampling (column `correlation`). The error bars
-#' run from `cor_lb` to `cor_ub`: the range in which the correlation of a
-#' single study with that many iterations per item would typically fall.
-#' They are not a confidence interval of the point. Columns of the result
+#' repetitions of the resampling (column `correlation` of
+#' [boot_correlations()]). The error bars run from `boot_ci_lower` to
+#' `boot_ci_upper`: the percentile bootstrap interval in which the
+#' correlation of a single study with that many iterations per item would
+#' typically fall. They are not a confidence interval of the point. Columns of the result
 #' that are not in `group_by` (e.g. a factor of your design) are averaged
 #' over, so they never produce extra lines.
 #'
@@ -276,7 +277,7 @@ plot_boot_correlations <- function(
     group_by <- ._resolve_item_alias(group_by, agg_df)
     checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
                                any.missing = FALSE)
-    required <- c("n_iter", "correlation", "cor_lb", "cor_ub", group_by)
+    required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
     missing_cols <- setdiff(required, names(agg_df))
     if (length(missing_cols) > 0) {
       stop("boot_result lacks the column(s) ", paste(missing_cols, collapse = ", "),
@@ -391,7 +392,7 @@ plot_boot_correlations <- function(
     ggplot2::geom_line(linewidth = line_width, position = dodge) +
     ggplot2::geom_point(size = point_size, position = dodge) +
     ggplot2::geom_errorbar(
-      ggplot2::aes(ymin = .data$cor_lb, ymax = .data$cor_ub),
+      ggplot2::aes(ymin = .data$boot_ci_lower, ymax = .data$boot_ci_upper),
       width     = cap_width,
       linewidth = errorbar_linewidth,
       position  = dodge
@@ -455,13 +456,13 @@ plot_boot_correlations <- function(
 #'
 #' @details
 #' **What the plot shows.**
-#' * Each point is the average correlation (column `cor`).
+#' * Each point is the average correlation (column `correlation` of
+#'   [evaluate_correlations()]).
 #' * The error bar around a point shows how precisely this average is
-#'   known (its Monte Carlo standard error interval, columns
-#'   `cor_mcse_ci_lb` to `cor_mcse_ci_ub`). It gets shorter with more
-#'   iterations.
+#'   known: its confidence interval based on the standard error (columns
+#'   `ci_lower` to `ci_upper`). It gets shorter with more iterations.
 #' * The grey tile behind a point shows the average confidence interval
-#'   of a single correlation (columns `cor_lb_mean` to `cor_ub_mean`). It
+#'   of a single correlation (columns `avg_ci_lower` to `avg_ci_upper`). It
 #'   shows how uncertain the correlation of one iteration is, mainly
 #'   because of the limited number of items.
 #' * Horizontal lines mark a correlation of `0` and `1`.
@@ -608,7 +609,7 @@ plot_correlations <- function(
     cor_df,
     ggplot2::aes(
       x   = .data[[x_var]],
-      y   = cor,
+      y   = correlation,
       col = .data[[color_by]]
     )
   ) +
@@ -618,8 +619,8 @@ plot_correlations <- function(
       data = cor_df,
       ggplot2::aes(
         x      = .data[[x_var]],
-        y      = (cor_lb_mean + cor_ub_mean) / 2,
-        height = cor_ub_mean - cor_lb_mean,
+        y      = (avg_ci_lower + avg_ci_upper) / 2,
+        height = avg_ci_upper - avg_ci_lower,
         width  = tile_width
       ),
       inherit.aes = FALSE,
@@ -632,7 +633,7 @@ plot_correlations <- function(
     # Data layers
     ggplot2::geom_point(size = point_size) +
     ggplot2::geom_errorbar(
-      ggplot2::aes(ymin = cor_mcse_ci_lb, ymax = cor_mcse_ci_ub),
+      ggplot2::aes(ymin = ci_lower, ymax = ci_upper),
       width     = errorbar_width,
       linewidth = errorbar_linewidth
     ) +

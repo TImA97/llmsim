@@ -551,11 +551,11 @@ test_that("evaluate_correlations ignores sub-groups below min_n in aggregate mea
     stats::cor(1:6, 6:1),
     stats::cor(1:6, c(2, 4, 1, 5, 3, 6))
   ))
-  expect_equal(out$cor, expected_cor)
-  expect_false(is.na(out$cor_lb_mean))
-  expect_false(is.na(out$cor_ub_mean))
-  expect_false(is.na(out$cor_mcse_ci_lb))
-  expect_false(is.na(out$cor_mcse_ci_ub))
+  expect_equal(out$correlation, expected_cor)
+  expect_false(is.na(out$avg_ci_lower))
+  expect_false(is.na(out$avg_ci_upper))
+  expect_false(is.na(out$ci_lower))
+  expect_false(is.na(out$ci_upper))
 })
 
 test_that("evaluate_correlations returns NA when every sub-group is below min_n", {
@@ -571,11 +571,11 @@ test_that("evaluate_correlations returns NA when every sub-group is below min_n"
   )
 
   expect_equal(nrow(out), 1L)
-  expect_true(is.na(out$cor))
-  expect_true(is.na(out$cor_lb_mean))
-  expect_true(is.na(out$cor_ub_mean))
-  expect_true(is.na(out$cor_mcse_ci_lb))
-  expect_true(is.na(out$cor_mcse_ci_ub))
+  expect_true(is.na(out$correlation))
+  expect_true(is.na(out$avg_ci_lower))
+  expect_true(is.na(out$avg_ci_upper))
+  expect_true(is.na(out$ci_lower))
+  expect_true(is.na(out$ci_upper))
 })
 
 # --- "item" as an alias for item_id in group_by ---

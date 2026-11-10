@@ -111,13 +111,13 @@ are computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
 \details{
 \strong{What the plot shows.}
 \itemize{
-\item Each point is the average correlation (column \code{cor}).
+\item Each point is the average correlation (column \code{correlation} of
+\code{\link[=evaluate_correlations]{evaluate_correlations()}}).
 \item The error bar around a point shows how precisely this average is
-known (its Monte Carlo standard error interval, columns
-\code{cor_mcse_ci_lb} to \code{cor_mcse_ci_ub}). It gets shorter with more
-iterations.
+known: its confidence interval based on the standard error (columns
+\code{ci_lower} to \code{ci_upper}). It gets shorter with more iterations.
 \item The grey tile behind a point shows the average confidence interval
-of a single correlation (columns \code{cor_lb_mean} to \code{cor_ub_mean}). It
+of a single correlation (columns \code{avg_ci_lower} to \code{avg_ci_upper}). It
 shows how uncertain the correlation of one iteration is, mainly
 because of the limited number of items.
 \item Horizontal lines mark a correlation of \code{0} and \code{1}.

@@ -35,8 +35,8 @@ test_that("evaluate_correlations works with exactly three items", {
   res <- run_rated(items6[1:3], value_of, iterations = 3)
   joined <- llmsim::join_criterion(res, crit6[1:3, ], key_col = "item_text")
   out <- llmsim::evaluate_correlations(joined, "rating", "gold")
-  expect_equal(out$cor, 1)
-  expect_true(is.na(out$cor_lb_mean))
+  expect_equal(out$correlation, 1)
+  expect_true(is.na(out$avg_ci_lower))
   expect_false(inherits(out, "grouped_df"))
 })
 
@@ -90,11 +90,11 @@ test_that("boot_correlations reports a spread that does not shrink with repetiti
                                    repetitions = 50, seed = 1)
   many <- llmsim::boot_correlations(joined, "rating", "gold", n_iter = 1,
                                     repetitions = 400, seed = 1)
-  width <- function(x) x$cor_ub - x$cor_lb
-  # Percentile range: about the same width; the MCSE shrinks
+  width <- function(x) x$boot_ci_upper - x$boot_ci_lower
+  # Bootstrap interval: about the same width; the standard error shrinks
   expect_lt(abs(width(many) - width(few)), 0.5 * width(few))
-  expect_lt(many$cor_mcse, few$cor_mcse)
-  expect_true(all(c("correlation", "cor_lb", "cor_ub", "cor_mcse", "n") %in% names(many)))
+  expect_lt(many$se, few$se)
+  expect_true(all(c("correlation", "boot_ci_lower", "boot_ci_upper", "se", "n") %in% names(many)))
 })
 
 test_that("evaluate_correlations does not pool the runs of a combined result", {
@@ -106,10 +106,10 @@ test_that("evaluate_correlations does not pool the runs of a combined result", {
   joined <- llmsim::join_criterion(combined, crit6, key_col = "item_text")
   out <- llmsim::evaluate_correlations(joined, "rating", "gold")
   # Run a correlates +1, run b -1; pooled would be about 0 with 12 items
-  expect_equal(out$cor, 0)
+  expect_equal(out$correlation, 0)
   by_run <- llmsim::evaluate_correlations(joined, "rating", "gold",
                                          group_by = c("model", "simulation_id"))
-  expect_equal(sort(by_run$cor), c(-1, 1))
+  expect_equal(sort(by_run$correlation), c(-1, 1))
 })
 
 test_that("group_by on a criterion column correlates within its groups", {
@@ -119,7 +119,7 @@ test_that("group_by on a criterion column correlates within its groups", {
   out <- llmsim::evaluate_correlations(joined, "rating", "gold",
                                       group_by = c("model", "half"))
   expect_setequal(out$half, c("low", "high"))
-  expect_equal(out$cor, c(1, 1))
+  expect_equal(out$correlation, c(1, 1))
 })
 
 test_that("criterion columns are not treated as model output", {

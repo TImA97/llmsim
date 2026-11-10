@@ -1709,9 +1709,9 @@ utils::globalVariables(
   c(".data", "across", "all_of", "cur_data", "desc",
     "n", "n_na", "n_out_of_range", "na_rate", "sd",
     "out_of_range",
-    "cor", "correlation", "cor_lb", "cor_ub",
-    "cor_mcse_ci_lb", "cor_mcse_ci_ub",
-    "cor_lb_mean", "cor_ub_mean",
+    "cor", "correlation", "correlation_mean", "single_lower", "single_upper",
+    "ci_lower", "ci_upper", "avg_ci_lower", "avg_ci_upper",
+    "boot_ci_lower", "boot_ci_upper", "n_items",
     "mae", "rmse", "n_iter", "item_id", "item_text",
     "dimension", "levels", "boot_mean", "criterion", "n_items")
 )

@@ -142,7 +142,7 @@ test_that("returns expected columns", {
   rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(is.data.frame(rpt))
-  expect_true(all(c("model", "cor", "cor_lb_mean", "cor_ub_mean", "cor_mcse_ci_lb", "cor_mcse_ci_ub") %in% names(rpt)))
+  expect_true(all(c("model", "correlation", "avg_ci_lower", "avg_ci_upper", "ci_lower", "ci_upper") %in% names(rpt)))
 })
 
 test_that("correlation is 1 when ratings match criterion exactly", {
@@ -191,7 +191,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
 
   # Constant criterion gives NA correlation (no variance) — that's fine
   expect_true(is.data.frame(rpt))
-  expect_true("cor" %in% names(rpt))
+  expect_true("correlation" %in% names(rpt))
 })
 
 test_that("correlation is NA when fewer than min_n complete cases", {
@@ -199,7 +199,7 @@ test_that("correlation is NA when fewer than min_n complete cases", {
   joined <- get_joined(res)
   rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
 
-  expect_true(is.na(rpt$cor[1]))
+  expect_true(is.na(rpt$correlation[1]))
 })
 
 test_that("respects custom group_by", {
@@ -239,8 +239,8 @@ test_that("ci_level affects CI width", {
   rpt90 <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.90)
   rpt99 <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.99)
 
-  width90 <- rpt90$cor_mcse_ci_ub - rpt90$cor_mcse_ci_lb
-  width99 <- rpt99$cor_mcse_ci_ub - rpt99$cor_mcse_ci_lb
+  width90 <- rpt90$ci_upper - rpt90$ci_lower
+  width99 <- rpt99$ci_upper - rpt99$ci_lower
   expect_true(all(width99 >= width90, na.rm = TRUE))
 })
 
@@ -373,7 +373,7 @@ test_that("boot_correlations returns expected columns", {
                           n_iter = c(1, 5, 10), repetitions = 10, seed = 42)
 
   expect_true(is.data.frame(rpt))
-  expect_true(all(c("model", "n_iter", "correlation", "cor_lb", "cor_ub", "n") %in% names(rpt)))
+  expect_true(all(c("model", "n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", "n") %in% names(rpt)))
 })
 
 test_that("boot_correlations contains all requested n_iter values", {
@@ -391,7 +391,7 @@ test_that("boot_correlations ci bounds are ordered", {
   rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                           n_iter = c(1, 5, 10), repetitions = 20, seed = 123)
 
-  expect_true(all(rpt$cor_lb <= rpt$cor_ub, na.rm = TRUE))
+  expect_true(all(rpt$boot_ci_lower <= rpt$boot_ci_upper, na.rm = TRUE))
 })
 
 test_that("boot_correlations seed ensures reproducibility", {
@@ -420,7 +420,7 @@ test_that("boot_correlations accepts pre-computed boot_df", {
                           boot_df = bdf)
 
   expect_true(is.data.frame(rpt))
-  expect_true(all(c("model", "n_iter", "correlation", "cor_lb", "cor_ub") %in% names(rpt)))
+  expect_true(all(c("model", "n_iter", "correlation", "boot_ci_lower", "boot_ci_upper") %in% names(rpt)))
 })
 
 test_that("boot_correlations repetitions = 1 works", {
@@ -485,15 +485,15 @@ test_that("boot_correlations combines boot_df groups with joined data groups", {
   expect_true(is.data.frame(rpt))
 })
 
-test_that("evaluate_correlations MCSE CIs are clipped to [-1, 1]", {
+test_that("evaluate_correlations CIs are clipped to [-1, 1]", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
-  expect_true(all(rpt$cor_mcse_ci_lb >= -1, na.rm = TRUE))
-  expect_true(all(rpt$cor_mcse_ci_lb <= 1, na.rm = TRUE))
-  expect_true(all(rpt$cor_mcse_ci_ub >= -1, na.rm = TRUE))
-  expect_true(all(rpt$cor_mcse_ci_ub <= 1, na.rm = TRUE))
+  expect_true(all(rpt$ci_lower >= -1, na.rm = TRUE))
+  expect_true(all(rpt$ci_lower <= 1, na.rm = TRUE))
+  expect_true(all(rpt$ci_upper >= -1, na.rm = TRUE))
+  expect_true(all(rpt$ci_upper <= 1, na.rm = TRUE))
 })
 
 test_that("boot_correlations CIs are clipped to [-1, 1]", {
@@ -502,10 +502,10 @@ test_that("boot_correlations CIs are clipped to [-1, 1]", {
   rpt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                           n_iter = c(1, 5, 10), repetitions = 20, seed = 42)
 
-  expect_true(all(rpt$cor_lb >= -1, na.rm = TRUE))
-  expect_true(all(rpt$cor_lb <= 1, na.rm = TRUE))
-  expect_true(all(rpt$cor_ub >= -1, na.rm = TRUE))
-  expect_true(all(rpt$cor_ub <= 1, na.rm = TRUE))
+  expect_true(all(rpt$boot_ci_lower >= -1, na.rm = TRUE))
+  expect_true(all(rpt$boot_ci_lower <= 1, na.rm = TRUE))
+  expect_true(all(rpt$boot_ci_upper >= -1, na.rm = TRUE))
+  expect_true(all(rpt$boot_ci_upper <= 1, na.rm = TRUE))
 })
 
 test_that("evaluate_correlations handles all-NA correlations with NA (not NaN)", {
@@ -514,9 +514,9 @@ test_that("evaluate_correlations handles all-NA correlations with NA (not NaN)",
   # min_n = 1000 ensures all correlations are NA
   rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
 
-  expect_true(all(is.na(rpt$cor_mcse_ci_lb)))
-  expect_true(all(is.na(rpt$cor_mcse_ci_ub)))
-  expect_true(all(is.na(rpt$cor)))
+  expect_true(all(is.na(rpt$ci_lower)))
+  expect_true(all(is.na(rpt$ci_upper)))
+  expect_true(all(is.na(rpt$correlation)))
 })
 
 test_that("boot_correlations errors on invalid llm_col with pre-computed boot_df", {
@@ -644,4 +644,27 @@ test_that("boot_correlations errors on combined result with different item sets"
     boot_correlations(res, llm_col = "rating", criterion_col = "gold_rating"),
     "different item sets"
   )
+})
+
+## Shared column names of the correlation functions
+
+test_that("evaluate_correlations and boot_correlations share their column names", {
+  res <- mock_sim_result_varying()
+  joined <- get_joined(res)
+  ev <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  expect_equal(names(ev), c("model", "correlation", "se", "ci_lower", "ci_upper",
+                            "avg_ci_lower", "avg_ci_upper", "n"))
+  bt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                          n_iter = c(1, 5), repetitions = 20, seed = 42)
+  expect_equal(names(bt), c("model", "n_iter", "correlation", "se", "ci_lower",
+                            "ci_upper", "boot_ci_lower", "boot_ci_upper", "n"))
+
+  # ci_* is correlation +/- z * se (clipped to [-1, 1]) in both functions
+  z <- stats::qnorm(0.975)
+  expect_equal(ev$ci_lower, pmax(ev$correlation - z * ev$se, -1))
+  expect_equal(bt$ci_upper, pmin(bt$correlation + z * bt$se, 1))
+  # the bootstrap interval is about single studies, so it is wider than ci_*
+  expect_true(all(bt$boot_ci_upper - bt$boot_ci_lower >= bt$ci_upper - bt$ci_lower))
+  # n counts the items used per correlation
+  expect_equal(ev$n, length(unique(joined$data$item_id)))
 })

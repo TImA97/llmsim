@@ -102,8 +102,9 @@ test_that("transient HTTP errors are retried and permanent ones are not", {
       httr2::response(status_code = 503, body = charToRaw("{}"),
                       headers = list("Content-Type" = "application/json"))
     } else if (body$model == "model-b") {
-      httr2::response(status_code = 401,
-                      body = charToRaw('{"error": {"message": "Invalid API key"}}'),
+      # 400 is permanent but no configuration error, so the run goes on
+      httr2::response(status_code = 400,
+                      body = charToRaw('{"error": {"message": "Invalid request"}}'),
                       headers = list("Content-Type" = "application/json"))
     } else {
       completion('{"rating": 5, "label": "positive"}')
@@ -124,7 +125,7 @@ test_that("transient HTTP errors are retried and permanent ones are not", {
   expect_equal(a$rating, c(5L, 5L))
   expect_true(all(b$number_of_retries == 0))
   expect_true(all(is.na(b$rating)))
-  expect_match(b$failure_reason[1], "401")
+  expect_match(b$failure_reason[1], "400")
   # 1 failed + 1 retried + 1 ok for model-a, one attempt per call for model-b
   expect_length(requests(), 5)
 })
@@ -168,7 +169,7 @@ test_that("raw responses are kept only for invalid answers", {
 
 test_that("no raw response is recorded when the request itself fails", {
   local_fake_server(function(body, n) {
-    httr2::response(status_code = 401, body = charToRaw("{}"),
+    httr2::response(status_code = 400, body = charToRaw("{}"),
                     headers = list("Content-Type" = "application/json"))
   })
   res <- suppressWarnings(llmsim::llm_simulation(
@@ -178,6 +179,28 @@ test_that("no raw response is recorded when the request itself fails", {
     retry = retry_options(max_retries = 0)
   ))
   expect_true(all(is.na(res$data$failure_response)))
+})
+
+test_that("a 401 at a model's first call stops the run through ellmer", {
+  requests <- local_fake_server(function(body, n) {
+    if (body$model == "model-b") {
+      httr2::response(status_code = 401,
+                      body = charToRaw('{"error": {"message": "Invalid API key"}}'),
+                      headers = list("Content-Type" = "application/json"))
+    } else {
+      completion('{"rating": 5, "label": "positive"}')
+    }
+  })
+  expect_error(
+    llmsim::llm_simulation(
+      design, iterations = 1, verbose = FALSE,
+      provider = "openai_compatible", host_url = "http://fake-server/v1",
+      response_schema = schema, track_energy = "off",
+      retry = retry_options(max_retries = 0)),
+    "Model \"model-b\" cannot be used \\(HTTP 401\\)"
+  )
+  # both calls of model-a, then the first call of model-b
+  expect_length(requests(), 3)
 })
 
 # --- LM Studio through ellmer's own chat_lmstudio() ------------------------

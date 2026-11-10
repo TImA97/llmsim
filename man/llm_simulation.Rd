@@ -385,9 +385,16 @@ Before the first call, a chat is created once for every model that still
 has calls to run. For Ollama and LM Studio, 'ellmer' then checks that the
 server is running and the model is installed. A model that cannot be
 used stops the run at once with an error naming it, so a misspelled
-third model does not wait until the first two have run. Failures during
-the run (e.g. an answer that does not fit the schema) do not stop it;
-they are recorded in \code{failure_reason}.
+third model does not wait until the first two have run.
+
+Cloud providers (e.g. OpenAI, Anthropic) are not contacted when a chat is
+created, so a missing API key or an unknown model name only shows at the
+first call. If the first call of a model is rejected with HTTP status 401
+(wrong or missing key), 403 (no access) or 404 (unknown model or
+address), the run stops there. Calls made before are saved when a
+checkpoint folder is set; after fixing a key, continue with
+\code{\link[=continue_simulation]{continue_simulation()}}. Other failures, and any failure after a model's
+first call, do not stop the run; they are recorded in \code{failure_reason}.
 }
 
 \section{Prompt templates}{

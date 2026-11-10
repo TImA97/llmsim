@@ -392,9 +392,16 @@
 #' has calls to run. For Ollama and LM Studio, 'ellmer' then checks that the
 #' server is running and the model is installed. A model that cannot be
 #' used stops the run at once with an error naming it, so a misspelled
-#' third model does not wait until the first two have run. Failures during
-#' the run (e.g. an answer that does not fit the schema) do not stop it;
-#' they are recorded in `failure_reason`.
+#' third model does not wait until the first two have run.
+#'
+#' Cloud providers (e.g. OpenAI, Anthropic) are not contacted when a chat is
+#' created, so a missing API key or an unknown model name only shows at the
+#' first call. If the first call of a model is rejected with HTTP status 401
+#' (wrong or missing key), 403 (no access) or 404 (unknown model or
+#' address), the run stops there. Calls made before are saved when a
+#' checkpoint folder is set; after fixing a key, continue with
+#' [continue_simulation()]. Other failures, and any failure after a model's
+#' first call, do not stop the run; they are recorded in `failure_reason`.
 #'
 #' @section Prompt templates:
 #' Prompt templates use `{{placeholder}}` markers. The placeholder
@@ -1183,6 +1190,8 @@ llm_simulation <- function(design,
   # energy_blocks. Blocks always end before rows are saved or bound, so
   # saved rows carry their final share.
   energy_blocks <- resume_energy_blocks
+  # Models whose first call in this session has been made
+  models_called <- character()
   block_task <- NULL
   block_first <- NA_integer_
   block_start_time <- NULL
@@ -1310,6 +1319,23 @@ llm_simulation <- function(design,
           retry_setup = t > seed_idx,
           ...
         )
+
+        # A first call of a model that is rejected with 401 (wrong or
+        # missing key), 403 (no access) or 404 (unknown model or address)
+        # means that every other call of the model would fail the same way,
+        # so the run stops here. Later failures of the model are kept as
+        # rows and the run continues.
+        status <- attr(row_df, "http_status")
+        attr(row_df, "http_status") <- NULL
+        model_name <- as.character(task$model)
+        if (!model_name %in% models_called) {
+          models_called <- c(models_called, model_name)
+          if (isTRUE(status %in% c(401, 403, 404))) {
+            stop("Model \"", model_name, "\" cannot be used (HTTP ", status,
+                 "), so the run was stopped at its first call:\n",
+                 row_df$failure_reason[1], call. = FALSE)
+          }
+        }
 
         result_count <- result_count + 1
         all_results[[result_count]] <- row_df
@@ -1467,7 +1493,12 @@ llm_simulation <- function(design,
     stringsAsFactors = FALSE
   )
 
-  cbind(condition, base_row, schema_fields)
+  row <- cbind(condition, base_row, schema_fields)
+  # The HTTP status of a failed call lets the loop tell configuration errors
+  # (wrong key, unknown model) from other failures; it is not a column.
+  status <- llm_result$metadata$http_status
+  attr(row, "http_status") <- if (is.null(status)) NA_real_ else status
+  row
 }
 
 

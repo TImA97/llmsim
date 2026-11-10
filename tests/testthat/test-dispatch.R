@@ -362,3 +362,60 @@ test_that("a model that cannot be used stops the run before any call", {
   )
   expect_equal(calls, 0L)
 })
+
+test_that("a 401/403/404 at a model's first call stops the run, later ones do not", {
+  http_fail <- function(status) {
+    list(parsed = NULL,
+         metadata = list(duration_ms = NA, tokens_in = NA, tokens_out = NA,
+                         cost_usd = NA, failure_reason = paste("HTTP", status),
+                         retryable = FALSE, http_status = status))
+  }
+  ok <- list(parsed = list(rating = 1L),
+             metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                             cost_usd = 0, failure_reason = NA))
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  d <- llmsim::create_design("Rate {{item}}.", items = c("a", "b"),
+                             models = c("ok", "bad"), system_prompt = "")
+  dir <- withr::local_tempdir()
+
+  # First call of "bad" fails with 401: stop, rows of "ok" are saved
+  n <- 0L
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, ...) list(model = model),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1L
+      if (identical(chat_handle$model, "bad")) http_fail(401) else ok
+    },
+    .package = "llmsim"
+  )
+  expect_error(suppressMessages(
+    llmsim::llm_simulation(d, iterations = 1, verbose = FALSE, response_schema = schema,
+                           checkpoint = checkpoint_options(dir = dir))),
+    "Model \"bad\" cannot be used \\(HTTP 401\\)")
+  expect_equal(n, 3L)
+  expect_equal(nrow(readRDS(file.path(dir, "checkpoint.rds"))$results), 2)
+
+  # A 404 after a successful first call is kept as a failed row
+  n <- 0L
+  local_mocked_bindings(
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1L
+      if (n == 2L) http_fail(404) else ok
+    },
+    .package = "llmsim"
+  )
+  res <- suppressWarnings(llmsim::llm_simulation(d, iterations = 1, verbose = FALSE,
+                                                 response_schema = schema))
+  expect_equal(nrow(res$data), 4)
+  expect_equal(sum(!is.na(res$data$failure_reason)), 1)
+
+  # Other errors at a first call (e.g. 400) do not stop the run
+  local_mocked_bindings(
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) http_fail(400),
+    .package = "llmsim"
+  )
+  res <- suppressWarnings(llmsim::llm_simulation(d, iterations = 1, verbose = FALSE,
+                                                 response_schema = schema))
+  expect_equal(nrow(res$data), 4)
+  expect_false("http_status" %in% names(res$data))
+})

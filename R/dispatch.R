@@ -399,7 +399,8 @@
         cost_usd      = NA,
         failure_reason = conditionMessage(e),
         failure_response  = ._last_response_text(chat_handle),
-        retryable     = ._is_retryable_condition(e)
+        retryable     = ._is_retryable_condition(e),
+        http_status   = if (inherits(e, "httr2_http") && is.numeric(e$status)) e$status else NA_real_
       )
     )
   })

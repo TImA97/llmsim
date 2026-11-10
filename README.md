@@ -9,13 +9,15 @@ Run LLM-based simulation studies. Supply a prompt template with `{{placeholder}}
 **Requires R >= 4.1.0** (the package uses the native pipe `|>` and function shorthand `\(...\)` syntax introduced in R 4.1).
 
 ```r
-# From GitHub
+# From GitHub (build_vignettes = TRUE also installs the vignettes)
 # install.packages("remotes")
-remotes::install_github("TImA97/llmsim")
+remotes::install_github("TImA97/llmsim", build_vignettes = TRUE)
 
 # Or from a local copy of the repository
-devtools::install("llmsim")
+devtools::install("llmsim", build_vignettes = TRUE)
 ```
+
+Building the vignettes needs the packages `knitr` and `rmarkdown` and the program pandoc (included in RStudio). Afterwards, open them with `browseVignettes("llmsim")` or `vignette("getting-started", package = "llmsim")`. Without `build_vignettes = TRUE` the package works, but `vignette()` finds no vignettes.
 
 ## Quick Start
 

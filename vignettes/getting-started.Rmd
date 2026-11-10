@@ -277,10 +277,10 @@ joined_by_id <- join_criterion(results, criterion_by_position,
 
 ## Compute Correlations
 
-Function `compute_correlations()` computes Pearson correlations between LLM and criterion ratings, grouped by experimental factors:
+Function `evaluate_correlations()` computes Pearson correlations between LLM and criterion ratings, grouped by experimental factors:
 
 ```{r}
-correlations <- compute_correlations(
+correlations <- evaluate_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -295,10 +295,10 @@ Each row shows the mean correlation, its confidence interval bounds, and MCSE (M
 
 ## Compute Errors
 
-This answers the question: *how far off are LLM ratings from the criterion on average?* The `compute_errors()` function computes mean absolute error (MAE) and root mean squared error (RMSE) — lower values indicate LLM ratings closer to the criterion.
+This answers the question: *how far off are LLM ratings from the criterion on average?* The `evaluate_errors()` function computes mean absolute error (MAE) and root mean squared error (RMSE) — lower values indicate LLM ratings closer to the criterion.
 
 ```{r}
-errors <- compute_errors(
+errors <- evaluate_errors(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -369,7 +369,7 @@ plot_distribution(
 
 ### Correlation Plots
 
-Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `cor` of `compute_correlations()`). Its error bar shows how precisely this average is known (Monte Carlo standard error), and the grey tile behind it the average confidence interval of a single correlation, which mainly reflects the number of items. The plot takes the same arguments as `compute_correlations()` and computes the table itself.
+Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `cor` of `evaluate_correlations()`). Its error bar shows how precisely this average is known (Monte Carlo standard error), and the grey tile behind it the average confidence interval of a single correlation, which mainly reflects the number of items. The plot takes the same arguments as `evaluate_correlations()` and computes the table itself.
 
 ```{r, fig.asp = 0.8}
 plot_correlations(
@@ -407,13 +407,13 @@ All plotting functions return `ggplot2` objects, so you can further customize th
 
 ### Saving Results
 
-Function `repro_pack()` bundles a complete `sim_result` into a portable `.tar.gz` archive that can be shared or reloaded later:
+Function `archive_simulation()` saves a complete `sim_result` into a portable `.tar.gz` archive that can be shared or reloaded later:
 
 ```{r, eval = FALSE}
-repro_pack(results, path = "my_simulation.tar.gz")
+archive_simulation(results, path = "my_simulation.tar.gz")
 
 # Reload later
-loaded <- read_repro_pack("my_simulation.tar.gz")
+loaded <- read_simulation_archive("my_simulation.tar.gz")
 ```
 
 The archive contains the results data frame, call configuration, seeds, session information, and the prompt template. API keys and other credentials are never stored. See the **Advanced Features** vignette for details on `replicate_simulation()`, `extend_simulation()`, and `combine_simulations()`.

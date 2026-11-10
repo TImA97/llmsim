@@ -186,7 +186,7 @@
 #'     interval for `cor` based on its Monte Carlo standard error.
 #'
 #' @seealso [boot_correlations()] for correlations of ratings averaged over
-#'   several iterations, [compute_errors()] for the size of rating
+#'   several iterations, [evaluate_errors()] for the size of rating
 #'   differences, [plot_correlations()] to plot the result.
 #'
 #' @export
@@ -196,13 +196,13 @@
 #'                          key_col = "item_text", add_cols = "gold_rating")
 #'
 #' # One average correlation per model
-#' compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+#' evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'
 #' # One average correlation per model and level of the factor `example`
-#' compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+#' evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                      group_by = c("model", "example"))
 #'
-compute_correlations <- function(sim_result,
+evaluate_correlations <- function(sim_result,
                                  llm_col,
                                  criterion_col,
                                  group_by = c("model"),
@@ -278,7 +278,7 @@ compute_correlations <- function(sim_result,
 #' @description
 #' This function answers how large the typical difference is between a
 #' model's rating and the criterion value of the same item (e.g. a human
-#' rating or the true value). A correlation (see [compute_correlations()])
+#' rating or the true value). A correlation (see [evaluate_correlations()])
 #' only shows whether the model orders the items like the criterion does.
 #' Error measures also show whether the model rates too high or too low
 #' overall, in the units of the rating scale.
@@ -304,7 +304,7 @@ compute_correlations <- function(sim_result,
 #' columns to `group_by` to see them separately. Calls without a model
 #' rating or without a criterion value are left out.
 #'
-#' @inheritParams compute_correlations
+#' @inheritParams evaluate_correlations
 #' @param group_by Names of the columns to report results for, as a
 #'   character vector. You get one row per combination of their values.
 #'   Default `"model"`. Use e.g. `c("model", "item")` for the errors of each
@@ -318,7 +318,7 @@ compute_correlations <- function(sim_result,
 #'   * `n`: number of calls used (those with both a model and a criterion
 #'     rating). `mae` and `rmse` are `NA` when `n` is `0`.
 #'
-#' @seealso [compute_correlations()] for agreement in the order of the
+#' @seealso [evaluate_correlations()] for agreement in the order of the
 #'   items.
 #'
 #' @export
@@ -326,9 +326,9 @@ compute_correlations <- function(sim_result,
 #' @examples
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
-#' compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+#' evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'
-compute_errors <- function(sim_result,
+evaluate_errors <- function(sim_result,
                            llm_col,
                            criterion_col,
                            group_by = c("model")) {
@@ -415,7 +415,7 @@ compute_errors <- function(sim_result,
 #' analysed one at a time. Unlike [aggregate_simulation()], this check
 #' always runs, because resampling always happens per item.
 #'
-#' @inheritParams compute_correlations
+#' @inheritParams evaluate_correlations
 #' @param sim_result A `sim_result` object returned by [llm_simulation()]
 #'   (criterion columns are not needed).
 #' @param group_by Names of columns to keep apart, as a character vector.
@@ -1054,8 +1054,8 @@ missingness_report <- function(sim_result,
 #' adds the criterion to the simulation result, so that each model call is
 #' next to the criterion value of its item.
 #'
-#' This is the first step of every comparison. [compute_correlations()],
-#' [compute_errors()], [boot_correlations()] and the plotting functions
+#' This is the first step of every comparison. [evaluate_correlations()],
+#' [evaluate_errors()], [boot_correlations()] and the plotting functions
 #' expect a result that went through `join_criterion()`.
 #'
 #' @details

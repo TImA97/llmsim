@@ -105,7 +105,7 @@ criterion. It shows the average correlation of single iterations with
 the criterion for each model (or other group), together with two kinds
 of uncertainty.
 
-The values come from \code{\link[=compute_correlations]{compute_correlations()}}; see there for how they
+The values come from \code{\link[=evaluate_correlations]{evaluate_correlations()}}; see there for how they
 are computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
 }
 \details{

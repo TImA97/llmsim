@@ -47,7 +47,7 @@ Runs a simulation again with the same setup as an earlier result: the
 same prompt, items, models, system prompts, factors, provider, server
 address, model settings and response schema. You do not need the
 original code, only the result, e.g. one loaded with
-\code{\link[=read_repro_pack]{read_repro_pack()}} or \code{readRDS()}.
+\code{\link[=read_simulation_archive]{read_simulation_archive()}} or \code{readRDS()}.
 }
 \details{
 Use this to check a study. There are two kinds of check:

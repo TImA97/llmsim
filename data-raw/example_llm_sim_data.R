@@ -94,7 +94,7 @@ if (is.list(cl)) {
 }
 example_sim$metadata$call <- cl
 
-# keep the sessionInfo structure (repro_pack() and print.sessionInfo() need it),
+# keep the sessionInfo structure (archive_simulation() and print.sessionInfo() need it),
 # but drop the machine-specific paths inside it
 si <- example_sim$metadata$session_info
 # the path of each package's DESCRIPTION is stored as attribute "file"

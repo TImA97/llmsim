@@ -18,6 +18,6 @@ The modified call.
 Arguments passed through \code{...} are forwarded to \code{ellmer::chat()} and often
 carry credentials (API keys, auth headers). The stored call keeps their
 names but replaces each value with the string \code{"<not stored>"}, so a saved
-result or reproducibility bundle never contains them.
+result or simulation archive never contains them.
 }
 \keyword{internal}

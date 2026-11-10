@@ -1,4 +1,4 @@
-# --- repro_pack / read_repro_pack / replicate_simulation ---
+# --- archive_simulation / read_simulation_archive / replicate_simulation ---
 
 # Mocking infrastructure (mirrored from test-join_criterion.R)
 response_schema <- ellmer::type_object(
@@ -127,15 +127,15 @@ test_that("._describe_response_schema survives missing deprecated properties", {
   expect_identical(desc$fields$field_a$required, TRUE)
 })
 
-# ---- repro_pack ----
+# ---- archive_simulation ----
 
-test_that("repro_pack creates a tarball with expected files", {
+test_that("archive_simulation creates a tarball with expected files", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  result_path <- llmsim::repro_pack(res, tar_path)
+  result_path <- llmsim::archive_simulation(res, tar_path)
   expect_equal(result_path, tar_path)
   expect_true(file.exists(tar_path))
 
@@ -153,13 +153,13 @@ test_that("repro_pack creates a tarball with expected files", {
   expect_true(file.exists(file.path(extract_dir, "response_schema.rds")))
 })
 
-test_that("repro_pack config.json contains response_schema description", {
+test_that("archive_simulation config.json contains response_schema description", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  llmsim::repro_pack(res, tar_path)
+  llmsim::archive_simulation(res, tar_path)
 
   extract_dir <- tempfile("repro_extract_")
   dir.create(extract_dir, recursive = TRUE)
@@ -174,13 +174,13 @@ test_that("repro_pack config.json contains response_schema description", {
   expect_true("confidence" %in% names(config$response_schema$fields))
 })
 
-test_that("repro_pack stores correct call args in config.json", {
+test_that("archive_simulation stores correct call args in config.json", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  llmsim::repro_pack(res, tar_path)
+  llmsim::archive_simulation(res, tar_path)
 
   extract_dir <- tempfile("repro_extract_")
   dir.create(extract_dir, recursive = TRUE)
@@ -194,13 +194,13 @@ test_that("repro_pack stores correct call args in config.json", {
   expect_equal(config$iterations, 1)
 })
 
-test_that("repro_pack saves response_schema.rds that round-trips", {
+test_that("archive_simulation saves response_schema.rds that round-trips", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  llmsim::repro_pack(res, tar_path)
+  llmsim::archive_simulation(res, tar_path)
 
   extract_dir <- tempfile("repro_extract_")
   dir.create(extract_dir, recursive = TRUE)
@@ -217,65 +217,65 @@ test_that("repro_pack saves response_schema.rds that round-trips", {
   }
 })
 
-test_that("repro_pack errors on non-tar.gz path", {
+test_that("archive_simulation errors on non-tar.gz path", {
   res <- mock_sim_result()
   expect_error(
-    llmsim::repro_pack(res, "/tmp/not_a_tarball.zip"),
+    llmsim::archive_simulation(res, "/tmp/not_a_tarball.zip"),
     "tar\\.gz"
   )
 })
 
-test_that("repro_pack errors on non-sim_result input", {
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+test_that("archive_simulation errors on non-sim_result input", {
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
   expect_error(
-    llmsim::repro_pack(data.frame(x = 1), tar_path)
+    llmsim::archive_simulation(data.frame(x = 1), tar_path)
   )
 })
 
-# ---- read_repro_pack ----
+# ---- read_simulation_archive ----
 
-test_that("read_repro_pack loads a sim_result from tarball", {
+test_that("read_simulation_archive loads a sim_result from tarball", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  llmsim::repro_pack(res, tar_path)
-  loaded <- llmsim::read_repro_pack(tar_path)
+  llmsim::archive_simulation(res, tar_path)
+  loaded <- llmsim::read_simulation_archive(tar_path)
 
   expect_s3_class(loaded, "sim_result")
   expect_equal(nrow(loaded$data), nrow(res$data))
   expect_equal(loaded$metadata$call_args, res$metadata$call_args)
 })
 
-test_that("read_repro_pack preserves metadata elements", {
+test_that("read_simulation_archive preserves metadata elements", {
   res <- mock_sim_result()
-  tar_path <- file.path(tempfile("repro_pack_"), "test.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "test.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  llmsim::repro_pack(res, tar_path)
-  loaded <- llmsim::read_repro_pack(tar_path)
+  llmsim::archive_simulation(res, tar_path)
+  loaded <- llmsim::read_simulation_archive(tar_path)
 
   expect_equal(loaded$metadata$seeds, res$metadata$seeds)
   expect_equal(loaded$metadata$start_time, res$metadata$start_time)
   expect_equal(loaded$metadata$end_time, res$metadata$end_time)
 })
 
-test_that("read_repro_pack errors on non-existent file", {
+test_that("read_simulation_archive errors on non-existent file", {
   expect_error(
-    llmsim::read_repro_pack("/nonexistent/path/test.tar.gz")
+    llmsim::read_simulation_archive("/nonexistent/path/test.tar.gz")
   )
 })
 
-test_that("read_repro_pack errors on non-tar.gz path", {
+test_that("read_simulation_archive errors on non-tar.gz path", {
   tmp <- tempfile("test_")
   writeLines("dummy", con = tmp)
   on.exit(unlink(tmp))
   expect_error(
-    llmsim::read_repro_pack(tmp),
+    llmsim::read_simulation_archive(tmp),
     "tar\\.gz"
   )
 })
@@ -359,18 +359,18 @@ test_that("replicate_simulation errors on combined sim_result", {
   )
 })
 
-## repro_pack with combined results
+## archive_simulation with combined results
 
-test_that("repro_pack works on combined sim_result", {
+test_that("archive_simulation works on combined sim_result", {
   res <- mock_sim_result()
   res2 <- mock_sim_result()
   combined <- llmsim::combine_simulations(res, res2)
 
-  tar_path <- file.path(tempfile("repro_pack_"), "combined.tar.gz")
+  tar_path <- file.path(tempfile("sim_archive_"), "combined.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  result_path <- llmsim::repro_pack(combined, tar_path)
+  result_path <- llmsim::archive_simulation(combined, tar_path)
   expect_equal(result_path, tar_path)
   expect_true(file.exists(tar_path))
 
@@ -447,7 +447,7 @@ test_that("config.json keeps names, settings and provenance", {
   )
   read_config <- function(r) {
     path <- withr::local_tempfile(fileext = ".tar.gz", .local_envir = parent.frame())
-    llmsim::repro_pack(r, path)
+    llmsim::archive_simulation(r, path)
     exdir <- withr::local_tempdir(.local_envir = parent.frame())
     utils::untar(path, exdir = exdir)
     jsonlite::read_json(file.path(exdir, "config.json"))

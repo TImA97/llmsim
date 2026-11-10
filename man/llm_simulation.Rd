@@ -322,7 +322,7 @@ are measured.}
 stored in the result. Default \code{FALSE} (the texts are stored).
 
 Use this when the items are confidential or copyrighted and must not end
-up in a saved result, an \code{.rds} file or a \code{\link[=repro_pack]{repro_pack()}} archive. The
+up in a saved result, an \code{.rds} file or a \code{\link[=archive_simulation]{archive_simulation()}} archive. The
 \code{item_id} column (the number of each item) stays, so results can still
 be matched to the items. For a result you already have, use
 \code{\link[=remove_items]{remove_items()}}. See the section "Leaving out the item texts" for what

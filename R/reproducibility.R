@@ -4,7 +4,7 @@
 #' same prompt, items, models, system prompts, factors, provider, server
 #' address, model settings and response schema. You do not need the
 #' original code, only the result, e.g. one loaded with
-#' [read_repro_pack()] or `readRDS()`.
+#' [read_simulation_archive()] or `readRDS()`.
 #'
 #' Use this to check a study. There are two kinds of check:
 #'
@@ -149,20 +149,20 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
   do.call(llm_simulation,
           c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 }
-#' Save a result as a reproducibility pack
+#' Save a result as a simulation archive
 #'
 #' Saves a result together with everything needed to understand and repeat
 #' the study in one compressed file (a `.tar.gz` archive). We call this file
-#' a reproducibility pack. Use it to archive a study, to share it with
+#' a simulation archive. Use it to archive a study, to share it with
 #' co-authors or reviewers, or to attach it to a paper.
 #'
-#' Load the pack again with [read_repro_pack()], e.g. on another computer.
+#' Load the archive again with [read_simulation_archive()], e.g. on another computer.
 #' The loaded result can be analysed as usual or run again with
 #' [replicate_simulation()]. The archive can also be opened with any
 #' archive program; some files in it are plain text, so people without R
 #' can read the setup.
 #'
-#' **Contents of the pack.**
+#' **Contents of the archive.**
 #' \itemize{
 #'   \item `sim_result.rds`: the complete result (data and metadata).
 #'   \item `config.json`: all settings of the run as readable text: prompt,
@@ -178,31 +178,31 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
 #' For a combined result, `config.json` describes every run, and there is
 #' one `prompt_template_<n>.txt` and `response_schema_<n>.rds` per run.
 #'
-#' **Private data.** The pack contains the item texts in plain text, unless
+#' **Private data.** The archive contains the item texts in plain text, unless
 #' they were removed with [remove_items()] or `strip_items = TRUE` in
 #' [llm_simulation()]. Removing them makes the study harder to repeat, so a
 #' warning reminds you that the items must then be shared separately. API
 #' keys and other credentials are never stored in a result, so they are not
-#' in the pack either.
+#' in the archive either.
 #'
 #' @param sim_result The result to save: a `sim_result` object from
 #'   [llm_simulation()], [extend_simulation()] or [combine_simulations()].
-#' @param path File name of the pack, ending in `.tar.gz`, e.g.
+#' @param path File name of the archive, ending in `.tar.gz`, e.g.
 #'   `"my_study.tar.gz"`.
 #'
 #' @return `path`, invisibly.
 #'
 #' @examples
 #' # Written to a temporary folder here; use a path of your choice
-#' pack <- file.path(tempdir(), "my_study.tar.gz")
-#' repro_pack(example_sim, pack)
+#' archive_file <- file.path(tempdir(), "my_study.tar.gz")
+#' archive_simulation(example_sim, archive_file)
 #'
 #' # Later, or on another machine
-#' loaded <- read_repro_pack(pack)
+#' loaded <- read_simulation_archive(archive_file)
 #'
 #' @importFrom utils capture.output
 #' @export
-repro_pack <- function(sim_result, path) {
+archive_simulation <- function(sim_result, path) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertCharacter(path, len = 1)
   if (!grepl("\\.tar\\.gz$", path)) {
@@ -213,24 +213,24 @@ repro_pack <- function(sim_result, path) {
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
 
-  # Redacted items: without the items vector the bundle cannot reconstruct
+  # Redacted items: without the items vector the archive cannot reconstruct
   # the design, so make the non-reproducibility explicit instead of silent.
   if (is_combined) {
     n_stripped <- sum(vapply(meta$call_args, function(ca) is.null(ca$items), logical(1)))
     if (n_stripped > 0) {
       warning("Items are redacted in ", n_stripped, " of ", length(meta$call_args),
               " run(s) of this combined result (strip_items / remove_items); ",
-              "this bundle will not be reproducible without supplying the items separately.",
+              "this archive will not be reproducible without supplying the items separately.",
               call. = FALSE)
     }
   } else if (is.null(meta$call_args$items)) {
     warning("Items are redacted in this result (strip_items / remove_items); ",
-            "this bundle will not be reproducible without supplying the items separately.",
+            "this archive will not be reproducible without supplying the items separately.",
             call. = FALSE)
   }
 
   # Create a staging directory
-  tmp <- tempfile(pattern = "repro_pack_")
+  tmp <- tempfile(pattern = "sim_archive_")
   dir.create(tmp, recursive = TRUE)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
 
@@ -312,9 +312,9 @@ repro_pack <- function(sim_result, path) {
 
   # Resolve to absolute path before setwd() — relative paths would be written
   # into the temp dir and deleted on cleanup
-  bundle_path <- path.expand(path)
-  if (!grepl("^/", bundle_path) && !grepl("^[A-Za-z]:[/\\\\]", bundle_path)) {
-    bundle_path <- file.path(getwd(), path)
+  archive_path <- path.expand(path)
+  if (!grepl("^/", archive_path) && !grepl("^[A-Za-z]:[/\\\\]", archive_path)) {
+    archive_path <- file.path(getwd(), path)
   }
 
   # Create the tarball (use relative path so extraction works portably)
@@ -322,18 +322,18 @@ repro_pack <- function(sim_result, path) {
   # Restore the working directory before the staging folder is deleted
   # (a folder that is the working directory cannot be removed on Windows)
   on.exit(setwd(owd), add = TRUE, after = FALSE)
-  utils::tar(tarfile = bundle_path, files = ".", compression = "gzip")
+  utils::tar(tarfile = archive_path, files = ".", compression = "gzip")
 
   invisible(path)
 }
 
 
-#' Describe one run for the config.json of a reproducibility bundle
+#' Describe one run for the config.json of a simulation archive
 #'
 #' Collects the settings of a run in a form that converts to readable JSON:
 #' named vectors (per-model `host_url`, named factor levels) become named
 #' lists so their names are kept, the response schema is described as a
-#' plain list, and the seeds are referred to the bundle's `seeds.rds`.
+#' plain list, and the seeds are referred to the archive's `seeds.rds`.
 #'
 #' @param ca The run's call arguments (`metadata$call_args`).
 #' @param provenance Named list of further values to record (versions,
@@ -374,34 +374,34 @@ repro_pack <- function(sim_result, path) {
     response_schema = ._describe_response_schema(ca$response_schema)
   )
   # Ranges checked during the run; left out when no range was used, so
-  # config.json keeps the shape older packs had.
+  # config.json keeps the shape older archives had.
   if (!is.null(ca$value_range)) config$value_range <- ._value_range_json(ca$value_range)
   c(config, provenance[!vapply(provenance, is.null, logical(1))])
 }
 
-#' Load a reproducibility pack
+#' Load a simulation archive
 #'
-#' Opens a reproducibility pack made with [repro_pack()] and returns the
+#' Opens a simulation archive made with [archive_simulation()] and returns the
 #' result stored in it. You can then analyse the result as usual, or run
 #' the study again with [replicate_simulation()].
 #'
-#' A warning is given if the pack was made with another version of llmsim
+#' A warning is given if the archive was made with another version of llmsim
 #' than the one you have installed, because results and behaviour can
 #' differ between versions.
 #'
 #' Only the stored result (`sim_result.rds`) is loaded. The other files in
-#' the pack (settings as text, session information, ...) are for reading;
+#' the archive (settings as text, session information, ...) are for reading;
 #' open the archive with any archive program to see them.
 #'
-#' @param path File name of the pack, ending in `.tar.gz`, e.g.
+#' @param path File name of the archive, ending in `.tar.gz`, e.g.
 #'   `"my_study.tar.gz"`.
 #'
 #' @return The stored result, a `sim_result` object.
 #'
 #' @examples
-#' pack <- file.path(tempdir(), "my_study.tar.gz")
-#' repro_pack(example_sim, pack)
-#' loaded <- read_repro_pack(pack)
+#' archive_file <- file.path(tempdir(), "my_study.tar.gz")
+#' archive_simulation(example_sim, archive_file)
+#' loaded <- read_simulation_archive(archive_file)
 #' loaded
 #'
 #' \dontrun{
@@ -410,7 +410,7 @@ repro_pack <- function(sim_result, path) {
 #' }
 #'
 #' @export
-read_repro_pack <- function(path) {
+read_simulation_archive <- function(path) {
   checkmate::assertFileExists(path)
   if (!grepl("\\.tar\\.gz$", path)) {
     stop("path must end in '.tar.gz'", call. = FALSE)

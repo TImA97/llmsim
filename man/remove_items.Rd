@@ -18,7 +18,7 @@ pass in is not changed, so assign the return value
 \description{
 A result stores a copy of your items (the texts the models rated). This
 function removes that copy, so the items cannot be read from the result,
-from an \code{.rds} file you save it to, or from a \code{\link[=repro_pack]{repro_pack()}} archive. This
+from an \code{.rds} file you save it to, or from a \code{\link[=archive_simulation]{archive_simulation()}} archive. This
 is called "stripping" or "redacting" the items.
 }
 \details{

@@ -31,10 +31,10 @@ test_that("boot_means returns the rating itself when an item has one rating", {
   expect_equal(bm$boot_mean, bm$item_id)
 })
 
-test_that("compute_correlations works with exactly three items", {
+test_that("evaluate_correlations works with exactly three items", {
   res <- run_rated(items6[1:3], value_of, iterations = 3)
   joined <- llmsim::join_criterion(res, crit6[1:3, ], key_col = "item_text")
-  out <- llmsim::compute_correlations(joined, "rating", "gold")
+  out <- llmsim::evaluate_correlations(joined, "rating", "gold")
   expect_equal(out$cor, 1)
   expect_true(is.na(out$cor_lb_mean))
   expect_false(inherits(out, "grouped_df"))
@@ -97,17 +97,17 @@ test_that("boot_correlations reports a spread that does not shrink with repetiti
   expect_true(all(c("correlation", "cor_lb", "cor_ub", "cor_mcse", "n") %in% names(many)))
 })
 
-test_that("compute_correlations does not pool the runs of a combined result", {
+test_that("evaluate_correlations does not pool the runs of a combined result", {
   rate_a <- function(prompt) value_of(prompt)
   rate_b <- function(prompt) 7 - value_of(prompt)
   a <- run_rated(items6, rate_a, iterations = 2)
   b <- run_rated(items6, rate_b, iterations = 2)
   combined <- llmsim::combine_simulations(a, b)
   joined <- llmsim::join_criterion(combined, crit6, key_col = "item_text")
-  out <- llmsim::compute_correlations(joined, "rating", "gold")
+  out <- llmsim::evaluate_correlations(joined, "rating", "gold")
   # Run a correlates +1, run b -1; pooled would be about 0 with 12 items
   expect_equal(out$cor, 0)
-  by_run <- llmsim::compute_correlations(joined, "rating", "gold",
+  by_run <- llmsim::evaluate_correlations(joined, "rating", "gold",
                                          group_by = c("model", "simulation_id"))
   expect_equal(sort(by_run$cor), c(-1, 1))
 })
@@ -116,7 +116,7 @@ test_that("group_by on a criterion column correlates within its groups", {
   res <- run_rated(items6, value_of, iterations = 2)
   crit <- transform(crit6, half = rep(c("low", "high"), each = 3))
   joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
-  out <- llmsim::compute_correlations(joined, "rating", "gold",
+  out <- llmsim::evaluate_correlations(joined, "rating", "gold",
                                       group_by = c("model", "half"))
   expect_setequal(out$half, c("low", "high"))
   expect_equal(out$cor, c(1, 1))

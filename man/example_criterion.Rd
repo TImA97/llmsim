@@ -32,7 +32,7 @@ head(example_criterion)
 
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
-compute_correlations(joined, llm_col = "rating",
+evaluate_correlations(joined, llm_col = "rating",
                      criterion_col = "gold_rating", group_by = "model")
 }
 \seealso{

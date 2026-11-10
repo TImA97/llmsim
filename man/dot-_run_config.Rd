@@ -2,7 +2,7 @@
 % Please edit documentation in R/reproducibility.R
 \name{._run_config}
 \alias{._run_config}
-\title{Describe one run for the config.json of a reproducibility bundle}
+\title{Describe one run for the config.json of a simulation archive}
 \usage{
 ._run_config(ca, provenance = list())
 }
@@ -19,6 +19,6 @@ A named list.
 Collects the settings of a run in a form that converts to readable JSON:
 named vectors (per-model \code{host_url}, named factor levels) become named
 lists so their names are kept, the response schema is described as a
-plain list, and the seeds are referred to the bundle's \code{seeds.rds}.
+plain list, and the seeds are referred to the archive's \code{seeds.rds}.
 }
 \keyword{internal}

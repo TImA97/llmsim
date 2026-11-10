@@ -134,12 +134,12 @@ get_joined <- function(sim_obj) {
   llmsim::join_criterion(sim_obj, crit_data, key_col = "item_text")
 }
 
-## compute_correlations
+## evaluate_correlations
 
 test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "cor", "cor_lb_mean", "cor_ub_mean", "cor_mcse_ci_lb", "cor_mcse_ci_ub") %in% names(rpt)))
@@ -186,7 +186,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
   )
   joined2 <- llmsim::join_criterion(res2, const_crit, key_col = "item_text")
   rpt <- suppressWarnings(
-    compute_correlations(joined2, llm_col = "rating", criterion_col = "gold_rating")
+    evaluate_correlations(joined2, llm_col = "rating", criterion_col = "gold_rating")
   )
 
   # Constant criterion gives NA correlation (no variance) — that's fine
@@ -197,7 +197,7 @@ test_that("correlation is 1 when ratings match criterion exactly", {
 test_that("correlation is NA when fewer than min_n complete cases", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
+  rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
 
   expect_true(is.na(rpt$cor[1]))
 })
@@ -205,7 +205,7 @@ test_that("correlation is NA when fewer than min_n complete cases", {
 test_that("respects custom group_by", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+  rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                               group_by = c("model", "style"))
 
   expect_true("style" %in% names(rpt))
@@ -214,42 +214,42 @@ test_that("respects custom group_by", {
 
 test_that("errors on missing criterion columns", {
   res <- mock_sim_result_varying()
-  expect_error(compute_correlations(res, llm_col = "rating", criterion_col = "gold_rating"))
+  expect_error(evaluate_correlations(res, llm_col = "rating", criterion_col = "gold_rating"))
 })
 
 test_that("errors on non-existent llm_col", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  expect_error(compute_correlations(joined, llm_col = "nonexistent", criterion_col = "gold_rating"))
+  expect_error(evaluate_correlations(joined, llm_col = "nonexistent", criterion_col = "gold_rating"))
 })
 
 test_that("errors on criterion_col not in criterion_cols", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  expect_error(compute_correlations(joined, llm_col = "rating", criterion_col = "confidence"))
+  expect_error(evaluate_correlations(joined, llm_col = "rating", criterion_col = "confidence"))
 })
 
 test_that("errors on non-sim_result input", {
-  expect_error(compute_correlations(data.frame(x = 1), llm_col = "x", criterion_col = "y"))
+  expect_error(evaluate_correlations(data.frame(x = 1), llm_col = "x", criterion_col = "y"))
 })
 
 test_that("ci_level affects CI width", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt90 <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.90)
-  rpt99 <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.99)
+  rpt90 <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.90)
+  rpt99 <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", ci_level = 0.99)
 
   width90 <- rpt90$cor_mcse_ci_ub - rpt90$cor_mcse_ci_lb
   width99 <- rpt99$cor_mcse_ci_ub - rpt99$cor_mcse_ci_lb
   expect_true(all(width99 >= width90, na.rm = TRUE))
 })
 
-## compute_errors
+## evaluate_errors
 
 test_that("returns expected columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+  rpt <- evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "mae", "rmse", "n") %in% names(rpt)))
@@ -287,7 +287,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
     stringsAsFactors = FALSE
   )
   joined <- llmsim::join_criterion(res, exact_crit, key_col = "item_text")
-  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+  rpt <- evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(all(rpt$mae == 0, na.rm = TRUE))
   expect_true(all(rpt$rmse == 0, na.rm = TRUE))
@@ -296,7 +296,7 @@ test_that("mae and rmse are 0 when ratings match exactly", {
 test_that("rmse >= mae always", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
+  rpt <- evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(all(rpt$rmse >= rpt$mae, na.rm = TRUE))
 })
@@ -304,15 +304,15 @@ test_that("rmse >= mae always", {
 test_that("respects custom group_by for errors", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_errors(joined, llm_col = "rating", criterion_col = "gold_rating",
+  rpt <- evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating",
                         group_by = c("model", "style"))
 
   expect_true("style" %in% names(rpt))
 })
 
-test_that("errors on missing criterion for compute_errors", {
+test_that("errors on missing criterion for evaluate_errors", {
   res <- mock_sim_result_varying()
-  expect_error(compute_errors(res, llm_col = "rating", criterion_col = "gold_rating"))
+  expect_error(evaluate_errors(res, llm_col = "rating", criterion_col = "gold_rating"))
 })
 
 ## boot_means
@@ -485,10 +485,10 @@ test_that("boot_correlations combines boot_df groups with joined data groups", {
   expect_true(is.data.frame(rpt))
 })
 
-test_that("compute_correlations MCSE CIs are clipped to [-1, 1]", {
+test_that("evaluate_correlations MCSE CIs are clipped to [-1, 1]", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
   expect_true(all(rpt$cor_mcse_ci_lb >= -1, na.rm = TRUE))
   expect_true(all(rpt$cor_mcse_ci_lb <= 1, na.rm = TRUE))
@@ -508,11 +508,11 @@ test_that("boot_correlations CIs are clipped to [-1, 1]", {
   expect_true(all(rpt$cor_ub <= 1, na.rm = TRUE))
 })
 
-test_that("compute_correlations handles all-NA correlations with NA (not NaN)", {
+test_that("evaluate_correlations handles all-NA correlations with NA (not NaN)", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   # min_n = 1000 ensures all correlations are NA
-  rpt <- compute_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
+  rpt <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating", min_n = 1000)
 
   expect_true(all(is.na(rpt$cor_mcse_ci_lb)))
   expect_true(all(is.na(rpt$cor_mcse_ci_ub)))

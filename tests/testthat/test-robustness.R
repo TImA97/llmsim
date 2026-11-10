@@ -56,9 +56,9 @@ test_that("enum, array, nested and optional fields give one typed row per call",
   expect_type(res$data$note, "character")
   expect_true(all(is.na(res$data$failure_reason)))
 
-  # The schema can be described for the hash and the reproducibility bundle
+  # The schema can be described for the hash and the simulation archive
   path <- withr::local_tempfile(fileext = ".tar.gz")
-  expect_no_error(llmsim::repro_pack(res, path))
+  expect_no_error(llmsim::archive_simulation(res, path))
 })
 
 test_that("failed calls give typed NA columns", {
@@ -432,7 +432,7 @@ test_that("values passed through ... are not stored in the result", {
   expect_false(grepl("SECRET", paste(deparse(res2$metadata$call), collapse = " ")))
 
   path <- withr::local_tempfile(fileext = ".tar.gz")
-  llmsim::repro_pack(res2, path)
+  llmsim::archive_simulation(res2, path)
   exdir <- withr::local_tempdir()
   utils::untar(path, exdir = exdir)
   for (f in list.files(exdir, recursive = TRUE, full.names = TRUE)) {
@@ -727,8 +727,8 @@ test_that("items with braces, quotes, non-ASCII and long text are sent verbatim"
   expect_equal(res$metadata$call_args$items, items)
 
   path <- withr::local_tempfile(fileext = ".tar.gz")
-  llmsim::repro_pack(res, path)
-  expect_equal(llmsim::read_repro_pack(path)$metadata$call_args$items, items)
+  llmsim::archive_simulation(res, path)
+  expect_equal(llmsim::read_simulation_archive(path)$metadata$call_args$items, items)
 })
 
 test_that("numeric factors keep their type and are written out in prompts", {
@@ -806,7 +806,7 @@ test_that("stripping items also clears raw responses that may repeat them", {
   stripped <- llmsim::remove_items(res)
   expect_true(all(is.na(stripped$data$raw_response)))
   path <- withr::local_tempfile(fileext = ".tar.gz")
-  suppressWarnings(llmsim::repro_pack(stripped, path))
+  suppressWarnings(llmsim::archive_simulation(stripped, path))
   exdir <- withr::local_tempdir()
   utils::untar(path, exdir = exdir)
   expect_false(grepl("SECRET_STIMULUS",

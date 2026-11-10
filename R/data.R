@@ -11,7 +11,7 @@
 #' scale (factor `example`). Each combination was asked 20 times.
 #'
 #' Use it together with [example_criterion], e.g. with [join_criterion()],
-#' [compute_correlations()] or [plot_boot_correlations()].
+#' [evaluate_correlations()] or [plot_boot_correlations()].
 #'
 #' @format A `sim_result` object (see [llm_simulation()], section Value)
 #'   with two parts:
@@ -90,6 +90,6 @@
 #'
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
-#' compute_correlations(joined, llm_col = "rating",
+#' evaluate_correlations(joined, llm_col = "rating",
 #'                      criterion_col = "gold_rating", group_by = "model")
 "example_criterion"

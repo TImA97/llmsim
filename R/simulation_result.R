@@ -165,7 +165,7 @@
 #'
 #' A result stores a copy of your items (the texts the models rated). This
 #' function removes that copy, so the items cannot be read from the result,
-#' from an `.rds` file you save it to, or from a [repro_pack()] archive. This
+#' from an `.rds` file you save it to, or from a [archive_simulation()] archive. This
 #' is called "stripping" or "redacting" the items.
 #'
 #' Use this when the items are confidential or copyrighted and you want to

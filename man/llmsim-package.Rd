@@ -29,12 +29,12 @@ runs, so that progress is saved.
 Numeric answers outside a declared range are rejected by
 \code{value_range} (during the run) or \code{\link[=apply_value_range]{apply_value_range()}} (afterwards).
 \item \strong{Compare with a criterion:} add the criterion with
-\code{\link[=join_criterion]{join_criterion()}}, then use \code{\link[=compute_correlations]{compute_correlations()}},
-\code{\link[=compute_errors]{compute_errors()}} and \code{\link[=boot_correlations]{boot_correlations()}} (how many iterations are
+\code{\link[=join_criterion]{join_criterion()}}, then use \code{\link[=evaluate_correlations]{evaluate_correlations()}},
+\code{\link[=evaluate_errors]{evaluate_errors()}} and \code{\link[=boot_correlations]{boot_correlations()}} (how many iterations are
 needed). \code{\link[=aggregate_simulation]{aggregate_simulation()}} gives mean ratings per group.
 \item \strong{Plot} with \code{\link[=plot_distribution]{plot_distribution()}}, \code{\link[=plot_correlations]{plot_correlations()}} and
 \code{\link[=plot_boot_correlations]{plot_boot_correlations()}}.
-\item \strong{Share} the result with \code{\link[=repro_pack]{repro_pack()}}; \code{\link[=remove_items]{remove_items()}} removes the
+\item \strong{Share} the result with \code{\link[=archive_simulation]{archive_simulation()}}; \code{\link[=remove_items]{remove_items()}} removes the
 item texts first if they may not be shared.
 }
 

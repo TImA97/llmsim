@@ -39,7 +39,7 @@
 #' Arguments passed through `...` are forwarded to `ellmer::chat()` and often
 #' carry credentials (API keys, auth headers). The stored call keeps their
 #' names but replaces each value with the string `"<not stored>"`, so a saved
-#' result or reproducibility bundle never contains them.
+#' result or simulation archive never contains them.
 #'
 #' @param call A call object, as returned by [match.call()].
 #' @param known_params Character vector of the function's named parameters.
@@ -345,7 +345,7 @@
 #'   stored in the result. Default `FALSE` (the texts are stored).
 #'
 #'   Use this when the items are confidential or copyrighted and must not end
-#'   up in a saved result, an `.rds` file or a [repro_pack()] archive. The
+#'   up in a saved result, an `.rds` file or a [archive_simulation()] archive. The
 #'   `item_id` column (the number of each item) stays, so results can still
 #'   be matched to the items. For a result you already have, use
 #'   [remove_items()]. See the section "Leaving out the item texts" for what

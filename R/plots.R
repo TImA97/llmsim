@@ -450,7 +450,7 @@ plot_boot_correlations <- function(
 #' the criterion for each model (or other group), together with two kinds
 #' of uncertainty.
 #'
-#' The values come from [compute_correlations()]; see there for how they
+#' The values come from [evaluate_correlations()]; see there for how they
 #' are computed. Run [join_criterion()] first.
 #'
 #' @details
@@ -583,7 +583,7 @@ plot_correlations <- function(
   }
 
   # Compute correlations per group
-  cor_df <- compute_correlations(
+  cor_df <- evaluate_correlations(
     sim_result = sim_result,
     llm_col = llm_col,
     criterion_col = criterion_col,

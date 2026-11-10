@@ -51,7 +51,7 @@ For cloud providers (OpenAI, Anthropic, ...), set the API key as an environment 
 Sys.setenv(OPENAI_API_KEY = "sk-...")  # or OPENAI_API_KEY=sk-... in .Renviron
 ```
 
-Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes providers: arguments in `...` are forwarded to every model's chat. Keys passed through `...` are never stored in results, checkpoints or reproducibility packs.
+Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes providers: arguments in `...` are forwarded to every model's chat. Keys passed through `...` are never stored in results, checkpoints or simulation archives.
 
 ### Try It Without an LLM
 
@@ -63,7 +63,7 @@ library(llmsim)
 example_sim                     
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
-compute_correlations(joined, llm_col = "rating",
+evaluate_correlations(joined, llm_col = "rating",
                      criterion_col = "gold_rating", group_by = "model")
 plot_boot_correlations(joined, llm_col = "rating",
                        criterion_col = "gold_rating", group_by = "model",
@@ -191,7 +191,7 @@ It also works on combined results (e.g. from `combine_simulations()` or `extend_
 ### Computing Correlations
 
 ```r
-cors <- compute_correlations(
+cors <- evaluate_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -205,7 +205,7 @@ For each iteration of each condition, correlates the model's ratings of all item
 ### Computing Error Metrics
 
 ```r
-errs <- compute_errors(
+errs <- evaluate_errors(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -309,15 +309,15 @@ Note that `max_retries`, `backoff_base`, and `backoff_max` are always taken from
 
 Every call gets a seed; all seeds are stored in `results$metadata$seeds`. Call `set.seed()` before `llm_simulation()` to make the generated seeds themselves reproducible, or pass them explicitly via `seeds`. Seeds are only sent to providers that support them (e.g. Ollama, OpenAI-compatible servers, Gemini). OpenAI and Anthropic ignore seeds: their calls are sent without one, their `seed` column is `NA`, and a warning says so. Even with a seed, outputs may differ across hardware, software versions, and model updates, so record model versions (e.g. the Ollama model digest) alongside your results.
 
-### Reproducibility Packs
+### Simulation Archives
 
-Bundle results into a shareable archive:
+Save results as a shareable archive:
 
 ```r
-repro_pack(results, path = "my_results.tar.gz")
+archive_simulation(results, path = "my_results.tar.gz")
 
 # Reload later
-loaded <- read_repro_pack("my_results.tar.gz")
+loaded <- read_simulation_archive("my_results.tar.gz")
 
 # Re-run with the same seeds (does it reproduce?) ...
 same <- replicate_simulation(loaded, seeds = "same")
@@ -453,7 +453,7 @@ joined <- join_criterion(
 )
 
 # --- Compute correlations per model and example condition ---
-cors <- compute_correlations(
+cors <- evaluate_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -462,7 +462,7 @@ cors <- compute_correlations(
 )
 
 # --- Compute error metrics per model ---
-errs <- compute_errors(
+errs <- evaluate_errors(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
@@ -486,11 +486,11 @@ plot_correlations(
   ci_level = 0.95
 )
 
-# --- Save reproducibility pack ---
-repro_pack(results, path = "my_results.tar.gz")
+# --- Save simulation archive ---
+archive_simulation(results, path = "my_results.tar.gz")
 
 # Reload and re-run with new seeds (do the conclusions hold?)
-loaded <- read_repro_pack("my_results.tar.gz")
+loaded <- read_simulation_archive("my_results.tar.gz")
 reproduced <- replicate_simulation(loaded)
 ```
 
@@ -527,4 +527,4 @@ The endpoint used for each model is stored in `results$metadata$endpoints`.
 - Custom response schemas through `ellmer::type_object()`
 - Per-call seeds (where the provider supports them), randomized call order, and checkpointing with resume after errors or interrupts
 - Retry logic with exponential backoff for transient errors
-- Reproducibility packs for sharing and re-running studies
+- simulation archives for sharing and re-running studies

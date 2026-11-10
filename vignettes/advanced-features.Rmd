@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 options(width = 100)
 ```
 
-This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_simulation()`, `combine_simulations()`, `repro_pack()`, `cost_summary()`, and the `delay` parameter.
+This vignette covers advanced topics for experienced `llmsim` users: checkpointing and resume, retry configuration, per-model parameters, `extend_simulation()`, `replicate_simulation()`, `combine_simulations()`, `archive_simulation()`, `cost_summary()`, and the `delay` parameter.
 
 *This vignette assumes familiarity with the basics covered in the "Getting Started" vignette.*
 
@@ -389,17 +389,17 @@ Combined results can be combined again -- the function handles chained combinati
 
 If the individual results have incompatible columns (e.g., different response schemas), use `force_join = TRUE` to perform a full join. Missing columns are filled with `NA`. Note that the managed `simulation_id` column itself is not part of this comparison, so combining a fresh result with an already-combined one works without `force_join`.
 
-## Reproducibility Packs
+## Simulation Archives
 
-Function `repro_pack()` bundles a complete `sim_result` into a portable `.tar.gz` archive. See the **Getting Started** vignette for a basic example; this section covers additional details.
+Function `archive_simulation()` saves a complete `sim_result` into a portable `.tar.gz` archive. See the **Getting Started** vignette for a basic example; this section covers additional details.
 
 ```{r}
-# Create a reproducibility pack (here in a temporary folder)
-pack <- file.path(tempdir(), "my_experiment.tar.gz")
-repro_pack(results, path = pack)
+# Create a simulation archive (here in a temporary folder)
+archive_file <- file.path(tempdir(), "my_experiment.tar.gz")
+archive_simulation(results, path = archive_file)
 
 # Reload it later or on another machine
-loaded <- read_repro_pack(pack)
+loaded <- read_simulation_archive(archive_file)
 loaded
 ```
 
@@ -411,11 +411,11 @@ The archive contains:
 - The prompt template
 - The response schema (as `.rds`)
 
-When loading a pack created with a different version of `llmsim`, a warning is issued about the version mismatch.
+When loading an archive created with a different version of `llmsim`, a warning is issued about the version mismatch.
 
 ## Redacting Item Text
 
-When the stimuli are confidential or copyrighted and must not persist in a saved result, `.rds` file, or reproducibility bundle, redact them with `strip_items = TRUE`:
+When the stimuli are confidential or copyrighted and must not persist in a saved result, `.rds` file, or simulation archive, redact them with `strip_items = TRUE`:
 
 ```{r, eval = FALSE}
 # Redact at run time: the returned sim_result no longer stores the item text
@@ -435,7 +435,7 @@ What still works after redacting:
 
 - `join_criterion(by = "item_id")` and any `item_id`-keyed analysis
 - `aggregate_simulation()`, `boot_means()`, `boot_correlations()` on combined results with matching item counts
-- `repro_pack()` — it warns that the bundle is not reproducible without the items
+- `archive_simulation()` — it warns that the archive is not reproducible without the items
 
 What requires supplying the items via their `items` argument:
 
@@ -594,7 +594,7 @@ The `"lmstudio"` provider uses 'ellmer's own LM Studio provider (built on the Op
 
 ### Extra arguments (`...`)
 
-Arguments that `llm_simulation()` does not know are passed on to `ellmer::chat()`, which connects to the model. This is how you give an API key directly (`api_key = ...`) or add options of the provider's API (`api_args = list(...)`). Credentials are never stored in results, checkpoints or reproducibility packs; other options are stored and reused by `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` (see `?llmsim`, section "Extra arguments").
+Arguments that `llm_simulation()` does not know are passed on to `ellmer::chat()`, which connects to the model. This is how you give an API key directly (`api_key = ...`) or add options of the provider's API (`api_args = list(...)`). Credentials are never stored in results, checkpoints or simulation archives; other options are stored and reused by `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` (see `?llmsim`, section "Extra arguments").
 
 A name that is close to an argument of `llm_simulation()` is probably a typo and gives a warning, because it would otherwise be passed on to `ellmer::chat()` without effect:
 
@@ -710,6 +710,33 @@ plot_boot_correlations(
 
 **x axis of `plot_boot_correlations()`.** `x_scale = "linear"` (default) places the numbers of iterations at their values, `"log2"` and `"log10"` on a logarithmic scale and `"categorical"` evenly spaced. Lines with similar values are shifted slightly sideways so they do not hide each other; `dodge_width = 0` turns this off.
 
+**Showing only some conditions.** The plot functions have no argument for a subset; instead, the table or the data is filtered first. Which of the two depends on whether the other conditions should only be left out of the plot, or out of the calculation as well.
+
+To leave groups out of the plot only, compute the table with `boot_correlations()` (or `evaluate_correlations()`), keep the rows you want and pass them as `boot_result`. The plot then shows exactly the numbers of the table. Every column you filter on must be in `group_by`, in both calls:
+
+```{r, fig.asp = 0.45}
+tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                         group_by = c("model", "example"),
+                         repetitions = 20, seed = 1)
+shown <- tab[tab$model != "gemma3:4b" & tab$example == "no_example", ]
+
+plot_boot_correlations(boot_result = shown, group_by = c("model", "example"),
+                       facet_by = "model", x_scale = "log2", y_limits = c(0, 1))
+```
+
+Columns that are not in `group_by` are averaged over: with `group_by = "model"`, each line is the average across all levels of `example`. To base the calculation on some conditions only, filter the rows of the data before the plot computes its values:
+
+```{r, fig.asp = 0.45}
+no_example <- joined
+no_example$data <- no_example$data[no_example$data$example == "no_example", ]
+
+plot_boot_correlations(no_example, llm_col = "rating", criterion_col = "gold_rating",
+                       group_by = "model", facet_by = "model",
+                       x_scale = "log2", y_limits = c(0, 1), repetitions = 20, seed = 1)
+```
+
+Filter only the rows of `$data`; the metadata keeps describing the whole run. Filtering out items is rarely useful here, because each correlation is computed across the items: fewer items make the correlations less precise, and below `min_n` items they are missing.
+
 **Other arguments.** `x_label` and `y_label` set the axis titles, `y_limits` and `y_breaks` the range and labels of the y axis, `point_size`, `line_width` (`plot_boot_correlations()`), `errorbar_width` and `text_size` the sizes, and `legend_position` where the legend goes (`"none"` hides it). See the help pages of the plot functions for all arguments.
 
 **Theme.** The `theme_simulation()` function provides the minimal theme used by all plots of the package. Apply it to any `ggplot2` plot:
@@ -739,7 +766,7 @@ results <- llm_simulation(
 
 ## Seeds and Reproducibility
 
-Each LLM call gets its own seed. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in reproducibility packs.
+Each LLM call gets its own seed. Seeds are stored in two places: the `seed` column in `sim_result$data` (one seed per row) and the full seed array in `sim_result$metadata$seeds`. Both are included in simulation archives.
 
 You can provide your own seed vector via the `seeds` argument in `llm_simulation()`. The required length equals the total number of LLM calls: the number of rows of `design$design` (models × system prompts × items × factor levels), multiplied by `iterations`. If you pass `NULL` (the default), seeds are drawn with R's random number generator, so calling `set.seed()` first makes them reproducible.
 

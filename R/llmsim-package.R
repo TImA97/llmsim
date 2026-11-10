@@ -22,12 +22,12 @@
 #'    Numeric answers outside a declared range are rejected by
 #'    `value_range` (during the run) or [apply_value_range()] (afterwards).
 #' 4. **Compare with a criterion:** add the criterion with
-#'    [join_criterion()], then use [compute_correlations()],
-#'    [compute_errors()] and [boot_correlations()] (how many iterations are
+#'    [join_criterion()], then use [evaluate_correlations()],
+#'    [evaluate_errors()] and [boot_correlations()] (how many iterations are
 #'    needed). [aggregate_simulation()] gives mean ratings per group.
 #' 5. **Plot** with [plot_distribution()], [plot_correlations()] and
 #'    [plot_boot_correlations()].
-#' 6. **Share** the result with [repro_pack()]; [remove_items()] removes the
+#' 6. **Share** the result with [archive_simulation()]; [remove_items()] removes the
 #'    item texts first if they may not be shared.
 #'
 #' To try steps 3 to 5 without running a model, use the example data

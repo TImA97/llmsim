@@ -65,8 +65,8 @@ example published human norms or values known to be true. This function
 adds the criterion to the simulation result, so that each model call is
 next to the criterion value of its item.
 
-This is the first step of every comparison. \code{\link[=compute_correlations]{compute_correlations()}},
-\code{\link[=compute_errors]{compute_errors()}}, \code{\link[=boot_correlations]{boot_correlations()}} and the plotting functions
+This is the first step of every comparison. \code{\link[=evaluate_correlations]{evaluate_correlations()}},
+\code{\link[=evaluate_errors]{evaluate_errors()}}, \code{\link[=boot_correlations]{boot_correlations()}} and the plotting functions
 expect a result that went through \code{join_criterion()}.
 }
 \details{

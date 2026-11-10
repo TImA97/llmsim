@@ -43,7 +43,7 @@ or examples of words at the low end, the high end or both ends of the
 scale (factor \code{example}). Each combination was asked 20 times.
 
 Use it together with \link{example_criterion}, e.g. with \code{\link[=join_criterion]{join_criterion()}},
-\code{\link[=compute_correlations]{compute_correlations()}} or \code{\link[=plot_boot_correlations]{plot_boot_correlations()}}.
+\code{\link[=evaluate_correlations]{evaluate_correlations()}} or \code{\link[=plot_boot_correlations]{plot_boot_correlations()}}.
 }
 \details{
 \strong{Rejected answers.} The run used \code{value_range = list(rating = c(1, 9))}.

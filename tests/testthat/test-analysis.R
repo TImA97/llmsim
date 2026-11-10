@@ -496,7 +496,7 @@ test_that("._clip_ci with all-NA returns NA", {
   expect_true(is.na(ci["upper"]))
 })
 
-# --- compute_correlations: NA sub-groups must not poison aggregate means ---
+# --- evaluate_correlations: NA sub-groups must not poison aggregate means ---
 
 fake_sim_result_for_cor <- function(data) {
   structure(
@@ -524,7 +524,7 @@ cor_subgroup <- function(model, iteration, style, rating, gold) {
   )
 }
 
-test_that("compute_correlations ignores sub-groups below min_n in aggregate means", {
+test_that("evaluate_correlations ignores sub-groups below min_n in aggregate means", {
   # Model m1 has 4 sub-groups (iteration x style):
   #   (1, formal):   r =  1   (6 complete pairs)
   #   (1, informal): only 2 complete pairs < min_n = 3 -> NA sub-group
@@ -538,7 +538,7 @@ test_that("compute_correlations ignores sub-groups below min_n in aggregate mean
   )
   res <- fake_sim_result_for_cor(data)
 
-  out <- llmsim::compute_correlations(
+  out <- llmsim::evaluate_correlations(
     res, llm_col = "rating", criterion_col = "gold_rating",
     group_by = "model", min_n = 3
   )
@@ -558,14 +558,14 @@ test_that("compute_correlations ignores sub-groups below min_n in aggregate mean
   expect_false(is.na(out$cor_mcse_ci_ub))
 })
 
-test_that("compute_correlations returns NA when every sub-group is below min_n", {
+test_that("evaluate_correlations returns NA when every sub-group is below min_n", {
   data <- dplyr::bind_rows(
     cor_subgroup("m2", 1L, "formal", 1:6, c(1, 2, NA, NA, NA, NA)),   # 2 complete -> NA
     cor_subgroup("m2", 2L, "formal", 1:6, c(NA, NA, 3, NA, NA, NA))  # 1 complete -> NA
   )
   res <- fake_sim_result_for_cor(data)
 
-  out <- llmsim::compute_correlations(
+  out <- llmsim::evaluate_correlations(
     res, llm_col = "rating", criterion_col = "gold_rating",
     group_by = "model", min_n = 3
   )
@@ -586,8 +586,8 @@ test_that("group_by = 'item' means item_id in all analysis functions", {
   res <- llmsim::join_criterion(res, crit, key_col = "item_text")
 
   expect_equal(
-    llmsim::compute_errors(res, "rating", "gold", group_by = "item"),
-    llmsim::compute_errors(res, "rating", "gold", group_by = "item_id")
+    llmsim::evaluate_errors(res, "rating", "gold", group_by = "item"),
+    llmsim::evaluate_errors(res, "rating", "gold", group_by = "item_id")
   )
   expect_equal(
     llmsim::cost_summary(res, group_by = "item", extrapolate = NULL),
@@ -606,7 +606,7 @@ test_that("group_by = 'item' means item_id in all analysis functions", {
                        repetitions = 2, seed = 1)
   )
   expect_true("item_id" %in% names(
-    llmsim::compute_correlations(res, "rating", "gold",
+    llmsim::evaluate_correlations(res, "rating", "gold",
                                  group_by = c("model", "item"))
   ))
   expect_s3_class(llmsim::plot_distribution(res, facet_by = "item"), "ggplot")

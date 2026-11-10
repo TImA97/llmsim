@@ -499,24 +499,24 @@ test_that("remove_items sanitizes an embedded design in metadata$call", {
   expect_true(is.call(stripped$metadata$call))
 })
 
-## --- repro_pack warns on redacted items ---
+## --- archive_simulation warns on redacted items ---
 
-test_that("repro_pack warns on a stripped result", {
+test_that("archive_simulation warns on a stripped result", {
   # Live (mock-dispatched) results so the call_args are complete
   stripped <- remove_items(run_strip_sim(c("A", "B"), strip_items = FALSE))
   tar_path <- file.path(tempfile("repro_strip_"), "stripped.tar.gz")
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  expect_warning(llmsim::repro_pack(stripped, tar_path), "redacted")
+  expect_warning(llmsim::archive_simulation(stripped, tar_path), "redacted")
   expect_true(file.exists(tar_path))
 
   # No redaction warning for an unstripped result
   plain <- run_strip_sim(c("A", "B"), strip_items = FALSE)
-  expect_no_warning(llmsim::repro_pack(plain, tar_path))
+  expect_no_warning(llmsim::archive_simulation(plain, tar_path))
 })
 
-test_that("repro_pack warns per redacted run on a combined result", {
+test_that("archive_simulation warns per redacted run on a combined result", {
   a <- run_strip_sim(c("A", "B"), strip_items = TRUE)
   b <- run_strip_sim(c("A", "B"), strip_items = FALSE)
   combined <- combine_simulations(a, b, names = c("A", "B"))
@@ -525,9 +525,9 @@ test_that("repro_pack warns per redacted run on a combined result", {
   dir.create(dirname(tar_path), recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(dirname(tar_path), recursive = TRUE))
 
-  expect_warning(llmsim::repro_pack(combined, tar_path), "1 of 2")
+  expect_warning(llmsim::archive_simulation(combined, tar_path), "1 of 2")
 
   # Fully stripped combined: both runs counted
   both <- combine_simulations(a, remove_items(b), names = c("A", "B"))
-  expect_warning(llmsim::repro_pack(both, tar_path), "2 of 2")
+  expect_warning(llmsim::archive_simulation(both, tar_path), "2 of 2")
 })

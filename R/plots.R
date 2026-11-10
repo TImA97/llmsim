@@ -87,7 +87,7 @@
 #'
 #' The values come from [boot_correlations()]; see there for how they are
 #' computed. Run [join_criterion()] first, or pass a table you already
-#' computed with [boot_correlations()] as `boot_result`.
+#' computed with [boot_correlations()] as `boot_correlations_result`.
 #'
 #' @details
 #' **What the plot shows.** Each point is the mean correlation over the
@@ -125,17 +125,17 @@
 #'
 #' @param sim_result A `sim_result` object returned by [join_criterion()],
 #'   i.e. a simulation result with criterion columns added. Not needed if
-#'   you supply `boot_result`.
+#'   you supply `boot_correlations_result`.
 #' @param llm_col Name of the column that holds the model's ratings, as a
-#'   string, e.g. `"rating"`. Not used with `boot_result`.
+#'   string, e.g. `"rating"`. Not used with `boot_correlations_result`.
 #' @param criterion_col Name of the criterion column to compare with, as a
 #'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
 #'   added by [join_criterion()] and tells you which one in a message. Not
-#'   used with `boot_result`.
+#'   used with `boot_correlations_result`.
 #' @param group_by Names of one to three columns to draw separate lines
 #'   for, as a character vector. Default `"model"`. See Details for how
 #'   they map to colors and panels, e.g. `c("model", "style")` gives one
-#'   colored line per model and one panel per style. With `boot_result`,
+#'   colored line per model and one panel per style. With `boot_correlations_result`,
 #'   use the `group_by` of the [boot_correlations()] call. `"item"` (the
 #'   column `item_id`) is accepted but not useful here, because each
 #'   correlation is computed across the items.
@@ -150,20 +150,20 @@
 #'   `NULL`: the steps 1, 2, 5, 10, 20, 50, ... up to the number of
 #'   iterations you collected per item, plus that number itself. Values
 #'   larger than the number of iterations you collected are left out with
-#'   a warning. Not used with `boot_result`.
+#'   a warning. Not used with `boot_correlations_result`.
 #' @param repetitions How often the random drawing is repeated for each
 #'   `n_iter` value, a whole number. Default `100`. Not used with
-#'   `boot_result`.
+#'   `boot_correlations_result`.
 #' @param seed A whole number that fixes the random draws, so the plot
 #'   comes out the same each time, e.g. `seed = 42`. Default `NULL`. Not
-#'   used with `boot_result`.
+#'   used with `boot_correlations_result`.
 #' @param ci_level Share of the per-repetition correlations covered by the
 #'   error bars, a number between `0` and `1`. Default `0.95`. Not used
-#'   with `boot_result`.
+#'   with `boot_correlations_result`.
 #' @param min_n Smallest number of items needed to compute a correlation,
 #'   a whole number (see [boot_correlations()]). Default `3`. Not used with
-#'   `boot_result`.
-#' @param boot_result Optional table returned by [boot_correlations()].
+#'   `boot_correlations_result`.
+#' @param boot_correlations_result Optional table returned by [boot_correlations()].
 #'   The plot then shows exactly these numbers and nothing is recomputed,
 #'   so a table you printed and the plot always agree. Arguments that only
 #'   matter for the computation (`llm_col`, `criterion_col`, `n_iter`,
@@ -223,7 +223,7 @@
 #' # Plot a table computed before, so table and plot show the same numbers
 #' tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                          n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
-#' plot_boot_correlations(boot_result = tab)
+#' plot_boot_correlations(boot_correlations_result = tab)
 #'
 plot_boot_correlations <- function(
     sim_result         = NULL,
@@ -238,7 +238,7 @@ plot_boot_correlations <- function(
     facet_by           = NULL,
     color_by           = NULL,
     min_n              = 3,
-    boot_result        = NULL,
+    boot_correlations_result        = NULL,
     x_label            = NULL,
     dodge_width        = 0.25,
     colors             = NULL,
@@ -257,7 +257,7 @@ plot_boot_correlations <- function(
   checkmate::assertNumber(errorbar_width, lower = 0)
   checkmate::assertString(x_label, null.ok = TRUE)
 
-  if (!is.null(boot_result)) {
+  if (!is.null(boot_correlations_result)) {
     # The settings of the computation belong to the boot_correlations()
     # call that made the table; given here, they change nothing, so the
     # user is told that they are ignored.
@@ -266,32 +266,32 @@ plot_boot_correlations <- function(
                seed = !missing(seed), ci_level = !missing(ci_level),
                min_n = !missing(min_n))
     if (any(given)) {
-      warning("With boot_result, the values are not recomputed, so these ",
+      warning("With boot_correlations_result, the values are not recomputed, so these ",
               "arguments are ignored: ", paste(names(given)[given], collapse = ", "),
               ". The plot shows the table as it is; to change these settings, ",
               "set them in the boot_correlations() call that made the table.",
               call. = FALSE)
     }
-    checkmate::assertDataFrame(boot_result)
-    agg_df <- as.data.frame(boot_result)
+    checkmate::assertDataFrame(boot_correlations_result)
+    agg_df <- as.data.frame(boot_correlations_result)
     group_by <- ._resolve_item_alias(group_by, agg_df)
     checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
                                any.missing = FALSE)
     required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
     missing_cols <- setdiff(required, names(agg_df))
     if (length(missing_cols) > 0) {
-      stop("boot_result lacks the column(s) ", paste(missing_cols, collapse = ", "),
+      stop("boot_correlations_result lacks the column(s) ", paste(missing_cols, collapse = ", "),
            ". Pass a table returned by boot_correlations() and use the group_by ",
            "of that call.", call. = FALSE)
     }
     if (anyDuplicated(agg_df[, c(group_by, "n_iter"), drop = FALSE])) {
-      stop("boot_result has several rows per group_by combination and n_iter. ",
+      stop("boot_correlations_result has several rows per group_by combination and n_iter. ",
            "Use the group_by of the boot_correlations() call that made it.",
            call. = FALSE)
     }
   } else {
     if (is.null(sim_result)) {
-      stop("Supply sim_result (a result of join_criterion()) or boot_result ",
+      stop("Supply sim_result (a result of join_criterion()) or boot_correlations_result ",
            "(a table of boot_correlations()).", call. = FALSE)
     }
     # Auto-pick criterion column when none specified
@@ -666,7 +666,7 @@ plot_correlations <- function(
 #' uses the whole rating scale or always gives the same rating.
 #'
 #' @param sim_result A `sim_result` object returned by [llm_simulation()].
-#' @param value_col Name of the column to plot, as a string. Usually a
+#' @param llm_col Name of the column to plot, as a string. Usually a
 #'   field of your `response_schema`. Default `"rating"`. Missing values
 #'   (`NA`, e.g. from failed calls or answers outside a `value_range`) are
 #'   left out.
@@ -694,19 +694,19 @@ plot_correlations <- function(
 #' plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
 #'
 plot_distribution <- function(sim_result,
-                              value_col = "rating",
+                              llm_col = "rating",
                               facet_by = NULL,
                               geom = "histogram",
                               bin_width = NULL,
                               ...) {
   checkmate::assertClass(sim_result, "sim_result")
-  checkmate::assertCharacter(value_col, len = 1)
+  checkmate::assertCharacter(llm_col, len = 1)
   checkmate::assertChoice(geom, c("histogram", "density"))
 
   data <- sim_result[["data"]]
 
-  if (!value_col %in% names(data)) {
-    stop("value_col '", value_col, "' not found in result data. ",
+  if (!llm_col %in% names(data)) {
+    stop("llm_col '", llm_col, "' not found in result data. ",
          "Available: ", paste(names(data), collapse = ", "))
   }
 
@@ -720,8 +720,8 @@ plot_distribution <- function(sim_result,
   }
 
   # Rows without a value (failed or rejected answers) have nothing to show
-  plot_data <- data[!is.na(data[[value_col]]), c(value_col, facet_by), drop = FALSE]
-  p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = .data[[value_col]]))
+  plot_data <- data[!is.na(data[[llm_col]]), c(llm_col, facet_by), drop = FALSE]
+  p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = .data[[llm_col]]))
 
   if (geom == "histogram") {
     p <- p + ggplot2::geom_histogram(binwidth = bin_width, ...)

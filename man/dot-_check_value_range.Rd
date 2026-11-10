@@ -19,6 +19,6 @@ A list with \code{fields} (the checked data frame) and \code{problems}
 Runs right after \code{\link[=._extract_schema_fields]{._extract_schema_fields()}}: every non-\code{NA} field
 value outside its declared range becomes \code{NA} and gets a problem text
 in the style of the type/enum problems, so the caller can append it to
-\code{failure_reason} (which also keeps \code{raw_response}).
+\code{failure_reason} (which also keeps \code{failure_response}).
 }
 \keyword{internal}

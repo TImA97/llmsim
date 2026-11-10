@@ -13,7 +13,7 @@ boot_correlations(
   repetitions = NULL,
   ci_level = 0.95,
   seed = NULL,
-  boot_df = NULL,
+  boot_means_result = NULL,
   min_n = 3
 )
 }
@@ -22,7 +22,7 @@ boot_correlations(
 i.e. a simulation result with criterion columns added.}
 
 \item{llm_col}{Name of the column that holds the model's ratings, as a
-string, e.g. \code{"rating"}. Needed unless you supply \code{boot_df}.}
+string, e.g. \code{"rating"}. Needed unless you supply \code{boot_means_result}.}
 
 \item{criterion_col}{Name of the criterion column to compare with, as a
 string, e.g. \code{"gold_rating"}.}
@@ -50,7 +50,7 @@ call gives the same result again, e.g. \code{seed = 42}. The random number
 state of your R session is left unchanged. Default \code{NULL} (different
 draws each time).}
 
-\item{boot_df}{Optional output of \code{\link[=boot_means]{boot_means()}} to reuse instead of
+\item{boot_means_result}{Optional output of \code{\link[=boot_means]{boot_means()}} to reuse instead of
 resampling again. Default \code{NULL} (resample here).}
 
 \item{min_n}{Smallest number of items needed to compute a correlation,
@@ -131,10 +131,10 @@ simulated mean and a criterion value; with fewer, it is \code{NA} and left
 out of the averages.
 
 \strong{Reusing resampled values.} Resampling can take a while. You can run
-\code{\link[=boot_means]{boot_means()}} once and pass its output as \code{boot_df}. \code{n_iter} and
-\code{repetitions} are then taken from \code{boot_df}, and \code{n_iter},
+\code{\link[=boot_means]{boot_means()}} once and pass its output as \code{boot_means_result}. \code{n_iter} and
+\code{repetitions} are then taken from \code{boot_means_result}, and \code{n_iter},
 \code{repetitions}, \code{seed} and \code{llm_col} are not used for resampling.
-Conditions that are in the result but missing from \code{boot_df} are left
+Conditions that are in the result but missing from \code{boot_means_result} are left
 out with a warning.
 
 \strong{Combined results.} All runs must have used the same items in the

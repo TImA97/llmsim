@@ -51,7 +51,7 @@
 #'   `item`, `condition_id`, `simulation_id`, `model`, `system_prompt`,
 #'   `temperature`, `item_id`, `iteration`, `number_of_retries`,
 #'   `iteration_start_time`, `duration_ms`, `tokens_in`, `tokens_out`,
-#'   `cost_usd`, `energy_kwh_share`, `failure_reason`, `raw_response` and
+#'   `cost_usd`, `energy_kwh_share`, `failure_reason`, `failure_response` and
 #'   `seed`. In particular, `temperature` cannot be a factor or a
 #'   placeholder; set it with the `ellmer_params` argument of
 #'   [llm_simulation()].

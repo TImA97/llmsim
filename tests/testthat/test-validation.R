@@ -129,7 +129,7 @@ test_that("error message lists the full reserved set", {
       system_prompt = "p",
       iterations = 1L
     ),
-    "Factor names cannot be: item, simulation_id, condition_id, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh_share, failure_reason, raw_response, seed"
+    "Factor names cannot be: item, simulation_id, condition_id, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh_share, failure_reason, failure_response, seed"
   )
 })
 

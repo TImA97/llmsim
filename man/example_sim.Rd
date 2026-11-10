@@ -14,7 +14,7 @@ columns describe the condition (\code{condition_id}, \code{iteration},
 \code{item_id}, \code{system_prompt}, \code{example}, \code{model}), the call
 (\code{temperature}, \code{seed}, \code{iteration_start_time}, \code{duration_ms},
 \code{tokens_in}, \code{tokens_out}, \code{cost_usd}, \code{energy_kwh_share},
-\code{number_of_retries}, \code{failure_reason}, \code{raw_response}) and the
+\code{number_of_retries}, \code{failure_reason}, \code{failure_response}) and the
 answer (\code{rating}, a whole number from 1 to 9). \code{cost_usd} is \code{NA}
 because local models have no price.}
 \item{\code{metadata}}{The settings of the run, the seeds, the model
@@ -48,8 +48,8 @@ Use it together with \link{example_criterion}, e.g. with \code{\link[=join_crite
 \details{
 \strong{Rejected answers.} The run used \code{value_range = list(rating = c(1, 9))}.
 Four answers were outside this range (-2, -3, -6 and -9); their \code{rating}
-is \code{NA} and \code{failure_reason} records the value. No call failed for
-technical reasons.
+is \code{NA}, \code{failure_reason} records the value and \code{failure_response} the
+model's complete answer. No call failed for technical reasons.
 
 \strong{Models.} \verb{gemma3:4b}, \verb{gemma3:12b} and \verb{llama3.1:8b}, run with Ollama
 on a local computer, all with 4-bit quantization (Q4_K_M), temperature

@@ -25,7 +25,7 @@ default_mock_chat <- function(provider, model, host_url, system_prompt, seed,
 }
 
 # Dispatch mock: one full parsed answer per call, in call order. Every
-# call offers a raw_response; the pipeline keeps it only for rejected rows.
+# call offers a failure_response; the pipeline keeps it only for rejected rows.
 mock_dispatch_parsed <- function(parsed_list) {
   n <- 0L
   function(chat_handle, prompt, response_schema) {
@@ -39,7 +39,7 @@ mock_dispatch_parsed <- function(parsed_list) {
     list(parsed = p,
          metadata = list(duration_ms = 50, tokens_in = 20L, tokens_out = 4L,
                          cost_usd = 0.001, failure_reason = NA,
-                         raw_response = gsub('" ', '"', raw, fixed = TRUE)))
+                         failure_response = gsub('" ', '"', raw, fixed = TRUE)))
   }
 }
 
@@ -125,7 +125,7 @@ test_that("value_range works with the default rating schema", {
 
 # --- Run-time rejection ------------------------------------------------------
 
-test_that("out-of-range answers become NA with a reason and keep raw_response", {
+test_that("out-of-range answers become NA with a reason and keep failure_response", {
   res <- run_vr(c(0L, 1L, 9L, 10L), list(rating = c(1, 9)))
   d <- res$data
   # bounds inclusive: 1 and 9 are kept, 0 and 10 are rejected
@@ -136,9 +136,9 @@ test_that("out-of-range answers become NA with a reason and keep raw_response", 
                "Field 'rating': 10 is outside the value range 1 to 9")
   expect_true(all(is.na(d$failure_reason[2:3])))
   # the model's answer is kept only for the rejected rows
-  expect_equal(d$raw_response[1], '{"rating": 0}')
-  expect_equal(d$raw_response[4], '{"rating": 10}')
-  expect_true(all(is.na(d$raw_response[2:3])))
+  expect_equal(d$failure_response[1], '{"rating": 0}')
+  expect_equal(d$failure_response[4], '{"rating": 10}')
+  expect_true(all(is.na(d$failure_response[2:3])))
   # range rejections trigger no retries
   expect_true(all(d$number_of_retries == 0))
   # the applied range is recorded in the metadata
@@ -204,8 +204,8 @@ test_that("type problems and range problems are reported together", {
   expect_equal(d$rating[2], 4L)
   expect_equal(d$confidence[2], 2)
   expect_true(is.na(d$failure_reason[2]))
-  # raw_response is kept for the doubly rejected call
-  expect_false(is.na(d$raw_response[1]))
+  # failure_response is kept for the doubly rejected call
+  expect_false(is.na(d$failure_response[1]))
 })
 
 # --- Checkpoints and the call-arguments hash ---------------------------------
@@ -309,8 +309,8 @@ test_that("apply_value_range matches the run-time rejection pattern", {
                  "2 values are outside the value range")
   expect_equal(out$data$rating, run_res$data$rating)
   expect_equal(out$data$failure_reason, run_res$data$failure_reason)
-  # raw_response is not touched: it stays NA (the run had no failures)
-  expect_true(all(is.na(out$data$raw_response)))
+  # failure_response is not touched: it stays NA (the run had no failures)
+  expect_true(all(is.na(out$data$failure_response)))
   # the applied ranges are recorded
   expect_equal(out$metadata$value_range, list(rating = c(1, 9)))
 })

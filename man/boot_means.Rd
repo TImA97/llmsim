@@ -62,7 +62,7 @@ Most users do not need to call it directly. \code{\link[=boot_correlations]{boot
 \code{\link[=plot_boot_correlations]{plot_boot_correlations()}} use it to show how agreement with the
 criterion grows with the number of iterations. Call \code{boot_means()}
 yourself to inspect the simulated averages, or to compute them once and
-pass them to \code{\link[=boot_correlations]{boot_correlations()}} via \code{boot_df}.
+pass them to \code{\link[=boot_correlations]{boot_correlations()}} via \code{boot_means_result}.
 }
 \details{
 \strong{Resampling.} For each value in \code{n_iter} and each item, \code{n_iter}

@@ -8,7 +8,7 @@
                         "model", "condition_id", "number_of_retries",
                         "iteration_start_time", "duration_ms",
                         "tokens_in", "tokens_out", "cost_usd", "energy_kwh_share",
-                        "failure_reason", "raw_response", "seed")
+                        "failure_reason", "failure_response", "seed")
 
 #' Standard error helper
 #' @keywords internal
@@ -84,7 +84,7 @@
 #' (`metadata$call`) is also sanitized: an inline `create_design(...)` capture
 #' or a `do.call()` resume can embed the item text in the unevaluated call, so
 #' its `design` argument is replaced with a bare symbol. In the `data`
-#' frame, `raw_response` is cleared because a model's answer can repeat the
+#' frame, `failure_response` is cleared because a model's answer can repeat the
 #' stimulus; all other columns only carry the integer `item_id` index, never
 #' the text. Idempotent: calling it again preserves the already-recorded
 #' count.
@@ -153,8 +153,8 @@
   }
 
   # A model's raw answer to a failed call can repeat the stimulus text.
-  if ("raw_response" %in% names(sim_result$data)) {
-    sim_result$data$raw_response <- NA_character_
+  if ("failure_response" %in% names(sim_result$data)) {
+    sim_result$data$failure_response <- NA_character_
   }
 
   invisible(sim_result)
@@ -189,7 +189,7 @@
 #' @details
 #' **What is removed.** The item vector in the stored settings
 #' (`metadata$call_args$items` becomes `NULL`), any copy of the items inside
-#' the stored function call (`metadata$call`), and the `raw_response`
+#' the stored function call (`metadata$call`), and the `failure_response`
 #' column, because a model's answer can repeat the item text. The number of
 #' items is kept in `metadata$n_items`, so [print()][print.sim_result] and
 #' [summary()][summary.sim_result] can still show it.
@@ -308,7 +308,8 @@ remove_items <- function(sim_result) {
 #'
 #' **Failed calls** are calls that produced no valid answer, e.g. because
 #' the server was unreachable or the answer did not match the response
-#' schema. Their reason is in the `failure_reason` column.
+#' schema. Their reason is in the `failure_reason` column, the model's
+#' complete answer (if one arrived) in `failure_response`.
 #'
 #' **Values outside value_range** is shown only when numeric answers were
 #' rejected because they lay outside a `value_range` (set in
@@ -354,8 +355,9 @@ print.sim_result <- function(x, ...) {
     0
   }
   n_failed <- sum(!is.na(data$failure_reason))
-  failed_line <- sprintf("  Failed calls: %d of %d (%.1f%%)\n", n_failed, n_rows,
-                         if (n_rows > 0) 100 * n_failed / n_rows else 0)
+  failed_line <- sprintf("  Failed calls: %d of %d (%.1f%%)%s\n", n_failed, n_rows,
+                         if (n_rows > 0) 100 * n_failed / n_rows else 0,
+                         if (n_failed > 0) "; see failure_reason, failure_response" else "")
   # Calls whose answer was rejected by a value_range (during the run or
   # later by apply_value_range()); detected via the failure_reason wording.
   n_out_of_range <- sum(._out_of_range_rows(data))

@@ -411,13 +411,13 @@ test_that("boot_correlations errors without criterion", {
                                 n_iter = c(1, 5), repetitions = 5))
 })
 
-test_that("boot_correlations accepts pre-computed boot_df", {
+test_that("boot_correlations accepts pre-computed boot_means_result", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   bdf <- boot_means(res, llm_col = "rating",
                     n_iter = c(1, 5), repetitions = 10, seed = 42)
   rpt <- boot_correlations(joined, criterion_col = "gold_rating",
-                          boot_df = bdf)
+                          boot_means_result = bdf)
 
   expect_true(is.data.frame(rpt))
   expect_true(all(c("model", "n_iter", "correlation", "boot_ci_lower", "boot_ci_upper") %in% names(rpt)))
@@ -465,15 +465,15 @@ test_that("boot_means with scalar n_iter", {
   expect_equal(length(unique(bdf$n_iter)), 1)
 })
 
-test_that("boot_correlations errors when boot_df missing required columns", {
+test_that("boot_correlations errors when boot_means_result missing required columns", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   bad_boot_df <- data.frame(model = "llama3", n_iter = 1)
   expect_error(boot_correlations(joined, criterion_col = "gold_rating",
-                                boot_df = bad_boot_df))
+                                boot_means_result = bad_boot_df))
 })
 
-test_that("boot_correlations combines boot_df groups with joined data groups", {
+test_that("boot_correlations combines boot_means_result groups with joined data groups", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   bdf <- boot_means(res, llm_col = "rating",
@@ -481,7 +481,7 @@ test_that("boot_correlations combines boot_df groups with joined data groups", {
   # boot_correlations groups by group_by cols only (default: model).
   # Even with wrong model names, the correlation computation handles it
   # by grouping — it just produces NA correlations for non-overlapping items.
-  rpt <- boot_correlations(joined, criterion_col = "gold_rating", boot_df = bdf)
+  rpt <- boot_correlations(joined, criterion_col = "gold_rating", boot_means_result = bdf)
   expect_true(is.data.frame(rpt))
 })
 
@@ -519,27 +519,27 @@ test_that("evaluate_correlations handles all-NA correlations with NA (not NaN)",
   expect_true(all(is.na(rpt$correlation)))
 })
 
-test_that("boot_correlations errors on invalid llm_col with pre-computed boot_df", {
+test_that("boot_correlations errors on invalid llm_col with pre-computed boot_means_result", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
   bdf <- boot_means(res, llm_col = "rating",
                     n_iter = c(1, 5), repetitions = 5, seed = 42)
   expect_error(boot_correlations(joined, criterion_col = "gold_rating",
-                                llm_col = "nonexistent", boot_df = bdf))
+                                llm_col = "nonexistent", boot_means_result = bdf))
 })
 
-test_that("boot_correlations warns when boot_df groups are missing", {
+test_that("boot_correlations warns when boot_means_result groups are missing", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  # Create boot_df with group_by including style, then subset to only "formal"
+  # Create boot_means_result with group_by including style, then subset to only "formal"
   bdf <- boot_means(res, llm_col = "rating",
                     n_iter = c(1, 5), repetitions = 5, seed = 42,
                     group_by = c("model", "style"))
   bdf_style_subset <- bdf[bdf$style == "formal", ]
   expect_warning(boot_correlations(joined, criterion_col = "gold_rating",
-                                  boot_df = bdf_style_subset,
+                                  boot_means_result = bdf_style_subset,
                                   group_by = c("model", "style")),
-                 "boot_df lacks")
+                 "boot_means_result lacks")
 })
 
 test_that("._clip_ci clips out-of-bounds CIs", {

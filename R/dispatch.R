@@ -353,7 +353,7 @@
         tokens_out    = tokens_out,
         cost_usd      = cost_usd,
         failure_reason = NA,
-        raw_response  = ._last_response_text(chat_handle)
+        failure_response  = ._last_response_text(chat_handle)
       )
     )
   }, error = function(e) {
@@ -365,7 +365,7 @@
         tokens_out    = NA,
         cost_usd      = NA,
         failure_reason = conditionMessage(e),
-        raw_response  = ._last_response_text(chat_handle),
+        failure_response  = ._last_response_text(chat_handle),
         retryable     = ._is_retryable_condition(e)
       )
     )

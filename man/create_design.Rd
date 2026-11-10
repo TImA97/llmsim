@@ -53,7 +53,7 @@ must differ from the built-in columns of the design and the result:
 \code{item}, \code{condition_id}, \code{simulation_id}, \code{model}, \code{system_prompt},
 \code{temperature}, \code{item_id}, \code{iteration}, \code{number_of_retries},
 \code{iteration_start_time}, \code{duration_ms}, \code{tokens_in}, \code{tokens_out},
-\code{cost_usd}, \code{energy_kwh_share}, \code{failure_reason}, \code{raw_response} and
+\code{cost_usd}, \code{energy_kwh_share}, \code{failure_reason}, \code{failure_response} and
 \code{seed}. In particular, \code{temperature} cannot be a factor or a
 placeholder; set it with the \code{ellmer_params} argument of
 \code{\link[=llm_simulation]{llm_simulation()}}.}

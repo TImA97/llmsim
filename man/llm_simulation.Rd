@@ -138,7 +138,7 @@ answers to a set of words, use \code{ellmer::type_enum()} in the schema.
 
 \strong{Answers outside the range} are not used in the analyses: the value
 becomes \code{NA}, \code{failure_reason} says what the model answered and why it
-was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
+was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{failure_response} keeps the model's answer, as for other invalid
 answers. The other fields of the same call are kept. There are no
 retries: with the same seed a retry would usually give the same answer
 again, and a new seed would break reproducibility.
@@ -385,10 +385,14 @@ Tokens are the word pieces that models read and write.
 \item \code{failure_reason}: \code{NA} for successful calls; otherwise the error.
 Answers that did not fit their type, their enum, or a declared
 \code{value_range} are reported here as well, with the rejected value.
-\item \code{raw_response}: for failed or unusable calls (including answers
-rejected by a \code{value_range}), the model's answer as
-text (at most 10,000 characters); \code{NA} if no answer arrived and for
-successful calls.
+\item \code{failure_response}: the model's complete answer, unparsed (all
+fields together, e.g. \code{{"rating": 12}} or broken JSON; at most
+10,000 characters), for calls whose answer could not be used, i.e.
+where \code{failure_reason} is set (including answers rejected by a
+\code{value_range}). It shows what the model actually answered. \code{NA} for
+successful calls (their answer is in the response columns, e.g.
+\code{rating}) and when no answer arrived (e.g. the server was
+unreachable).
 \item \code{seed}: the seed of the call (\code{NA} where the provider ignores seeds).
 \item one column per field of \code{response_schema}, e.g. \code{rating}.
 }

@@ -17,7 +17,7 @@ plot_boot_correlations(
   facet_by = NULL,
   color_by = NULL,
   min_n = 3,
-  boot_result = NULL,
+  boot_correlations_result = NULL,
   x_label = NULL,
   dodge_width = 0.25,
   colors = NULL,
@@ -35,20 +35,20 @@ plot_boot_correlations(
 \arguments{
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
 i.e. a simulation result with criterion columns added. Not needed if
-you supply \code{boot_result}.}
+you supply \code{boot_correlations_result}.}
 
 \item{llm_col}{Name of the column that holds the model's ratings, as a
-string, e.g. \code{"rating"}. Not used with \code{boot_result}.}
+string, e.g. \code{"rating"}. Not used with \code{boot_correlations_result}.}
 
 \item{criterion_col}{Name of the criterion column to compare with, as a
 string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
 added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message. Not
-used with \code{boot_result}.}
+used with \code{boot_correlations_result}.}
 
 \item{group_by}{Names of one to three columns to draw separate lines
 for, as a character vector. Default \code{"model"}. See Details for how
 they map to colors and panels, e.g. \code{c("model", "style")} gives one
-colored line per model and one panel per style. With \code{boot_result},
+colored line per model and one panel per style. With \code{boot_correlations_result},
 use the \code{group_by} of the \code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the
 column \code{item_id}) is accepted but not useful here, because each
 correlation is computed across the items.}
@@ -58,19 +58,19 @@ as a vector of whole numbers, e.g. \code{c(1, 2, 5, 10, 20)}. Default
 \code{NULL}: the steps 1, 2, 5, 10, 20, 50, ... up to the number of
 iterations you collected per item, plus that number itself. Values
 larger than the number of iterations you collected are left out with
-a warning. Not used with \code{boot_result}.}
+a warning. Not used with \code{boot_correlations_result}.}
 
 \item{repetitions}{How often the random drawing is repeated for each
 \code{n_iter} value, a whole number. Default \code{100}. Not used with
-\code{boot_result}.}
+\code{boot_correlations_result}.}
 
 \item{seed}{A whole number that fixes the random draws, so the plot
 comes out the same each time, e.g. \code{seed = 42}. Default \code{NULL}. Not
-used with \code{boot_result}.}
+used with \code{boot_correlations_result}.}
 
 \item{ci_level}{Share of the per-repetition correlations covered by the
 error bars, a number between \code{0} and \code{1}. Default \code{0.95}. Not used
-with \code{boot_result}.}
+with \code{boot_correlations_result}.}
 
 \item{x_scale}{How the x axis is spaced: \code{"linear"} (default), \code{"log2"},
 \code{"log10"} or \code{"categorical"} (see Details).}
@@ -85,9 +85,9 @@ as a string. Default \code{NULL} uses the first \code{group_by} column.}
 
 \item{min_n}{Smallest number of items needed to compute a correlation,
 a whole number (see \code{\link[=boot_correlations]{boot_correlations()}}). Default \code{3}. Not used with
-\code{boot_result}.}
+\code{boot_correlations_result}.}
 
-\item{boot_result}{Optional table returned by \code{\link[=boot_correlations]{boot_correlations()}}.
+\item{boot_correlations_result}{Optional table returned by \code{\link[=boot_correlations]{boot_correlations()}}.
 The plot then shows exactly these numbers and nothing is recomputed,
 so a table you printed and the plot always agree. Arguments that only
 matter for the computation (\code{llm_col}, \code{criterion_col}, \code{n_iter},
@@ -149,7 +149,7 @@ then levels off; where it levels off, more iterations add little.
 
 The values come from \code{\link[=boot_correlations]{boot_correlations()}}; see there for how they are
 computed. Run \code{\link[=join_criterion]{join_criterion()}} first, or pass a table you already
-computed with \code{\link[=boot_correlations]{boot_correlations()}} as \code{boot_result}.
+computed with \code{\link[=boot_correlations]{boot_correlations()}} as \code{boot_correlations_result}.
 }
 \details{
 \strong{What the plot shows.} Each point is the mean correlation over the
@@ -203,6 +203,6 @@ plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating"
 # Plot a table computed before, so table and plot show the same numbers
 tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                          n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
-plot_boot_correlations(boot_result = tab)
+plot_boot_correlations(boot_correlations_result = tab)
 
 }

@@ -236,7 +236,7 @@ complex_schema <- ellmer::type_object(
 )
 ```
 
-Schema fields become columns in the result data frame, with the declared type: integer, double, logical, or character (strings and enums). Array and object fields are stored as JSON text (e.g. `["grief","loss"]`); convert them with `jsonlite::fromJSON()` when needed. Fields marked `required = FALSE` are `NA` when the model leaves them out. If a model returns a value that cannot be converted to the declared type (e.g. `"seven"` for an integer), the value is `NA` and `failure_reason` explains why. For failed or invalid calls, `raw_response` holds the model's answer exactly as returned, which shows whether the model ignored the schema, added text around the JSON, or misunderstood the task. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
+Schema fields become columns in the result data frame, with the declared type: integer, double, logical, or character (strings and enums). Array and object fields are stored as JSON text (e.g. `["grief","loss"]`); convert them with `jsonlite::fromJSON()` when needed. Fields marked `required = FALSE` are `NA` when the model leaves them out. If a model returns a value that cannot be converted to the declared type (e.g. `"seven"` for an integer), the value is `NA` and `failure_reason` explains why. For failed or invalid calls, `failure_response` holds the model's answer exactly as returned, which shows whether the model ignored the schema, added text around the JSON, or misunderstood the task. Use `missingness_report()` to identify which model-condition combinations have high rates of missing fields.
 
 Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 
@@ -257,7 +257,7 @@ results <- llm_simulation(design, iterations = 10,
 )
 ```
 
-A value outside its range becomes `NA` and is therefore left out of all analyses. `failure_reason` records the rejected value (e.g. `Field 'rating': 12 is outside the value range 1 to 9`), `raw_response` keeps the model's answer, and the other fields of the call (here `reasoning`, `category`, ...) are kept. Calls are not repeated: with the same seed, a model usually gives the same answer again. Only `type_integer()` and `type_number()` fields can be checked; for text answers, `type_enum()` already rejects values that are not in its list.
+A value outside its range becomes `NA` and is therefore left out of all analyses. `failure_reason` records the rejected value (e.g. `Field 'rating': 12 is outside the value range 1 to 9`), `failure_response` keeps the model's answer, and the other fields of the call (here `reasoning`, `category`, ...) are kept. Calls are not repeated: with the same seed, a model usually gives the same answer again. Only `type_integer()` and `type_number()` fields can be checked; for text answers, `type_enum()` already rejects values that are not in its list.
 
 The range is stored with the run: `continue_simulation()`, `replicate_simulation()` and `extend_simulation()` use it as well (pass `value_range = list()` to `extend_simulation()` to switch it off). To check a result after the run, e.g. with a range you decided on later:
 
@@ -712,7 +712,7 @@ plot_boot_correlations(
 
 **Showing only some conditions.** The plot functions have no argument for a subset; instead, the table or the data is filtered first. Which of the two depends on whether the other conditions should only be left out of the plot, or out of the calculation as well.
 
-To leave groups out of the plot only, compute the table with `boot_correlations()` (or `evaluate_correlations()`), keep the rows you want and pass them as `boot_result`. The plot then shows exactly the numbers of the table. Every column you filter on must be in `group_by`, in both calls:
+To leave groups out of the plot only, compute the table with `boot_correlations()` (or `evaluate_correlations()`), keep the rows you want and pass them as `boot_correlations_result`. The plot then shows exactly the numbers of the table. Every column you filter on must be in `group_by`, in both calls:
 
 ```{r, fig.asp = 0.45}
 tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
@@ -720,7 +720,7 @@ tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_ratin
                          repetitions = 20, seed = 1)
 shown <- tab[tab$model != "gemma3:4b" & tab$example == "no_example", ]
 
-plot_boot_correlations(boot_result = shown, group_by = c("model", "example"),
+plot_boot_correlations(boot_correlations_result = shown, group_by = c("model", "example"),
                        facet_by = "model", x_scale = "log2", y_limits = c(0, 1))
 ```
 

@@ -42,7 +42,7 @@ Calling \code{remove_items()} twice does no harm.
 
 \strong{What is removed.} The item vector in the stored settings
 (\code{metadata$call_args$items} becomes \code{NULL}), any copy of the items inside
-the stored function call (\code{metadata$call}), and the \code{raw_response}
+the stored function call (\code{metadata$call}), and the \code{failure_response}
 column, because a model's answer can repeat the item text. The number of
 items is kept in \code{metadata$n_items}, so \link[=print.sim_result]{print()} and
 \link[=summary.sim_result]{summary()} can still show it.

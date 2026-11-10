@@ -305,7 +305,7 @@ test_that("dodge_width shifts lines sideways and 0 switches it off", {
   expect_true(all(abs(shifted - round(shifted)) <= 0.5 * 4 / 2 + 1e-9))
 })
 
-## n_iter default, min_n, boot_result
+## n_iter default, min_n, boot_correlations_result
 
 test_that("n_iter = NULL uses steps up to the available iterations without a warning", {
   res <- mock_sim_result_pa()   # 15 iterations
@@ -330,27 +330,27 @@ test_that("min_n is passed on to boot_correlations()", {
   expect_true(all(is.na(p$data$correlation)))
 })
 
-test_that("boot_result plots a precomputed table unchanged", {
+test_that("boot_correlations_result plots a precomputed table unchanged", {
   res <- mock_sim_result_pa()
   joined <- get_joined_pa(res)
   tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                            group_by = c("model", "style"),
                            n_iter = c(1, 5), repetitions = 5, seed = 1)
-  p <- plot_boot_correlations(boot_result = tab, group_by = c("model", "style"))
+  p <- plot_boot_correlations(boot_correlations_result = tab, group_by = c("model", "style"))
   expect_equal(p$data$correlation, tab$correlation)
   expect_equal(p$data$boot_ci_lower, tab$boot_ci_lower)
 
   # Settings of the computation are ignored with a warning
   expect_warning(
-    p2 <- plot_boot_correlations(boot_result = tab, group_by = c("model", "style"),
+    p2 <- plot_boot_correlations(boot_correlations_result = tab, group_by = c("model", "style"),
                                  repetitions = 10, min_n = 3),
     "arguments are ignored: repetitions, min_n"
   )
   expect_equal(p2$data$correlation, tab$correlation)
   # A group_by that does not match the table
-  expect_error(plot_boot_correlations(boot_result = tab, group_by = "model"),
+  expect_error(plot_boot_correlations(boot_correlations_result = tab, group_by = "model"),
                "several rows per group_by combination")
-  expect_error(plot_boot_correlations(boot_result = tab, group_by = "temperature"),
+  expect_error(plot_boot_correlations(boot_correlations_result = tab, group_by = "temperature"),
                "lacks the column")
   # Neither input
   expect_error(plot_boot_correlations(), "Supply sim_result")
@@ -409,7 +409,7 @@ test_that("error bar caps are the same share of the axis on every scale", {
   tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                            n_iter = c(1, 2, 5, 10), repetitions = 3, seed = 1)
   cap_share <- function(x_scale, axis_length) {
-    p <- plot_boot_correlations(boot_result = tab, x_scale = x_scale,
+    p <- plot_boot_correlations(boot_correlations_result = tab, x_scale = x_scale,
                                 errorbar_width = 0.05)
     bars <- ggplot2::layer_data(p, 3)   # the error bars
     unique(round((bars$xmax - bars$xmin) / axis_length, 10))

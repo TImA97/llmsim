@@ -177,7 +177,7 @@
 #' Runs right after [._extract_schema_fields()]: every non-`NA` field
 #' value outside its declared range becomes `NA` and gets a problem text
 #' in the style of the type/enum problems, so the caller can append it to
-#' `failure_reason` (which also keeps `raw_response`).
+#' `failure_reason` (which also keeps `failure_response`).
 #'
 #' @param schema_fields The one-row data frame from [._extract_schema_fields()].
 #' @param value_range The normalized named list from [._validate_value_range()].
@@ -277,9 +277,9 @@
 #' by the run's own `value_range`) stays `NA`: a wider range cannot bring
 #' a rejected value back. The rejected value itself is in `failure_reason`.
 #'
-#' **`raw_response` is not touched.** The model's answer is no longer
+#' **`failure_response` is not touched.** The model's answer is no longer
 #' available after the run, so values rejected by this function keep
-#' `raw_response` as it is (usually `NA`); only `failure_reason` records
+#' `failure_response` as it is (usually `NA`); only `failure_reason` records
 #' what the value was.
 #'
 #' **What is recorded.** `result$metadata$value_range` holds the rule that

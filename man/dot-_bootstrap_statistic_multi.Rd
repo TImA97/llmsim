@@ -2,11 +2,11 @@
 % Please edit documentation in R/aggregate_simulation.R
 \name{._bootstrap_statistic_multi}
 \alias{._bootstrap_statistic_multi}
-\title{Bootstrap a multi-value statistic, returning an n_boot x n_values matrix}
+\title{Bootstrap a multi-value statistic, returning an repetitions x n_values matrix}
 \usage{
-._bootstrap_statistic_multi(vals, fun, na_rm, n_boot, n_values)
+._bootstrap_statistic_multi(vals, fun, na_rm, repetitions, n_values)
 }
 \description{
-Bootstrap a multi-value statistic, returning an n_boot x n_values matrix
+Bootstrap a multi-value statistic, returning an repetitions x n_values matrix
 }
 \keyword{internal}

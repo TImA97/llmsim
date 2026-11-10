@@ -25,7 +25,7 @@
         Factors: 
           example:      2 levels
         Iterations: 2
-        Failed calls: 1 of 24 (4.2%)
+        Failed calls: 1 of 24 (4.2%); see failure_reason, failure_response
         Missing responses: 4.2%
         Duration:   <time>
 
@@ -112,7 +112,7 @@
         Simulations: 2
           sim 1: 3 items, 2 iterations, 24 rows
           sim 2: 3 items, 2 iterations, 24 rows
-        Failed calls: 2 of 48 (4.2%)
+        Failed calls: 2 of 48 (4.2%); see failure_reason, failure_response
         Missing responses: 4.2%
         Durations:  <time>
 

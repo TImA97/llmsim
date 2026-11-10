@@ -193,7 +193,7 @@ test_that("multi-value fun (quantile) returns separate columns per value", {
 
   result <- aggregate_simulation(sim, fun = function(x, na.rm = TRUE) {
     quantile(x, probs = c(0.25, 0.75), na.rm = na.rm)
-  }, boot = TRUE, n_boot = 500)
+  }, boot = TRUE, repetitions = 500)
 
   # Separate columns per quantile position
   expect_true("rating_agg.25" %in% names(result))
@@ -298,7 +298,7 @@ test_that("grouping by factor column works", {
 test_that("bootstrap CI for fun = sd is consistent with the statistic", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 10, n_factors = 1)
 
-  result <- aggregate_simulation(sim, fun = sd, ci_level = 0.95, boot = TRUE, n_boot = 500)
+  result <- aggregate_simulation(sim, fun = sd, ci_level = 0.95, boot = TRUE, repetitions = 500)
 
   # The CI should be around the sd value, not the mean
   # CI lower should be >= 0 (sd is non-negative)
@@ -326,7 +326,7 @@ test_that("analytical CI for fun = mean is consistent", {
 test_that("boot = TRUE uses percentile CI method", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 10, n_factors = 1)
 
-  result <- aggregate_simulation(sim, fun = sd, ci_level = 0.95, boot = TRUE, n_boot = 500)
+  result <- aggregate_simulation(sim, fun = sd, ci_level = 0.95, boot = TRUE, repetitions = 500)
 
   # CI should be non-negative for sd
   expect_true(all(result$rating_ci_lower >= 0))
@@ -334,28 +334,28 @@ test_that("boot = TRUE uses percentile CI method", {
   expect_true(all(result$rating_ci_upper >= result$rating_agg))
 })
 
-test_that("metadata includes boot and n_boot parameters", {
+test_that("metadata includes boot and repetitions parameters", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
-  result <- aggregate_simulation(sim, boot = TRUE, n_boot = 250)
+  result <- aggregate_simulation(sim, boot = TRUE, repetitions = 250)
 
   meta <- attr(result, "aggregate_metadata")
   expect_equal(meta$boot, TRUE)
-  expect_equal(meta$n_boot, 250)
+  expect_equal(meta$repetitions, 250)
 })
 
-test_that("n_boot validation rejects values < 2 when boot = TRUE", {
+test_that("repetitions validation rejects values < 2 when boot = TRUE", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
-  expect_error(aggregate_simulation(sim, boot = TRUE, n_boot = 1),
-               "n_boot")
+  expect_error(aggregate_simulation(sim, boot = TRUE, repetitions = 1),
+               "repetitions")
 })
 
-test_that("n_boot is not validated when boot = FALSE", {
+test_that("repetitions is not validated when boot = FALSE", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
   expect_no_error(
-    aggregate_simulation(sim, boot = FALSE, n_boot = 1)
+    aggregate_simulation(sim, boot = FALSE, repetitions = 1)
   )
 })
 

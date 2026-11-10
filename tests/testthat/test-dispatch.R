@@ -31,7 +31,7 @@ test_that("returns a list with the expected structure", {
   expect_type(result, "list")
   expect_named(result, c("parsed", "metadata"))
   expect_type(result$metadata, "list")
-  expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason", "raw_response"))
+  expect_named(result$metadata, c("duration_ms", "tokens_in", "tokens_out", "cost_usd", "failure_reason", "failure_response"))
 })
 
 test_that("a 0-row get_tokens() records success with NA usage", {

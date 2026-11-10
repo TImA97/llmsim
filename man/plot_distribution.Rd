@@ -6,7 +6,7 @@
 \usage{
 plot_distribution(
   sim_result,
-  value_col = "rating",
+  llm_col = "rating",
   facet_by = NULL,
   geom = "histogram",
   bin_width = NULL,
@@ -16,7 +16,7 @@ plot_distribution(
 \arguments{
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{value_col}{Name of the column to plot, as a string. Usually a
+\item{llm_col}{Name of the column to plot, as a string. Usually a
 field of your \code{response_schema}. Default \code{"rating"}. Missing values
 (\code{NA}, e.g. from failed calls or answers outside a \code{value_range}) are
 left out.}

@@ -153,9 +153,9 @@ test_that("plot_distribution with geom=density works", {
   expect_true(inherits(p, "gg"))
 })
 
-test_that("plot_distribution errors on bad value_col", {
+test_that("plot_distribution errors on bad llm_col", {
   res <- mock_sim_result()
-  expect_error(llmsim::plot_distribution(res, value_col = "nonexistent"))
+  expect_error(llmsim::plot_distribution(res, llm_col = "nonexistent"))
 })
 
 test_that("plot_distribution errors on bad facet_by", {

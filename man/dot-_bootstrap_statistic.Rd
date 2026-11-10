@@ -4,7 +4,7 @@
 \alias{._bootstrap_statistic}
 \title{Bootstrap a statistic by resampling and applying fun}
 \usage{
-._bootstrap_statistic(vals, fun, na_rm, n_boot)
+._bootstrap_statistic(vals, fun, na_rm, repetitions)
 }
 \description{
 Bootstrap a statistic by resampling and applying fun

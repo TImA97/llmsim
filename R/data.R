@@ -22,7 +22,7 @@
 #'       `item_id`, `system_prompt`, `example`, `model`), the call
 #'       (`temperature`, `seed`, `iteration_start_time`, `duration_ms`,
 #'       `tokens_in`, `tokens_out`, `cost_usd`, `energy_kwh_share`,
-#'       `number_of_retries`, `failure_reason`, `raw_response`) and the
+#'       `number_of_retries`, `failure_reason`, `failure_response`) and the
 #'       answer (`rating`, a whole number from 1 to 9). `cost_usd` is `NA`
 #'       because local models have no price.}
 #'     \item{`metadata`}{The settings of the run, the seeds, the model
@@ -35,8 +35,8 @@
 #' @details
 #' **Rejected answers.** The run used `value_range = list(rating = c(1, 9))`.
 #' Four answers were outside this range (-2, -3, -6 and -9); their `rating`
-#' is `NA` and `failure_reason` records the value. No call failed for
-#' technical reasons.
+#' is `NA`, `failure_reason` records the value and `failure_response` the
+#' model's complete answer. No call failed for technical reasons.
 #'
 #' **Models.** `gemma3:4b`, `gemma3:12b` and `llama3.1:8b`, run with Ollama
 #' on a local computer, all with 4-bit quantization (Q4_K_M), temperature

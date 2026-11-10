@@ -14,7 +14,7 @@ aggregate_simulation(
   ci_lower_bound = NULL,
   ci_upper_bound = NULL,
   boot = FALSE,
-  n_boot = 1000
+  repetitions = 1000
 )
 }
 \arguments{
@@ -58,7 +58,7 @@ the scale.}
 \item{boot}{Whether SE and interval come from the bootstrap (\code{TRUE}) or
 the usual formula (\code{FALSE}, default). See Details.}
 
-\item{n_boot}{Number of bootstrap resamples, a whole number of at least
+\item{repetitions}{Number of bootstrap resamples, a whole number of at least
 \code{2}. Only used with \code{boot = TRUE}. Default \code{1000}.}
 }
 \value{
@@ -108,7 +108,7 @@ This formula fits the mean only. For other summaries, use \code{boot = TRUE};
 a warning reminds you when \code{fun} is not \code{mean}.
 
 \strong{Bootstrap.} With \code{boot = TRUE}, the values of a group are resampled
-with replacement \code{n_boot} times and \code{fun} is applied to each resample.
+with replacement \code{repetitions} times and \code{fun} is applied to each resample.
 SE is the standard deviation of these results, and the interval runs
 from their lower to their upper percentile (e.g. 2.5th and 97.5th for
 \code{ci_level = 0.95}). This works for any summary, e.g. the median.
@@ -139,7 +139,7 @@ aggregate_simulation(example_sim, group_by = "model",
 # Share of ratings above 5, as a one-sided formula (data is x; NAs are
 # removed before the call); boot = TRUE gives a fitting interval
 aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
-                     boot = TRUE, n_boot = 200)
+                     boot = TRUE, repetitions = 200)
 
 }
 \seealso{

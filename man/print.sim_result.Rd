@@ -26,7 +26,8 @@ iterations, and how long the run took.
 
 \strong{Failed calls} are calls that produced no valid answer, e.g. because
 the server was unreachable or the answer did not match the response
-schema. Their reason is in the \code{failure_reason} column.
+schema. Their reason is in the \code{failure_reason} column, the model's
+complete answer (if one arrived) in \code{failure_response}.
 
 \strong{Values outside value_range} is shown only when numeric answers were
 rejected because they lay outside a \code{value_range} (set in

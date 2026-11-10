@@ -794,7 +794,7 @@ test_that("stripping items also clears raw responses that may repeat them", {
     ._dispatch_llm = function(chat_handle, prompt, response_schema) {
       list(parsed = NULL,
            metadata = modifyList(ok_meta, list(failure_reason = "bad answer",
-                                               raw_response = paste("I rate", prompt))))
+                                               failure_response = paste("I rate", prompt))))
     },
     .package = "llmsim"
   )
@@ -802,9 +802,9 @@ test_that("stripping items also clears raw responses that may repeat them", {
                                   models = "m1", system_prompt = "")
   res <- suppressWarnings(llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
                                                  response_schema = rating_schema))
-  expect_match(res$data$raw_response, "SECRET_STIMULUS")
+  expect_match(res$data$failure_response, "SECRET_STIMULUS")
   stripped <- llmsim::remove_items(res)
-  expect_true(all(is.na(stripped$data$raw_response)))
+  expect_true(all(is.na(stripped$data$failure_response)))
   path <- withr::local_tempfile(fileext = ".tar.gz")
   suppressWarnings(llmsim::archive_simulation(stripped, path))
   exdir <- withr::local_tempdir()

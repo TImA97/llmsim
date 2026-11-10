@@ -74,7 +74,7 @@ See `?example_sim` for how the data was made.
 
 ### Before your first real run
 
-- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `raw_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
+- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `failure_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
 - Always set `checkpoint_dir` to a stable folder for long runs. Progress is saved every `checkpoint_interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
 - Use `call_order = "random_within_model"` (local models) or `"random"` (cloud APIs) so that changes over the course of a run do not line up with your conditions.
 - Use `cost_summary(pilot, extrapolate = ...)` to estimate the duration and cost of the full run.
@@ -154,7 +154,7 @@ Each row describes one LLM call:
 | `tokens_in`, `tokens_out`, `cost_usd` | Usage as reported by the provider |
 | `energy_kwh_share` | Estimated share of the measured energy (see `track_energy`; the measured blocks are in `metadata$energy_blocks`) |
 | `number_of_retries`, `failure_reason` | Retries and error message (`NA` on success); also lists answers rejected because of their type, enum or `value_range` |
-| `raw_response` | The model's answer as returned, for failed or invalid calls only (including answers outside a `value_range`) |
+| `failure_response` | The model's answer as returned, for failed or invalid calls only (including answers outside a `value_range`) |
 
 plus one column per field of the response schema.
 
@@ -240,10 +240,10 @@ stability <- boot_correlations(
   criterion_col = "gold_rating",
   n_iter = c(1, 2, 3)
 )
-plot_boot_correlations(boot_result = stability)
+plot_boot_correlations(boot_correlations_result = stability)
 ```
 
-Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran; without `n_iter`, both functions choose steps up to that number. Passing the table as `boot_result` plots exactly its numbers; `plot_boot_correlations(joined, ...)` computes them itself. `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
+Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran; without `n_iter`, both functions choose steps up to that number. Passing the table as `boot_correlations_result` plots exactly its numbers; `plot_boot_correlations(joined, ...)` computes them itself. `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
 
 ## Plotting
 
@@ -252,7 +252,7 @@ Simulates studies that asked each model 1, 2, 5, ... times per item, averages th
 ```r
 plot_distribution(
   joined,
-  value_col = "rating",
+  llm_col = "rating",
   facet_by = "model",
   geom = "histogram",
   bin_width = 1
@@ -472,7 +472,7 @@ errs <- evaluate_errors(
 # --- Plot ---
 plot_distribution(
   joined,
-  value_col = "rating",
+  llm_col = "rating",
   facet_by = "model",
   geom = "histogram",
   bin_width = 1

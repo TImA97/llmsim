@@ -144,7 +144,7 @@ test_that("malformed JSON from the model is recorded as a failure", {
   expect_type(res$data$rating, "integer")
   expect_true(all(!is.na(res$data$failure_reason)))
   # The model's answer is kept for inspection
-  expect_equal(res$data$raw_response, rep("not json at all", 4))
+  expect_equal(res$data$failure_response, rep("not json at all", 4))
 })
 
 test_that("raw responses are kept only for invalid answers", {
@@ -160,9 +160,9 @@ test_that("raw responses are kept only for invalid answers", {
     ),
     "1 of 4 LLM calls failed"
   )
-  expect_match(res$data$raw_response[1], '"seven"', fixed = TRUE)
-  expect_true(all(is.na(res$data$raw_response[-1])))
-  expect_type(res$data$raw_response, "character")
+  expect_match(res$data$failure_response[1], '"seven"', fixed = TRUE)
+  expect_true(all(is.na(res$data$failure_response[-1])))
+  expect_type(res$data$failure_response, "character")
 })
 
 test_that("no raw response is recorded when the request itself fails", {
@@ -175,7 +175,7 @@ test_that("no raw response is recorded when the request itself fails", {
     provider = "openai_compatible", host_url = "http://fake-server/v1",
     response_schema = schema, track_energy = "off"
   ))
-  expect_true(all(is.na(res$data$raw_response)))
+  expect_true(all(is.na(res$data$failure_response)))
 })
 
 # --- LM Studio through ellmer's own chat_lmstudio() ------------------------

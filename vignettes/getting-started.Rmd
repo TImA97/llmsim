@@ -202,10 +202,10 @@ table(results$data$failure_reason, useNA = "ifany")
 
 # What did the model actually answer when its response could not be used?
 failed <- results$data[!is.na(results$data$failure_reason), ]
-head(failed[, c("model", "failure_reason", "raw_response")])
+head(failed[, c("model", "failure_reason", "failure_response")])
 ```
 
-In the example run, no call failed for technical reasons, but `llama3.1:8b` answered four times with a negative number (e.g. `-6`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `raw_response` shows the model's answer as it arrived.
+In the example run, no call failed for technical reasons, but `llama3.1:8b` answered four times with a negative number (e.g. `-6`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `failure_response` shows the model's answer as it arrived.
 
 To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.
 
@@ -237,7 +237,7 @@ aggregate_simulation(results, fun = median, boot = TRUE)
 aggregate_simulation(results, ci_lower_bound = 1, ci_upper_bound = 9)
 ```
 
-For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The default `group_by = "item"` groups by item: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise; `n_boot` sets the number of bootstrap draws, default 1000). **`ci_lower_bound`** and **`ci_upper_bound`** clip the CI to the natural range of your scale.
+For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The default `group_by = "item"` groups by item: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise; `repetitions` sets the number of bootstrap draws, default 1000). **`ci_lower_bound`** and **`ci_upper_bound`** clip the CI to the natural range of your scale.
 
 ## Join Criterion Data
 
@@ -345,11 +345,11 @@ bdf <- boot_means(
 agg_results <- boot_correlations(
   joined,
   criterion_col = "gold_rating",
-  boot_df = bdf
+  boot_means_result = bdf
 )
 ```
 
-When `boot_df` is provided, `boot_correlations()` derives `n_iter` and `repetitions` from the data — only `criterion_col` is needed to compute the correlations.
+When `boot_means_result` is provided, `boot_correlations()` derives `n_iter` and `repetitions` from the data — only `criterion_col` is needed to compute the correlations.
 
 ## Plotting
 
@@ -360,7 +360,7 @@ Visualizes the spread of LLM ratings. Use this to check whether the model is usi
 ```{r}
 plot_distribution(
   joined,
-  value_col = "rating",
+  llm_col = "rating",
   facet_by = "model",
   geom = "histogram",
   bin_width = 1
@@ -399,7 +399,7 @@ plot_boot_correlations(
 )
 ```
 
-The function takes the same arguments as `boot_correlations()` and computes the values itself. To plot a table you already computed, so that the plot shows exactly its numbers, pass it as `boot_result`, e.g. `plot_boot_correlations(boot_result = agg_results, group_by = c("model", "example"))`. Lines with similar values are shifted slightly sideways so they do not hide each other (`dodge_width`), and `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
+The function takes the same arguments as `boot_correlations()` and computes the values itself. To plot a table you already computed, so that the plot shows exactly its numbers, pass it as `boot_correlations_result`, e.g. `plot_boot_correlations(boot_correlations_result = agg_results, group_by = c("model", "example"))`. Lines with similar values are shifted slightly sideways so they do not hide each other (`dodge_width`), and `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
 
 All plotting functions return `ggplot2` objects, so you can further customize them. The package also provides `theme_simulation()` -- a minimal theme you can apply with `+ theme_simulation()`.
 

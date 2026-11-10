@@ -177,7 +177,7 @@
 #'   **Answers outside the range** are not used in the analyses: the value
 #'   becomes `NA`, `failure_reason` says what the model answered and why it
 #'   was rejected (e.g. `Field 'rating': 12 is outside the value range 1 to
-#'   9`), and `raw_response` keeps the model's answer, as for other invalid
+#'   9`), and `failure_response` keeps the model's answer, as for other invalid
 #'   answers. The other fields of the same call are kept. There are no
 #'   retries: with the same seed a retry would usually give the same answer
 #'   again, and a new seed would break reproducibility.
@@ -402,10 +402,14 @@
 #'   - `failure_reason`: `NA` for successful calls; otherwise the error.
 #'     Answers that did not fit their type, their enum, or a declared
 #'     `value_range` are reported here as well, with the rejected value.
-#'   - `raw_response`: for failed or unusable calls (including answers
-#'     rejected by a `value_range`), the model's answer as
-#'     text (at most 10,000 characters); `NA` if no answer arrived and for
-#'     successful calls.
+#'   - `failure_response`: the model's complete answer, unparsed (all
+#'     fields together, e.g. `{"rating": 12}` or broken JSON; at most
+#'     10,000 characters), for calls whose answer could not be used, i.e.
+#'     where `failure_reason` is set (including answers rejected by a
+#'     `value_range`). It shows what the model actually answered. `NA` for
+#'     successful calls (their answer is in the response columns, e.g.
+#'     `rating`) and when no answer arrived (e.g. the server was
+#'     unreachable).
 #'   - `seed`: the seed of the call (`NA` where the provider ignores seeds).
 #'   - one column per field of `response_schema`, e.g. `rating`.
 #'
@@ -1418,7 +1422,7 @@ llm_simulation <- function(design,
   # Values outside a declared value_range are rejected the same way: NA +
   # problem text, while the other fields of the call are kept. The check
   # runs here, while the model's answer is still available, so the
-  # raw_response rule below keeps it for these rows without extra code.
+  # failure_response rule below keeps it for these rows without extra code.
   if (!is.null(value_range)) {
     vr_check <- ._check_value_range(schema_fields, value_range)
     schema_fields <- vr_check$fields
@@ -1431,11 +1435,11 @@ llm_simulation <- function(design,
   }
   # The model's raw answer is kept only for failed or invalid calls, where it
   # shows what the model actually returned (capped to keep results small).
-  raw_response <- llm_result$metadata$raw_response
-  raw_response <- if (is.na(failure_reason) || is.null(raw_response)) {
+  failure_response <- llm_result$metadata$failure_response
+  failure_response <- if (is.na(failure_reason) || is.null(failure_response)) {
     NA_character_
   } else {
-    substr(as.character(raw_response), 1, 10000)
+    substr(as.character(failure_response), 1, 10000)
   }
 
   if (show_errors && !is.na(failure_reason)) {
@@ -1461,7 +1465,7 @@ llm_simulation <- function(design,
     tokens_out           = llm_result$metadata$tokens_out,
     cost_usd             = llm_result$metadata$cost_usd,
     failure_reason       = as.character(failure_reason),
-    raw_response         = raw_response,
+    failure_response     = failure_response,
     number_of_retries    = llm_result$metadata$number_of_retries,
     seed                 = if (isFALSE(attr(chat_handle, "seed_applied"))) NA_real_ else seed,
     # Filled in by the simulation loop when the call's energy block ends

@@ -20,7 +20,7 @@ records the original item count in \code{metadata$n_items}. The stored call
 (\code{metadata$call}) is also sanitized: an inline \code{create_design(...)} capture
 or a \code{do.call()} resume can embed the item text in the unevaluated call, so
 its \code{design} argument is replaced with a bare symbol. In the \code{data}
-frame, \code{raw_response} is cleared because a model's answer can repeat the
+frame, \code{failure_response} is cleared because a model's answer can repeat the
 stimulus; all other columns only carry the integer \code{item_id} index, never
 the text. Idempotent: calling it again preserves the already-recorded
 count.

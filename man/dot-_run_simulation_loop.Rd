@@ -139,7 +139,7 @@ answers to a set of words, use \code{ellmer::type_enum()} in the schema.
 
 \strong{Answers outside the range} are not used in the analyses: the value
 becomes \code{NA}, \code{failure_reason} says what the model answered and why it
-was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
+was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{failure_response} keeps the model's answer, as for other invalid
 answers. The other fields of the same call are kept. There are no
 retries: with the same seed a retry would usually give the same answer
 again, and a new seed would break reproducibility.

@@ -33,9 +33,9 @@ want a stricter one than the run used.
 by the run's own \code{value_range}) stays \code{NA}: a wider range cannot bring
 a rejected value back. The rejected value itself is in \code{failure_reason}.
 
-\strong{\code{raw_response} is not touched.} The model's answer is no longer
+\strong{\code{failure_response} is not touched.} The model's answer is no longer
 available after the run, so values rejected by this function keep
-\code{raw_response} as it is (usually \code{NA}); only \code{failure_reason} records
+\code{failure_response} as it is (usually \code{NA}); only \code{failure_reason} records
 what the value was.
 
 \strong{What is recorded.} \code{result$metadata$value_range} holds the rule that

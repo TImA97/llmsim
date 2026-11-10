@@ -29,7 +29,7 @@
 #' a warning reminds you when `fun` is not `mean`.
 #'
 #' **Bootstrap.** With `boot = TRUE`, the values of a group are resampled
-#' with replacement `n_boot` times and `fun` is applied to each resample.
+#' with replacement `repetitions` times and `fun` is applied to each resample.
 #' SE is the standard deviation of these results, and the interval runs
 #' from their lower to their upper percentile (e.g. 2.5th and 97.5th for
 #' `ci_level = 0.95`). This works for any summary, e.g. the median.
@@ -78,7 +78,7 @@
 #'   the scale.
 #' @param boot Whether SE and interval come from the bootstrap (`TRUE`) or
 #'   the usual formula (`FALSE`, default). See Details.
-#' @param n_boot Number of bootstrap resamples, a whole number of at least
+#' @param repetitions Number of bootstrap resamples, a whole number of at least
 #'   `2`. Only used with `boot = TRUE`. Default `1000`.
 #'
 #' @return With `group_by = NULL` or `""`: the result data, one row per
@@ -115,7 +115,7 @@
 #' # Share of ratings above 5, as a one-sided formula (data is x; NAs are
 #' # removed before the call); boot = TRUE gives a fitting interval
 #' aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
-#'                      boot = TRUE, n_boot = 200)
+#'                      boot = TRUE, repetitions = 200)
 #'
 aggregate_simulation <- function(sim_result,
                                  group_by = c("item"),
@@ -126,12 +126,12 @@ aggregate_simulation <- function(sim_result,
                                  ci_lower_bound = NULL,
                                  ci_upper_bound = NULL,
                                  boot = FALSE,
-                                 n_boot = 1000) {
+                                 repetitions = 1000) {
 
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertLogical(na_rm, len = 1)
   checkmate::assertLogical(boot, len = 1)
-  if (boot) checkmate::assertInt(n_boot, lower = 2)
+  if (boot) checkmate::assertInt(repetitions, lower = 2)
 
   if (!is.null(ci_level)) {
     checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
@@ -294,7 +294,7 @@ aggregate_simulation <- function(sim_result,
         }
 
         boot_matrix <- if (boot && !is.null(ci_level)) {
-          ._bootstrap_statistic_multi(vals, fun, na_rm, n_boot, n_vals)
+          ._bootstrap_statistic_multi(vals, fun, na_rm, repetitions, n_vals)
         } else {
           NULL
         }
@@ -318,7 +318,7 @@ aggregate_simulation <- function(sim_result,
         if (!is.null(ci_level)) {
           ci <- if (boot) {
             ._compute_boot_ci(
-              ._bootstrap_statistic(vals, fun, na_rm, n_boot),
+              ._bootstrap_statistic(vals, fun, na_rm, repetitions),
               ci_level, ci_lower_bound, ci_upper_bound,
               n_obs = sum(!is.na(vals))
             )
@@ -347,7 +347,7 @@ aggregate_simulation <- function(sim_result,
     n_values       = multi_info$n_values,
     value_names    = multi_info$names,
     boot           = boot,
-    n_boot         = n_boot
+    repetitions         = repetitions
   )
 
   result
@@ -497,13 +497,13 @@ aggregate_simulation <- function(sim_result,
 
 #' Bootstrap a statistic by resampling and applying fun
 #' @keywords internal
-._bootstrap_statistic <- function(vals, fun, na_rm, n_boot) {
+._bootstrap_statistic <- function(vals, fun, na_rm, repetitions) {
   n <- length(vals)
   if (n < 2) {
-    return(rep(as.numeric(._call_fun(vals, fun, na_rm)), n_boot))
+    return(rep(as.numeric(._call_fun(vals, fun, na_rm)), repetitions))
   }
   boot_stats <- vapply(
-    seq_len(n_boot),
+    seq_len(repetitions),
     function(.) ._call_fun(sample(vals, size = n, replace = TRUE), fun, na_rm),
     FUN.VALUE = numeric(1)
   )
@@ -523,16 +523,16 @@ aggregate_simulation <- function(sim_result,
 #' @keywords internal
 ._sanitize_name <- function(x) gsub("[^a-zA-Z0-9._-]", "", x)
 
-#' Bootstrap a multi-value statistic, returning an n_boot x n_values matrix
+#' Bootstrap a multi-value statistic, returning an repetitions x n_values matrix
 #' @keywords internal
-._bootstrap_statistic_multi <- function(vals, fun, na_rm, n_boot, n_values) {
+._bootstrap_statistic_multi <- function(vals, fun, na_rm, repetitions, n_values) {
   n <- length(vals)
   if (n < 2) {
     single <- ._call_fun(vals, fun, na_rm)
-    return(matrix(single, nrow = n_boot, ncol = n_values, byrow = TRUE))
+    return(matrix(single, nrow = repetitions, ncol = n_values, byrow = TRUE))
   }
-  boot_matrix <- matrix(NA_real_, nrow = n_boot, ncol = n_values)
-  for (b in seq_len(n_boot)) {
+  boot_matrix <- matrix(NA_real_, nrow = repetitions, ncol = n_values)
+  for (b in seq_len(repetitions)) {
     sampled       <- sample(vals, size = n, replace = TRUE)
     boot_matrix[b, ] <- ._call_fun(sampled, fun, na_rm)
   }

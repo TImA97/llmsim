@@ -70,6 +70,9 @@ items <- c(
 The prompt template uses `{{placeholder}}` syntax. The `{{item}}` placeholder is reserved and automatically filled from the stimuli vector. Any other placeholder must be defined in the `factors` argument of `create_design()`:
 
 ```{r}
+# paste0() joins the pieces without a separator: each piece ends with its own
+# space, and so do the non-empty example levels, so the empty level leaves
+# no double space
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
@@ -425,7 +428,7 @@ missingness_report(joined, group_by = c("model", "example"), threshold = 0.05)
 
 ## Setting API Keys
 
-You can use any provider supported by `ellmer` (OpenAI, Anthropic, LM Studio, etc.) by changing the `provider` and `host_url` arguments. API keys are set via environment variables.
+You can use any provider supported by `ellmer` (OpenAI, Anthropic, LM Studio, etc.) by changing the `provider` and `host_url` arguments. API keys are set via environment variables. To keep a key for all future R sessions, add a line such as `OPENAI_API_KEY=sk-...` to the file `.Renviron` in your home folder and restart R; `usethis::edit_r_environ()` (from the package usethis) opens that file for you. `Sys.setenv()`, as below, sets the key for the current session only. Keep keys out of scripts you share.
 
 With OpenAI:
 

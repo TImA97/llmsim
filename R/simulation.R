@@ -387,10 +387,21 @@
 #'   and ellmer, information about the R session, and the labels of slimmed
 #'   factor levels.
 #'
+#' @section Checking the models:
+#' Before the first call, a chat is created once for every model that still
+#' has calls to run. For Ollama and LM Studio, 'ellmer' then checks that the
+#' server is running and the model is installed. A model that cannot be
+#' used stops the run at once with an error naming it, so a misspelled
+#' third model does not wait until the first two have run. Failures during
+#' the run (e.g. an answer that does not fit the schema) do not stop it;
+#' they are recorded in `failure_reason`.
+#'
 #' @section Prompt templates:
 #' Prompt templates use `{{placeholder}}` markers. The placeholder
-#' `{{item}}` is filled with each item of the design. Every other
-#' placeholder needs a factor of the same name in [create_design()].
+#' `{{item}}` is filled with each item of the design, `{{model}}` and
+#' `{{system_prompt}}` with the model name and system prompt of the
+#' condition. Every other placeholder needs a factor of the same name in
+#' [create_design()].
 #'
 #' @section Energy measurement:
 #' Measuring a single call would slow the run down: `codecarbon` needs about
@@ -440,7 +451,7 @@
 #' design <- create_design(
 #'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
 #'   items = c("Item A", "Item B", "Item C"),
-#'   models = c("llama3.1:8b", "mistral"),
+#'   models = c("llama3.1:8b", "gemma3:4b"),
 #'   system_prompt = "You are a helpful rater.",
 #'   factors = list(style = c("formal", "casual"))
 #' )
@@ -696,6 +707,13 @@ llm_simulation <- function(design,
     Sys.time()
   }
   call_args$started_at <- sim_start_time
+
+  # A model that cannot be used (wrong name, model not installed, server not
+  # running) stops the run here, before any call is made and before the
+  # energy tracker starts. Only models with calls still to run are checked.
+  remaining_models <- tasks$model[run_order][seq_len(total_calls) > result_count]
+  ._check_models_usable(remaining_models, provider = provider,
+                        host_url = host_url, ellmer_params = ellmer_params, ...)
 
   # Optional per-call energy tracking (codecarbon via reticulate). "auto"
   # tracks when at least one model runs locally, "on" always tracks, "off"

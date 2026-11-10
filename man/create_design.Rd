@@ -26,7 +26,7 @@ of the same name in \code{factors}.}
 in place of \code{{{item}}}.}
 
 \item{models}{The names of the models to use, as a vector of text, e.g.
-\code{c("llama3.1:8b", "mistral")}. To use models from several providers,
+\code{c("llama3.1:8b", "gemma3:4b")}. To use models from several providers,
 put the provider in front of the name, e.g. \code{"openai/gpt-4.1-nano"}
 (see the \code{provider} argument of \code{\link[=llm_simulation]{llm_simulation()}}).}
 
@@ -103,7 +103,7 @@ breaks are not counted.
 design <- create_design(
   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
   items = c("Item A", "Item B", "Item C"),
-  models = c("llama3.1:8b", "mistral"),
+  models = c("llama3.1:8b", "gemma3:4b"),
   system_prompt = "You are a helpful rater.",
   factors = list(style = c("formal", "casual"))
 )

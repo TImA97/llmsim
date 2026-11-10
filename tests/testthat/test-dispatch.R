@@ -266,8 +266,9 @@ test_that("mixed-provider designs send each model to its own endpoint", {
   )
   urls <- vapply(seen, function(x) unname(x["base_url"]), character(1))
   names_seen <- vapply(seen, function(x) unname(x["name"]), character(1))
-  expect_equal(names_seen, c("ollama/llama3", "openai/gpt-4.1-nano"))
-  expect_equal(urls, c("http://localhost:11434", NA))
+  # One chat per model in the check before the run, then one per call
+  expect_equal(names_seen, rep(c("ollama/llama3", "openai/gpt-4.1-nano"), 2))
+  expect_equal(urls, rep(c("http://localhost:11434", NA), 2))
   expect_equal(res$metadata$endpoints$base_url, c("http://localhost:11434", NA))
 })
 
@@ -335,4 +336,29 @@ test_that("routers and OpenAI-compatible servers keep vendor prefixes in model I
   expect_equal(ep$provider, "openrouter")
   expect_equal(ep$chat_name, "openrouter/openai/gpt-4o-mini")
   expect_null(ep$base_url)
+})
+
+test_that("a model that cannot be used stops the run before any call", {
+  calls <- 0L
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, ...) {
+      if (model == "missing") stop("Model \"missing\" is not installed locally.")
+      list()
+    },
+    ._dispatch_llm = function(...) {
+      calls <<- calls + 1L
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = 0, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  d <- llmsim::create_design("Rate {{item}}.", items = c("a", "b"),
+                             models = c("ok", "missing"), system_prompt = "")
+  expect_error(
+    llmsim::llm_simulation(d, iterations = 1, verbose = FALSE,
+                           response_schema = ellmer::type_object(rating = ellmer::type_integer())),
+    "Model \"missing\" cannot be used, so no calls were made"
+  )
+  expect_equal(calls, 0L)
 })

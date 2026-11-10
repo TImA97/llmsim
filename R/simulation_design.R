@@ -26,7 +26,7 @@
 #'   `c("a sunny day", "a traffic jam")`. Each item is put into the prompt
 #'   in place of `{{item}}`.
 #' @param models The names of the models to use, as a vector of text, e.g.
-#'   `c("llama3.1:8b", "mistral")`. To use models from several providers,
+#'   `c("llama3.1:8b", "gemma3:4b")`. To use models from several providers,
 #'   put the provider in front of the name, e.g. `"openai/gpt-4.1-nano"`
 #'   (see the `provider` argument of [llm_simulation()]).
 #' @param system_prompt One or more system prompts, as a vector of text. A
@@ -83,7 +83,7 @@
 #' design <- create_design(
 #'   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
 #'   items = c("Item A", "Item B", "Item C"),
-#'   models = c("llama3.1:8b", "mistral"),
+#'   models = c("llama3.1:8b", "gemma3:4b"),
 #'   system_prompt = "You are a helpful rater.",
 #'   factors = list(style = c("formal", "casual"))
 #' )

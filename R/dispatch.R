@@ -218,6 +218,39 @@
   endpoints
 }
 
+#' Check that every model can be used before the run starts
+#'
+#' Creates one chat per model, as the run does before each call. For some
+#' providers this contacts the server: 'ellmer' checks for Ollama and
+#' LM Studio that the server is running and the model is installed. A wrong
+#' model name or an unreachable server therefore stops the run before the
+#' first call, before the energy tracker starts, and before the calls of
+#' other models have run.
+#'
+#' @param models Character vector of model names (with provider prefix if
+#'   given).
+#' @param provider,host_url,ellmer_params,... As for [._create_chat_handle()].
+#'
+#' @return `invisible(NULL)`; an error naming the model if a chat cannot be
+#'   created.
+#'
+#' @keywords internal
+._check_models_usable <- function(models, provider, host_url,
+                                  ellmer_params = NULL, ...) {
+  for (m in unique(as.character(models))) {
+    tryCatch(
+      ._create_chat_handle(provider = provider, model = m, host_url = host_url,
+                           system_prompt = "", seed = 1L,
+                           ellmer_params = ._model_params(ellmer_params, m), ...),
+      error = function(e) {
+        stop("Model \"", m, "\" cannot be used, so no calls were made:\n",
+             conditionMessage(e), call. = FALSE)
+      }
+    )
+  }
+  invisible(NULL)
+}
+
 #' Create an ellmer chat handle for a provider + model combination
 #'
 #' Uses `ellmer::chat()` as the generic interface. The provider and endpoint

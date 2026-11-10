@@ -53,6 +53,9 @@ items <- c(
   "under the weather"
 )
 
+# paste0() joins the pieces without a separator: each piece ends with its own
+# space, and so do the non-empty example levels, so the empty level leaves
+# no double space
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
@@ -274,7 +277,8 @@ stricter$metadata$value_range
 When making many sequential API calls, some rate-limited providers benefit from a small delay between requests:
 
 ```{r, eval = FALSE}
-# Ensure API key is set via environment variable (replace with your own key)
+# Set the API key for this session (replace with your own key), or put it in
+# .Renviron, e.g. with usethis::edit_r_environ()
 Sys.setenv(OPENAI_API_KEY = "sk-...")
 
 # OpenAI models have their own names, so the design needs them
@@ -341,8 +345,10 @@ extended <- extend_simulation(results, items = c(items, "new item 1", "new item 
 extended <- extend_simulation(results, ellmer_params = list(temperature = 0.5))
 
 # Extend with additional models
-extended <- extend_simulation(results, models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b", "mistral"))
+extended <- extend_simulation(results, models = c("gemma3:4b", "gemma3:12b", "llama3.1:8b", "mistral:7b"))
 ```
+
+With Ollama, a new model must be installed first (`ollama pull mistral:7b` in a terminal). `llm_simulation()` and `extend_simulation()` check every model before the first call, so a model that is missing or misspelled stops the run at once.
 
 All original settings (provider, host URL, retry configuration, response schema) are preserved. Only the parameters you explicitly override change. Besides `iterations`, `items`, `ellmer_params` and `models`, you can override `prompt`, `system_prompt`, `factors`, `response_schema`, `value_range`, `provider` and `host_url`.
 
@@ -360,7 +366,7 @@ design_a <- create_design(prompt = prompt, items = items, factors = factors,
 design_b <- create_design(prompt = prompt, items = items, factors = factors,
                           models = "gemma3:4b", system_prompt = "")
 design_c <- create_design(prompt = prompt, items = items, factors = factors,
-                          models = "mistral", system_prompt = "")
+                          models = "mistral:7b", system_prompt = "")
 
 results_a <- llm_simulation(design_a, iterations = 2, provider = "ollama",
                             host_url = "http://localhost:11434", response_schema = schema)

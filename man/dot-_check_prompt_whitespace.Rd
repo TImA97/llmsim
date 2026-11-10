@@ -18,8 +18,8 @@ with a space.
 Two or more spaces or tabs in a row in a filled prompt usually come from
 an empty factor level or a level that starts or ends with a space (e.g.
 \code{"Rate {{example}} this item"} with \code{example = ""}). Line breaks are not
-counted, so paragraphs in a template are fine. Models and system prompts
-do not change the prompt text, so each combination of item and factor
-levels is filled once.
+counted, so paragraphs in a template are fine. Each combination of item
+and factor levels is filled once; models and system prompts only when
+the prompt contains \code{{{model}}} or \code{{{system_prompt}}}.
 }
 \keyword{internal}

@@ -39,6 +39,9 @@ items <- c(
   "under the weather"
 )
 
+# paste0() joins the pieces without a separator: each piece ends with its own
+# space, and so do the non-empty example levels, so the empty level leaves
+# no double space
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",

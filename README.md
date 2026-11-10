@@ -21,6 +21,13 @@ Building the vignettes needs the packages `knitr` and `rmarkdown` and the progra
 
 ## Quick Start
 
+A study takes two steps, each with its own object:
+
+1. `create_design()` describes the study (prompt template, items, models, system prompts, factors) and returns a `sim_design` object. Nothing is sent to a model yet.
+2. `llm_simulation()` runs the design and returns a `sim_result` object with one row per model call.
+
+Both are ordinary R lists with a class (S3 objects), so `print()`, `summary()` and `$` work on them as usual.
+
 ```r
 library(llmsim)
 library(ellmer)
@@ -47,11 +54,15 @@ results <- llm_simulation(
 results
 ```
 
-For cloud providers (OpenAI, Anthropic, ...), set the API key as an environment variable, e.g. in `~/.Renviron`:
+Nothing is changed in place: functions that work on a result, such as `join_criterion()`, `apply_value_range()` or `extend_simulation()`, return a new object and leave the one you passed unchanged. Assign the return value to keep it.
+
+For cloud providers (OpenAI, Anthropic, ...), set the API key as an environment variable. To keep it for all future R sessions, add a line such as `OPENAI_API_KEY=sk-...` to the file `.Renviron` in your home folder and restart R; `usethis::edit_r_environ()` (from the package usethis) opens that file for you. For the current session only:
 
 ```r
-Sys.setenv(OPENAI_API_KEY = "sk-...")  # or OPENAI_API_KEY=sk-... in .Renviron
+Sys.setenv(OPENAI_API_KEY = "sk-...")
 ```
+
+Keep keys out of scripts you share.
 
 Avoid passing `api_key = ...` to `llm_simulation()` when a design mixes providers: arguments in `...` are forwarded to every model's chat. Keys passed through `...` are never stored in results, checkpoints or simulation archives.
 
@@ -83,12 +94,13 @@ See `?example_sim` for how the data was made.
 
 ## How It Works
 
-`llm_simulation()` builds a full factorial design from the inputs you give it:
+`create_design()` crosses the inputs you give it into a full factorial design, and `llm_simulation()` runs it:
 
 - **Items** -- the stimuli (words, phrases, sentences, etc.) to rate
 - **Factors** -- a named list where each element is a vector of level values. Each list element becomes a factor column crossed with all others
 - **Models** -- one or more model names (as recognized by your LLM backend)
-- **Iterations** -- independent repetitions of the full design via `iterations`
+- **System prompts** -- one or more system prompts, crossed like the models
+- **Iterations** -- independent repetitions of the full design via `iterations` of `llm_simulation()`
 
 Every combination is called once per iteration. For example, 9 items x 4 factor levels x 2 models x 5 iterations = 360 LLM calls.
 
@@ -102,7 +114,26 @@ The `prompt` argument accepts a string with `{{placeholder}}` markers:
 | `{{model}}`, `{{system_prompt}}` | The current model name / system prompt (auto-filled) |
 | `{{...}}` | Any other placeholder must match a factor name in `factors` |
 
+For example:
+
+```r
+design <- create_design(
+  prompt = "Rate how {{item}} makes a person feel, from 1 to 9. Answer in a {{style}} tone.",
+  items = c("happy day", "dark cloud"),
+  models = "llama3.1:8b",
+  system_prompt = "",
+  factors = list(style = c("formal", "casual"))
+)
+show_prompts(design)
+#> [1] "Rate how happy day makes a person feel, from 1 to 9. Answer in a formal tone."
+#> [2] "Rate how dark cloud makes a person feel, from 1 to 9. Answer in a formal tone."
+#> [3] "Rate how happy day makes a person feel, from 1 to 9. Answer in a casual tone."
+#> [4] "Rate how dark cloud makes a person feel, from 1 to 9. Answer in a casual tone."
+```
+
 You can also load a prompt from a `.md` or `.txt` file by passing the file path as `prompt`. Placeholders are only filled in the prompt, not in system prompts; to vary the system prompt, pass several system prompts as a vector.
+
+Mind the spaces around a placeholder whose level can be empty: `"Rate {{example}} this"` with `example = ""` gives `"Rate  this"` (two spaces). Write `"Rate {{example}}this"` and let the non-empty levels end with a space instead. `create_design()` warns when a filled prompt contains two or more spaces in a row.
 
 ### Response Schemas
 
@@ -119,21 +150,21 @@ Each named field becomes a column in the result data frame, with the declared ty
 
 ### Experimental Factors
 
-Factors are a named list of vectors. The name becomes the column name; the vector values are the levels:
+Factors are a named list of vectors. The name of each element is the placeholder in the prompt and becomes a column of the result; the vector values are the levels:
 
 ```r
 factors <- list(
   example = c(
-    "",
-    "Examples of a low rating are grain and dull.",
-    "Examples of a high rating are gun and thrill.",
-    "Examples of both ends are provided."
+    no_example   = "",
+    lower_anchor = "Examples of a low rating are grain and dull. ",
+    upper_anchor = "Examples of a high rating are gun and thrill. ",
+    both_anchors = "Examples of a low rating are grain and dull, of a high rating gun and thrill. "
   ),
   scale_wording = c("1-9", "0-100")
 )
 ```
 
-This creates 4 x 2 = 8 condition combinations, each crossed with every item, model, and iteration.
+This creates 4 x 2 = 8 condition combinations, each crossed with every item, model, and iteration. Naming the levels (`no_example`, `lower_anchor`, ...) is optional but helps: long levels are replaced by their names in the result (see [Factor Level Slimming](#factor-level-slimming)), so tables and plots show `no_example` or `both_anchors` instead of `example_1` or the full text.
 
 ## Result Object
 
@@ -166,9 +197,27 @@ When factor levels are long text strings, the `max_text_length` parameter replac
 
 ## Analysis
 
-Once you have simulation results, you can compare the LLM ratings with a criterion: a reference value for each item, such as human ratings or known true values. Run `?llmsim` in R for an overview of all functions.
+Once you have simulation results, you can compare the LLM ratings with a criterion: a reference value for each item, such as human ratings or known true values.
+
+### Overview of Functions
+
+| Step | Functions |
+|---|---|
+| Describe the study | `create_design()`, `show_prompts()`, `expand_design()`, `write_design_csv()` |
+| Run it | `llm_simulation()` with `checkpoint_options()` and `retry_options()`; `continue_simulation()` after an interruption |
+| Look at the result | `print()`, `summary()`, `cost_summary()`, `missingness_report()`, `apply_value_range()` |
+| Compare with a criterion | `join_criterion()`, `evaluate_correlations()`, `evaluate_errors()`, `boot_correlations()`, `boot_means()` |
+| Summarise per group | `aggregate_simulation()` |
+| Plot | `plot_distribution()`, `plot_correlations()`, `plot_boot_correlations()`, `theme_simulation()` |
+| Add to or repeat a run | `extend_simulation()`, `combine_simulations()`, `replicate_simulation()` |
+| Share | `archive_simulation()`, `read_simulation_archive()`, `remove_items()` |
+| Example data | `example_sim`, `example_criterion` |
+
+Each function has a help page with examples, e.g. `?join_criterion`; `?llmsim` gives the same overview in R.
 
 ### Joining Criterion Data
+
+The result does not hold the item texts in its rows: it identifies each item by `item_id`, its position in the `items` vector of `create_design()`. `join_criterion()` looks up the text of each row's item and matches it against a column of the criterion data (`key_col`). To match by position instead, pass `by = "item_id"` and give the criterion a column with the numbers `1`, `2`, ...
 
 ```r
 # Criterion values for the three Quick Start items (made up for this example)
@@ -186,7 +235,7 @@ joined <- join_criterion(
 )
 ```
 
-This appends criterion columns to the simulation data, matched on item text. The examples below use `joined`.
+This adds the criterion columns to the simulation data and returns a new `sim_result`. The examples below use `joined`.
 
 It also works on combined results (e.g. from `combine_simulations()` or `extend_simulation()`): each row is matched using the items vector of its own simulated run, so different runs may use different item sets.
 
@@ -215,7 +264,7 @@ errs <- evaluate_errors(
 )
 ```
 
-Returns Mean Absolute Error (MAE) and Root Mean Square Error (RMSE) per group.
+For each group, returns the mean absolute error (`mae`) and the root mean square error (`rmse`) between the model's ratings and the criterion, and the number of compared ratings (`n`). Both are distances in units of the rating scale: an MAE of 1.5 on a 1-to-9 scale means that the ratings are 1.5 points away from the criterion on average. RMSE weighs large deviations more heavily. The correlation ignores the level and spread of the ratings (a model that rates every item two points too high can still correlate perfectly); the errors show whether the ratings are at the right level. This only makes sense if the criterion is on the same scale as the ratings.
 
 ### Missingness Report
 
@@ -248,6 +297,13 @@ plot_boot_correlations(boot_correlations_result = stability)
 Simulates studies that asked each model 1, 2, 5, ... times per item, averages the answers per item and correlates the averages with the criterion. The curve usually rises and levels off; where it levels off, more iterations add little. `n_iter` can be at most the number of iterations you ran; without `n_iter`, both functions choose steps up to that number. Passing the table as `boot_correlations_result` plots exactly its numbers; `plot_boot_correlations(joined, ...)` computes them itself. `x_scale = "log2"`, `"log10"` or `"categorical"` changes the spacing of the x axis.
 
 ## Plotting
+
+The plot functions return ggplot2 objects. Print them to show the plot, change them with the usual ggplot2 functions, and save them with `ggplot2::ggsave()`:
+
+```r
+p <- plot_distribution(joined, llm_col = "rating", facet_by = "model")
+p + ggplot2::labs(title = "Ratings per model", x = "Rating")
+```
 
 ### Distribution Plot
 
@@ -343,19 +399,6 @@ In combined results the column `simulation_id` tells which run each row comes fr
 
 The following example follows the study design of Martínez et al. (2024); the prompt and factor phrasings are taken verbatim. The expressions are an illustrative set of English multi-word expressions.
 
-<!--
-@article{martinezUsingLargeLanguage2024,
-  title = {Using Large Language Models to Estimate Features of Multi-Word Expressions: {{Concreteness}}, Valence, Arousal},
-  author = {Mart{\'i}nez, Gonzalo and Molero, Juan Diego and Gonz{\'a}lez, Sandra and Conde, Javier and Brysbaert, Marc and Reviriego, Pedro},
-  year = 2024,
-  journal = {Behavior Research Methods},
-  volume = {57},
-  number = {1},
-  pages = {5},
-  doi = {10.3758/s13428-024-02515-z}
-}
--->
-
 ```r
 library(llmsim)
 library(ellmer)
@@ -385,6 +428,9 @@ items <- c(
 )
 
 # --- Prompt ---
+# paste0() joins the pieces without a separator: each piece ends with its own
+# space, and so do the non-empty example levels, so the empty level leaves
+# no double space
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
@@ -491,6 +537,10 @@ archive_simulation(results, path = "my_results.tar.gz")
 loaded <- read_simulation_archive("my_results.tar.gz")
 reproduced <- replicate_simulation(loaded)
 ```
+
+**Reference**
+
+Martínez, G., Molero, J. D., González, S., Conde, J., Brysbaert, M., & Reviriego, P. (2024). Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. *Behavior Research Methods, 57*(1), 5. https://doi.org/10.3758/s13428-024-02515-z
 
 ## Mixing Providers
 

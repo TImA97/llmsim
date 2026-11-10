@@ -379,11 +379,24 @@ Long runs can save their progress to disk and continue after a crash or an
 interruption (see \code{checkpoint}). Calls that fail are recorded, not
 dropped, so the result always has one row per planned call.
 }
+\section{Checking the models}{
+
+Before the first call, a chat is created once for every model that still
+has calls to run. For Ollama and LM Studio, 'ellmer' then checks that the
+server is running and the model is installed. A model that cannot be
+used stops the run at once with an error naming it, so a misspelled
+third model does not wait until the first two have run. Failures during
+the run (e.g. an answer that does not fit the schema) do not stop it;
+they are recorded in \code{failure_reason}.
+}
+
 \section{Prompt templates}{
 
 Prompt templates use \code{{{placeholder}}} markers. The placeholder
-\code{{{item}}} is filled with each item of the design. Every other
-placeholder needs a factor of the same name in \code{\link[=create_design]{create_design()}}.
+\code{{{item}}} is filled with each item of the design, \code{{{model}}} and
+\code{{{system_prompt}}} with the model name and system prompt of the
+condition. Every other placeholder needs a factor of the same name in
+\code{\link[=create_design]{create_design()}}.
 }
 
 \section{Energy measurement}{
@@ -440,7 +453,7 @@ not an error.
 design <- create_design(
   prompt = "Rate {{item}} on a scale of 1-5. Answer in a {{style}} tone.",
   items = c("Item A", "Item B", "Item C"),
-  models = c("llama3.1:8b", "mistral"),
+  models = c("llama3.1:8b", "gemma3:4b"),
   system_prompt = "You are a helpful rater.",
   factors = list(style = c("formal", "casual"))
 )

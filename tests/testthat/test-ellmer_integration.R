@@ -220,15 +220,16 @@ test_that("lmstudio runs end to end through ellmer's chat_lmstudio()", {
   reqs <- seen()
   urls <- vapply(reqs, function(r) r$url, character(1))
 
-  # Two model-list requests per chat creation (server check + model list),
-  # then the chat; ellmer appends /v1 itself, exactly once.
-  expect_length(reqs, 3)
+  # Two model-list requests per chat creation (server check + model list):
+  # once in the model check before the run, once for the call, then the
+  # chat; ellmer appends /v1 itself, exactly once.
+  expect_length(reqs, 5)
   expect_true(all(grepl("^http://localhost:1234/v1/", urls, fixed = FALSE)))
   expect_false(any(grepl("/v1/v1|1234//", urls)))
   expect_equal(sub("^http://localhost:1234/v1/", "", urls),
-               c("models", "models", "chat/completions"))
+               c("models", "models", "models", "models", "chat/completions"))
 
-  chat_req <- reqs[[3]]$body
+  chat_req <- reqs[[5]]$body
   expect_equal(chat_req$seed, 42)
   expect_equal(chat_req$model, "qwen/qwen3-8b")
 

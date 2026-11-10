@@ -649,7 +649,7 @@ test_that("print reports failed calls and missing responses", {
   expect_match(out, "Missing responses: 25.0%")
 })
 
-test_that("a failure on the very first call leaves a resumable checkpoint", {
+test_that("a model that cannot be used stops the run before a checkpoint is written", {
   dir <- withr::local_tempdir()
   fail <- TRUE
   local_mocked_bindings(
@@ -663,8 +663,13 @@ test_that("a failure on the very first call leaves a resumable checkpoint", {
     small_design(), iterations = 1, verbose = FALSE,
     response_schema = rating_schema,
     checkpoint = checkpoint_options(dir = dir))), "no server")
+  # No call was made, so there is nothing to resume; the run starts again
+  expect_false(file.exists(file.path(dir, "checkpoint.rds")))
   fail <- FALSE
-  res <- llmsim::continue_simulation(dir, verbose = FALSE)
+  res <- suppressMessages(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE,
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir)))
   expect_equal(nrow(res$data), 3)
 })
 
@@ -758,8 +763,9 @@ test_that("chat creation is retried once the run has started", {
   local_mocked_bindings(
     ._create_chat_handle = function(...) {
       n_create <<- n_create + 1
-      # The second call's setup fails twice (server restarting)
-      if (n_create %in% c(2, 3)) stop("Can't find locally running ollama.")
+      # Creation 1 is the model check before the run; the setup of the
+      # second call (creations 3 and 4) fails twice (server restarting)
+      if (n_create %in% c(3, 4)) stop("Can't find locally running ollama.")
       list()
     },
     ._dispatch_llm = function(chat_handle, prompt, response_schema) {
@@ -771,9 +777,9 @@ test_that("chat creation is retried once the run has started", {
                                 response_schema = rating_schema,
                                 retry = retry_options(backoff_base = 0, backoff_max = 0))
   expect_equal(nrow(res$data), 3)
-  expect_equal(n_create, 5)
+  expect_equal(n_create, 6)
 
-  # On the first call the error stops the run immediately
+  # An error in the model check stops the run before the first call
   n_create <- 0
   local_mocked_bindings(
     ._create_chat_handle = function(...) { n_create <<- n_create + 1; stop("model not installed") },

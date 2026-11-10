@@ -15,8 +15,9 @@
 #' 1. **Describe the study** with [create_design()]: the prompt template,
 #'    the items, the models, the system prompts and the factors. Check the
 #'    prompts with [show_prompts()] or [expand_design()].
-#' 2. **Run it** with [llm_simulation()]. Set `checkpoint_dir` for long
-#'    runs, so that progress is saved.
+#' 2. **Run it** with [llm_simulation()]. For long runs, set a folder with
+#'    `checkpoint = checkpoint_options(dir = ...)`, so that progress is
+#'    saved.
 #' 3. **Look at the result** with `print()`, `summary()` and
 #'    [cost_summary()]; check failed calls in the `failure_reason` column.
 #'    Numeric answers outside a declared range are rejected by
@@ -61,7 +62,7 @@
 #'   [continue_simulation()] reuses them and refuses different values,
 #'   because they would change the remaining calls; [replicate_simulation()]
 #'   and [extend_simulation()] reuse them unless you pass a new value.
-#' * **Settings of [llm_simulation()]** such as `max_retries` cannot be
+#' * **Settings of [llm_simulation()]** such as `retry` cannot be
 #'   changed through `...` of [continue_simulation()]; they are taken from
 #'   the checkpoint, and such arguments are dropped with a warning.
 #'

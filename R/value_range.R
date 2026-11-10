@@ -428,3 +428,106 @@ apply_value_range <- function(sim_result, value_range) {
   }
   vr
 }
+
+#' The value range recorded for one column of a result
+#'
+#' Collects the ranges recorded in `metadata$value_range` for `col` over
+#' all runs whose response schema has the field. A combined result gets
+#' the widest range (lowest minimum, highest maximum). A bound is `NA` if
+#' a run has no range for the field or leaves that end open, because the
+#' values of that run are then not limited on that side.
+#'
+#' @param sim_result A `sim_result` object.
+#' @param col Name of a schema field.
+#'
+#' @return A list with `range` (`c(minimum, maximum)`, `NA` for no bound)
+#'   and `integer` (`TRUE` if every run declares the field with
+#'   `ellmer::type_integer()`).
+#'
+#' @keywords internal
+._recorded_value_range <- function(sim_result, col) {
+  none <- list(range = c(NA_real_, NA_real_), integer = FALSE)
+  call_args <- sim_result[["metadata"]][["call_args"]]
+  if (is.null(call_args)) return(none)
+  single <- is.list(call_args) && "prompt" %in% names(call_args)
+  runs <- if (single) list(call_args) else call_args
+  ranges <- tryCatch(._value_range_by_run(sim_result[["metadata"]], length(runs)),
+                     error = function(e) NULL)
+  if (is.null(ranges)) return(none)
+
+  lows <- highs <- numeric()
+  is_int <- logical()
+  for (i in seq_along(runs)) {
+    s <- if (is.list(runs[[i]])) runs[[i]][["response_schema"]] else NULL
+    if (!inherits(s, "ellmer::TypeObject") || !col %in% names(s@properties)) next
+    is_int <- c(is_int, identical(._schema_r_type(s@properties[[col]]), "integer"))
+    r <- ranges[[i]][[col]]
+    if (is.null(r)) r <- c(NA_real_, NA_real_)
+    lows <- c(lows, r[1])
+    highs <- c(highs, r[2])
+  }
+  if (length(lows) == 0) return(none)
+  list(range = c(if (anyNA(lows)) NA_real_ else min(lows),
+                 if (anyNA(highs)) NA_real_ else max(highs)),
+       integer = all(is_int))
+}
+
+#' Text for a value range in a message
+#'
+#' @param range `c(minimum, maximum)` with `NA` for an open end.
+#'
+#' @return E.g. `"1 to 9"`, `"at least 0"` or `"at most 100"`.
+#'
+#' @keywords internal
+._range_label <- function(range) {
+  if (!is.na(range[1]) && !is.na(range[2])) {
+    paste(._fmt_value_num(range[1]), "to", ._fmt_value_num(range[2]))
+  } else if (!is.na(range[1])) {
+    paste("at least", ._fmt_value_num(range[1]))
+  } else {
+    paste("at most", ._fmt_value_num(range[2]))
+  }
+}
+
+#' Point out value-range bounds the model is not told about
+#'
+#' The range check does not reach the model. A bound that appears neither
+#' in the prompt texts nor in the description of its field is probably
+#' unknown to the model; a message names such bounds. A number counts as
+#' stated if it appears on its own, not as part of a longer number (`9`
+#' is found in "1 to 9" and "9.0", not in "19" or "0.9").
+#'
+#' @param value_range The validated `value_range` (or `NULL`).
+#' @param response_schema The `ellmer::type_object()` schema.
+#' @param texts Prompt template, factor levels and system prompts.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._note_unstated_range <- function(value_range, response_schema, texts) {
+  if (is.null(value_range)) return(invisible(NULL))
+  texts <- as.character(texts)
+  missing <- character()
+  for (field in names(value_range)) {
+    desc <- tryCatch(response_schema@properties[[field]]@description,
+                     error = function(e) NULL)
+    pool <- paste(c(texts, desc), collapse = "\n")
+    for (b in value_range[[field]]) {
+      if (is.na(b)) next
+      num <- ._fmt_value_num(b)
+      pattern <- paste0("(?<![0-9.])", gsub(".", "\\.", num, fixed = TRUE),
+                        "(\\.0+)?(?![0-9]|\\.[0-9])")
+      if (!grepl(pattern, pool, perl = TRUE)) {
+        missing <- c(missing, paste0(field, ": ", num))
+      }
+    }
+  }
+  if (length(missing) > 0) {
+    message("value_range: ", paste(missing, collapse = ", "),
+            if (length(missing) == 1) " does" else " do",
+            " not appear in the prompt or the field description. The range ",
+            "check does not tell the model about the range, so state it in ",
+            "the prompt or in the schema, e.g. type_integer(\"Rating from 1 to 9\").")
+  }
+  invisible(NULL)
+}

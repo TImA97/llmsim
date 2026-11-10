@@ -72,10 +72,19 @@
 #' @param ci_level Confidence level of the interval, a number between `0`
 #'   and `1` (exclusive). Default `0.95`. `NULL` skips SE and interval.
 #' @param ci_lower_bound,ci_upper_bound Lowest and highest value the
-#'   interval may reach, as numbers, or `NULL` (default) for no limit.
-#'   Use them for bounded rating scales: on a 1-5 scale,
-#'   `ci_lower_bound = 1` and `ci_upper_bound = 5` keep the interval within
-#'   the scale.
+#'   interval may reach. Three options:
+#'   * `"value_range"` (default): the limits of the `value_range` of the
+#'     run (see [llm_simulation()] and [apply_value_range()]), for each
+#'     column separately, with a message saying which limits are used. A
+#'     mean or median of values between 1 and 9 lies between 1 and 9 as
+#'     well, so the interval is kept within the scale too. These limits are
+#'     only used with `fun = mean` and `fun = median`; other summaries (e.g.
+#'     a standard deviation or a share) can lie outside the value range, so
+#'     their interval gets no limit. A column without a recorded range gets
+#'     no limit either.
+#'   * a number, e.g. `ci_lower_bound = 1` and `ci_upper_bound = 5` for a
+#'     1-5 scale: the same limit for all columns.
+#'   * `NULL`: no limit.
 #' @param boot Whether SE and interval come from the bootstrap (`TRUE`) or
 #'   the usual formula (`FALSE`, default). See Details.
 #' @param repetitions Number of bootstrap resamples, a whole number of at least
@@ -108,9 +117,11 @@
 #' # Mean rating per model and item
 #' head(aggregate_simulation(example_sim, group_by = c("model", "item")))
 #'
-#' # Mean rating per model, keeping the CI within the 1-9 scale
+#' # Mean rating per model; the CI stays within the value range of the
+#' # run (1 to 9). NULL removes the limits.
+#' aggregate_simulation(example_sim, group_by = "model")
 #' aggregate_simulation(example_sim, group_by = "model",
-#'                      ci_lower_bound = 1, ci_upper_bound = 9)
+#'                      ci_lower_bound = NULL, ci_upper_bound = NULL)
 #'
 #' # Share of ratings above 5, as a one-sided formula (data is x; NAs are
 #' # removed before the call); boot = TRUE gives a fitting interval
@@ -123,8 +134,8 @@ aggregate_simulation <- function(sim_result,
                                  fun = mean,
                                  na_rm = TRUE,
                                  ci_level = 0.95,
-                                 ci_lower_bound = NULL,
-                                 ci_upper_bound = NULL,
+                                 ci_lower_bound = "value_range",
+                                 ci_upper_bound = "value_range",
                                  boot = FALSE,
                                  repetitions = 1000) {
 
@@ -140,9 +151,10 @@ aggregate_simulation <- function(sim_result,
     }
   }
 
-  if (!is.null(ci_lower_bound)) checkmate::assertNumber(ci_lower_bound, finite = TRUE, .var.name = "ci_lower_bound")
-  if (!is.null(ci_upper_bound)) checkmate::assertNumber(ci_upper_bound, finite = TRUE, .var.name = "ci_upper_bound")
-  if (!is.null(ci_lower_bound) && !is.null(ci_upper_bound) && ci_lower_bound >= ci_upper_bound) {
+  ._check_ci_bound(ci_lower_bound, "ci_lower_bound")
+  ._check_ci_bound(ci_upper_bound, "ci_upper_bound")
+  if (is.numeric(ci_lower_bound) && is.numeric(ci_upper_bound) &&
+      ci_lower_bound >= ci_upper_bound) {
     stop("ci_lower_bound must be less than ci_upper_bound when both are specified.", call. = FALSE)
   }
 
@@ -241,6 +253,10 @@ aggregate_simulation <- function(sim_result,
          paste(missing_content, collapse = ", "))
   }
 
+  # Limits of the interval per column
+  bounds <- ._resolve_ci_bounds(sim_result, content_cols, ci_lower_bound,
+                                ci_upper_bound, fun_label, ci_level)
+
   # Test fun on a sample to determine if it returns scalar or vector
   multi_info <- ._is_multi_value_fun(fun, data, content_cols, na_rm)
   is_multi   <- multi_info$is_multi
@@ -303,10 +319,10 @@ aggregate_simulation <- function(sim_result,
           row[[paste0(col, "_agg", suffixes[j])]] <- agg_val[j]
           if (!is.null(ci_level)) {
             ci <- if (boot) {
-              ._compute_boot_ci(boot_matrix[, j], ci_level, ci_lower_bound, ci_upper_bound,
+              ._compute_boot_ci(boot_matrix[, j], ci_level, bounds[[col]][1], bounds[[col]][2],
                                 n_obs = sum(!is.na(vals)))
             } else {
-              ._compute_analytical_ci(agg_val[j], vals, ci_level, ci_lower_bound, ci_upper_bound)
+              ._compute_analytical_ci(agg_val[j], vals, ci_level, bounds[[col]][1], bounds[[col]][2])
             }
             row[[paste0(col, "_se", suffixes[j])]]       <- ci$se
             row[[paste0(col, "_ci_lower", suffixes[j])]] <- ci$ci_lower
@@ -319,11 +335,11 @@ aggregate_simulation <- function(sim_result,
           ci <- if (boot) {
             ._compute_boot_ci(
               ._bootstrap_statistic(vals, fun, na_rm, repetitions),
-              ci_level, ci_lower_bound, ci_upper_bound,
+              ci_level, bounds[[col]][1], bounds[[col]][2],
               n_obs = sum(!is.na(vals))
             )
           } else {
-            ._compute_analytical_ci(agg_val, vals, ci_level, ci_lower_bound, ci_upper_bound)
+            ._compute_analytical_ci(agg_val, vals, ci_level, bounds[[col]][1], bounds[[col]][2])
           }
           row[[paste0(col, "_se")]]       <- ci$se
           row[[paste0(col, "_ci_lower")]] <- ci$ci_lower
@@ -343,16 +359,81 @@ aggregate_simulation <- function(sim_result,
     fun_name       = ._fun_clean_name(fun_label),
     fun_expression = fun_label,
     ci_level       = ci_level,
+    ci_bounds      = bounds,
     is_multi_value = multi_info$is_multi,
     n_values       = multi_info$n_values,
     value_names    = multi_info$names,
     boot           = boot,
-    repetitions         = repetitions
+    repetitions    = repetitions
   )
 
   result
 }
 
+
+#' Check a ci_lower_bound or ci_upper_bound argument
+#'
+#' @param x The value given: `"value_range"`, a finite number, or `NULL`.
+#' @param name Argument name for the error message.
+#'
+#' @return `invisible(NULL)`; an error for other values.
+#'
+#' @keywords internal
+._check_ci_bound <- function(x, name) {
+  if (is.null(x) || identical(x, "value_range")) return(invisible(NULL))
+  if (!checkmate::testNumber(x, finite = TRUE)) {
+    stop("`", name, "` must be \"value_range\", a number or NULL.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Limits of the confidence interval per column
+#'
+#' Numbers apply to all columns and `NULL` means no limit. With
+#' `"value_range"`, each column gets the range recorded for it in the
+#' result, if `fun` is `mean` or `median`; a message names the limits used.
+#'
+#' @param sim_result A `sim_result` object.
+#' @param cols The summarised columns.
+#' @param lower,upper The `ci_lower_bound` and `ci_upper_bound` arguments.
+#' @param fun_label The `fun` argument as written by the user.
+#' @param ci_level The `ci_level` argument; `NULL` means no interval and
+#'   no message.
+#'
+#' @return A named list with one `c(lower, upper)` per column, `NA` for no
+#'   limit on that side.
+#'
+#' @keywords internal
+._resolve_ci_bounds <- function(sim_result, cols, lower, upper, fun_label, ci_level) {
+  location <- grepl("^((base::)?mean|(stats::)?median)$", fun_label)
+  use_lower <- identical(lower, "value_range")
+  use_upper <- identical(upper, "value_range")
+  used <- character()
+  bounds <- lapply(stats::setNames(cols, cols), function(col) {
+    recorded <- if (location && (use_lower || use_upper)) {
+      ._recorded_value_range(sim_result, col)$range
+    } else {
+      c(NA_real_, NA_real_)
+    }
+    pick <- function(arg, rec) {
+      if (identical(arg, "value_range")) rec else if (is.null(arg)) NA_real_ else arg
+    }
+    from_range <- c(use_lower, use_upper) & !is.na(recorded)
+    if (any(from_range)) {
+      shown <- recorded
+      shown[!from_range] <- NA_real_
+      used <<- c(used, paste0(col, ": ", ._range_label(shown)))
+    }
+    c(pick(lower, recorded[1]), pick(upper, recorded[2]))
+  })
+  if (!is.null(ci_level) && length(used) > 0) {
+    message("aggregate_simulation(): confidence intervals are kept within ",
+            "the value range of the run (", paste(used, collapse = "; "),
+            "). Set ci_lower_bound and ci_upper_bound to other numbers, or ",
+            "to NULL for no limit.")
+  }
+  bounds
+}
 
 #' Resolve "item" alias to "item_id" column name
 #'
@@ -451,8 +532,9 @@ aggregate_simulation <- function(sim_result,
 #' Clip CI bounds to user-specified limits (NA-safe)
 #' @keywords internal
 ._clip_ci_bounds <- function(ci_lower, ci_upper, lo_bound = NULL, hi_bound = NULL) {
-  if (!is.null(lo_bound)) ci_lower <- pmax(ci_lower, lo_bound)
-  if (!is.null(hi_bound)) ci_upper <- pmin(ci_upper, hi_bound)
+  # NULL or NA: no limit on that side
+  if (length(lo_bound) == 1 && !is.na(lo_bound)) ci_lower <- pmax(ci_lower, lo_bound)
+  if (length(hi_bound) == 1 && !is.na(hi_bound)) ci_upper <- pmin(ci_upper, hi_bound)
   list(lower = ci_lower, upper = ci_upper)
 }
 

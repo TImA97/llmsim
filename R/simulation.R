@@ -71,7 +71,7 @@
 #' call, such as its duration, the number of tokens, the cost and any error.
 #'
 #' Long runs can save their progress to disk and continue after a crash or an
-#' interruption (see `checkpoint_dir`). Calls that fail are recorded, not
+#' interruption (see `checkpoint`). Calls that fail are recorded, not
 #' dropped, so the result always has one row per planned call.
 #'
 #' @param design The study design, created with [create_design()]. It holds
@@ -184,8 +184,10 @@
 #'
 #'   **Tip.** The check does not tell the model anything: state the range
 #'   in the prompt or in the schema description as well (e.g.
-#'   `type_integer("Rating from 1 to 9")`). To check a result you already
-#'   have, use [apply_value_range()].
+#'   `type_integer("Rating from 1 to 9")`). A message points out bounds
+#'   that appear neither in the prompt (template, factor levels, system
+#'   prompts) nor in the field description (shown with `verbose = TRUE`).
+#'   To check a result you already have, use [apply_value_range()].
 #' @param seeds The random seeds, as a vector of whole numbers with one seed
 #'   per call. Default `NULL`, which draws them for you.
 #'
@@ -211,66 +213,18 @@
 #'   Anthropic): their calls are sent without a seed, their `seed` column is
 #'   `NA`, and you get a warning. Even with a seed, answers can differ
 #'   between computers, software versions and model updates.
-#' @param checkpoint_dir A folder for saving progress during the run, as
-#'   text, e.g. `"checkpoints/study1"`. Default `NULL`: nothing is saved
-#'   during the run, which is fine for short runs.
-#'
-#'   A checkpoint is a file with all answers collected so far. It is saved
-#'   as `checkpoint.rds` in this folder every `checkpoint_interval` calls,
-#'   and also when the run stops because of an error or because you
-#'   interrupt it (Ctrl-C or Esc). The folder is created if it does not
-#'   exist.
-#'
-#'   **Continuing a run.** Call [continue_simulation()] with the same folder,
-#'   or call `llm_simulation()` again with the same arguments. The run then
-#'   starts after the last saved call. If the folder holds a checkpoint from
-#'   a run with other settings, you get an error instead.
-#'
-#'   **What may change when continuing.** Settings that do not change the
-#'   calls themselves: `delay`, `max_text_length`, `track_energy`,
-#'   `strip_items`, `checkpoint_interval`, `cleanup_on_success`, `verbose`,
-#'   `show_errors`, and credentials such as an API key. Everything else
-#'   (the design, `iterations`, `provider`, `host_url`, `response_schema`,
-#'   `value_range`, `seeds`, `ellmer_params`, `call_order`, retry settings
-#'   and other `...` options) must be the same as in the interrupted run.
-#'   To apply a different `value_range` afterwards, use
-#'   [apply_value_range()] on the finished result.
-#'
-#'   **After a successful run** the checkpoint file is deleted (see
-#'   `cleanup_on_success`); after an error or interruption it is kept.
-#'
-#'   Use a fixed folder, not `tempfile()`, so that the checkpoint is still
-#'   there if R crashes.
-#' @param checkpoint_interval How many calls run between two checkpoint
-#'   saves: a whole number of at least 1. Default `50`. A smaller number
-#'   loses less work after a crash, but saves more often. The same number
-#'   also sets the length of the energy measurement blocks (see the section
-#'   "Energy measurement").
-#' @param cleanup_on_success `TRUE` or `FALSE`. With `TRUE` (default), the
-#'   checkpoint file is deleted once the run has finished and the result is
-#'   complete; the folder is deleted too if it is then empty. With `FALSE`,
-#'   the checkpoint is kept, e.g. as a record of the run.
-#' @param max_retries How often a failed call is tried again: a whole number
-#'   of 0 or more. Default `3`; `0` means no second try.
-#'
-#'   Only temporary problems are retried: too many requests (rate limits,
-#'   HTTP status 429), timeouts, server errors (status 5xx), overloaded
-#'   servers and failed connections. Other errors, such as a wrong API key,
-#'   an unknown model name or an invalid request, fail at once, because
-#'   trying again would not help.
-#'
-#'   A call that still fails after all retries is kept as a row with its
-#'   error in `failure_reason`. The column `number_of_retries` shows how
-#'   many retries each call needed.
-#' @param backoff_base How long to wait before the first retry, in seconds:
-#'   a number of 0 or more. Default `5`.
-#'
-#'   Each further retry waits twice as long as the one before ("exponential
-#'   backoff"), so the defaults wait 5, 10 and 20 seconds. The waiting gives
-#'   an overloaded or rate-limited server time to recover.
-#' @param backoff_max The longest wait between two retries, in seconds: a
-#'   number of 0 or more. Default `60`. Longer waits are shortened to this
-#'   value.
+#' @param checkpoint Settings for saving progress during the run, created
+#'   with [checkpoint_options()], e.g.
+#'   `checkpoint = checkpoint_options(dir = "checkpoints/study1")`. Default
+#'   `checkpoint_options()`: nothing is saved (no folder), which is fine for
+#'   short runs. For long runs, set a folder: the run can then be continued
+#'   with [continue_simulation()] after an error, a crash or an
+#'   interruption. See [checkpoint_options()] for what is saved and which
+#'   settings may change when continuing.
+#' @param retry Settings for retrying failed calls, created with
+#'   [retry_options()]. Default `retry_options()`: up to 3 retries for
+#'   temporary problems (rate limits, timeouts, server errors), waiting 5,
+#'   10 and 20 seconds.
 #' @param max_text_length The longest factor level or system prompt, in
 #'   characters, that is stored as full text in the result: a whole number.
 #'   Default `20`. `NULL` or `0` turns this off, so all levels and system
@@ -442,8 +396,8 @@
 #' Measuring a single call would slow the run down: `codecarbon` needs about
 #' 1.5 seconds per measurement, plus a few seconds to start and stop. So
 #' energy is measured for blocks of consecutive calls. A block ends:
-#' - at each checkpoint save, i.e. every `checkpoint_interval` calls (also
-#'   when `checkpoint_dir` is `NULL`),
+#' - at each checkpoint save, i.e. every `interval` calls of
+#'   [checkpoint_options()] (also when no checkpoint folder is set),
 #' - when the next call uses another model (with `call_order = "grid"` or
 #'   `"random_within_model"`), so blocks at a model change can be shorter,
 #' - when the run ends or stops.
@@ -502,12 +456,8 @@ llm_simulation <- function(design,
                            response_schema = NULL,
                            value_range = NULL,
                            seeds = NULL,
-                           checkpoint_dir = NULL,
-                           checkpoint_interval = 50,
-                           cleanup_on_success = TRUE,
-                           max_retries = 3,
-                           backoff_base = 5,
-                           backoff_max = 60,
+                           checkpoint = checkpoint_options(),
+                           retry = retry_options(),
                            max_text_length = 20,
                            verbose = TRUE,
                            show_errors = FALSE,
@@ -532,18 +482,17 @@ llm_simulation <- function(design,
   }
 
   # Entry validation for run-control arguments. Without these, invalid
-  # values (e.g. checkpoint_interval = NULL, max_retries = -1) fail
-  # mid-run with cryptic errors or are silently accepted.
-  checkmate::assertInt(checkpoint_interval, lower = 1,
-                       .var.name = "checkpoint_interval")
-  checkmate::assertInt(max_retries, lower = 0,
-                       .var.name = "max_retries")
-  checkmate::assertNumeric(backoff_base, len = 1, lower = 0,
-                           .var.name = "backoff_base")
-  checkmate::assertNumeric(backoff_max, len = 1, lower = 0,
-                           .var.name = "backoff_max")
-  checkmate::assertLogical(cleanup_on_success, len = 1,
-                           .var.name = "cleanup_on_success")
+  # values fail mid-run with cryptic errors or are silently accepted.
+  # The checkpoint and retry settings are unpacked into the names under
+  # which they are stored in call_args and enter the checkpoint hash.
+  ._check_options(checkpoint, "checkpoint_options")
+  ._check_options(retry, "retry_options")
+  checkpoint_dir      <- checkpoint$dir
+  checkpoint_interval <- checkpoint$interval
+  cleanup_on_success  <- checkpoint$cleanup
+  max_retries         <- retry$max_retries
+  backoff_base        <- retry$backoff_base
+  backoff_max         <- retry$backoff_max
   checkmate::assertLogical(verbose, len = 1, .var.name = "verbose")
   checkmate::assertLogical(show_errors, len = 1, .var.name = "show_errors")
   checkmate::assertChoice(track_energy, c("auto", "on", "off"),
@@ -555,6 +504,7 @@ llm_simulation <- function(design,
 
   # Guard against typos of llm_simulation() arguments being swallowed by ...
   dots <- list(...)
+  ._stop_on_replaced_args(names(dots))
   # These ellmer::chat() arguments are set by llm_simulation() itself
   managed <- intersect(names(dots), c("params", "system_prompt", "base_url",
                                       "model", "name"))
@@ -606,6 +556,11 @@ llm_simulation <- function(design,
   # Validate value_range against the schema before the first call; the
   # check itself runs in ._run_single_call() on each extracted answer.
   value_range <- ._validate_value_range(value_range, response_schema)
+  if (verbose) {
+    ._note_unstated_range(value_range, response_schema,
+                          c(prompt, unlist(factors, use.names = FALSE),
+                            design$metadata$system_prompt))
+  }
 
   # Capture call arguments for checkpoint validation on resume
   call_args <- list(
@@ -660,31 +615,31 @@ llm_simulation <- function(design,
   # Check for existing checkpoint
   resuming <- FALSE
   if (!is.null(checkpoint_dir)) {
-    checkpoint <- ._load_checkpoint(checkpoint_dir, call_args_hash)
-    if (!is.null(checkpoint)) {
+    saved <- ._load_checkpoint(checkpoint_dir, call_args_hash)
+    if (!is.null(saved)) {
       resuming <- TRUE
-      # A checkpoint kept with cleanup_on_success = FALSE already holds the
+      # A checkpoint kept with cleanup = FALSE already holds the
       # whole run; the result is then rebuilt from it without new calls.
-      if (verbose && nrow(checkpoint$results) >= total_calls) {
+      if (verbose && nrow(saved$results) >= total_calls) {
         message("All ", total_calls, " calls are already saved in the checkpoint in '",
                 checkpoint_dir, "'. No new calls are made; the result is built ",
                 "from the checkpoint.")
       } else if (verbose) {
-        message("Resuming from checkpoint at call ", checkpoint$seed_idx,
-                " (", nrow(checkpoint$results), " completed calls)")
+        message("Resuming from checkpoint at call ", saved$seed_idx,
+                " (", nrow(saved$results), " completed calls)")
       }
     }
   }
 
   # Seeds + result buffer
   if (resuming) {
-    all_seeds <- checkpoint$seed_array
+    all_seeds <- saved$seed_array
     if (length(all_seeds) != total_calls) {
       stop("The checkpoint in '", checkpoint_dir, "' holds ", length(all_seeds),
            " seeds for a run of ", total_calls, " calls.", call. = FALSE)
     }
-    seed_idx <- checkpoint$seed_idx
-    result_count <- nrow(checkpoint$results)
+    seed_idx <- saved$seed_idx
+    result_count <- nrow(saved$results)
   } else {
     all_seeds <- ._generate_seeds(total_calls, seeds)
     seed_idx <- 1
@@ -705,7 +660,7 @@ llm_simulation <- function(design,
     # kept as they are
     adds_calls <- result_count < total_calls
     for (pkg in names(current_versions)) {
-      stored_ver <- checkpoint[[paste0(pkg, "_version")]]
+      stored_ver <- saved[[paste0(pkg, "_version")]]
       if (is.null(stored_ver)) next
       # Recorded versions are kept on every resume
       run_versions[[pkg]] <- if (adds_calls) {
@@ -735,8 +690,8 @@ llm_simulation <- function(design,
   endpoints <- ._add_model_info(endpoints)
 
   # A resumed run keeps the start time of the original run.
-  sim_start_time <- if (resuming && !is.null(checkpoint[["call_args"]][["started_at"]])) {
-    checkpoint[["call_args"]][["started_at"]]
+  sim_start_time <- if (resuming && !is.null(saved[["call_args"]][["started_at"]])) {
+    saved[["call_args"]][["started_at"]]
   } else {
     Sys.time()
   }
@@ -792,8 +747,8 @@ llm_simulation <- function(design,
     all_seeds = all_seeds,
     seed_idx = seed_idx,
     result_count = result_count,
-    resume_results = if (resuming) checkpoint$results else NULL,
-    resume_energy_blocks = if (resuming) checkpoint[["energy_blocks"]] else NULL,
+    resume_results = if (resuming) saved$results else NULL,
+    resume_energy_blocks = if (resuming) saved[["energy_blocks"]] else NULL,
     checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
@@ -1382,7 +1337,7 @@ llm_simulation <- function(design,
 
   # The final checkpoint always holds the complete result. It is removed by
   # llm_simulation() once the sim_result has been built successfully (when
-  # cleanup_on_success = TRUE).
+  # checkpoint_options(cleanup = TRUE)).
   if (!is.null(checkpoint_dir)) {
     ._save_checkpoint(result_df, all_seeds,
                       total_calls + 1, call_args_hash, checkpoint_dir, call_args,

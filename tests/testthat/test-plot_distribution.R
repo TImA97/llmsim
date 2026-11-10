@@ -1,9 +1,9 @@
 # --- plot_distribution: panels ---
 
 test_that("plot_distribution accepts one or two panel columns", {
-  one <- plot_distribution(example_sim, facet_by = "model", bin_width = 1)
+  one <- plot_distribution(example_sim, facet_by = "model", bin_width = 1, x_limits = NULL)
   expect_s3_class(one$facet, "FacetWrap")
-  two <- plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
+  two <- plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1, x_limits = NULL)
   expect_s3_class(two$facet, "FacetGrid")
   expect_equal(names(two$facet$params$rows), "model")
   expect_equal(names(two$facet$params$cols), "example")

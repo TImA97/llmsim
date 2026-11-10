@@ -6,8 +6,7 @@
 \usage{
 continue_simulation(
   checkpoint_dir,
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE,
+  checkpoint = checkpoint_options(),
   verbose = TRUE,
   show_errors = FALSE,
   strip_items = NULL,
@@ -15,16 +14,15 @@ continue_simulation(
 )
 }
 \arguments{
-\item{checkpoint_dir}{The folder you gave as \code{checkpoint_dir} when you
-started the run, e.g. \code{"my_checkpoints"}. It must contain
+\item{checkpoint_dir}{The folder you gave in \code{checkpoint_options(dir = ...)}
+when you started the run, e.g. \code{"my_checkpoints"}. It must contain
 \code{checkpoint.rds}.}
 
-\item{checkpoint_interval}{Whole number >= 1: how many model calls are
-made between two saves in the resumed run. Default \code{50}.}
-
-\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), the
-checkpoint file is deleted once the run has finished. Use \code{FALSE} to
-keep it.}
+\item{checkpoint}{Settings for the resumed run, created with
+\code{\link[=checkpoint_options]{checkpoint_options()}}: how often to save (\code{interval}, default \code{50})
+and whether to delete the checkpoint after the run (\code{cleanup}, default
+\code{TRUE}). Its \code{dir} can be left out; if given, it must be
+\code{checkpoint_dir}.}
 
 \item{verbose}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), a progress bar and
 messages are shown.}
@@ -55,14 +53,15 @@ settings are read from it.
 \details{
 A checkpoint is a file (\code{checkpoint.rds}) in which \code{\link[=llm_simulation]{llm_simulation()}}
 saves the results so far, together with all settings of the run. It is
-written only if you set \code{checkpoint_dir} when you started the run.
+written only if you set a folder with
+\code{checkpoint = checkpoint_options(dir = ...)} when you started the run.
 
 The finished result is the same as if the run had not been interrupted:
 same rows, same seeds (the random starting values of the models) and
 same settings.
 
 Calling \code{\link[=llm_simulation]{llm_simulation()}} again with exactly the same arguments and the
-same \code{checkpoint_dir} resumes the run as well; \code{continue_simulation()}
+same checkpoint folder resumes the run as well; \code{continue_simulation()}
 saves you from typing them again.
 
 \strong{API keys and other credentials.} Credentials (API keys, tokens,
@@ -91,7 +90,7 @@ the run was stopped.
 \dontrun{
 # Start a run that saves its progress in the folder "my_checkpoints"
 result <- llm_simulation(design, iterations = 100, provider = "ollama",
-                         checkpoint_dir = "my_checkpoints")
+                         checkpoint = checkpoint_options(dir = "my_checkpoints"))
 
 # If the run is interrupted, continue it later from that folder:
 result <- continue_simulation("my_checkpoints")

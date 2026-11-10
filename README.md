@@ -26,9 +26,9 @@ library(llmsim)
 library(ellmer)
 
 design <- create_design(
-  prompt = "Rate how this makes a person feel on a 0-100 scale. {{example}} Expression: {{item}}",
+  prompt = "Rate how this makes a person feel on a 0-100 scale. {{example}}Expression: {{item}}",
   items  = c("happy day", "dark cloud", "bright smile"),
-  factors = list(example = c("", "Examples of 100 are vacation and laugh.")),
+  factors = list(example = c("", "Examples of 100 are vacation and laugh. ")),
   models = c("llama3.1:8b", "gemma3:12b"),
   system_prompt = "You are a helpful assistant."
 )
@@ -42,7 +42,7 @@ results <- llm_simulation(
   response_schema = ellmer::type_object(
     rating = ellmer::type_integer("Rating from 0 to 100")
   ),
-  checkpoint_dir = "checkpoints/quick-start"
+  checkpoint = checkpoint_options(dir = "checkpoints/quick-start")
 )
 results
 ```
@@ -77,7 +77,7 @@ See `?example_sim` for how the data was made.
 ### Before your first real run
 
 - Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `failure_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
-- Always set `checkpoint_dir` to a stable folder for long runs. Progress is saved every `checkpoint_interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
+- Always set a stable checkpoint folder for long runs (`checkpoint = checkpoint_options(dir = ...)`). Progress is saved every `interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
 - Use `call_order = "random_within_model"` (local models) or `"random"` (cloud APIs) so that changes over the course of a run do not line up with your conditions.
 - Use `cost_summary(pilot, extrapolate = ...)` to estimate the duration and cost of the full run.
 
@@ -286,13 +286,11 @@ results <- llm_simulation(
   design = design,
   iterations = 50,
   response_schema = schema,
-  checkpoint_dir = "my_checkpoint/",
-  checkpoint_interval = 10,
-  cleanup_on_success = TRUE
+  checkpoint = checkpoint_options(dir = "my_checkpoint/", interval = 10)
 )
 ```
 
-Progress is saved every `checkpoint_interval` calls and also when the run stops because of an error or Ctrl-C. Re-running with the same arguments and `checkpoint_dir` resumes where it left off. The checkpoint validates that the call arguments match — if they differ, the run stops with an error rather than silently resume with mismatched parameters. Settings that do not change the calls may differ: `delay`, `max_text_length`, `track_energy`, `strip_items`, `checkpoint_interval`, `cleanup_on_success`, `verbose`, `show_errors`, and credentials. See `?llm_simulation` (argument `checkpoint_dir`) for the full rules.
+Progress is saved every `interval` calls and also when the run stops because of an error or Ctrl-C. Re-running with the same arguments and checkpoint folder resumes where it left off. The checkpoint validates that the call arguments match — if they differ, the run stops with an error rather than silently resume with mismatched parameters. Settings that do not change the calls may differ: `delay`, `max_text_length`, `track_energy`, `strip_items`, `interval` and `cleanup` of the checkpoint, `verbose`, `show_errors`, and credentials. See `?checkpoint_options` for the full rules.
 
 You can also resume explicitly with `continue_simulation()`, which reads the checkpoint and reconstructs the original `llm_simulation()` call from the stored arguments:
 
@@ -305,7 +303,7 @@ results <- continue_simulation("my_checkpoint/")
 # results <- continue_simulation("my_checkpoint/", api_key = "sk-...")
 ```
 
-Note that `max_retries`, `backoff_base`, and `backoff_max` are always taken from the checkpoint (they are part of its call-argument hash), so they cannot be overridden through `...`.
+Note that the retry settings (`retry = retry_options(...)`) are always taken from the checkpoint (they are part of its call-argument hash), so they cannot be overridden.
 
 ### Seeds
 
@@ -390,7 +388,7 @@ items <- c(
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
-  "{{example}} ",
+  "{{example}}",
   "The expression is: {{item}}. ",
   "Only answer a number from 1 to 9. Please limit your answer to numbers."
 )
@@ -399,9 +397,9 @@ prompt <- paste0(
 factors <- list(
   example = c(
     no_example = "",
-    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
-    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest. ",
+    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill. ",
+    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill. "
   )
 )
 
@@ -429,9 +427,7 @@ results <- llm_simulation(
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
   call_order = "grid",
-  checkpoint_dir = "checkpoints/getting-started",
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE
+  checkpoint = checkpoint_options(dir = "checkpoints/getting-started")
 )
 
 print(results)

@@ -242,17 +242,15 @@ test_that("changing value_range on resume is refused, keeping it resumes", {
   on.exit(unlink(tdir, recursive = TRUE), add = TRUE)
   vals <- c(0L, 1L, 9L, 10L)
 
-  res1 <- run_vr(vals, list(rating = c(1, 9)), checkpoint_dir = tdir,
-                 cleanup_on_success = FALSE)
+  res1 <- run_vr(vals, list(rating = c(1, 9)), checkpoint = checkpoint_options(dir = tdir, cleanup = FALSE))
   expect_equal(res1$metadata$call_args$value_range, list(rating = c(1, 9)))
 
   # same range again: the checkpoint resumes (all calls already saved)
-  res2 <- run_vr(vals, list(rating = c(1, 9)), checkpoint_dir = tdir,
-                 cleanup_on_success = FALSE)
+  res2 <- run_vr(vals, list(rating = c(1, 9)), checkpoint = checkpoint_options(dir = tdir, cleanup = FALSE))
   expect_equal(nrow(res2$data), 4L)
 
   # stricter range: refused, the calls of the interrupted run must match
-  expect_error(run_vr(vals, list(rating = c(1, 5)), checkpoint_dir = tdir),
+  expect_error(run_vr(vals, list(rating = c(1, 5)), checkpoint = checkpoint_options(dir = tdir)),
                "call arguments differ")
 })
 
@@ -261,8 +259,7 @@ test_that("continue_simulation reuses the stored value_range", {
   dir.create(tdir)
   on.exit(unlink(tdir, recursive = TRUE), add = TRUE)
 
-  run_vr(c(0L, 5L), list(rating = c(1, 9)), checkpoint_dir = tdir,
-         cleanup_on_success = FALSE)
+  run_vr(c(0L, 5L), list(rating = c(1, 9)), checkpoint = checkpoint_options(dir = tdir, cleanup = FALSE))
   res <- run_with_mock(
     mock_dispatch_seq(c(0L, 5L)),
     suppressWarnings(suppressMessages(

@@ -42,7 +42,7 @@ items <- c(
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
-  "{{example}} ",
+  "{{example}}",
   "The expression is: {{item}}. ",
   "Only answer a number from 1 to 9. Please limit your answer to numbers."
 )
@@ -50,9 +50,9 @@ prompt <- paste0(
 factors <- list(
   example = c(
     no_example = "",
-    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
-    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest. ",
+    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill. ",
+    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill. "
   )
 )
 
@@ -80,17 +80,15 @@ example_sim <- llm_simulation(
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
   call_order = "grid",
-  checkpoint_dir = "checkpoints/getting-started",
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE
+  checkpoint = checkpoint_options(dir = "checkpoints/getting-started")
 )
 
 # clean data
 cl <- example_sim$metadata$call
 if (is.list(cl)) {
-  cl <- lapply(cl, function(cc) { cc$checkpoint_dir <- "<not stored>"; cc })
+  cl <- lapply(cl, function(cc) { cc$checkpoint$dir <- "<not stored>"; cc })
 } else {
-  cl$checkpoint_dir <- "<not stored>"
+  cl$checkpoint$dir <- "<not stored>"
 }
 example_sim$metadata$call <- cl
 

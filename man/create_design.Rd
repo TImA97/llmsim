@@ -91,7 +91,12 @@ stored in \code{design$design}. Check the design with \code{print()},
 that is not defined. It warns if the prompt has no \code{{{item}}} (all items
 would get the same prompt), if a factor is not used in the prompt (its
 levels would give identical prompts), if a system prompt contains
-\code{{{...}}}, and if items, models or system prompts contain duplicates.
+\code{{{...}}}, if items, models or system prompts contain duplicates, and
+if a filled prompt contains two or more spaces in a row (this often
+comes from an empty factor level, e.g. \code{"Rate {{example}} this"} with
+\code{example = ""}; put the space into the level instead:
+\code{"Rate {{example}}this"} with \code{example = c("", "carefully ")}). Line
+breaks are not counted.
 }
 
 \examples{

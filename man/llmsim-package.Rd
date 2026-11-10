@@ -22,8 +22,9 @@ options are covered in \code{vignette("advanced-features", package = "llmsim")}.
 \item \strong{Describe the study} with \code{\link[=create_design]{create_design()}}: the prompt template,
 the items, the models, the system prompts and the factors. Check the
 prompts with \code{\link[=show_prompts]{show_prompts()}} or \code{\link[=expand_design]{expand_design()}}.
-\item \strong{Run it} with \code{\link[=llm_simulation]{llm_simulation()}}. Set \code{checkpoint_dir} for long
-runs, so that progress is saved.
+\item \strong{Run it} with \code{\link[=llm_simulation]{llm_simulation()}}. For long runs, set a folder with
+\code{checkpoint = checkpoint_options(dir = ...)}, so that progress is
+saved.
 \item \strong{Look at the result} with \code{print()}, \code{summary()} and
 \code{\link[=cost_summary]{cost_summary()}}; check failed calls in the \code{failure_reason} column.
 Numeric answers outside a declared range are rejected by
@@ -74,7 +75,7 @@ pass them again, or set them as environment variables such as
 \code{\link[=continue_simulation]{continue_simulation()}} reuses them and refuses different values,
 because they would change the remaining calls; \code{\link[=replicate_simulation]{replicate_simulation()}}
 and \code{\link[=extend_simulation]{extend_simulation()}} reuse them unless you pass a new value.
-\item \strong{Settings of \code{\link[=llm_simulation]{llm_simulation()}}} such as \code{max_retries} cannot be
+\item \strong{Settings of \code{\link[=llm_simulation]{llm_simulation()}}} such as \code{retry} cannot be
 changed through \code{...} of \code{\link[=continue_simulation]{continue_simulation()}}; they are taken from
 the checkpoint, and such arguments are dropped with a warning.
 }

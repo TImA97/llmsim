@@ -26,9 +26,9 @@
 #'
 #' @details
 #' **Checkpoints.** A checkpoint is a file in which partial results are
-#' saved during a run. If you set `checkpoint_dir` and the new run is
+#' saved during a run. If you set a checkpoint folder and the new run is
 #' interrupted, call `extend_simulation()` again with the same arguments and
-#' the same `checkpoint_dir`: the new run continues where it stopped
+#' the same `checkpoint`: the new run continues where it stopped
 #' instead of starting over.
 #'
 #' **API keys and other credentials.** Credentials (API keys, tokens,
@@ -83,14 +83,11 @@
 #'   left out of the new run's result (see [remove_items()]). `NULL`
 #'   (default) does the same as the existing result: if its items were
 #'   removed, they are removed from the new run too.
-#' @param checkpoint_dir Optional folder where the new run saves its
-#'   progress (see Details), e.g. `"checkpoints/extension"`. `NULL`
-#'   (default) saves nothing.
-#' @param checkpoint_interval Whole number >= 1: how many model calls are
-#'   made between two saves. Default `50`.
-#' @param cleanup_on_success `TRUE` or `FALSE`. If `TRUE` (default), the
-#'   checkpoint file is deleted after the new run has finished. Use `FALSE`
-#'   to keep it.
+#' @param checkpoint Settings for saving the progress of the new run,
+#'   created with [checkpoint_options()], e.g.
+#'   `checkpoint_options(dir = "checkpoints/extension")` (see Details).
+#'   Default `checkpoint_options()`: nothing is saved. The retry settings
+#'   are taken from the original run.
 #' @param verbose `TRUE` or `FALSE`. If `TRUE` (default), a progress bar and
 #'   messages are shown during the new run.
 #' @param ... Further arguments passed to `ellmer::chat()` for the new run,
@@ -128,12 +125,12 @@ extend_simulation <- function(sim_result,
                               provider = NULL,
                               host_url = NULL,
                               strip_items = NULL,
-                              checkpoint_dir = NULL,
-                              checkpoint_interval = 50,
-                              cleanup_on_success = TRUE,
+                              checkpoint = checkpoint_options(),
                               verbose = TRUE,
                               ...) {
   checkmate::assertClass(sim_result, "sim_result")
+  ._check_options(checkpoint, "checkpoint_options")
+  ._stop_on_replaced_args(names(list(...)))
   checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
   # Call arguments of the most recent run. For a combined result,
@@ -232,17 +229,15 @@ extend_simulation <- function(sim_result,
     value_range     = call_args$value_range,
     seeds           = NULL,
     max_text_length = call_args$max_text_length,
-    max_retries     = call_args$max_retries,
-    backoff_base    = call_args$backoff_base,
-    backoff_max     = call_args$backoff_max,
+    retry           = retry_options(max_retries  = call_args$max_retries,
+                                    backoff_base = call_args$backoff_base,
+                                    backoff_max  = call_args$backoff_max),
     ellmer_params   = call_args$ellmer_params,
     delay           = call_args$delay,
     track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
     call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
     strip_items     = strip_items,
-    checkpoint_dir    = checkpoint_dir,
-    checkpoint_interval = checkpoint_interval,
-    cleanup_on_success  = cleanup_on_success,
+    checkpoint      = checkpoint,
     verbose         = verbose
   )
   new_result <- do.call(llm_simulation,

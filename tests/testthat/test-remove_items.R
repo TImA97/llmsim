@@ -362,8 +362,7 @@ test_that("continue_simulation keeps the redaction stored in the checkpoint", {
     llmsim::continue_simulation(
       tmp_dir,
       verbose = FALSE,
-      cleanup_on_success = FALSE
-    )
+      checkpoint = checkpoint_options(cleanup = FALSE))
   })
 
   expect_equal(nrow(result$data), 2L)
@@ -386,8 +385,8 @@ test_that("continue_simulation strip_items = FALSE override restores items", {
     llmsim::continue_simulation(
       tmp_dir,
       verbose = FALSE,
-      cleanup_on_success = FALSE,
-      strip_items = FALSE
+      strip_items = FALSE,
+      checkpoint = checkpoint_options(cleanup = FALSE)
     )
   })
 
@@ -405,8 +404,7 @@ test_that("continue_simulation on a checkpoint without strip_items keeps items",
     llmsim::continue_simulation(
       tmp_dir,
       verbose = FALSE,
-      cleanup_on_success = FALSE
-    )
+      checkpoint = checkpoint_options(cleanup = FALSE))
   })
 
   expect_equal(result$metadata$call_args$items, c("A", "B"))

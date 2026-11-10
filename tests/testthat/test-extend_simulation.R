@@ -390,10 +390,7 @@ test_that("extend_simulation checkpoints the extended run when checkpoint_dir is
       original,
       iterations = 2,
       verbose = FALSE,
-      checkpoint_dir = ckpt_dir,
-      checkpoint_interval = 1,
-      cleanup_on_success = FALSE
-    )
+      checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = FALSE))
   })
 
   # A checkpoint of the extended run was written and retained
@@ -418,8 +415,7 @@ test_that("re-running extend_simulation with the same checkpoint resumes without
 
   ext_args <- list(
     iterations = 2, verbose = FALSE,
-    checkpoint_dir = ckpt_dir, checkpoint_interval = 1,
-    cleanup_on_success = FALSE
+    checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = FALSE)
   )
 
   run_with_mock(counting_dispatch(), {

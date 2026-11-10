@@ -18,9 +18,7 @@ extend_simulation(
   provider = NULL,
   host_url = NULL,
   strip_items = NULL,
-  checkpoint_dir = NULL,
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE,
+  checkpoint = checkpoint_options(),
   verbose = TRUE,
   ...
 )
@@ -79,16 +77,11 @@ left out of the new run's result (see \code{\link[=remove_items]{remove_items()}
 (default) does the same as the existing result: if its items were
 removed, they are removed from the new run too.}
 
-\item{checkpoint_dir}{Optional folder where the new run saves its
-progress (see Details), e.g. \code{"checkpoints/extension"}. \code{NULL}
-(default) saves nothing.}
-
-\item{checkpoint_interval}{Whole number >= 1: how many model calls are
-made between two saves. Default \code{50}.}
-
-\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), the
-checkpoint file is deleted after the new run has finished. Use \code{FALSE}
-to keep it.}
+\item{checkpoint}{Settings for saving the progress of the new run,
+created with \code{\link[=checkpoint_options]{checkpoint_options()}}, e.g.
+\code{checkpoint_options(dir = "checkpoints/extension")} (see Details).
+Default \code{checkpoint_options()}: nothing is saved. The retry settings
+are taken from the original run.}
 
 \item{verbose}{\code{TRUE} or \code{FALSE}. If \code{TRUE} (default), a progress bar and
 messages are shown during the new run.}
@@ -129,9 +122,9 @@ The new run then starts from the settings of the most recent run, and
 gets the next number, e.g. \code{"simulation_3"}.
 
 \strong{Checkpoints.} A checkpoint is a file in which partial results are
-saved during a run. If you set \code{checkpoint_dir} and the new run is
+saved during a run. If you set a checkpoint folder and the new run is
 interrupted, call \code{extend_simulation()} again with the same arguments and
-the same \code{checkpoint_dir}: the new run continues where it stopped
+the same \code{checkpoint}: the new run continues where it stopped
 instead of starting over.
 
 \strong{API keys and other credentials.} Credentials (API keys, tokens,

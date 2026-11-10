@@ -34,8 +34,9 @@ snapshot_result <- function() {
     factors = list(example = c(none = "", anchor = "Examples of a 9 are gun and thrill."))
   )
   suppressWarnings(llmsim::llm_simulation(
-    design, iterations = 2, seeds = 1:24, verbose = FALSE, max_retries = 0,
-    response_schema = ellmer::type_object(rating = ellmer::type_integer())
+    design, iterations = 2, seeds = 1:24, verbose = FALSE,
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()),
+    retry = retry_options(max_retries = 0)
   ))
 }
 

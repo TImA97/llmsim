@@ -195,9 +195,8 @@ test_that("continue_simulation successfully resumes from checkpoint", {
   # Call continue_simulation with cleanup_on_success = FALSE to inspect checkpoint
   result <- continue_simulation(
     tmp_dir,
-    checkpoint_interval = 1,
-    cleanup_on_success = FALSE,
-    verbose = FALSE
+    verbose = FALSE,
+    checkpoint = checkpoint_options(interval = 1, cleanup = FALSE)
   )
 
   # Must have BOTH the resumed row and the newly completed row
@@ -278,9 +277,8 @@ test_that("continue_simulation with cleanup_on_success = TRUE removes checkpoint
   # Call with cleanup_on_success = TRUE (default behavior, but explicit here)
   result <- continue_simulation(
     tmp_dir,
-    checkpoint_interval = 1,
-    cleanup_on_success = TRUE,
-    verbose = FALSE
+    verbose = FALSE,
+    checkpoint = checkpoint_options(interval = 1, cleanup = TRUE)
   )
 
   # Should return the completed result
@@ -347,8 +345,7 @@ test_that("continue_simulation allows overriding checkpoint_interval, verbose, s
   # Use checkpoint_interval = 1 to trigger immediate save
   result <- continue_simulation(
     tmp_dir,
-    checkpoint_interval = 1,
-    cleanup_on_success = FALSE,
+    checkpoint = checkpoint_options(interval = 1, cleanup = FALSE),
     verbose = FALSE,        # override to FALSE
     show_errors = TRUE      # override to TRUE
   )
@@ -423,9 +420,8 @@ test_that("continue_simulation returns full result when checkpoint is already co
 
   result <- continue_simulation(
     tmp_dir,
-    checkpoint_interval = 1,
-    cleanup_on_success = FALSE,
-    verbose = FALSE
+    verbose = FALSE,
+    checkpoint = checkpoint_options(interval = 1, cleanup = FALSE)
   )
 
   expect_equal(nrow(result$data), 1L)
@@ -513,9 +509,9 @@ test_that("continue_simulation forwards provider-specific ... arguments", {
 
   result <- continue_simulation(
     tmp_dir,
-    cleanup_on_success = FALSE,
     verbose = FALSE,
-    api_key = "test-key"
+    api_key = "test-key",
+    checkpoint = checkpoint_options(cleanup = FALSE)
   )
 
   expect_s3_class(result, "sim_result")
@@ -611,12 +607,9 @@ test_that("continue_simulation ignores retry parameters supplied via ...", {
   result <- withCallingHandlers(
     continue_simulation(
       tmp_dir,
-      cleanup_on_success = FALSE,
       verbose = FALSE,
-      max_retries = 0,
-      backoff_base = 999,
-      backoff_max = 999
-    ),
+      checkpoint = checkpoint_options(cleanup = FALSE),
+      retry = retry_options(max_retries = 0, backoff_base = 999, backoff_max = 999)),
     warning = function(w) {
       dropped_msgs <<- c(dropped_msgs, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -624,9 +617,7 @@ test_that("continue_simulation ignores retry parameters supplied via ...", {
   )
   dropped_msg <- paste(dropped_msgs, collapse = "\n")
   expect_match(dropped_msg, "were dropped")
-  expect_match(dropped_msg, "max_retries")
-  expect_match(dropped_msg, "backoff_base")
-  expect_match(dropped_msg, "backoff_max")
+  expect_match(dropped_msg, "retry")
 
   expect_s3_class(result, "sim_result")
   # Two dispatches: the failed first attempt plus one successful retry,
@@ -700,9 +691,9 @@ test_that("continue_simulation warns on ... typos of llm_simulation() parameters
     withCallingHandlers(
       continue_simulation(
         tmp_dir,
-        cleanup_on_success = FALSE,
         verbose = FALSE,
-        iteratins = 1
+        iteratins = 1,
+        checkpoint = checkpoint_options(cleanup = FALSE)
       ),
       warning = function(w) {
         typo_msgs <<- c(typo_msgs, conditionMessage(w))
@@ -715,8 +706,9 @@ test_that("continue_simulation warns on ... typos of llm_simulation() parameters
                "Did you mean 'iterations'")
 
   # Credentials are not part of the hash, so they can be re-supplied
-  result <- continue_simulation(tmp_dir, cleanup_on_success = FALSE,
-                                verbose = FALSE, api_key = "sk-test")
+  result <- continue_simulation(tmp_dir,
+                                verbose = FALSE, api_key = "sk-test",
+                                checkpoint = checkpoint_options(cleanup = FALSE))
   expect_equal(nrow(result$data), 2L)
   expect_equal(captured_dots$extra$api_key, "sk-test")
 })

@@ -12,12 +12,8 @@ llm_simulation(
   response_schema = NULL,
   value_range = NULL,
   seeds = NULL,
-  checkpoint_dir = NULL,
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE,
-  max_retries = 3,
-  backoff_base = 5,
-  backoff_max = 60,
+  checkpoint = checkpoint_options(),
+  retry = retry_options(),
   max_text_length = 20,
   verbose = TRUE,
   show_errors = FALSE,
@@ -145,8 +141,10 @@ again, and a new seed would break reproducibility.
 
 \strong{Tip.} The check does not tell the model anything: state the range
 in the prompt or in the schema description as well (e.g.
-\code{type_integer("Rating from 1 to 9")}). To check a result you already
-have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
+\code{type_integer("Rating from 1 to 9")}). A message points out bounds
+that appear neither in the prompt (template, factor levels, system
+prompts) nor in the field description (shown with \code{verbose = TRUE}).
+To check a result you already have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
 
 \item{seeds}{The random seeds, as a vector of whole numbers with one seed
 per call. Default \code{NULL}, which draws them for you.
@@ -174,71 +172,19 @@ Anthropic): their calls are sent without a seed, their \code{seed} column is
 \code{NA}, and you get a warning. Even with a seed, answers can differ
 between computers, software versions and model updates.}
 
-\item{checkpoint_dir}{A folder for saving progress during the run, as
-text, e.g. \code{"checkpoints/study1"}. Default \code{NULL}: nothing is saved
-during the run, which is fine for short runs.
+\item{checkpoint}{Settings for saving progress during the run, created
+with \code{\link[=checkpoint_options]{checkpoint_options()}}, e.g.
+\code{checkpoint = checkpoint_options(dir = "checkpoints/study1")}. Default
+\code{checkpoint_options()}: nothing is saved (no folder), which is fine for
+short runs. For long runs, set a folder: the run can then be continued
+with \code{\link[=continue_simulation]{continue_simulation()}} after an error, a crash or an
+interruption. See \code{\link[=checkpoint_options]{checkpoint_options()}} for what is saved and which
+settings may change when continuing.}
 
-A checkpoint is a file with all answers collected so far. It is saved
-as \code{checkpoint.rds} in this folder every \code{checkpoint_interval} calls,
-and also when the run stops because of an error or because you
-interrupt it (Ctrl-C or Esc). The folder is created if it does not
-exist.
-
-\strong{Continuing a run.} Call \code{\link[=continue_simulation]{continue_simulation()}} with the same folder,
-or call \code{llm_simulation()} again with the same arguments. The run then
-starts after the last saved call. If the folder holds a checkpoint from
-a run with other settings, you get an error instead.
-
-\strong{What may change when continuing.} Settings that do not change the
-calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
-\code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
-\code{show_errors}, and credentials such as an API key. Everything else
-(the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
-\code{value_range}, \code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings
-and other \code{...} options) must be the same as in the interrupted run.
-To apply a different \code{value_range} afterwards, use
-\code{\link[=apply_value_range]{apply_value_range()}} on the finished result.
-
-\strong{After a successful run} the checkpoint file is deleted (see
-\code{cleanup_on_success}); after an error or interruption it is kept.
-
-Use a fixed folder, not \code{tempfile()}, so that the checkpoint is still
-there if R crashes.}
-
-\item{checkpoint_interval}{How many calls run between two checkpoint
-saves: a whole number of at least 1. Default \code{50}. A smaller number
-loses less work after a crash, but saves more often. The same number
-also sets the length of the energy measurement blocks (see the section
-"Energy measurement").}
-
-\item{cleanup_on_success}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), the
-checkpoint file is deleted once the run has finished and the result is
-complete; the folder is deleted too if it is then empty. With \code{FALSE},
-the checkpoint is kept, e.g. as a record of the run.}
-
-\item{max_retries}{How often a failed call is tried again: a whole number
-of 0 or more. Default \code{3}; \code{0} means no second try.
-
-Only temporary problems are retried: too many requests (rate limits,
-HTTP status 429), timeouts, server errors (status 5xx), overloaded
-servers and failed connections. Other errors, such as a wrong API key,
-an unknown model name or an invalid request, fail at once, because
-trying again would not help.
-
-A call that still fails after all retries is kept as a row with its
-error in \code{failure_reason}. The column \code{number_of_retries} shows how
-many retries each call needed.}
-
-\item{backoff_base}{How long to wait before the first retry, in seconds:
-a number of 0 or more. Default \code{5}.
-
-Each further retry waits twice as long as the one before ("exponential
-backoff"), so the defaults wait 5, 10 and 20 seconds. The waiting gives
-an overloaded or rate-limited server time to recover.}
-
-\item{backoff_max}{The longest wait between two retries, in seconds: a
-number of 0 or more. Default \code{60}. Longer waits are shortened to this
-value.}
+\item{retry}{Settings for retrying failed calls, created with
+\code{\link[=retry_options]{retry_options()}}. Default \code{retry_options()}: up to 3 retries for
+temporary problems (rate limits, timeouts, server errors), waiting 5,
+10 and 20 seconds.}
 
 \item{max_text_length}{The longest factor level or system prompt, in
 characters, that is stored as full text in the result: a whole number.
@@ -430,7 +376,7 @@ one row in the result, with the model's answer and information about the
 call, such as its duration, the number of tokens, the cost and any error.
 
 Long runs can save their progress to disk and continue after a crash or an
-interruption (see \code{checkpoint_dir}). Calls that fail are recorded, not
+interruption (see \code{checkpoint}). Calls that fail are recorded, not
 dropped, so the result always has one row per planned call.
 }
 \section{Prompt templates}{
@@ -446,8 +392,8 @@ Measuring a single call would slow the run down: \code{codecarbon} needs about
 1.5 seconds per measurement, plus a few seconds to start and stop. So
 energy is measured for blocks of consecutive calls. A block ends:
 \itemize{
-\item at each checkpoint save, i.e. every \code{checkpoint_interval} calls (also
-when \code{checkpoint_dir} is \code{NULL}),
+\item at each checkpoint save, i.e. every \code{interval} calls of
+\code{\link[=checkpoint_options]{checkpoint_options()}} (also when no checkpoint folder is set),
 \item when the next call uses another model (with \code{call_order = "grid"} or
 \code{"random_within_model"}), so blocks at a model change can be shorter,
 \item when the run ends or stops.

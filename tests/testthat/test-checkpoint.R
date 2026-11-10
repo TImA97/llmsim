@@ -247,12 +247,9 @@ test_that("resume preserves previously completed results in final output", {
     response_schema = response_schema,
     seeds = c(100L, 200L),
     delay = 0,
-    max_retries = 0,
     verbose = FALSE,
-    checkpoint_dir = tmp_dir,
-    checkpoint_interval = 1,
-    cleanup_on_success = FALSE
-  )
+    checkpoint = checkpoint_options(dir = tmp_dir, interval = 1, cleanup = FALSE),
+    retry = retry_options(max_retries = 0))
 
   # Must have BOTH the resumed row and the newly completed row
   expect_equal(nrow(result$data), 2L)
@@ -308,11 +305,8 @@ test_that("checkpoint_dir = NULL performs no checkpointing", {
     host_url = "http://localhost:11434",
     response_schema = response_schema,
     verbose = FALSE,
-    checkpoint_dir = NULL,
-    max_retries = 0,
-    backoff_base = 30,
-    backoff_max = 60
-  )
+    checkpoint = checkpoint_options(dir = NULL),
+    retry = retry_options(max_retries = 0, backoff_base = 30, backoff_max = 60))
 
   # Should complete normally with 2 rows
   expect_equal(nrow(result$data), 2L)

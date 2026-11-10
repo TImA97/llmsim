@@ -11,8 +11,8 @@ aggregate_simulation(
   fun = mean,
   na_rm = TRUE,
   ci_level = 0.95,
-  ci_lower_bound = NULL,
-  ci_upper_bound = NULL,
+  ci_lower_bound = "value_range",
+  ci_upper_bound = "value_range",
   boot = FALSE,
   repetitions = 1000
 )
@@ -50,10 +50,21 @@ itself, e.g. \code{fun = function(x) sum(is.na(x))} to count them.}
 and \code{1} (exclusive). Default \code{0.95}. \code{NULL} skips SE and interval.}
 
 \item{ci_lower_bound, ci_upper_bound}{Lowest and highest value the
-interval may reach, as numbers, or \code{NULL} (default) for no limit.
-Use them for bounded rating scales: on a 1-5 scale,
-\code{ci_lower_bound = 1} and \code{ci_upper_bound = 5} keep the interval within
-the scale.}
+interval may reach. Three options:
+\itemize{
+\item \code{"value_range"} (default): the limits of the \code{value_range} of the
+run (see \code{\link[=llm_simulation]{llm_simulation()}} and \code{\link[=apply_value_range]{apply_value_range()}}), for each
+column separately, with a message saying which limits are used. A
+mean or median of values between 1 and 9 lies between 1 and 9 as
+well, so the interval is kept within the scale too. These limits are
+only used with \code{fun = mean} and \code{fun = median}; other summaries (e.g.
+a standard deviation or a share) can lie outside the value range, so
+their interval gets no limit. A column without a recorded range gets
+no limit either.
+\item a number, e.g. \code{ci_lower_bound = 1} and \code{ci_upper_bound = 5} for a
+1-5 scale: the same limit for all columns.
+\item \code{NULL}: no limit.
+}}
 
 \item{boot}{Whether SE and interval come from the bootstrap (\code{TRUE}) or
 the usual formula (\code{FALSE}, default). See Details.}
@@ -132,9 +143,11 @@ aggregate_simulation(example_sim)
 # Mean rating per model and item
 head(aggregate_simulation(example_sim, group_by = c("model", "item")))
 
-# Mean rating per model, keeping the CI within the 1-9 scale
+# Mean rating per model; the CI stays within the value range of the
+# run (1 to 9). NULL removes the limits.
+aggregate_simulation(example_sim, group_by = "model")
 aggregate_simulation(example_sim, group_by = "model",
-                     ci_lower_bound = 1, ci_upper_bound = 9)
+                     ci_lower_bound = NULL, ci_upper_bound = NULL)
 
 # Share of ratings above 5, as a one-sided formula (data is x; NAs are
 # removed before the call); boot = TRUE gives a fitting interval

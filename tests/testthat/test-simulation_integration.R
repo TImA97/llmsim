@@ -349,10 +349,8 @@ test_that("checkpoint contains call_args for resume", {
         iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
-        checkpoint_dir      = ckpt_dir,
-        checkpoint_interval = 1,
-        cleanup_on_success  = FALSE,
-        response_schema     = response_schema
+        response_schema     = response_schema,
+        checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = FALSE)
       )
     }
   )
@@ -456,10 +454,8 @@ test_that("cleanup_on_success = TRUE deletes checkpoint directory", {
         iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
-        checkpoint_dir      = ckpt_dir,
-        checkpoint_interval = 1,
-        cleanup_on_success  = TRUE,
-        response_schema     = response_schema
+        response_schema     = response_schema,
+        checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = TRUE)
       )
     }
   )
@@ -702,9 +698,8 @@ test_that("number_of_retries reflects retry count", {
         iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
-        max_retries     = 3,
-        backoff_base    = 0.01,
-        response_schema = response_schema
+        response_schema = response_schema,
+        retry = retry_options(max_retries = 3, backoff_base = 0.01)
       )
     }
   )
@@ -765,10 +760,8 @@ test_that("real retry path sets number_of_retries for first-attempt failures", {
         iterations = 1,
         provider        = "ollama",
         host_url        = "http://localhost:11434",
-        max_retries     = 2,
-        backoff_base    = 0,
-        backoff_max     = 0,
-        response_schema = response_schema
+        response_schema = response_schema,
+        retry = retry_options(max_retries = 2, backoff_base = 0, backoff_max = 0)
       )
     }
   )
@@ -802,11 +795,9 @@ test_that("checkpoint resume errors on mismatched call_args", {
         iterations = 1,
         provider            = "ollama",
         host_url            = "http://localhost:11434",
-        checkpoint_dir      = ckpt_dir,
-        checkpoint_interval = 1,
-        cleanup_on_success  = FALSE,
-        backoff_base        = 0.01,
-        response_schema     = response_schema
+        response_schema     = response_schema,
+        checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = FALSE),
+        retry = retry_options(backoff_base = 0.01)
       )
     }
   )
@@ -832,10 +823,8 @@ test_that("checkpoint resume errors on mismatched call_args", {
           iterations = 1,
           provider            = "ollama",
           host_url            = "http://localhost:11434",
-          checkpoint_dir      = ckpt_dir,
-          checkpoint_interval = 1,
-          cleanup_on_success  = FALSE,
-          response_schema     = response_schema
+          response_schema     = response_schema,
+        checkpoint = checkpoint_options(dir = ckpt_dir, interval = 1, cleanup = FALSE)
         )
       }
     ),

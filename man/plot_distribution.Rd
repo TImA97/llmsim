@@ -10,6 +10,7 @@ plot_distribution(
   facet_by = NULL,
   geom = "histogram",
   bin_width = NULL,
+  x_limits = "value_range",
   ...
 )
 }
@@ -30,7 +31,23 @@ in columns). Default \code{NULL} (one panel).}
 
 \item{bin_width}{Width of the histogram bars in rating units, e.g. \code{1}
 for one bar per point of a 1-5 scale. Only used for histograms.
-Default \code{NULL} lets ggplot2 choose.}
+Default \code{NULL}: one bar per whole number for fields declared with
+\code{ellmer::type_integer()}, otherwise ggplot2 chooses.}
+
+\item{x_limits}{The range of the x axis. Three options:
+\itemize{
+\item \code{"value_range"} (default): the \code{value_range} of the run (see
+\code{\link[=llm_simulation]{llm_simulation()}} and \code{\link[=apply_value_range]{apply_value_range()}}), so that the plot
+shows the whole scale, also values no model gave. A message says
+which range is used. Without a recorded range, ggplot2 chooses.
+\item two numbers, e.g. \code{c(1, 9)}: this range. Values outside it are not
+shown.
+\item \code{NULL}: ggplot2 chooses the range from the data.
+}
+
+For fields declared with \code{ellmer::type_integer()}, the axis is widened
+by half a unit on both sides, so that the bars at the ends are shown
+in full, and the axis labels are whole numbers.}
 
 \item{...}{Further arguments passed to \code{\link[ggplot2:geom_histogram]{ggplot2::geom_histogram()}} or
 \code{\link[ggplot2:geom_density]{ggplot2::geom_density()}}, e.g. \code{fill = "steelblue"}.}
@@ -54,5 +71,8 @@ plot_distribution(example_sim, facet_by = "model", bin_width = 1)
 
 # A grid of panels: models in rows, levels of `example` in columns
 plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
+
+# The x axis from the data instead of the value range
+plot_distribution(example_sim, x_limits = NULL)
 
 }

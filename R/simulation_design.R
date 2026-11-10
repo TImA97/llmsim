@@ -72,7 +72,12 @@
 #' that is not defined. It warns if the prompt has no `{{item}}` (all items
 #' would get the same prompt), if a factor is not used in the prompt (its
 #' levels would give identical prompts), if a system prompt contains
-#' `{{...}}`, and if items, models or system prompts contain duplicates.
+#' `{{...}}`, if items, models or system prompts contain duplicates, and
+#' if a filled prompt contains two or more spaces in a row (this often
+#' comes from an empty factor level, e.g. `"Rate {{example}} this"` with
+#' `example = ""`; put the space into the level instead:
+#' `"Rate {{example}}this"` with `example = c("", "carefully ")`). Line
+#' breaks are not counted.
 #'
 #' @examples
 #' design <- create_design(
@@ -92,7 +97,65 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   # Validate design-level inputs
   ._validate_design_inputs(prompt, items, models, system_prompt, factors)
 
-  ._build_simulation_design(prompt, items, models, system_prompt, factors)
+  design <- ._build_simulation_design(prompt, items, models, system_prompt, factors)
+  ._check_prompt_whitespace(design)
+  design
+}
+
+#' Warn about repeated spaces in the filled prompts
+#'
+#' Two or more spaces or tabs in a row in a filled prompt usually come from
+#' an empty factor level or a level that starts or ends with a space (e.g.
+#' `"Rate {{example}} this item"` with `example = ""`). Line breaks are not
+#' counted, so paragraphs in a template are fine. Each combination of item
+#' and factor levels is filled once; models and system prompts only when
+#' the prompt contains `{{model}}` or `{{system_prompt}}`.
+#'
+#' @param design A `sim_design` object.
+#'
+#' @return `invisible(NULL)`; a warning naming the number of affected
+#'   prompts, the first one, and the values that are empty or start or end
+#'   with a space.
+#'
+#' @keywords internal
+._check_prompt_whitespace <- function(design) {
+  meta <- design[["metadata"]]
+  grid <- design[["design"]]
+  # {{model}} and {{system_prompt}} are filled as well when the prompt uses them
+  used <- intersect(c("model", "system_prompt"), ._extract_placeholders(meta$prompt))
+  cols <- intersect(c("item_id", names(meta$factors), used), names(grid))
+  combos <- unique(grid[, cols, drop = FALSE])
+  prompts <- ._generate_all_prompts(meta$prompt, combos, items = meta$items)
+  pattern <- "[ \t]{2,}"
+  bad <- grepl(pattern, prompts)
+  if (!any(bad)) return(invisible(NULL))
+
+  # Text around the first run of spaces, with the spaces kept
+  first <- prompts[which(bad)[1]]
+  pos <- regexpr(pattern, first)
+  from <- max(1L, pos - 25L)
+  to <- min(nchar(first), pos + attr(pos, "match.length") + 25L)
+  excerpt <- gsub("\n", " ", substr(first, from, to))
+  excerpt <- paste0(if (from > 1) "..." else "", excerpt,
+                    if (to < nchar(first)) "..." else "")
+
+  # Values that produce such runs when filled in next to a space
+  edge <- "^$|^[ \t]|[ \t]$"
+  suspects <- character()
+  for (nm in names(meta$factors)) {
+    lv <- as.character(meta$factors[[nm]])
+    hit <- unique(lv[grepl(edge, lv)])
+    if (length(hit)) suspects <- c(suspects, paste0(nm, " = \"", hit, "\""))
+  }
+  n_items <- sum(grepl(edge, as.character(meta$items)))
+  if (n_items > 0) suspects <- c(suspects, paste0(n_items, " item(s)"))
+
+  warning(sum(bad), " of ", length(prompts), " prompts contain two or more ",
+          "spaces in a row, e.g. \"", excerpt, "\".",
+          if (length(suspects)) paste0(" Empty or starting/ending with a space: ",
+                                       paste(suspects, collapse = ", "), "."),
+          " Check the prompts with show_prompts(design).", call. = FALSE)
+  invisible(NULL)
 }
 
 #' Validate sim_design inputs

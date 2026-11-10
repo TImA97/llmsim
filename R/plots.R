@@ -677,7 +677,20 @@ plot_correlations <- function(
 #' @param geom Kind of plot: `"histogram"` (default) or `"density"`.
 #' @param bin_width Width of the histogram bars in rating units, e.g. `1`
 #'   for one bar per point of a 1-5 scale. Only used for histograms.
-#'   Default `NULL` lets ggplot2 choose.
+#'   Default `NULL`: one bar per whole number for fields declared with
+#'   `ellmer::type_integer()`, otherwise ggplot2 chooses.
+#' @param x_limits The range of the x axis. Three options:
+#'   * `"value_range"` (default): the `value_range` of the run (see
+#'     [llm_simulation()] and [apply_value_range()]), so that the plot
+#'     shows the whole scale, also values no model gave. A message says
+#'     which range is used. Without a recorded range, ggplot2 chooses.
+#'   * two numbers, e.g. `c(1, 9)`: this range. Values outside it are not
+#'     shown.
+#'   * `NULL`: ggplot2 chooses the range from the data.
+#'
+#'   For fields declared with `ellmer::type_integer()`, the axis is widened
+#'   by half a unit on both sides, so that the bars at the ends are shown
+#'   in full, and the axis labels are whole numbers.
 #' @param ... Further arguments passed to [ggplot2::geom_histogram()] or
 #'   [ggplot2::geom_density()], e.g. `fill = "steelblue"`.
 #'
@@ -693,15 +706,26 @@ plot_correlations <- function(
 #' # A grid of panels: models in rows, levels of `example` in columns
 #' plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
 #'
+#' # The x axis from the data instead of the value range
+#' plot_distribution(example_sim, x_limits = NULL)
+#'
 plot_distribution <- function(sim_result,
                               llm_col = "rating",
                               facet_by = NULL,
                               geom = "histogram",
                               bin_width = NULL,
+                              x_limits = "value_range",
                               ...) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertCharacter(llm_col, len = 1)
   checkmate::assertChoice(geom, c("histogram", "density"))
+  if (!is.null(x_limits) && !identical(x_limits, "value_range")) {
+    if (!is.numeric(x_limits) || length(x_limits) != 2 || anyNA(x_limits) ||
+        any(!is.finite(x_limits)) || x_limits[1] >= x_limits[2]) {
+      stop("x_limits must be \"value_range\", NULL, or two numbers c(min, max) ",
+           "with min < max.", call. = FALSE)
+    }
+  }
 
   data <- sim_result[["data"]]
 
@@ -723,10 +747,44 @@ plot_distribution <- function(sim_result,
   plot_data <- data[!is.na(data[[llm_col]]), c(llm_col, facet_by), drop = FALSE]
   p <- ggplot2::ggplot(plot_data, ggplot2::aes(x = .data[[llm_col]]))
 
+  recorded <- ._recorded_value_range(sim_result, llm_col)
+  is_int <- recorded$integer
+
+  # x range: the recorded value range, the given numbers, or none. An open
+  # end of a recorded range is filled with the data range.
+  limits <- NULL
+  if (identical(x_limits, "value_range")) {
+    rng <- recorded$range
+    if (!all(is.na(rng))) {
+      message("plot_distribution(): x axis covers the value range of ", llm_col,
+              " (", ._range_label(rng), "). Use x_limits = NULL to let ggplot2 ",
+              "choose, or x_limits = c(min, max).")
+      vals <- plot_data[[llm_col]]
+      if (is.na(rng[1])) rng[1] <- if (length(vals)) min(vals) else rng[2] - 1
+      if (is.na(rng[2])) rng[2] <- if (length(vals)) max(vals) else rng[1] + 1
+      limits <- rng
+    }
+  } else if (!is.null(x_limits)) {
+    limits <- as.numeric(x_limits)
+  }
+  if (is.null(bin_width) && is_int && geom == "histogram") bin_width <- 1
+
   if (geom == "histogram") {
     p <- p + ggplot2::geom_histogram(binwidth = bin_width, ...)
   } else if (geom == "density") {
     p <- p + ggplot2::geom_density(...)
+  }
+
+  if (is_int) {
+    p <- p + ggplot2::scale_x_continuous(breaks = ._integer_breaks)
+  }
+  if (!is.null(limits)) {
+    # coord_cartesian() zooms without dropping bars that reach past a limit
+    p <- p + if (is_int) {
+      ggplot2::coord_cartesian(xlim = limits + c(-0.5, 0.5), expand = FALSE)
+    } else {
+      ggplot2::coord_cartesian(xlim = limits)
+    }
   }
 
   if (length(facet_by) > 0) {
@@ -734,6 +792,25 @@ plot_distribution <- function(sim_result,
   }
 
   p + theme_simulation()
+}
+
+#' Axis breaks at whole numbers
+#'
+#' Every whole number for short ranges (up to 12 units), otherwise the
+#' usual breaks of ggplot2 that are whole numbers.
+#'
+#' @param limits The axis range, `c(min, max)`.
+#'
+#' @return A numeric vector of breaks.
+#'
+#' @keywords internal
+._integer_breaks <- function(limits) {
+  if (any(!is.finite(limits))) return(numeric())
+  if (diff(limits) <= 12) {
+    return(seq(ceiling(limits[1]), floor(limits[2])))
+  }
+  b <- scales::breaks_extended()(limits)
+  b[b == round(b)]
 }
 #' Plot theme of llmsim
 #'

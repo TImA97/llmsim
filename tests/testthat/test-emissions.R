@@ -543,8 +543,9 @@ test_that("blocks end at the checkpoint interval and at model changes", {
   result <- run_sim(
     mock_dispatch_always_ok(list(rating = 1L)),
     llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
-                           track_energy = "on", checkpoint_interval = 3,
-                           response_schema = response_schema, verbose = FALSE),
+                           track_energy = "on",
+                           response_schema = response_schema, verbose = FALSE,
+                           checkpoint = checkpoint_options(interval = 3)),
     emissions_available = TRUE, fake_tracker = tr
   )
   blocks <- result$metadata$energy_blocks
@@ -566,9 +567,10 @@ test_that("with a fully random call order blocks are cut by the interval only", 
   result <- run_sim(
     mock_dispatch_always_ok(list(rating = 1L)),
     llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
-                           track_energy = "on", checkpoint_interval = 3,
+                           track_energy = "on",
                            call_order = "random",
-                           response_schema = response_schema, verbose = FALSE),
+                           response_schema = response_schema, verbose = FALSE,
+                           checkpoint = checkpoint_options(interval = 3)),
     emissions_available = TRUE, fake_tracker = tr
   )
   blocks <- result$metadata$energy_blocks
@@ -590,9 +592,9 @@ test_that("an interrupted run saves its blocks and resumes them", {
   expect_error(suppressMessages(run_sim(
     mock_dispatch_always_ok(list(rating = 1L)),
     llmsim::llm_simulation(block_design(), iterations = 1, provider = "ollama",
-                           track_energy = "on", checkpoint_interval = 3,
-                           checkpoint_dir = dir,
-                           response_schema = response_schema, verbose = FALSE),
+                           track_energy = "on",
+                           response_schema = response_schema, verbose = FALSE,
+                           checkpoint = checkpoint_options(interval = 3, dir = dir)),
     emissions_available = TRUE, fake_tracker = tr
   )), "halt")
 

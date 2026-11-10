@@ -73,7 +73,7 @@ The prompt template uses `{{placeholder}}` syntax. The `{{item}}` placeholder is
 prompt <- paste0(
   "Could you please rate how reading the following multi-word expression makes a person feel. ",
   "Use a scale from 1 to 9, where 1 means very negative, bad and 9 means very positive, good. ",
-  "{{example}} ",
+  "{{example}}",
   "The expression is: {{item}}. ",
   "Only answer a number from 1 to 9. Please limit your answer to numbers."
 )
@@ -91,9 +91,9 @@ A `sim_design` object describes *what* to run. It wraps the prompt, items, model
 factors <- list(
   example = c(
     no_example = "",
-    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest.",
-    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill.",
-    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill."
+    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest. ",
+    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill. ",
+    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill. "
   )
 )
 
@@ -151,9 +151,7 @@ results <- llm_simulation(
   ellmer_params = list(temperature = 1),
   max_text_length = 20,
   call_order = "grid",
-  checkpoint_dir = "checkpoints/getting-started",
-  checkpoint_interval = 50,
-  cleanup_on_success = TRUE
+  checkpoint = checkpoint_options(dir = "checkpoints/getting-started")
 )
 ```
 
@@ -172,12 +170,10 @@ Key arguments:
 - **`value_range`** — The valid range of numeric answers, here 1 to 9 (both included). A rating outside it, e.g. `12`, becomes `NA`, and `failure_reason` records what the model answered. The check does not tell the model about the range, so the prompt and the field description state it as well
 - **`ellmer_params`** — Parameters passed to the LLM backend, e.g. `temperature` (globally or per model). See the advanced-features vignette
 - **`call_order`** — Order of the calls. `"random_within_model"` shuffles the calls of each model, so that changes during the run (e.g. server load) do not line up with particular conditions. Use `"random"` for cloud APIs, where switching models is free
-- **`checkpoint_dir`** — Directory for saving partial results. If the run is interrupted, you can resume from where it left off. Use a stable folder, not `tempfile()`, so the checkpoint survives a crashed R session
-- **`checkpoint_interval`** — How often (in calls) to save a checkpoint (default: 50)
-- **`cleanup_on_success`** — Whether to delete checkpoint files after a successful run (default: `TRUE`)
+- **`checkpoint`** — Settings for saving partial results, created with `checkpoint_options()`. `dir` is the folder for the checkpoint file; if the run is interrupted, you can resume from where it left off. Use a stable folder, not `tempfile()`, so the checkpoint survives a crashed R session. `interval` sets how often (in calls) a checkpoint is saved (default: 50), `cleanup` whether the checkpoint file is deleted after a successful run (default: `TRUE`)
 - **`max_text_length`** — Maximum character length for factor level text in results. Longer text is replaced with short IDs (e.g. `example_1`) to keep results and checkpoints compact. Set to `NULL` (or `0`) to disable
 
-Checkpointing (`checkpoint_dir`) saves partial results to disk every `checkpoint_interval` calls, and also when the run stops because of an error or because you pressed Ctrl-C / Esc. Resume with `continue_simulation("checkpoints/getting-started")`, or by running the same `llm_simulation()` call again. The checkpoint file is deleted automatically on success unless `cleanup_on_success = FALSE`.
+Checkpointing saves partial results to disk every `interval` calls, and also when the run stops because of an error or because you pressed Ctrl-C / Esc. Resume with `continue_simulation("checkpoints/getting-started")`, or by running the same `llm_simulation()` call again. The checkpoint file is deleted automatically on success unless you set `checkpoint_options(..., cleanup = FALSE)`.
 
 ## Explore Results
 
@@ -233,11 +229,11 @@ aggregate_simulation(results, group_by = c("model", "example"))
 # A non-mean statistic (use the bootstrap for a valid SE/CI)
 aggregate_simulation(results, fun = median, boot = TRUE)
 
-# Keep the CI within the 1-9 rating scale
-aggregate_simulation(results, ci_lower_bound = 1, ci_upper_bound = 9)
+# CI without limits
+aggregate_simulation(results, ci_lower_bound = NULL, ci_upper_bound = NULL)
 ```
 
-For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The default `group_by = "item"` groups by item: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise; `repetitions` sets the number of bootstrap draws, default 1000). **`ci_lower_bound`** and **`ci_upper_bound`** clip the CI to the natural range of your scale.
+For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The default `group_by = "item"` groups by item: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise; `repetitions` sets the number of bootstrap draws, default 1000). The CI of a mean or median is kept within the `value_range` of the run (here 1 to 9), and a message says so. **`ci_lower_bound`** and **`ci_upper_bound`** set other limits (numbers) or none (`NULL`).
 
 ## Join Criterion Data
 
@@ -355,7 +351,7 @@ When `boot_means_result` is provided, `boot_correlations()` derives `n_iter` and
 
 ### Distribution of Ratings
 
-Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes. `geom = "density"` draws a smoothed curve instead of bars; `bin_width` only applies to histograms. In the example run, the models use the scale differently: `gemma3:4b` mostly answers 3 or 6, while `llama3.1:8b` rarely uses the low end of the scale.
+Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes. `geom = "density"` draws a smoothed curve instead of bars; `bin_width` only applies to histograms. The x axis covers the `value_range` of the run (here 1 to 9), so ratings that no model gave show up as gaps; `x_limits = NULL` lets ggplot2 choose the axis from the data instead. In the example run, the models use the scale differently: `gemma3:4b` mostly answers 3 or 6, while `llama3.1:8b` rarely uses the low end of the scale.
 
 ```{r}
 plot_distribution(

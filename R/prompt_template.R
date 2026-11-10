@@ -98,7 +98,7 @@
   n <- nrow(conditions)
   all_prompts <- character(n)
   for (i in seq_len(n)) {
-    condition <- conditions[i, ]
+    condition <- conditions[i, , drop = FALSE]
     if (!is.null(items) && "item_id" %in% names(condition) && !("item" %in% names(condition))) {
       condition$item <- items[condition$item_id]
     }

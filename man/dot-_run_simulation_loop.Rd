@@ -146,76 +146,17 @@ again, and a new seed would break reproducibility.
 
 \strong{Tip.} The check does not tell the model anything: state the range
 in the prompt or in the schema description as well (e.g.
-\code{type_integer("Rating from 1 to 9")}). To check a result you already
-have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
+\code{type_integer("Rating from 1 to 9")}). A message points out bounds
+that appear neither in the prompt (template, factor levels, system
+prompts) nor in the field description (shown with \code{verbose = TRUE}).
+To check a result you already have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
 
 \item{result_count}{Number of calls already completed.}
 
 \item{resume_results}{Data frame of completed calls from a checkpoint.}
 
-\item{checkpoint_dir}{A folder for saving progress during the run, as
-text, e.g. \code{"checkpoints/study1"}. Default \code{NULL}: nothing is saved
-during the run, which is fine for short runs.
-
-A checkpoint is a file with all answers collected so far. It is saved
-as \code{checkpoint.rds} in this folder every \code{checkpoint_interval} calls,
-and also when the run stops because of an error or because you
-interrupt it (Ctrl-C or Esc). The folder is created if it does not
-exist.
-
-\strong{Continuing a run.} Call \code{\link[=continue_simulation]{continue_simulation()}} with the same folder,
-or call \code{llm_simulation()} again with the same arguments. The run then
-starts after the last saved call. If the folder holds a checkpoint from
-a run with other settings, you get an error instead.
-
-\strong{What may change when continuing.} Settings that do not change the
-calls themselves: \code{delay}, \code{max_text_length}, \code{track_energy},
-\code{strip_items}, \code{checkpoint_interval}, \code{cleanup_on_success}, \code{verbose},
-\code{show_errors}, and credentials such as an API key. Everything else
-(the design, \code{iterations}, \code{provider}, \code{host_url}, \code{response_schema},
-\code{value_range}, \code{seeds}, \code{ellmer_params}, \code{call_order}, retry settings
-and other \code{...} options) must be the same as in the interrupted run.
-To apply a different \code{value_range} afterwards, use
-\code{\link[=apply_value_range]{apply_value_range()}} on the finished result.
-
-\strong{After a successful run} the checkpoint file is deleted (see
-\code{cleanup_on_success}); after an error or interruption it is kept.
-
-Use a fixed folder, not \code{tempfile()}, so that the checkpoint is still
-there if R crashes.}
-
-\item{checkpoint_interval}{How many calls run between two checkpoint
-saves: a whole number of at least 1. Default \code{50}. A smaller number
-loses less work after a crash, but saves more often. The same number
-also sets the length of the energy measurement blocks (see the section
-"Energy measurement").}
-
 \item{versions}{Named list of llmsim/ellmer versions to record in
 checkpoints (see \code{\link[=._save_checkpoint]{._save_checkpoint()}}).}
-
-\item{max_retries}{How often a failed call is tried again: a whole number
-of 0 or more. Default \code{3}; \code{0} means no second try.
-
-Only temporary problems are retried: too many requests (rate limits,
-HTTP status 429), timeouts, server errors (status 5xx), overloaded
-servers and failed connections. Other errors, such as a wrong API key,
-an unknown model name or an invalid request, fail at once, because
-trying again would not help.
-
-A call that still fails after all retries is kept as a row with its
-error in \code{failure_reason}. The column \code{number_of_retries} shows how
-many retries each call needed.}
-
-\item{backoff_base}{How long to wait before the first retry, in seconds:
-a number of 0 or more. Default \code{5}.
-
-Each further retry waits twice as long as the one before ("exponential
-backoff"), so the defaults wait 5, 10 and 20 seconds. The waiting gives
-an overloaded or rate-limited server time to recover.}
-
-\item{backoff_max}{The longest wait between two retries, in seconds: a
-number of 0 or more. Default \code{60}. Longer waits are shortened to this
-value.}
 
 \item{ellmer_params}{Model settings, as a named list, e.g.
 \code{list(temperature = 0.7, max_tokens = 200)}. Default \code{NULL}, which keeps

@@ -8,14 +8,15 @@
 #'
 #' A checkpoint is a file (`checkpoint.rds`) in which [llm_simulation()]
 #' saves the results so far, together with all settings of the run. It is
-#' written only if you set `checkpoint_dir` when you started the run.
+#' written only if you set a folder with
+#' `checkpoint = checkpoint_options(dir = ...)` when you started the run.
 #'
 #' The finished result is the same as if the run had not been interrupted:
 #' same rows, same seeds (the random starting values of the models) and
 #' same settings.
 #'
 #' Calling [llm_simulation()] again with exactly the same arguments and the
-#' same `checkpoint_dir` resumes the run as well; `continue_simulation()`
+#' same checkpoint folder resumes the run as well; `continue_simulation()`
 #' saves you from typing them again.
 #'
 #' @details
@@ -41,14 +42,14 @@
 #' original run, so `metadata$total_seconds` includes the time during which
 #' the run was stopped.
 #'
-#' @param checkpoint_dir The folder you gave as `checkpoint_dir` when you
-#'   started the run, e.g. `"my_checkpoints"`. It must contain
+#' @param checkpoint_dir The folder you gave in `checkpoint_options(dir = ...)`
+#'   when you started the run, e.g. `"my_checkpoints"`. It must contain
 #'   `checkpoint.rds`.
-#' @param checkpoint_interval Whole number >= 1: how many model calls are
-#'   made between two saves in the resumed run. Default `50`.
-#' @param cleanup_on_success `TRUE` or `FALSE`. If `TRUE` (default), the
-#'   checkpoint file is deleted once the run has finished. Use `FALSE` to
-#'   keep it.
+#' @param checkpoint Settings for the resumed run, created with
+#'   [checkpoint_options()]: how often to save (`interval`, default `50`)
+#'   and whether to delete the checkpoint after the run (`cleanup`, default
+#'   `TRUE`). Its `dir` can be left out; if given, it must be
+#'   `checkpoint_dir`.
 #' @param verbose `TRUE` or `FALSE`. If `TRUE` (default), a progress bar and
 #'   messages are shown.
 #' @param show_errors `TRUE` or `FALSE`. If `TRUE`, a message is printed for
@@ -68,7 +69,7 @@
 #' \dontrun{
 #' # Start a run that saves its progress in the folder "my_checkpoints"
 #' result <- llm_simulation(design, iterations = 100, provider = "ollama",
-#'                          checkpoint_dir = "my_checkpoints")
+#'                          checkpoint = checkpoint_options(dir = "my_checkpoints"))
 #'
 #' # If the run is interrupted, continue it later from that folder:
 #' result <- continue_simulation("my_checkpoints")
@@ -78,8 +79,7 @@
 #'   start; [extend_simulation()] to add new calls to a finished run.
 #' @export
 continue_simulation <- function(checkpoint_dir,
-                                checkpoint_interval = 50,
-                                cleanup_on_success = TRUE,
+                                checkpoint = checkpoint_options(),
                                 verbose = TRUE,
                                 show_errors = FALSE,
                                 strip_items = NULL,
@@ -88,39 +88,47 @@ continue_simulation <- function(checkpoint_dir,
   # Validate checkpoint_dir is a valid directory
   if (!dir.exists(checkpoint_dir)) {
     stop("checkpoint_dir ('", checkpoint_dir, "') does not exist.\n",
-         "Use llm_simulation() with checkpoint_dir to start a new run with checkpointing,\n",
+         "Use llm_simulation(checkpoint = checkpoint_options(dir = ...)) to start a run with checkpointing,\n",
          "or call continue_simulation() with a valid checkpoint directory.",
          call. = FALSE)
   }
+
+  # Validate override parameters
+  ._check_options(checkpoint, "checkpoint_options")
+  if (!is.null(checkpoint$dir) &&
+      normalizePath(checkpoint$dir, mustWork = FALSE) !=
+        normalizePath(checkpoint_dir, mustWork = FALSE)) {
+    stop("checkpoint$dir ('", checkpoint$dir, "') differs from checkpoint_dir ('",
+         checkpoint_dir, "'); leave `dir` out of checkpoint_options() here.",
+         call. = FALSE)
+  }
+  checkpoint$dir <- checkpoint_dir
+  ._stop_on_replaced_args(names(list(...)))
+  checkmate::assertLogical(verbose)
+  checkmate::assertLogical(show_errors)
+  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
   # Verify checkpoint file exists
   checkpoint_path <- file.path(checkpoint_dir, "checkpoint.rds")
   if (!file.exists(checkpoint_path)) {
     stop("No checkpoint file found at '", checkpoint_path, "'.\n",
-         "Use llm_simulation() with checkpoint_dir to start a new run with checkpointing,\n",
+         "Use llm_simulation(checkpoint = checkpoint_options(dir = ...)) to start a run with checkpointing,\n",
          "or call continue_simulation() with a valid checkpoint directory.",
          call. = FALSE)
   }
 
   # Load and validate the checkpoint
-  checkpoint <- readRDS(checkpoint_path)
-
-  # Validate override parameters
-  checkmate::assertInt(checkpoint_interval, lower = 1)
-  checkmate::assertLogical(cleanup_on_success)
-  checkmate::assertLogical(verbose)
-  checkmate::assertLogical(show_errors)
-  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
+  saved <- readRDS(checkpoint_path)
 
   # Check that call_args is present (checkpoint written by llm_simulation())
-  if (is.null(checkpoint$call_args)) {
+  if (is.null(saved$call_args)) {
     stop("Checkpoint file does not contain call_args. This checkpoint\n",
          "was not created by llm_simulation() and cannot be resumed.",
          call. = FALSE)
   }
 
   # Extract stored call arguments
-  call_args <- checkpoint$call_args
+  call_args <- saved$call_args
 
   # Reconstruct the sim_design using the same pattern as extend_simulation()
   design <- create_design(
@@ -138,9 +146,7 @@ continue_simulation <- function(checkpoint_dir,
   # The existing llm_simulation() resume logic handles hash validation, seed restore, etc.
   # Filter out llm_simulation() parameters from ... to avoid duplicates
   llm_params <- c("design", "iterations", "provider", "host_url", "response_schema",
-                  "value_range", "seeds", "checkpoint_dir", "checkpoint_interval",
-                  "cleanup_on_success",
-                  "max_retries", "backoff_base", "backoff_max", "max_text_length",
+                  "value_range", "seeds", "checkpoint", "retry", "max_text_length",
                   "verbose", "show_errors", "ellmer_params", "delay", "track_energy",
                   "strip_items", "call_order")
   dots <- list(...)
@@ -167,12 +173,10 @@ continue_simulation <- function(checkpoint_dir,
       response_schema   = call_args$response_schema,
       value_range       = call_args$value_range,
       seeds             = call_args$seeds,
-      checkpoint_dir    = checkpoint_dir,
-      checkpoint_interval = checkpoint_interval,
-      cleanup_on_success = cleanup_on_success,
-      max_retries       = call_args$max_retries,
-      backoff_base      = call_args$backoff_base,
-      backoff_max       = call_args$backoff_max,
+      checkpoint        = checkpoint,
+      retry             = retry_options(max_retries  = call_args$max_retries,
+                                        backoff_base = call_args$backoff_base,
+                                        backoff_max  = call_args$backoff_max),
       max_text_length   = call_args$max_text_length,
       ellmer_params     = call_args$ellmer_params,
       delay             = call_args$delay,

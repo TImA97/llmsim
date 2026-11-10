@@ -139,7 +139,8 @@ test_that("cleanup removes only checkpoint files and keeps other files", {
   local_mock_dispatch(list(rating = 1L))
 
   llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
-                         response_schema = rating_schema, checkpoint_dir = dir)
+                         response_schema = rating_schema,
+                         checkpoint = checkpoint_options(dir = dir))
 
   expect_true(file.exists(file.path(dir, "notes.txt")))
   expect_false(file.exists(file.path(dir, "checkpoint.rds")))
@@ -150,7 +151,8 @@ test_that("cleanup removes the checkpoint directory when it is left empty", {
   local_mock_dispatch(list(rating = 1L))
 
   llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
-                         response_schema = rating_schema, checkpoint_dir = dir)
+                         response_schema = rating_schema,
+                         checkpoint = checkpoint_options(dir = dir))
 
   expect_false(dir.exists(dir))
 })
@@ -163,7 +165,8 @@ test_that("an error after the loop keeps the complete checkpoint", {
 
   expect_error(
     llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
-                           response_schema = rating_schema, checkpoint_dir = dir),
+                           response_schema = rating_schema,
+                           checkpoint = checkpoint_options(dir = dir)),
     "boom"
   )
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
@@ -188,8 +191,8 @@ test_that("an error after a call was stored resumes without repeating that call"
   expect_error(
     suppressMessages(llmsim::llm_simulation(
       small_design(), iterations = 2, verbose = FALSE, seeds = seeds,
-      response_schema = rating_schema, checkpoint_dir = dir
-    )),
+      response_schema = rating_schema,
+      checkpoint = checkpoint_options(dir = dir))),
     "disk full"
   )
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
@@ -224,7 +227,8 @@ test_that("a user interrupt saves completed calls to the checkpoint", {
   expect_message(
     out <- tryCatch(
       llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
-                             response_schema = rating_schema, checkpoint_dir = dir),
+                             response_schema = rating_schema,
+                             checkpoint = checkpoint_options(dir = dir)),
       interrupt = function(cond) "interrupted"
     ),
     "2 of 6 calls saved to checkpoint"
@@ -245,8 +249,8 @@ test_that("a checkpoint records the versions the calls were made with", {
   dir <- withr::local_tempdir()
   local_mock_dispatch(function(n) list(rating = n))
   llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
-                         response_schema = rating_schema, checkpoint_dir = dir,
-                         cleanup_on_success = FALSE)
+                         response_schema = rating_schema,
+                         checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
   expect_equal(ckpt$llmsim_version, as.character(utils::packageVersion("llmsim")))
   expect_equal(ckpt$ellmer_version, as.character(utils::packageVersion("ellmer")))
@@ -257,9 +261,8 @@ test_that("resuming across an ellmer version warns and records both versions", {
   local_mock_dispatch(function(n) list(rating = n))
   suppressWarnings(llmsim::llm_simulation(
     small_design(), iterations = 2, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir,
-    cleanup_on_success = FALSE
-  ))
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir, cleanup = FALSE)))
   # Pretend the run stopped after 3 calls made with old llmsim/ellmer
   # versions, so the resume adds calls made with the installed ones
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
@@ -273,9 +276,8 @@ test_that("resuming across an ellmer version warns and records both versions", {
   res <- withCallingHandlers(
     suppressMessages(llmsim::llm_simulation(
       small_design(), iterations = 2, verbose = FALSE,
-      response_schema = rating_schema, checkpoint_dir = dir,
-      cleanup_on_success = FALSE
-    )),
+      response_schema = rating_schema,
+      checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))),
     warning = function(w) {
       warnings_seen <<- c(warnings_seen, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -297,9 +299,8 @@ versioned_checkpoint <- function(ellmer_version, keep = NULL, env = parent.frame
   dir <- withr::local_tempdir(.local_envir = env)
   suppressWarnings(llmsim::llm_simulation(
     small_design(), iterations = 2, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir,
-    cleanup_on_success = FALSE
-  ))
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir, cleanup = FALSE)))
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
   if (!is.null(keep)) {
     ckpt$results <- ckpt$results[seq_len(keep), ]
@@ -315,9 +316,8 @@ resume_warnings <- function(dir) {
   res <- withCallingHandlers(
     suppressMessages(llmsim::llm_simulation(
       small_design(), iterations = 2, verbose = FALSE,
-      response_schema = rating_schema, checkpoint_dir = dir,
-      cleanup_on_success = FALSE
-    )),
+      response_schema = rating_schema,
+      checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))),
     warning = function(w) {
       seen <<- c(seen, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -365,9 +365,8 @@ test_that("an old checkpoint without version elements resumes without warning", 
   local_mock_dispatch(function(n) list(rating = n))
   suppressWarnings(llmsim::llm_simulation(
     small_design(), iterations = 1, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir,
-    cleanup_on_success = FALSE
-  ))
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir, cleanup = FALSE)))
   # Simulate a checkpoint written before versions were recorded
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
   ckpt$llmsim_version <- NULL
@@ -377,9 +376,8 @@ test_that("an old checkpoint without version elements resumes without warning", 
   res <- expect_warning(
     suppressMessages(llmsim::llm_simulation(
       small_design(), iterations = 1, verbose = FALSE,
-      response_schema = rating_schema, checkpoint_dir = dir,
-      cleanup_on_success = FALSE
-    )),
+      response_schema = rating_schema,
+      checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))),
     NA
   )
   expect_identical(res$metadata$ellmer_version,
@@ -392,14 +390,13 @@ test_that("re-running a finished run with a kept checkpoint makes no new calls",
   local_mock_dispatch(function(n) { calls <<- n; list(rating = 1L) })
   first <- llmsim::llm_simulation(small_design(), iterations = 2, verbose = FALSE,
                                   response_schema = rating_schema,
-                                  checkpoint_dir = dir, cleanup_on_success = FALSE)
+                                  checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))
   expect_equal(calls, 6)
 
   expect_message(
     second <- llmsim::llm_simulation(small_design(), iterations = 2,
                                      response_schema = rating_schema,
-                                     checkpoint_dir = dir,
-                                     cleanup_on_success = FALSE),
+                                     checkpoint = checkpoint_options(dir = dir, cleanup = FALSE)),
     "All 6 calls are already saved"
   )
   expect_equal(calls, 6)
@@ -425,8 +422,8 @@ test_that("values passed through ... are not stored in the result", {
                         .package = "llmsim")
   expect_error(suppressMessages(llmsim::llm_simulation(
     small_design(), iterations = 1, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir
-  )), "halt")
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir))), "halt")
   local_mocked_bindings(._apply_delay = function(seconds) NULL, .package = "llmsim")
   res2 <- llmsim::continue_simulation(dir, verbose = FALSE, api_key = "sk-SECRET-456")
   expect_false(grepl("SECRET", paste(deparse(res2$metadata$call), collapse = " ")))
@@ -521,8 +518,9 @@ test_that("non-secret ... options are stored, hashed and reused on resume", {
 
   expect_error(suppressMessages(llmsim::llm_simulation(
     small_design(), iterations = 1, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir,
-    api_args = list(reasoning_effort = "low"), api_key = "sk-SECRET"
+    response_schema = rating_schema,
+    api_args = list(reasoning_effort = "low"), api_key = "sk-SECRET",
+    checkpoint = checkpoint_options(dir = dir)
   )), "halt")
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
   expect_equal(ckpt$call_args$chat_args, list(api_args = list(reasoning_effort = "low")))
@@ -600,8 +598,8 @@ test_that("random call orders are reproducible, keep results in grid order and r
   )
   expect_error(suppressMessages(llmsim::llm_simulation(
     design, iterations = 2, seeds = seeds, call_order = "random",
-    response_schema = rating_schema, verbose = FALSE, checkpoint_dir = dir
-  )), "halt")
+    response_schema = rating_schema, verbose = FALSE,
+    checkpoint = checkpoint_options(dir = dir))), "halt")
   resumed <- llmsim::continue_simulation(dir, verbose = FALSE)
   expect_equal(resumed$data[cols], grid$data[cols])
 })
@@ -663,8 +661,8 @@ test_that("a failure on the very first call leaves a resumable checkpoint", {
   )
   expect_error(suppressMessages(llmsim::llm_simulation(
     small_design(), iterations = 1, verbose = FALSE,
-    response_schema = rating_schema, checkpoint_dir = dir
-  )), "no server")
+    response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir))), "no server")
   fail <- FALSE
   res <- llmsim::continue_simulation(dir, verbose = FALSE)
   expect_equal(nrow(res$data), 3)
@@ -718,8 +716,7 @@ test_that("items with braces, quotes, non-ASCII and long text are sent verbatim"
   local_mocked_bindings(._apply_delay = function(seconds) stop("halt"), .package = "llmsim")
   expect_error(suppressMessages(llmsim::llm_simulation(
     design, iterations = 1, verbose = FALSE, response_schema = rating_schema,
-    checkpoint_dir = dir
-  )), "halt")
+    checkpoint = checkpoint_options(dir = dir))), "halt")
   local_mocked_bindings(._apply_delay = function(seconds) NULL, .package = "llmsim")
   res <- llmsim::continue_simulation(dir, verbose = FALSE)
 
@@ -772,7 +769,7 @@ test_that("chat creation is retried once the run has started", {
   )
   res <- llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
                                 response_schema = rating_schema,
-                                backoff_base = 0, backoff_max = 0)
+                                retry = retry_options(backoff_base = 0, backoff_max = 0))
   expect_equal(nrow(res$data), 3)
   expect_equal(n_create, 5)
 

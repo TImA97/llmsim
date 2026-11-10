@@ -114,8 +114,7 @@ test_that("transient HTTP errors are retried and permanent ones are not", {
       design, iterations = 1, verbose = FALSE,
       provider = "openai_compatible", host_url = "http://fake-server/v1",
       response_schema = schema, track_energy = "off",
-      max_retries = 2, backoff_base = 0, backoff_max = 0
-    ),
+      retry = retry_options(max_retries = 2, backoff_base = 0, backoff_max = 0)),
     "2 of 4 LLM calls failed"
   )
 
@@ -134,9 +133,10 @@ test_that("malformed JSON from the model is recorded as a failure", {
   local_fake_server(function(body, n) completion("not json at all"))
   expect_warning(
     res <- llmsim::llm_simulation(
-      design, iterations = 1, verbose = FALSE, max_retries = 0,
+      design, iterations = 1, verbose = FALSE,
       provider = "openai_compatible", host_url = "http://fake-server/v1",
-      response_schema = schema, track_energy = "off"
+      response_schema = schema, track_energy = "off",
+      retry = retry_options(max_retries = 0)
     ),
     "4 of 4 LLM calls failed"
   )
@@ -154,9 +154,10 @@ test_that("raw responses are kept only for invalid answers", {
   })
   expect_warning(
     res <- llmsim::llm_simulation(
-      design, iterations = 1, verbose = FALSE, max_retries = 0,
+      design, iterations = 1, verbose = FALSE,
       provider = "openai_compatible", host_url = "http://fake-server/v1",
-      response_schema = schema, track_energy = "off"
+      response_schema = schema, track_energy = "off",
+      retry = retry_options(max_retries = 0)
     ),
     "1 of 4 LLM calls failed"
   )
@@ -171,9 +172,10 @@ test_that("no raw response is recorded when the request itself fails", {
                     headers = list("Content-Type" = "application/json"))
   })
   res <- suppressWarnings(llmsim::llm_simulation(
-    design, iterations = 1, verbose = FALSE, max_retries = 0,
+    design, iterations = 1, verbose = FALSE,
     provider = "openai_compatible", host_url = "http://fake-server/v1",
-    response_schema = schema, track_energy = "off"
+    response_schema = schema, track_energy = "off",
+    retry = retry_options(max_retries = 0)
   ))
   expect_true(all(is.na(res$data$failure_response)))
 })
@@ -243,9 +245,10 @@ test_that("an unknown LM Studio model stops the run before the first call", {
   expect_error(
     suppressMessages(llmsim::llm_simulation(
       lmstudio_design(models = "not/loaded-model"), iterations = 1,
-      verbose = FALSE, max_retries = 0,
+      verbose = FALSE,
       provider = "lmstudio", host_url = "http://localhost:1234",
-      response_schema = schema, track_energy = "off"
+      response_schema = schema, track_energy = "off",
+      retry = retry_options(max_retries = 0)
     )),
     "not available in LM Studio"
   )

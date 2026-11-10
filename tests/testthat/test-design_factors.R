@@ -118,13 +118,13 @@ test_that("unnamed system prompts keep their checkpoint hash", {
 test_that("a resumed run gives the same factor columns", {
   local_df_dispatch()
   dir <- withr::local_tempdir()
-  full <- df_run(df_design(), checkpoint_dir = dir, cleanup_on_success = FALSE)
+  full <- df_run(df_design(), checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))
   ckpt <- readRDS(file.path(dir, "checkpoint.rds"))
   expect_false(is.factor(ckpt$results$model))   # checkpoints keep text
   ckpt$results <- ckpt$results[1:3, ]
   ckpt$seed_idx <- 4
   saveRDS(ckpt, file.path(dir, "checkpoint.rds"))
-  resumed <- suppressMessages(df_run(df_design(), checkpoint_dir = dir))
+  resumed <- suppressMessages(df_run(df_design(), checkpoint = checkpoint_options(dir = dir)))
   expect_identical(levels(resumed$data$model), levels(full$data$model))
   expect_identical(levels(resumed$data$style), levels(full$data$style))
 })

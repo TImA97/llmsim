@@ -10,7 +10,6 @@ BugReports: https://github.com/TImA97/llmsim/issues
 Encoding: UTF-8
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 8.0.0
 Depends:
   R (>= 4.1.0)
 Imports:
@@ -36,3 +35,4 @@ Suggests:
     withr
 Config/testthat/edition: 3
 LazyData: true
+Config/roxygen2/version: 8.1.1

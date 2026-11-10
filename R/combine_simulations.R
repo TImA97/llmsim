@@ -202,10 +202,21 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   # Slimmed factor IDs are assigned per run, so the same ID can stand for
   # different level texts in different runs. Give every level text one ID
   # across all inputs before the rows are bound.
+  # Levels of factor columns per input, recorded before harmonizing turns
+  # them into text
+  input_levels <- lapply(data_frames, function(d) {
+    lapply(Filter(is.factor, d), levels)
+  })
+
   harmonized <- ._harmonize_factor_ids(sims, data_frames)
   data_frames <- harmonized$data_frames
 
-  combined_data <- dplyr::bind_rows(data_frames)
+  combined_data <- dplyr::bind_rows(lapply(data_frames, function(d) {
+    d[] <- lapply(d, function(x) if (is.factor(x)) as.character(x) else x)
+    d
+  }))
+  combined_data <- ._restore_factor_columns(combined_data, input_levels,
+                                            harmonized$shared)
 
   # Merge metadata — all fields preserved as lists
   metas <- lapply(sims, function(s) s[["metadata"]])
@@ -527,7 +538,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   }, logical(1))
   factors <- factors[slimmed]
   if (length(factors) == 0) {
-    return(list(data_frames = data_frames, mappings = original))
+    return(list(data_frames = data_frames, mappings = original, shared = list()))
   }
 
   shared <- list()
@@ -581,5 +592,38 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     if (all(vapply(fm, is.data.frame, logical(1)))) remap(fm) else lapply(fm, remap)
   })
 
-  list(data_frames = data_frames, mappings = mappings)
+  list(data_frames = data_frames, mappings = mappings, shared = shared)
+}
+
+#' Turn columns that were factors in an input back into factors
+#'
+#' A column that is a factor in at least one input becomes a factor in the
+#' combined data. Its levels are those of the inputs in run order (levels
+#' of the first run first, new levels of later runs appended); for slimmed
+#' columns with shared IDs (see [._harmonize_factor_ids()]) the order of the
+#' shared IDs. Values from inputs where the column was text are added at
+#' the end.
+#'
+#' @param combined_data The bound data frame (factor columns as text).
+#' @param input_levels List with one element per input: a named list of the
+#'   levels of its factor columns.
+#' @param shared Named list of shared ID tables from
+#'   [._harmonize_factor_ids()].
+#'
+#' @return `combined_data` with these columns as factors.
+#'
+#' @keywords internal
+._restore_factor_columns <- function(combined_data, input_levels, shared) {
+  cols <- unique(unlist(lapply(input_levels, names)))
+  for (col in intersect(cols, names(combined_data))) {
+    levels <- if (!is.null(shared[[col]])) {
+      shared[[col]]$id
+    } else {
+      unique(unlist(lapply(input_levels, `[[`, col), use.names = FALSE))
+    }
+    values <- as.character(combined_data[[col]])
+    levels <- unique(c(levels, setdiff(unique(values), c(levels, NA))))
+    combined_data[[col]] <- factor(values, levels = levels)
+  }
+  combined_data
 }

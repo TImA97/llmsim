@@ -149,7 +149,7 @@ Each row describes one LLM call:
 | Column | Content |
 |---|---|
 | `condition_id`, `iteration`, `item_id` | Position in the design (`item_id` indexes `items`) |
-| `model`, `system_prompt`, factor columns | The condition |
+| `model`, `system_prompt`, factor columns | The condition; R factors in the order of the design (factors with only numeric levels stay numeric) |
 | `temperature` | Temperature set via `ellmer_params` (`NA` if not set) |
 | `seed` | Seed sent with the call (`NA` if the provider does not support seeds) |
 | `iteration_start_time`, `duration_ms` | Start time and duration of the call |
@@ -162,7 +162,7 @@ plus one column per field of the response schema.
 
 ### Factor Level Slimming
 
-When factor levels are long text strings, the `max_text_length` parameter replaces them with short IDs (e.g. `example_1`) to keep result rows compact. The original text is preserved in `result$metadata$factor_mappings`.
+When factor levels are long text strings, the `max_text_length` parameter replaces them with short IDs (e.g. `example_1`, or the names of the levels) to keep result rows compact; long system prompts are shortened the same way (their names, or `system_prompt_1`, ...). The original text is preserved in `result$metadata$factor_mappings`.
 
 ## Analysis
 

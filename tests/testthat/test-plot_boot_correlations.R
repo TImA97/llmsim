@@ -264,7 +264,7 @@ test_that("color_by and facet_by follow plot_correlations()", {
                               n_iter = c(1, 5), repetitions = 5, seed = 1)
   expect_s3_class(p$facet, "FacetWrap")
   colour_values <- ggplot2::ggplot_build(p)$plot$scales$get_scales("colour")$get_limits()
-  expect_equal(colour_values, unique(joined$data$model))
+  expect_equal(colour_values, as.character(unique(joined$data$model)))
 
   # Color by style, one panel: one line per model x style
   p2 <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",

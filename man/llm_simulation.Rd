@@ -240,20 +240,26 @@ an overloaded or rate-limited server time to recover.}
 number of 0 or more. Default \code{60}. Longer waits are shortened to this
 value.}
 
-\item{max_text_length}{The longest factor level, in characters, that is
-stored as full text in the result: a whole number. Default \code{20}. \code{NULL}
-or \code{0} turns this off, so all levels are stored as full text.
+\item{max_text_length}{The longest factor level or system prompt, in
+characters, that is stored as full text in the result: a whole number.
+Default \code{20}. \code{NULL} or \code{0} turns this off, so all levels and system
+prompts are stored as full text.
 
-Factor levels can be long, e.g. a paragraph of example text. Storing
-such text in every row makes results and checkpoints large. So if any
-level of a factor is longer than \code{max_text_length}, all levels of that
-factor are replaced by short labels in the result ("slimming").
+Factor levels and system prompts can be long, e.g. a paragraph of
+example text. Storing such text in every row makes results large. So
+if any level of a factor is longer than \code{max_text_length}, all levels
+of that factor are replaced by short labels in the result
+("slimming"); the same applies to the system prompts.
 
 \strong{Labels.} If you named the factor levels, the names are used, e.g.
 \code{factors = list(example = c(none = "", long = "Example: ..."))} gives
 the labels \code{none} and \code{long}. Otherwise the labels are the factor name
-plus a number, e.g. \code{example_1}, \code{example_2}. The table of labels and
-full texts is stored in \code{result$metadata$factor_mappings}.}
+plus a number, e.g. \code{example_1}, \code{example_2}. System prompts work the
+same way: \code{system_prompt = c(neutral = "", expert = "You are ...")}
+gives \code{neutral} and \code{expert}, unnamed ones \code{system_prompt_1},
+\code{system_prompt_2}, ... . The table of labels and full texts is stored
+in \code{result$metadata$factor_mappings} (system prompts under
+\code{system_prompt}).}
 
 \item{verbose}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), a progress bar
 with the estimated remaining time and short status messages are shown.
@@ -371,7 +377,13 @@ of the design. Columns:
 \itemize{
 \item \code{model}, \code{system_prompt}, one column per factor, \code{iteration} (1, 2,
 ...) and \code{item_id} (the position of the item in \code{items}, not its
-text): which call this row belongs to.
+text): which call this row belongs to. \code{model}, \code{system_prompt} and
+the factor columns are R factors whose levels follow the order of
+the design (the order in which you gave the models, system prompts
+and factor levels), so tables and plots keep that order. A factor
+whose levels are all numbers (e.g. \code{c(5, 7, 9)}) stays numeric. To
+use another order, set it with e.g.
+\code{result$data$model <- factor(result$data$model, levels = c(...))}.
 \item \code{condition_id}: the row number of the condition in \code{design$design}.
 \item \code{temperature}: the temperature used (\code{NA} when not set).
 \item \code{number_of_retries}: how many retries the call needed.

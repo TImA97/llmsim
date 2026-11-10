@@ -527,7 +527,7 @@ test_that("model name with '/' is accepted and stored as-is", {
   )
 
   # Model column preserves the full name with "/"
-  expect_equal(unique(result$data$model), "vertex/gemini-1.5")
+  expect_equal(as.character(unique(result$data$model)), "vertex/gemini-1.5")
 })
 
 # --- item_id type ---

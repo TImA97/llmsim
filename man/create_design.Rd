@@ -34,7 +34,10 @@ put the provider in front of the name, e.g. \code{"openai/gpt-4.1-nano"}
 system prompt is a general instruction that the model receives before
 the actual prompt, e.g. \code{"You are a careful rater."}. Several system
 prompts are treated like a factor: every condition is run with each of
-them. Placeholders are not filled in system prompts.}
+them. Placeholders are not filled in system prompts. Long system
+prompts are shortened to labels in the result (see \code{max_text_length}
+in \code{\link[=llm_simulation]{llm_simulation()}}); naming them gives readable labels, e.g.
+\code{c(neutral = "", expert = "You are an experienced rater ...")}.}
 
 \item{factors}{The experimental factors, as a named list. Default
 \code{list()} (no factors). Each name is a placeholder in the prompt, and

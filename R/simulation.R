@@ -271,20 +271,26 @@
 #' @param backoff_max The longest wait between two retries, in seconds: a
 #'   number of 0 or more. Default `60`. Longer waits are shortened to this
 #'   value.
-#' @param max_text_length The longest factor level, in characters, that is
-#'   stored as full text in the result: a whole number. Default `20`. `NULL`
-#'   or `0` turns this off, so all levels are stored as full text.
+#' @param max_text_length The longest factor level or system prompt, in
+#'   characters, that is stored as full text in the result: a whole number.
+#'   Default `20`. `NULL` or `0` turns this off, so all levels and system
+#'   prompts are stored as full text.
 #'
-#'   Factor levels can be long, e.g. a paragraph of example text. Storing
-#'   such text in every row makes results and checkpoints large. So if any
-#'   level of a factor is longer than `max_text_length`, all levels of that
-#'   factor are replaced by short labels in the result ("slimming").
+#'   Factor levels and system prompts can be long, e.g. a paragraph of
+#'   example text. Storing such text in every row makes results large. So
+#'   if any level of a factor is longer than `max_text_length`, all levels
+#'   of that factor are replaced by short labels in the result
+#'   ("slimming"); the same applies to the system prompts.
 #'
 #'   **Labels.** If you named the factor levels, the names are used, e.g.
 #'   `factors = list(example = c(none = "", long = "Example: ..."))` gives
 #'   the labels `none` and `long`. Otherwise the labels are the factor name
-#'   plus a number, e.g. `example_1`, `example_2`. The table of labels and
-#'   full texts is stored in `result$metadata$factor_mappings`.
+#'   plus a number, e.g. `example_1`, `example_2`. System prompts work the
+#'   same way: `system_prompt = c(neutral = "", expert = "You are ...")`
+#'   gives `neutral` and `expert`, unnamed ones `system_prompt_1`,
+#'   `system_prompt_2`, ... . The table of labels and full texts is stored
+#'   in `result$metadata$factor_mappings` (system prompts under
+#'   `system_prompt`).
 #' @param verbose `TRUE` or `FALSE`. With `TRUE` (default), a progress bar
 #'   with the estimated remaining time and short status messages are shown.
 #'   With `FALSE`, these are hidden; warnings still appear.
@@ -388,7 +394,13 @@
 #'   of the design. Columns:
 #'   - `model`, `system_prompt`, one column per factor, `iteration` (1, 2,
 #'     ...) and `item_id` (the position of the item in `items`, not its
-#'     text): which call this row belongs to.
+#'     text): which call this row belongs to. `model`, `system_prompt` and
+#'     the factor columns are R factors whose levels follow the order of
+#'     the design (the order in which you gave the models, system prompts
+#'     and factor levels), so tables and plots keep that order. A factor
+#'     whose levels are all numbers (e.g. `c(5, 7, 9)`) stays numeric. To
+#'     use another order, set it with e.g.
+#'     `result$data$model <- factor(result$data$model, levels = c(...))`.
 #'   - `condition_id`: the row number of the condition in `design$design`.
 #'   - `temperature`: the temperature used (`NA` when not set).
 #'   - `number_of_retries`: how many retries the call needed.
@@ -840,8 +852,17 @@ llm_simulation <- function(design,
          call. = FALSE)
   }
 
-  # Slim long factor levels to short IDs
-  slim_out <- ._slim_factor_levels(result_df, factors, factor_labels, max_text_length)
+  # Slim long factor levels and system prompts to short IDs, then turn the
+  # design columns into factors in the order of the design
+  slim_out <- ._slim_factor_levels(result_df, factors, factor_labels, max_text_length,
+                                   system_prompt = design$metadata$system_prompt)
+  slim_out$result_df <- ._as_design_factors(
+    slim_out$result_df,
+    models          = design$metadata$models,
+    system_prompt   = design$metadata$system_prompt,
+    factors         = factors,
+    factor_mappings = slim_out$factor_mappings
+  )
 
   sim_end_time <- Sys.time()
 
@@ -1504,7 +1525,9 @@ llm_simulation <- function(design,
 #' authoritative source for IDs. If any level of a factor is longer than
 #' \code{max_text_length} characters, all levels of that factor are replaced
 #' by their labels (the names of the levels, or IDs such as
-#' \code{example_1}).
+#' \code{example_1}). System prompts are treated the same way, with the
+#' labels from [._system_prompt_labels()]; their mapping is stored under
+#' `system_prompt`.
 #'
 #' @param result_df The results data frame from the simulation loop.
 #' @param factors The named list of experimental factors passed to
@@ -1514,13 +1537,18 @@ llm_simulation <- function(design,
 #' @param max_text_length Integer. A factor is slimmed if any of its levels
 #'   is longer than this many characters. Set to \code{NULL} (or \code{0}) to
 #'   disable.
+#' @param system_prompt Character vector of the design's system prompts, or
+#'   `NULL`. Slimmed under the same rule; a mapping entry `system_prompt` is
+#'   only added when they are slimmed.
 #'
 #' @return A list with \code{result_df} (the slimmed data frame) and
 #'   \code{factor_mappings} (named list of data frames with `id` and `level` columns
-#'   for every factor in the intersection of factors and result_df columns).
+#'   for every factor in the intersection of factors and result_df columns,
+#'   plus `system_prompt` when the system prompts were slimmed).
 #'
 #' @keywords internal
-._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20) {
+._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20,
+                                 system_prompt = NULL) {
   if (is.null(max_text_length) || max_text_length <= 0 || nrow(result_df) == 0) {
     return(list(result_df = result_df, factor_mappings = list()))
   }
@@ -1546,7 +1574,60 @@ llm_simulation <- function(design,
                                        stringsAsFactors = FALSE)
   }
 
+  # System prompts: same rule; only recorded when slimmed, since unslimmed
+  # system prompts keep their full text in the result
+  if (!is.null(system_prompt) && "system_prompt" %in% names(result_df) &&
+      any(nchar(system_prompt, type = "chars") > max_text_length)) {
+    texts <- unname(system_prompt)
+    ids <- ._system_prompt_labels(system_prompt)
+    result_df$system_prompt <- ids[match(result_df$system_prompt, texts)]
+    mappings$system_prompt <- data.frame(id = ids, level = texts,
+                                         stringsAsFactors = FALSE)
+  }
+
   list(result_df = result_df, factor_mappings = mappings)
+}
+
+#' Turn the design columns of a result into factors in design order
+#'
+#' `model`, `system_prompt` and every design factor become factors whose
+#' levels follow the order given in the design (labels for slimmed
+#' columns). A design factor whose levels are all numbers stays numeric.
+#' Levels come from the design, so a level without rows (e.g. a model whose
+#' calls all failed) is kept.
+#'
+#' @param result_df The results data frame, after [._slim_factor_levels()].
+#' @param models,system_prompt,factors The design's models, system prompts
+#'   and factors.
+#' @param factor_mappings The mappings returned by [._slim_factor_levels()].
+#'
+#' @return `result_df` with the design columns as factors.
+#'
+#' @keywords internal
+._as_design_factors <- function(result_df, models, system_prompt, factors,
+                                factor_mappings) {
+  to_factor <- function(df, col, levels) {
+    if (!col %in% names(df)) return(df)
+    values <- as.character(df[[col]])
+    levels <- unique(c(as.character(levels), setdiff(unique(values), c(levels, NA))))
+    df[[col]] <- factor(values, levels = levels)
+    df
+  }
+  result_df <- to_factor(result_df, "model", models)
+  sp_levels <- if (!is.null(factor_mappings$system_prompt)) {
+    factor_mappings$system_prompt$id
+  } else {
+    unname(system_prompt)
+  }
+  result_df <- to_factor(result_df, "system_prompt", sp_levels)
+  for (fac in names(factors)) {
+    levels <- factors[[fac]]
+    mapping <- factor_mappings[[fac]]
+    slimmed <- !is.null(mapping) && any(mapping$id != mapping$level)
+    if (!slimmed && is.numeric(levels)) next
+    result_df <- to_factor(result_df, fac, if (slimmed) mapping$id else unname(levels))
+  }
+  result_df
 }
 
 #' Extract schema fields from an LLM response

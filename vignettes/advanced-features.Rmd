@@ -516,7 +516,7 @@ Notes:
 
 ## Factor Level Slimming
 
-Long factor levels (e.g., multi-sentence instructions) can make result data frames difficult to read and checkpoint files large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`).
+Long factor levels (e.g., multi-sentence instructions) can make result data frames difficult to read and large. By default, `max_text_length = 20` replaces factor levels exceeding 20 characters with short identifiers (e.g., `example_1`). Long system prompts are shortened the same way: named system prompts (`system_prompt = c(neutral = "", expert = "You are ...")`) keep their names as labels, unnamed ones become `system_prompt_1`, `system_prompt_2`, ... .
 
 When factor levels are provided as a **named vector**, those names are used as IDs instead of generating short identifiers. This lets you supply meaningful labels without the text-length penalty:
 
@@ -675,12 +675,9 @@ joined <- join_criterion(results, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
 ```
 
-**Colors and order of the groups.** Colors are assigned in the order of the groups: the factor levels if the column is a factor, otherwise alphabetical. A named `colors` vector assigns them by value instead, so the order does not matter. To change the order of the groups (e.g. on the x axis), turn the column into a factor in the data you plot:
+**Colors and order of the groups.** `model`, `system_prompt` and the factor columns of a result are R factors whose levels follow the order of the design, so plots and tables show the models in the order you gave them (here `gemma3:4b`, `gemma3:12b`, `llama3.1:8b`). Colors are assigned in this order; a named `colors` vector assigns them by value instead, so the order does not matter. To use another order, change the levels in the data you plot, e.g. `joined$data$model <- factor(joined$data$model, levels = c("llama3.1:8b", "gemma3:4b", "gemma3:12b"))`.
 
 ```{r}
-joined$data$model <- factor(joined$data$model,
-                            levels = c("gemma3:4b", "gemma3:12b", "llama3.1:8b"))
-
 plot_correlations(
   joined,
   llm_col = "rating",

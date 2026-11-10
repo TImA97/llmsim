@@ -491,5 +491,5 @@ test_that("extend_simulation drops per-model settings of removed models and acce
   run2 <- ext$metadata$call_args[[2]]
   expect_equal(run2$ellmer_params, list(temperature = 0.5))
   expect_equal(run2$host_url, "http://other:11434")
-  expect_equal(unique(ext$data$model[ext$data$simulation_id == "simulation_2"]), "m3")
+  expect_equal(as.character(unique(ext$data$model[ext$data$simulation_id == "simulation_2"])), "m3")
 })

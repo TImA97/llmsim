@@ -4,7 +4,13 @@
 \alias{._slim_factor_levels}
 \title{Replace long factor levels with short IDs to slim result rows}
 \usage{
-._slim_factor_levels(result_df, factors, factor_labels, max_text_length = 20)
+._slim_factor_levels(
+  result_df,
+  factors,
+  factor_labels,
+  max_text_length = 20,
+  system_prompt = NULL
+)
 }
 \arguments{
 \item{result_df}{The results data frame from the simulation loop.}
@@ -18,17 +24,24 @@
 \item{max_text_length}{Integer. A factor is slimmed if any of its levels
 is longer than this many characters. Set to \code{NULL} (or \code{0}) to
 disable.}
+
+\item{system_prompt}{Character vector of the design's system prompts, or
+\code{NULL}. Slimmed under the same rule; a mapping entry \code{system_prompt} is
+only added when they are slimmed.}
 }
 \value{
 A list with \code{result_df} (the slimmed data frame) and
 \code{factor_mappings} (named list of data frames with \code{id} and \code{level} columns
-for every factor in the intersection of factors and result_df columns).
+for every factor in the intersection of factors and result_df columns,
+plus \code{system_prompt} when the system prompts were slimmed).
 }
 \description{
 Uses the pre-generated factor labels from the design metadata as the
 authoritative source for IDs. If any level of a factor is longer than
 \code{max_text_length} characters, all levels of that factor are replaced
 by their labels (the names of the levels, or IDs such as
-\code{example_1}).
+\code{example_1}). System prompts are treated the same way, with the
+labels from \code{\link[=._system_prompt_labels]{._system_prompt_labels()}}; their mapping is stored under
+\code{system_prompt}.
 }
 \keyword{internal}

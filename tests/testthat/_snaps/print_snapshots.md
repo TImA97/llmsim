@@ -48,11 +48,11 @@
       Missingness report:
       # A tibble: 4 x 7
         model   example     n  n_na n_out_of_range na_rate flagged
-        <chr>   <chr>   <int> <int>          <int>   <dbl> <lgl>  
+        <fct>   <fct>   <int> <int>          <int>   <dbl> <lgl>  
       1 model-a none        6     1              0   0.167 TRUE   
       2 model-a anchor      6     0              0   0     FALSE  
-      3 model-b anchor      6     0              0   0     FALSE  
-      4 model-b none        6     0              0   0     FALSE  
+      3 model-b none        6     0              0   0     FALSE  
+      4 model-b anchor      6     0              0   0     FALSE  
       
       Summary statistics (across all items):
         column      mean  med   sd   se       95% CI 
@@ -68,8 +68,8 @@
       
         Factor: example (2 levels)
           column      level   mean  med   sd   se       95% CI 
-          rating      anchor  3.17 3.00 1.47 0.42 [2.34, 4.00] 
           rating      none    2.91 3.00 1.45 0.44 [2.05, 3.76] 
+          rating      anchor  3.17 3.00 1.47 0.42 [2.34, 4.00] 
       
       
       Slimmed factors (text that was abbreviated to shorter labels):

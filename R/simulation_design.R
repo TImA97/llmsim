@@ -33,7 +33,10 @@
 #'   system prompt is a general instruction that the model receives before
 #'   the actual prompt, e.g. `"You are a careful rater."`. Several system
 #'   prompts are treated like a factor: every condition is run with each of
-#'   them. Placeholders are not filled in system prompts.
+#'   them. Placeholders are not filled in system prompts. Long system
+#'   prompts are shortened to labels in the result (see `max_text_length`
+#'   in [llm_simulation()]); naming them gives readable labels, e.g.
+#'   `c(neutral = "", expert = "You are an experienced rater ...")`.
 #' @param factors The experimental factors, as a named list. Default
 #'   `list()` (no factors). Each name is a placeholder in the prompt, and
 #'   each value is a vector with the levels (versions) of that factor, e.g.
@@ -116,6 +119,11 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   checkmate::assertList(factors, min.len = 0, names = "named")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
+  sp_names <- names(system_prompt)
+  if (!is.null(sp_names) && (any(!nzchar(sp_names)) || anyDuplicated(sp_names))) {
+    stop("system_prompt names must be unique and non-empty: name all ",
+         "system prompts or none.", call. = FALSE)
+  }
   ._check_reserved_keys(factors)
   ._check_placeholders(template, factors)
 
@@ -333,7 +341,12 @@ print.sim_design <- function(x, max_labels = 10, ...) {
     c("Number of conditions", n_rows),
     c("Models", paste(meta$models, collapse = ", ")),
     c("Items", length(meta$items)),
-    c("System Prompts", length(meta$system_prompt))
+    c("System Prompts", if (length(meta$system_prompt) > 1) {
+      paste0(length(meta$system_prompt), " (",
+             paste(._system_prompt_labels(meta$system_prompt), collapse = ", "), ")")
+    } else {
+      length(meta$system_prompt)
+    })
   )
   # Pad the labels so the values line up, even with long model lists.
   label_w <- max(vapply(summary_lines, function(l) nchar(l[1]), integer(1)))
@@ -507,3 +520,24 @@ show_prompts.sim_design <- function(x, ...) {
 }
 
 
+
+
+#' Labels of the system prompts
+#'
+#' The names of `system_prompt` if all are named, otherwise
+#' `system_prompt_1`, `system_prompt_2`, ... . Used for slimming long system
+#' prompts in the result and for `print()` of a design.
+#'
+#' @param system_prompt Character vector of system prompts.
+#'
+#' @return Character vector of labels, one per system prompt.
+#'
+#' @keywords internal
+._system_prompt_labels <- function(system_prompt) {
+  nms <- names(system_prompt)
+  if (!is.null(nms) && all(nzchar(nms))) {
+    nms
+  } else {
+    paste0("system_prompt_", seq_along(system_prompt))
+  }
+}

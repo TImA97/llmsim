@@ -10,6 +10,7 @@ llm_simulation(
   provider = "ollama",
   host_url = NULL,
   response_schema = NULL,
+  value_range = NULL,
   seeds = NULL,
   checkpoint_dir = NULL,
   checkpoint_interval = 50,
@@ -25,7 +26,6 @@ llm_simulation(
   track_energy = "auto",
   strip_items = FALSE,
   call_order = "grid",
-  value_range = NULL,
   ...
 )
 }
@@ -124,6 +124,29 @@ as JSON text, e.g. \verb{["a","b"]}.
 
 \strong{Field names.} They must differ from the built-in result columns
 (see the Value section) and from your factor names.}
+
+\item{value_range}{Which numeric answers are valid, as a named list with
+one \code{c(minimum, maximum)} entry per field of \code{response_schema}, e.g.
+\code{list(rating = c(1, 9), confidence = c(0, NA))}. Default \code{NULL}: no
+check. Both bounds are part of the valid range (for \code{c(1, 9)}, both
+1 and 9 are valid answers); \code{NA} leaves one end open, so \code{c(0, NA)}
+means "at least 0".
+
+\strong{Only numbers.} Entries are allowed only for fields declared with
+\code{ellmer::type_integer()} or \code{ellmer::type_number()}. To restrict text
+answers to a set of words, use \code{ellmer::type_enum()} in the schema.
+
+\strong{Answers outside the range} are not used in the analyses: the value
+becomes \code{NA}, \code{failure_reason} says what the model answered and why it
+was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
+answers. The other fields of the same call are kept. There are no
+retries: with the same seed a retry would usually give the same answer
+again, and a new seed would break reproducibility.
+
+\strong{Tip.} The check does not tell the model anything: state the range
+in the prompt or in the schema description as well (e.g.
+\code{type_integer("Rating from 1 to 9")}). To check a result you already
+have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
 
 \item{seeds}{The random seeds, as a vector of whole numbers with one seed
 per call. Default \code{NULL}, which draws them for you.
@@ -325,29 +348,6 @@ the same when a run is repeated, and a continued run keeps it. Results
 are always returned in the order of the design. The order in which the
 calls actually ran is stored in \code{result$metadata$run_order}, and the
 start time of each call in the \code{iteration_start_time} column.}
-
-\item{value_range}{Which numeric answers are valid, as a named list with
-one \code{c(minimum, maximum)} entry per field of \code{response_schema}, e.g.
-\code{list(rating = c(1, 9), confidence = c(0, NA))}. Default \code{NULL}: no
-check. Both bounds are part of the valid range (for \code{c(1, 9)}, both
-1 and 9 are valid answers); \code{NA} leaves one end open, so \code{c(0, NA)}
-means "at least 0".
-
-\strong{Only numbers.} Entries are allowed only for fields declared with
-\code{ellmer::type_integer()} or \code{ellmer::type_number()}. To restrict text
-answers to a set of words, use \code{ellmer::type_enum()} in the schema.
-
-\strong{Answers outside the range} are not used in the analyses: the value
-becomes \code{NA}, \code{failure_reason} says what the model answered and why it
-was rejected (e.g. \verb{Field 'rating': 12 is outside the value range 1 to 9}), and \code{raw_response} keeps the model's answer, as for other invalid
-answers. The other fields of the same call are kept. There are no
-retries: with the same seed a retry would usually give the same answer
-again, and a new seed would break reproducibility.
-
-\strong{Tip.} The check does not tell the model anything: state the range
-in the prompt or in the schema description as well (e.g.
-\code{type_integer("Rating from 1 to 9")}). To check a result you already
-have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
 
 \item{...}{Further arguments for the ellmer function that connects to the
 provider (e.g. \code{\link[ellmer:chat_openai]{ellmer::chat_openai()}}). Use them for provider-specific

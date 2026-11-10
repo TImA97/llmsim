@@ -484,6 +484,7 @@ llm_simulation <- function(design,
                            provider = "ollama",
                            host_url = NULL,
                            response_schema = NULL,
+                           value_range = NULL,
                            seeds = NULL,
                            checkpoint_dir = NULL,
                            checkpoint_interval = 50,
@@ -499,7 +500,6 @@ llm_simulation <- function(design,
                            track_energy = "auto",
                            strip_items = FALSE,
                            call_order = "grid",
-                           value_range = NULL,
                            ...) {
 
   # Validate design object

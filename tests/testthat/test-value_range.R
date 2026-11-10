@@ -461,8 +461,9 @@ test_that("the order of value_range entries does not change the hash", {
   expect_identical(llmsim:::._hash_call_args(ca1), llmsim:::._hash_call_args(ca2))
 })
 
-test_that("seeds keeps its position in llm_simulation()", {
-  expect_equal(names(formals(llmsim::llm_simulation))[6], "seeds")
+test_that("value_range follows response_schema in llm_simulation()", {
+  args <- names(formals(llmsim::llm_simulation))
+  expect_equal(match("value_range", args), match("response_schema", args) + 1)
 })
 
 test_that("open ends are written as null in config.json", {

@@ -111,7 +111,9 @@ text). A named vector assigns colors by value instead, e.g.
 is used for all lines. Default \code{NULL} picks evenly spaced hues.}
 
 \item{y_limits}{Lowest and highest value of the y axis, as a vector of
-two numbers. Default \code{c(-1, 1)}.}
+two numbers. Default \code{c(-1, 1)}. Values outside this range are cut
+off at the edge of the plot, not removed: an error bar that reaches
+past a limit is drawn up to the edge.}
 
 \item{y_breaks}{Values at which the y axis is labelled, as a numeric
 vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}

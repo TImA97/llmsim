@@ -7,10 +7,14 @@
 ._format_duration(seconds)
 }
 \arguments{
-\item{seconds}{Numeric scalar.}
+\item{seconds}{Numeric scalar.
+
+Below a minute the time is rounded to 5 seconds, so that the remaining
+time does not jump by a second or two after each call; a time that
+rounds to 60 seconds is shown as \code{"1m"}.}
 }
 \value{
-Character scalar such as \code{"45s"}, \code{"12m"} or \code{"3.5h"}.
+Character scalar such as \code{"<10s"}, \code{"45s"}, \code{"12m"} or \code{"3.5h"}.
 }
 \description{
 Format a number of seconds as a short duration

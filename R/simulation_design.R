@@ -294,6 +294,19 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #' @param include_prompts `TRUE` or `FALSE`. With `TRUE` (default), a column
 #'   `filled_prompt` is added with the complete prompt, i.e. the template
 #'   with all placeholders filled in.
+#' @param labels `TRUE` or `FALSE`. With `FALSE` (default), the system
+#'   prompt and factor columns hold the full texts. With `TRUE`, they show
+#'   the values as they will appear in the result of [llm_simulation()]:
+#'   a factor with a level longer than `max_text_length` characters shows
+#'   the labels of its levels (their names, or e.g. `example_1`), and long
+#'   system prompts are shown the same way (their names, or
+#'   `system_prompt_1`, ...). Short texts and numbers stay as they are, and
+#'   the columns are R factors in the order of the design, as in the
+#'   result. This makes long designs easier to read, e.g. with `View()`.
+#'   `item_text` and `filled_prompt` always hold the full texts.
+#' @param max_text_length Only used with `labels = TRUE`: the
+#'   `max_text_length` of the run, a number of `0` or more. Default `20`,
+#'   the default of [llm_simulation()]. `0` keeps all full texts.
 #'
 #' @return A data frame with one row per condition. It has the columns of
 #'   the condition grid (`condition_id`, `item_id`, `system_prompt`, one
@@ -310,18 +323,35 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #' )
 #' expand_design(design)
 #'
+#' # Labels instead of long texts, without the prompts: a compact overview
+#' expand_design(design, labels = TRUE, include_prompts = FALSE)
+#'
 #' @export
-expand_design <- function(design, include_prompts = TRUE) {
+expand_design <- function(design, include_prompts = TRUE, labels = FALSE,
+                          max_text_length = 20) {
   checkmate::assertClass(design, "sim_design")
-  checkmate::assertLogical(include_prompts, len = 1)
+  checkmate::assertFlag(include_prompts)
+  checkmate::assertFlag(labels)
+  checkmate::assertNumber(max_text_length, lower = 0)
 
+  meta <- design$metadata
   df <- design$design
-  df$item_text <- design$metadata$items[df$item_id]
+  df$item_text <- meta$items[df$item_id]
 
+  # The prompts are filled from the full texts, before any labelling
   if (include_prompts) {
-    df$filled_prompt <- ._generate_all_prompts(
-      design$metadata$prompt, df, design$metadata$items
-    )
+    df$filled_prompt <- ._generate_all_prompts(meta$prompt, df, meta$items)
+  }
+
+  # Same two steps as at the end of llm_simulation(), so the labelled
+  # columns are exactly those of the result
+  if (labels) {
+    slim <- ._slim_factor_levels(df, meta$factors, meta$factor_labels,
+                                 max_text_length, system_prompt = meta$system_prompt)
+    df <- ._as_design_factors(slim$result_df, models = meta$models,
+                              system_prompt = meta$system_prompt,
+                              factors = meta$factors,
+                              factor_mappings = slim$factor_mappings)
   }
 
   df
@@ -339,6 +369,7 @@ expand_design <- function(design, include_prompts = TRUE) {
 #' @param include_prompts `TRUE` or `FALSE`. With `TRUE` (default), the file
 #'   contains a column `filled_prompt` with the complete prompt of each
 #'   condition.
+#' @inheritParams expand_design
 #'
 #' @return The `path`, invisibly (it is not printed).
 #'
@@ -355,10 +386,12 @@ expand_design <- function(design, include_prompts = TRUE) {
 #'
 #' @importFrom utils write.csv
 #' @export
-write_design_csv <- function(design, path, include_prompts = TRUE) {
+write_design_csv <- function(design, path, include_prompts = TRUE,
+                             labels = FALSE, max_text_length = 20) {
   checkmate::assertCharacter(path, len = 1, any.missing = FALSE)
 
-  df <- expand_design(design, include_prompts = include_prompts)
+  df <- expand_design(design, include_prompts = include_prompts,
+                      labels = labels, max_text_length = max_text_length)
   write.csv(df, path, row.names = FALSE)
 
   invisible(path)

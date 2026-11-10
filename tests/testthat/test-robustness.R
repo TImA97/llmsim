@@ -925,3 +925,10 @@ test_that("the progress line is redrawn as a whole", {
   expect_length(lines, 2)
   expect_equal(lengths(regmatches(lines, gregexpr("left", lines))), c(1, 1))
 })
+
+test_that("the remaining time is rounded so that it does not jump", {
+  fmt <- function(s) vapply(s, llmsim:::._format_duration, character(1))
+  expect_equal(fmt(c(3, 9.9, 10, 23, 47, 57, 58, 61, 89, 754, 5399, 12600)),
+               c("<10s", "<10s", "10s", "25s", "45s", "55s", "1m", "1m", "1m",
+                 "13m", "90m", "3.5h"))
+})

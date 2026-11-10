@@ -185,7 +185,9 @@
 #'   `c("llama3.1:8b" = "orange", "gemma3:4b" = "purple")`. A single color
 #'   is used for all lines. Default `NULL` picks evenly spaced hues.
 #' @param y_limits Lowest and highest value of the y axis, as a vector of
-#'   two numbers. Default `c(-1, 1)`.
+#'   two numbers. Default `c(-1, 1)`. Values outside this range are cut
+#'   off at the edge of the plot, not removed: an error bar that reaches
+#'   past a limit is drawn up to the edge.
 #' @param y_breaks Values at which the y axis is labelled, as a numeric
 #'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
 #' @param y_label Title of the y axis, as a string. Default
@@ -400,6 +402,9 @@ plot_boot_correlations <- function(
     ggplot2::scale_y_continuous(
       name   = y_label,
       limits = y_limits,
+      # Values outside the limits are kept and cut off at the panel edge,
+      # so an error bar or tile that reaches past a limit is still drawn
+      oob    = scales::oob_keep,
       breaks = y_breaks,
       labels = scales::number_format(accuracy = 0.01),
       expand = FALSE
@@ -507,7 +512,9 @@ plot_boot_correlations <- function(
 #'   (solid). Default `0.4`.
 #' @param tile_width Width of the tiles. Default `0.7`.
 #' @param y_limits Lowest and highest value of the y axis, as a vector of
-#'   two numbers. Default `c(-1, 1)`.
+#'   two numbers. Default `c(-1, 1)`. Values outside this range are cut
+#'   off at the edge of the plot, not removed: an error bar that reaches
+#'   past a limit is drawn up to the edge.
 #' @param y_breaks Values at which the y axis is labelled, as a numeric
 #'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
 #' @param y_label Title of the y axis, as a string. Default
@@ -640,6 +647,9 @@ plot_correlations <- function(
     ggplot2::scale_y_continuous(
       name   = y_label,
       limits = y_limits,
+      # Values outside the limits are kept and cut off at the panel edge,
+      # so an error bar or tile that reaches past a limit is still drawn
+      oob    = scales::oob_keep,
       breaks = y_breaks,
       labels = scales::number_format(accuracy = 0.01),
       expand = FALSE

@@ -4,7 +4,13 @@
 \alias{write_design_csv}
 \title{Save the conditions of a design as a CSV file}
 \usage{
-write_design_csv(design, path, include_prompts = TRUE)
+write_design_csv(
+  design,
+  path,
+  include_prompts = TRUE,
+  labels = FALSE,
+  max_text_length = 20
+)
 }
 \arguments{
 \item{design}{A study design, created with \code{\link[=create_design]{create_design()}}.}
@@ -15,6 +21,21 @@ existing file is overwritten.}
 \item{include_prompts}{\code{TRUE} or \code{FALSE}. With \code{TRUE} (default), the file
 contains a column \code{filled_prompt} with the complete prompt of each
 condition.}
+
+\item{labels}{\code{TRUE} or \code{FALSE}. With \code{FALSE} (default), the system
+prompt and factor columns hold the full texts. With \code{TRUE}, they show
+the values as they will appear in the result of \code{\link[=llm_simulation]{llm_simulation()}}:
+a factor with a level longer than \code{max_text_length} characters shows
+the labels of its levels (their names, or e.g. \code{example_1}), and long
+system prompts are shown the same way (their names, or
+\code{system_prompt_1}, ...). Short texts and numbers stay as they are, and
+the columns are R factors in the order of the design, as in the
+result. This makes long designs easier to read, e.g. with \code{View()}.
+\code{item_text} and \code{filled_prompt} always hold the full texts.}
+
+\item{max_text_length}{Only used with \code{labels = TRUE}: the
+\code{max_text_length} of the run, a number of \code{0} or more. Default \code{20},
+the default of \code{\link[=llm_simulation]{llm_simulation()}}. \code{0} keeps all full texts.}
 }
 \value{
 The \code{path}, invisibly (it is not printed).

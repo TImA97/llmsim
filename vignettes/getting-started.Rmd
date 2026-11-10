@@ -129,7 +129,15 @@ head(expanded[, c("condition_id", "item_text", "model")])
 expanded$filled_prompt[1]
 ```
 
-This returns a data frame with `item_text` and `filled_prompt` columns — useful for reviewing exactly what each condition will look like before running the simulation. Write it to disk with `write_design_csv()`:
+This returns a data frame with `item_text` and `filled_prompt` columns — useful for reviewing exactly what each condition will look like before running the simulation.
+
+The `example` column holds the full example sentences, which makes the table hard to read. With `labels = TRUE`, long texts are shown by their labels, exactly as they will appear in the result (here the names `no_example`, `lower_anchor`, ...):
+
+```{r}
+head(expand_design(design, labels = TRUE, include_prompts = FALSE))
+```
+
+Write the table to disk with `write_design_csv()` (which also accepts `labels = TRUE`):
 
 ```{r, eval = FALSE}
 write_design_csv(design, path = "my_design.csv")

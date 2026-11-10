@@ -1035,14 +1035,20 @@ llm_simulation <- function(design,
 #'
 #' @param seconds Numeric scalar.
 #'
-#' @return Character scalar such as `"45s"`, `"12m"` or `"3.5h"`.
+#' Below a minute the time is rounded to 5 seconds, so that the remaining
+#' time does not jump by a second or two after each call; a time that
+#' rounds to 60 seconds is shown as `"1m"`.
+#'
+#' @return Character scalar such as `"<10s"`, `"45s"`, `"12m"` or `"3.5h"`.
 #'
 #' @keywords internal
 ._format_duration <- function(seconds) {
-  if (seconds < 90) {
-    sprintf("%.0fs", seconds)
+  if (seconds < 10) {
+    "<10s"
+  } else if (seconds < 57.5) {
+    sprintf("%.0fs", 5 * round(seconds / 5))
   } else if (seconds < 5400) {
-    sprintf("%.0fm", seconds / 60)
+    sprintf("%.0fm", max(1, seconds / 60))
   } else {
     sprintf("%.1fh", seconds / 3600)
   }

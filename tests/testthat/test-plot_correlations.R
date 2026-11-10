@@ -234,3 +234,20 @@ test_that("panels are unchanged by the shared facet helper", {
   none <- plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
   expect_s3_class(none$facet, "FacetNull")
 })
+
+test_that("narrowed y_limits keep error bars and tiles that reach past them", {
+  joined <- llmsim::join_criterion(example_sim, example_criterion,
+                                   key_col = "item_text", add_cols = "gold_rating")
+  # llama3.1:8b: ci_lower about 0.48, avg_ci_lower about 0.12
+  p <- llmsim::plot_correlations(joined, llm_col = "rating",
+                                 criterion_col = "gold_rating",
+                                 y_limits = c(0.6, 1))
+  expect_no_warning(built <- ggplot2::ggplot_build(p))
+  layer_types <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
+  tiles <- built$data[[which(layer_types == "GeomTile")]]
+  bars <- built$data[[which(layer_types == "GeomErrorbar")]]
+  expect_equal(nrow(tiles), 3)
+  expect_equal(nrow(bars), 3)
+  expect_false(anyNA(bars$ymin))
+  expect_false(anyNA(tiles$ymin))
+})

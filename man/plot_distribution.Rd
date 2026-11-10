@@ -21,8 +21,10 @@ field of your \code{response_schema}. Default \code{"rating"}. Missing values
 (\code{NA}, e.g. from failed calls or answers outside a \code{value_range}) are
 left out.}
 
-\item{facet_by}{Name of a column that splits the plot into one panel
-per value, as a string, e.g. \code{"model"}. Default \code{NULL} (one panel).}
+\item{facet_by}{Names of up to two columns that split the plot into
+panels, as a character vector, e.g. \code{"model"} (one panel per model) or
+\code{c("model", "example")} (a grid: models in rows, levels of \code{example}
+in columns). Default \code{NULL} (one panel).}
 
 \item{geom}{Kind of plot: \code{"histogram"} (default) or \code{"density"}.}
 
@@ -49,5 +51,8 @@ uses the whole rating scale or always gives the same rating.
 \examples{
 plot_distribution(example_sim)
 plot_distribution(example_sim, facet_by = "model", bin_width = 1)
+
+# A grid of panels: models in rows, levels of `example` in columns
+plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
 
 }

@@ -4,11 +4,14 @@
 \alias{._facet_layer}
 \title{Panel layer for one or two facet columns}
 \usage{
-._facet_layer(facet_by)
+._facet_layer(facet_by, labeller = ggplot2::label_both)
 }
 \arguments{
 \item{facet_by}{Character vector of up to two column names (possibly
 empty).}
+
+\item{labeller}{ggplot2 labeller for the panel titles. Default
+\code{\link[ggplot2:label_both]{ggplot2::label_both()}} ("column: value").}
 }
 \value{
 A ggplot2 facet layer, or \code{NULL} for a single panel.

@@ -26,7 +26,7 @@ plot_boot_correlations(
   y_label = "Correlation with criterion",
   line_width = 1,
   point_size = 3,
-  errorbar_width = 0.02,
+  errorbar_width = 0.1,
   errorbar_linewidth = 0.6,
   text_size = 18,
   legend_position = "bottom"
@@ -125,7 +125,9 @@ vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 
 \item{errorbar_width}{Width of the small caps at the ends of the error
 bars, as a share of the length of the x axis, so they look the same on
-every \code{x_scale}. Default \code{0.02} (2 percent of the axis).}
+every \code{x_scale}. Default \code{0.1} (10 percent of the axis). The caps are
+at most 90 percent of the smallest distance between two neighbouring x
+positions wide, so they never reach a neighbouring position.}
 
 \item{errorbar_linewidth}{Line width of the error bars. Default \code{0.6}.}
 

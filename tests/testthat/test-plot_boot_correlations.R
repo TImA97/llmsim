@@ -419,3 +419,28 @@ test_that("error bar caps are the same share of the axis on every scale", {
   expect_equal(cap_share("log10", log10(10)), 0.05)
   expect_equal(cap_share("categorical", 4 - 1), 0.05)
 })
+
+test_that("one line per panel when every group_by column is a panel", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                              group_by = "style", facet_by = "style",
+                              n_iter = c(1, 5), repetitions = 3, seed = 1)
+  expect_s3_class(p$facet, "FacetWrap")
+  built <- ggplot2::ggplot_build(p)
+  lines <- built$data[[1]]
+  # one group per panel, each with one point per n_iter value
+  expect_equal(nrow(unique(lines[, c("PANEL", "group")])), 2)
+  expect_true(all(table(lines$PANEL) == 2))
+})
+
+test_that("wide error bar caps are limited to the gap between x positions", {
+  res <- mock_sim_result_pa()
+  joined <- get_joined_pa(res)
+  p <- plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                              n_iter = c(1, 2, 5, 10), repetitions = 3, seed = 1,
+                              errorbar_width = 0.3)
+  # without the limit 0.3 * 9 = 2.7; the smallest gap is 1
+  expect_no_warning(bars <- ggplot2::layer_data(p, 3))
+  expect_equal(unique(round(bars$xmax - bars$xmin, 10)), 0.9)
+})

@@ -193,7 +193,9 @@
 #' @param point_size Size of the points. Default `3`.
 #' @param errorbar_width Width of the small caps at the ends of the error
 #'   bars, as a share of the length of the x axis, so they look the same on
-#'   every `x_scale`. Default `0.02` (2 percent of the axis).
+#'   every `x_scale`. Default `0.1` (10 percent of the axis). The caps are
+#'   at most 90 percent of the smallest distance between two neighbouring x
+#'   positions wide, so they never reach a neighbouring position.
 #' @param errorbar_linewidth Line width of the error bars. Default `0.6`.
 #' @param text_size Base font size. Default `18`.
 #' @param legend_position Where the legend goes: `"bottom"` (default),
@@ -244,7 +246,7 @@ plot_boot_correlations <- function(
     y_label            = "Correlation with criterion",
     line_width         = 1,
     point_size         = 3,
-    errorbar_width     = 0.02,
+    errorbar_width     = 0.1,
     errorbar_linewidth = 0.6,
     text_size          = 18,
     legend_position    = "bottom"
@@ -328,7 +330,12 @@ plot_boot_correlations <- function(
   }
   # One line per combination of the group_by columns within a panel
   line_cols <- setdiff(group_by, facet_by)
-  agg_df$.line <- interaction(agg_df[line_cols], drop = TRUE, lex.order = TRUE)
+  # With every group_by column in facet_by, each panel holds one line
+  agg_df$.line <- if (length(line_cols) == 0) {
+    factor("all")
+  } else {
+    interaction(agg_df[line_cols], drop = TRUE, lex.order = TRUE)
+  }
 
   color_values <- unique(as.character(agg_df[[color_by]]))
   color_scale <- ._build_color_scale(length(color_values), colors,
@@ -366,6 +373,8 @@ plot_boot_correlations <- function(
     )
   }
   dodge <- ggplot2::position_dodge(width = dodge_width * unit)
+  # Caps are limited to 90 percent of the smallest gap between x positions
+  cap_width <- min(errorbar_width * axis_length, 0.9 * unit)
 
   facet_layer <- ._facet_layer(facet_by)
 
@@ -383,7 +392,7 @@ plot_boot_correlations <- function(
     ggplot2::geom_point(size = point_size, position = dodge) +
     ggplot2::geom_errorbar(
       ggplot2::aes(ymin = .data$cor_lb, ymax = .data$cor_ub),
-      width     = errorbar_width * axis_length,
+      width     = cap_width,
       linewidth = errorbar_linewidth,
       position  = dodge
     ) +
@@ -410,21 +419,23 @@ plot_boot_correlations <- function(
 #'
 #' @param facet_by Character vector of up to two column names (possibly
 #'   empty).
+#' @param labeller ggplot2 labeller for the panel titles. Default
+#'   [ggplot2::label_both()] ("column: value").
 #'
 #' @return A ggplot2 facet layer, or `NULL` for a single panel.
 #'
 #' @keywords internal
-._facet_layer <- function(facet_by) {
+._facet_layer <- function(facet_by, labeller = ggplot2::label_both) {
   if (length(facet_by) == 2) {
     ggplot2::facet_grid(
       rows     = ggplot2::vars(.data[[facet_by[1]]]),
       cols     = ggplot2::vars(.data[[facet_by[2]]]),
-      labeller = ggplot2::label_both
+      labeller = labeller
     )
   } else if (length(facet_by) == 1) {
     ggplot2::facet_wrap(
       ggplot2::vars(.data[[facet_by[1]]]),
-      labeller = ggplot2::label_both
+      labeller = labeller
     )
   } else {
     NULL
@@ -658,8 +669,10 @@ plot_correlations <- function(
 #'   field of your `response_schema`. Default `"rating"`. Missing values
 #'   (`NA`, e.g. from failed calls or answers outside a `value_range`) are
 #'   left out.
-#' @param facet_by Name of a column that splits the plot into one panel
-#'   per value, as a string, e.g. `"model"`. Default `NULL` (one panel).
+#' @param facet_by Names of up to two columns that split the plot into
+#'   panels, as a character vector, e.g. `"model"` (one panel per model) or
+#'   `c("model", "example")` (a grid: models in rows, levels of `example`
+#'   in columns). Default `NULL` (one panel).
 #' @param geom Kind of plot: `"histogram"` (default) or `"density"`.
 #' @param bin_width Width of the histogram bars in rating units, e.g. `1`
 #'   for one bar per point of a 1-5 scale. Only used for histograms.
@@ -675,6 +688,9 @@ plot_correlations <- function(
 #' @examples
 #' plot_distribution(example_sim)
 #' plot_distribution(example_sim, facet_by = "model", bin_width = 1)
+#'
+#' # A grid of panels: models in rows, levels of `example` in columns
+#' plot_distribution(example_sim, facet_by = c("model", "example"), bin_width = 1)
 #'
 plot_distribution <- function(sim_result,
                               value_col = "rating",
@@ -694,8 +710,12 @@ plot_distribution <- function(sim_result,
   }
 
   facet_by <- ._resolve_item_alias(facet_by, data)
-  if (!is.null(facet_by) && !facet_by %in% names(data)) {
-    stop("facet_by '", facet_by, "' not found in result data.")
+  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE,
+                             any.missing = FALSE, null.ok = TRUE)
+  missing_facets <- setdiff(facet_by, names(data))
+  if (length(missing_facets) > 0) {
+    stop("facet_by column(s) not found in result data: ",
+         paste(missing_facets, collapse = ", "), call. = FALSE)
   }
 
   # Rows without a value (failed or rejected answers) have nothing to show
@@ -708,8 +728,8 @@ plot_distribution <- function(sim_result,
     p <- p + ggplot2::geom_density(...)
   }
 
-  if (!is.null(facet_by)) {
-    p <- p + ggplot2::facet_wrap(ggplot2::vars(.data[[facet_by]]))
+  if (length(facet_by) > 0) {
+    p <- p + ._facet_layer(facet_by, labeller = ggplot2::label_value)
   }
 
   p + theme_simulation()

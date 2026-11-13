@@ -1291,6 +1291,11 @@ llm_simulation <- function(design,
           if (per_model_progress) {
             cat(sprintf("\nModel %d/%d: %s\n", g_idx, length(group_names),
                         current_group))
+          } else {
+            # call_order = "random": one bar for all calls of all models
+            n_models <- length(unique(tasks$model))
+            cat(sprintf("\nAll %d calls (%d model%s, random order)\n", total_calls,
+                        n_models, if (n_models == 1) "" else "s"))
           }
           pb <- group_sizes[[g_idx]]
           ._draw_progress(group_done, pb)

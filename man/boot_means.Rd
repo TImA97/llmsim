@@ -37,7 +37,7 @@ a run with 20 iterations).}
 more stable results but take longer.}
 
 \item{seed}{A whole number that fixes the random draws, so the same
-call gives the same result again, e.g. \code{seed = 42}. The random number
+call gives the same result again. The random number
 state of your R session is left unchanged. Default \code{NULL} (different
 draws each time).}
 }
@@ -86,7 +86,11 @@ drawing, so each item is resampled from its valid ratings only.
 \strong{Too large \code{n_iter} values.} Values of \code{n_iter} larger than the number
 of iterations collected per item are dropped with a warning, because
 drawing more ratings than were collected only repeats them. If no value
-is left, the function stops with an error. The default (\code{n_iter = NULL}) only uses values that fit.
+is left, the function stops with an error. The default (\code{n_iter = NULL}) only uses values that fit. This is checked per condition: in a
+combined result where one model has 5 iterations and another 20, the
+values above 5 are dropped for the first model only (with a warning if
+you set \code{n_iter} yourself, with a message for the default), so its
+curve in \code{\link[=boot_correlations]{boot_correlations()}} ends at 5.
 
 \strong{Combined results.} In a result built with \code{\link[=combine_simulations]{combine_simulations()}} or
 \code{\link[=extend_simulation]{extend_simulation()}}, \code{item_id} (the position of an item in the item
@@ -100,7 +104,7 @@ always runs, because resampling always happens per item.
 \examples{
 # Simulated item means for 1, 5 and 20 ratings per item
 means <- boot_means(example_sim, llm_col = "rating",
-                    n_iter = c(1, 5, 20), repetitions = 10, seed = 42)
+                    n_iter = c(1, 5, 20), repetitions = 10)
 head(means)
 
 }

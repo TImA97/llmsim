@@ -616,6 +616,7 @@ test_that("verbose progress output works for grouped and shuffled orders", {
                            response_schema = rating_schema)
   )
   expect_false(any(grepl("Model 1/2", out)))
+  expect_true(any(grepl("All 12 calls (2 models, random order)", out, fixed = TRUE)))
 })
 
 test_that("print reports failed calls and missing responses", {

@@ -14,7 +14,8 @@ aggregate_simulation(
   ci_lower_bound = "value_range",
   ci_upper_bound = "value_range",
   boot = FALSE,
-  repetitions = 1000
+  repetitions = 1000,
+  seed = NULL
 )
 }
 \arguments{
@@ -71,6 +72,11 @@ the usual formula (\code{FALSE}, default). See Details.}
 
 \item{repetitions}{Number of bootstrap resamples, a whole number of at least
 \code{2}. Only used with \code{boot = TRUE}. Default \code{1000}.}
+
+\item{seed}{A whole number that fixes the bootstrap draws, so the same
+call gives the same interval again. The random
+number state of your R session is left unchanged. Only used with
+\code{boot = TRUE}. Default \code{NULL} (different draws each time).}
 }
 \value{
 With \code{group_by = NULL} or \code{""}: the result data, one row per
@@ -122,7 +128,10 @@ a warning reminds you when \code{fun} is not \code{mean}.
 with replacement \code{repetitions} times and \code{fun} is applied to each resample.
 SE is the standard deviation of these results, and the interval runs
 from their lower to their upper percentile (e.g. 2.5th and 97.5th for
-\code{ci_level = 0.95}). This works for any summary, e.g. the median.
+\code{ci_level = 0.95}). This works for any summary, e.g. the median. With
+\code{na_rm = TRUE}, missing values (failed calls) are left out before
+resampling, so every resample has as many values as the group has valid
+ones. Use \code{seed} to get the same interval each time.
 
 \strong{Groups with fewer than two values} get \code{NA} for SE and interval.
 

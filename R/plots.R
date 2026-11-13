@@ -136,7 +136,9 @@
 #'   for, as a character vector. Default `"model"`. See Details for how
 #'   they map to colors and panels, e.g. `c("model", "style")` gives one
 #'   colored line per model and one panel per style. With `boot_correlations_result`,
-#'   use the `group_by` of the [boot_correlations()] call. `"item"` (the
+#'   the default is the grouping of the table (all its columns except the
+#'   output columns such as `n_iter` and `correlation`); a `group_by` you
+#'   give must be that of the [boot_correlations()] call. `"item"` (the
 #'   column `item_id`) is accepted but not useful here, because each
 #'   correlation is computed across the items.
 #' @param facet_by Names of up to two `group_by` columns that split the
@@ -155,7 +157,7 @@
 #'   `n_iter` value, a whole number. Default `100`. Not used with
 #'   `boot_correlations_result`.
 #' @param seed A whole number that fixes the random draws, so the plot
-#'   comes out the same each time, e.g. `seed = 42`. Default `NULL`. Not
+#'   comes out the same each time. Default `NULL`. Not
 #'   used with `boot_correlations_result`.
 #' @param ci_level Share of the per-repetition correlations covered by the
 #'   error bars, a number between `0` and `1`. Default `0.95`. Not used
@@ -215,16 +217,16 @@
 #'
 #' # One line per model (few repetitions to keep the example fast)
 #' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                        n_iter = c(1, 2, 5, 10, 20), repetitions = 20, seed = 1)
+#'                        n_iter = c(1, 2, 5, 10, 20), repetitions = 20)
 #'
 #' # One panel per level of `example`, logarithmic x axis
 #' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                        group_by = c("model", "example"), x_scale = "log2",
-#'                        n_iter = c(1, 2, 4, 8, 16), repetitions = 20, seed = 1)
+#'                        n_iter = c(1, 2, 4, 8, 16), repetitions = 20)
 #'
 #' # Plot a table computed before, so table and plot show the same numbers
 #' tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                          n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+#'                          n_iter = c(1, 5, 20), repetitions = 20)
 #' plot_boot_correlations(boot_correlations_result = tab)
 #'
 plot_boot_correlations <- function(
@@ -276,6 +278,12 @@ plot_boot_correlations <- function(
     }
     checkmate::assertDataFrame(boot_correlations_result)
     agg_df <- as.data.frame(boot_correlations_result)
+    # The table's own grouping: every column that boot_correlations() adds
+    # besides the group_by columns is an output column
+    table_groups <- setdiff(names(agg_df),
+                            c("n_iter", "correlation", "se", "ci_lower", "ci_upper",
+                              "boot_ci_lower", "boot_ci_upper", "n"))
+    if (missing(group_by) && length(table_groups) > 0) group_by <- table_groups
     group_by <- ._resolve_item_alias(group_by, agg_df)
     checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
                                any.missing = FALSE)
@@ -287,14 +295,20 @@ plot_boot_correlations <- function(
            "of that call.", call. = FALSE)
     }
     if (anyDuplicated(agg_df[, c(group_by, "n_iter"), drop = FALSE])) {
-      stop("boot_correlations_result has several rows per group_by combination and n_iter. ",
-           "Use the group_by of the boot_correlations() call that made it.",
+      stop("boot_correlations_result has several rows per group_by combination and n_iter: ",
+           "the table is grouped by ", paste(table_groups, collapse = ", "),
+           ". Use group_by = c(\"", paste(table_groups, collapse = "\", \""),
+           "\"), or leave out group_by to use the grouping of the table.",
            call. = FALSE)
     }
   } else {
     if (is.null(sim_result)) {
       stop("Supply sim_result (a result of join_criterion()) or boot_correlations_result ",
            "(a table of boot_correlations()).", call. = FALSE)
+    }
+    if (is.null(llm_col)) {
+      stop("Set llm_col, the column with the model's answers (e.g. llm_col = \"rating\"), ",
+           "or pass boot_correlations_result.", call. = FALSE)
     }
     # Auto-pick criterion column when none specified
     criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)

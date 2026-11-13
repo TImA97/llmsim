@@ -32,7 +32,10 @@
 #' with replacement `repetitions` times and `fun` is applied to each resample.
 #' SE is the standard deviation of these results, and the interval runs
 #' from their lower to their upper percentile (e.g. 2.5th and 97.5th for
-#' `ci_level = 0.95`). This works for any summary, e.g. the median.
+#' `ci_level = 0.95`). This works for any summary, e.g. the median. With
+#' `na_rm = TRUE`, missing values (failed calls) are left out before
+#' resampling, so every resample has as many values as the group has valid
+#' ones. Use `seed` to get the same interval each time.
 #'
 #' **Groups with fewer than two values** get `NA` for SE and interval.
 #'
@@ -89,6 +92,10 @@
 #'   the usual formula (`FALSE`, default). See Details.
 #' @param repetitions Number of bootstrap resamples, a whole number of at least
 #'   `2`. Only used with `boot = TRUE`. Default `1000`.
+#' @param seed A whole number that fixes the bootstrap draws, so the same
+#'   call gives the same interval again. The random
+#'   number state of your R session is left unchanged. Only used with
+#'   `boot = TRUE`. Default `NULL` (different draws each time).
 #'
 #' @return With `group_by = NULL` or `""`: the result data, one row per
 #'   call. Otherwise a data frame with one row per group: the `group_by`
@@ -137,12 +144,14 @@ aggregate_simulation <- function(sim_result,
                                  ci_lower_bound = "value_range",
                                  ci_upper_bound = "value_range",
                                  boot = FALSE,
-                                 repetitions = 1000) {
+                                 repetitions = 1000,
+                                 seed = NULL) {
 
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertLogical(na_rm, len = 1)
   checkmate::assertLogical(boot, len = 1)
   if (boot) checkmate::assertInt(repetitions, lower = 2)
+  checkmate::assertInt(seed, null.ok = TRUE)
 
   if (!is.null(ci_level)) {
     checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
@@ -285,8 +294,8 @@ aggregate_simulation <- function(sim_result,
     .keep = TRUE
   )
 
-  # Compute aggregation per group
-  results <- lapply(split_list, function(grp) {
+  # Aggregation of one group
+  summarise_group <- function(grp) {
     row <- grp[1, group_by, drop = FALSE]
     for (col in content_cols) {
       vals    <- grp[[col]]
@@ -348,7 +357,15 @@ aggregate_simulation <- function(sim_result,
       }
     }
     row
-  })
+  }
+
+  # A seed fixes the bootstrap draws without touching the session's
+  # random number state
+  results <- if (boot && !is.null(seed)) {
+    ._with_local_seed(seed, lapply(split_list, summarise_group))
+  } else {
+    lapply(split_list, summarise_group)
+  }
 
   result <- as.data.frame(dplyr::bind_rows(results))
 
@@ -364,7 +381,8 @@ aggregate_simulation <- function(sim_result,
     n_values       = multi_info$n_values,
     value_names    = multi_info$names,
     boot           = boot,
-    repetitions    = repetitions
+    repetitions    = repetitions,
+    seed           = seed
   )
 
   result
@@ -580,6 +598,9 @@ aggregate_simulation <- function(sim_result,
 #' Bootstrap a statistic by resampling and applying fun
 #' @keywords internal
 ._bootstrap_statistic <- function(vals, fun, na_rm, repetitions) {
+  # Missing values are left out before resampling, so every resample has
+  # the same number of valid values
+  if (na_rm) vals <- vals[!is.na(vals)]
   n <- length(vals)
   if (n < 2) {
     return(rep(as.numeric(._call_fun(vals, fun, na_rm)), repetitions))
@@ -608,6 +629,7 @@ aggregate_simulation <- function(sim_result,
 #' Bootstrap a multi-value statistic, returning an repetitions x n_values matrix
 #' @keywords internal
 ._bootstrap_statistic_multi <- function(vals, fun, na_rm, repetitions, n_values) {
+  if (na_rm) vals <- vals[!is.na(vals)]
   n <- length(vals)
   if (n < 2) {
     single <- ._call_fun(vals, fun, na_rm)

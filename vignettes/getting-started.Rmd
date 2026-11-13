@@ -345,8 +345,7 @@ bdf <- boot_means(
   llm_col = "rating",
   group_by = c("model", "example"),
   n_iter = c(1, 2, 5, 10, 20),
-  repetitions = 100,
-  seed = 42
+  repetitions = 100
 )
 
 agg_results <- boot_correlations(
@@ -401,8 +400,7 @@ plot_boot_correlations(
   llm_col = "rating",
   criterion_col = "gold_rating",
   n_iter = c(1, 2, 5, 10, 20),
-  group_by = c("model", "example"),
-  seed = 42
+  group_by = c("model", "example")
 )
 ```
 

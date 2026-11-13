@@ -700,8 +700,7 @@ plot_boot_correlations(
   x_scale = "log2",
   y_limits = c(0, 1),
   y_breaks = seq(0, 1, by = 0.2),
-  repetitions = 20,
-  seed = 1
+  repetitions = 20
 ) +
   ggplot2::facet_wrap(ggplot2::vars(model), nrow = 1, labeller = ggplot2::label_both)
 ```
@@ -715,7 +714,7 @@ To leave groups out of the plot only, compute the table with `boot_correlations(
 ```{r, fig.asp = 0.45}
 tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                          group_by = c("model", "example"),
-                         repetitions = 20, seed = 1)
+                         repetitions = 20)
 shown <- tab[tab$model != "gemma3:4b" & tab$example == "no_example", ]
 
 plot_boot_correlations(boot_correlations_result = shown, group_by = c("model", "example"),
@@ -730,7 +729,7 @@ no_example$data <- no_example$data[no_example$data$example == "no_example", ]
 
 plot_boot_correlations(no_example, llm_col = "rating", criterion_col = "gold_rating",
                        group_by = "model", facet_by = "model",
-                       x_scale = "log2", y_limits = c(0, 1), repetitions = 20, seed = 1)
+                       x_scale = "log2", y_limits = c(0, 1), repetitions = 20)
 ```
 
 Filter only the rows of `$data`; the metadata keeps describing the whole run. Filtering out items is rarely useful here, because each correlation is computed across the items: fewer items make the correlations less precise, and below `min_n` items they are missing.

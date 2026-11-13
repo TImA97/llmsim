@@ -46,7 +46,7 @@ the per-repetition correlations covered by \code{boot_ci_lower} to
 \code{boot_ci_upper}, a number between \code{0} and \code{1}. Default \code{0.95}.}
 
 \item{seed}{A whole number that fixes the random draws, so the same
-call gives the same result again, e.g. \code{seed = 42}. The random number
+call gives the same result again. The random number
 state of your R session is left unchanged. Default \code{NULL} (different
 draws each time).}
 
@@ -132,10 +132,12 @@ out of the averages.
 
 \strong{Reusing resampled values.} Resampling can take a while. You can run
 \code{\link[=boot_means]{boot_means()}} once and pass its output as \code{boot_means_result}. \code{n_iter} and
-\code{repetitions} are then taken from \code{boot_means_result}, and \code{n_iter},
-\code{repetitions}, \code{seed} and \code{llm_col} are not used for resampling.
-Conditions that are in the result but missing from \code{boot_means_result} are left
-out with a warning.
+\code{repetitions} are then taken from \code{boot_means_result}; \code{n_iter},
+\code{repetitions} and \code{seed} given here are ignored, with a warning, and
+\code{llm_col} is not needed. Conditions that are in the result but missing
+from \code{boot_means_result}, and conditions of \code{boot_means_result} without
+criterion values in the result (e.g. because the result was filtered
+afterwards), are left out with a warning.
 
 \strong{Combined results.} All runs must have used the same items in the
 same order; see \code{\link[=boot_means]{boot_means()}}.
@@ -146,6 +148,6 @@ joined <- join_criterion(example_sim, example_criterion,
 
 # Correlation with the criterion when averaging 1, 5 or 20 ratings per item
 boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                  n_iter = c(1, 5, 20), repetitions = 20, seed = 42)
+                  n_iter = c(1, 5, 20), repetitions = 20)
 
 }

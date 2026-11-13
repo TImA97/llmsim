@@ -413,7 +413,11 @@ evaluate_errors <- function(sim_result,
 #' of iterations collected per item are dropped with a warning, because
 #' drawing more ratings than were collected only repeats them. If no value
 #' is left, the function stops with an error. The default (`n_iter =
-#' NULL`) only uses values that fit.
+#' NULL`) only uses values that fit. This is checked per condition: in a
+#' combined result where one model has 5 iterations and another 20, the
+#' values above 5 are dropped for the first model only (with a warning if
+#' you set `n_iter` yourself, with a message for the default), so its
+#' curve in [boot_correlations()] ends at 5.
 #'
 #' **Combined results.** In a result built with [combine_simulations()] or
 #' [extend_simulation()], `item_id` (the position of an item in the item
@@ -441,7 +445,7 @@ evaluate_errors <- function(sim_result,
 #'   `n_iter` value, a whole number. Default `100`. More repetitions give
 #'   more stable results but take longer.
 #' @param seed A whole number that fixes the random draws, so the same
-#'   call gives the same result again, e.g. `seed = 42`. The random number
+#'   call gives the same result again. The random number
 #'   state of your R session is left unchanged. Default `NULL` (different
 #'   draws each time).
 #'
@@ -458,7 +462,7 @@ evaluate_errors <- function(sim_result,
 #' @examples
 #' # Simulated item means for 1, 5 and 20 ratings per item
 #' means <- boot_means(example_sim, llm_col = "rating",
-#'                     n_iter = c(1, 5, 20), repetitions = 10, seed = 42)
+#'                     n_iter = c(1, 5, 20), repetitions = 10)
 #' head(means)
 #'
 boot_means <- function(sim_result,
@@ -480,6 +484,11 @@ boot_means <- function(sim_result,
   if (!llm_col %in% names(data)) {
     stop("llm_col '", llm_col, "' not found in result data.")
   }
+  if (!is.numeric(data[[llm_col]]) && !is.logical(data[[llm_col]])) {
+    stop("llm_col '", llm_col, "' must hold numbers, but it is of type ",
+         class(data[[llm_col]])[1], ". Means can only be computed from ",
+         "numeric answers.", call. = FALSE)
+  }
 
   missing_grp <- setdiff(group_by, names(data))
   if (length(missing_grp) > 0) {
@@ -495,11 +504,64 @@ boot_means <- function(sim_result,
   # because the output has one row per item anyway.
   cond_cols <- setdiff(unique(c(group_by, ._condition_cols(sim_result))), "item_id")
 
-  # Sample sizes above the number of iterations collected would only
-  # repeat the same ratings, so they are dropped with a warning. The
-  # default only contains sizes that fit.
-  max_iter <- max(table(._group_keys(data, c(cond_cols, "item_id"))))
-  if (is.null(n_iter)) n_iter <- ._default_n_iter(max_iter)
+  # Sample sizes that fit the iterations collected, overall and per condition
+  iterations <- ._iterations_per_condition(data, cond_cols)
+  default_n_iter <- is.null(n_iter)
+  if (default_n_iter) n_iter <- ._default_n_iter(max(iterations))
+  n_iter <- ._drop_large_n_iter(n_iter, max(iterations))
+  ._report_short_conditions(iterations, max(n_iter), data, cond_cols,
+                            as_warning = !default_n_iter)
+
+  # Failed calls are left out before drawing
+  data <- data[!is.na(data[[llm_col]]), , drop = FALSE]
+  keys <- ._group_keys(data, cond_cols)
+  conditions <- split(seq_len(nrow(data)), factor(keys, levels = unique(keys)))
+
+  # Simulated item means of one condition, with its condition columns
+  resample_condition <- function(key) {
+    rows <- conditions[[key]]
+    ratings <- split(data[[llm_col]][rows], data$item_id[rows])
+    means <- ._resample_item_means(ratings, n_iter[n_iter <= iterations[[key]]],
+                                   repetitions)
+    cbind(data[rep(rows[1], nrow(means)), cond_cols, drop = FALSE], means,
+          row.names = NULL)
+  }
+  draw <- function() dplyr::bind_rows(lapply(names(conditions), resample_condition))
+
+  if (is.null(seed)) draw() else ._with_local_seed(seed, draw())
+}
+
+#' Number of iterations collected per condition
+#'
+#' Counts how often each item was called in each condition and takes the
+#' largest count per condition. Failed calls are counted, since they were
+#' made.
+#'
+#' @param data Result data.
+#' @param cond_cols Columns that define a condition.
+#'
+#' @return Named integer vector, one value per condition, named by the
+#'   condition key of [._group_keys()].
+#'
+#' @keywords internal
+._iterations_per_condition <- function(data, cond_cols) {
+  calls <- table(._group_keys(data, cond_cols), data$item_id)
+  apply(calls, 1, max)
+}
+
+#' Drop n_iter values above the iterations collected
+#'
+#' Drawing more ratings than were collected only repeats them, so such
+#' values are dropped with a warning.
+#'
+#' @param n_iter Requested numbers of iterations.
+#' @param max_iter Largest number of iterations in any condition.
+#'
+#' @return The values of `n_iter` that are at most `max_iter`; an error if
+#'   none is left.
+#'
+#' @keywords internal
+._drop_large_n_iter <- function(n_iter, max_iter) {
   too_large <- n_iter[n_iter > max_iter]
   if (length(too_large) > 0) {
     warning("n_iter value(s) ", paste(too_large, collapse = ", "),
@@ -511,36 +573,96 @@ boot_means <- function(sim_result,
     stop("No n_iter value is within the available iterations (", max_iter, ").",
          call. = FALSE)
   }
+  n_iter
+}
 
-  data <- data[!is.na(data[[llm_col]]), , drop = FALSE]
-  keys <- ._group_keys(data, cond_cols)
-  conditions <- split(seq_len(nrow(data)), factor(keys, levels = unique(keys)))
+#' Report conditions with fewer iterations than the largest n_iter
+#'
+#' Such conditions leave out the larger `n_iter` values (see
+#' [boot_means()]). One warning, or one message for the default `n_iter`,
+#' names the first five of them with their number of iterations.
+#'
+#' @param iterations Iterations per condition, from
+#'   [._iterations_per_condition()].
+#' @param largest The largest `n_iter` value in use.
+#' @param data,cond_cols Result data and condition columns, for the labels.
+#' @param as_warning `TRUE` for a warning, `FALSE` for a message.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._report_short_conditions <- function(iterations, largest, data, cond_cols, as_warning) {
+  short <- names(iterations)[iterations < largest]
+  if (length(short) == 0) return(invisible(NULL))
 
-  draw <- function() {
-    results <- lapply(conditions, function(rows) {
-      cond <- data[rows[1], cond_cols, drop = FALSE]
-      ratings <- split(data[[llm_col]][rows], data$item_id[rows])
-      item_ids <- as.integer(names(ratings))
-      out <- lapply(n_iter, function(ns) {
-        means <- vapply(seq_len(repetitions), function(r) {
-          vapply(ratings, function(x) mean(x[sample.int(length(x), ns, replace = TRUE)]),
-                 numeric(1))
-        }, numeric(length(ratings)))
-        means <- matrix(means, nrow = length(ratings))
-        data.frame(
-          n_iter     = ns,
-          repetition = rep(seq_len(repetitions), each = length(ratings)),
-          item_id    = rep(item_ids, times = repetitions),
-          boot_mean  = as.vector(means)
-        )
-      })
-      out <- do.call(rbind, out)
-      cbind(cond[rep(1, nrow(out)), , drop = FALSE], out, row.names = NULL)
-    })
-    dplyr::bind_rows(results)
+  first_rows <- match(short, ._group_keys(data, cond_cols))
+  listed <- paste0(._condition_labels(data, cond_cols, first_rows),
+                   " (", iterations[short], ")")
+  more <- length(listed) - 5
+  text <- paste0("Some conditions have fewer iterations than the largest n_iter (",
+                 largest, "); larger n_iter values are left out for them. ",
+                 "Iterations per condition: ",
+                 paste(utils::head(listed, 5), collapse = "; "),
+                 if (more > 0) paste0("; and ", more, " more"), ".")
+  if (as_warning) warning(text, call. = FALSE) else message(text)
+  invisible(NULL)
+}
+
+#' Readable labels of conditions
+#'
+#' Builds labels such as `"model = llama3.1:8b, example = both_anchors"`
+#' from the condition columns of the given rows. Columns with a single
+#' value in the whole data are left out, since they do not tell conditions
+#' apart.
+#'
+#' @param data Result data.
+#' @param cols Condition columns.
+#' @param rows Row numbers, one per condition to label.
+#'
+#' @return Character vector, one label per element of `rows`.
+#'
+#' @keywords internal
+._condition_labels <- function(data, cols, rows) {
+  varying <- Filter(function(col) length(unique(data[[col]])) > 1, cols)
+  if (length(varying) == 0) varying <- cols
+  parts <- lapply(varying, function(col) {
+    paste0(col, " = ", as.character(data[[col]][rows]))
+  })
+  do.call(paste, c(parts, sep = ", "))
+}
+
+#' Simulated item means for several sample sizes
+#'
+#' For each value of `n_iter` and each repetition, draws that many ratings
+#' per item with replacement and averages them.
+#'
+#' @param ratings List of rating vectors, one per item, named by `item_id`.
+#' @param n_iter Numbers of ratings to draw.
+#' @param repetitions Number of repetitions per `n_iter` value.
+#'
+#' @return Data frame with columns `n_iter`, `repetition`, `item_id` and
+#'   `boot_mean`; for each `n_iter` value, all items of repetition 1, then
+#'   of repetition 2, and so on.
+#'
+#' @keywords internal
+._resample_item_means <- function(ratings, n_iter, repetitions) {
+  item_ids <- as.integer(names(ratings))
+  n_items <- length(ratings)
+  draw_mean <- function(x, size) mean(x[sample.int(length(x), size, replace = TRUE)])
+
+  one_size <- function(size) {
+    # One column per repetition, one row per item
+    means <- vapply(seq_len(repetitions),
+                    function(r) vapply(ratings, draw_mean, numeric(1), size = size),
+                    numeric(n_items))
+    data.frame(
+      n_iter     = size,
+      repetition = rep(seq_len(repetitions), each = n_items),
+      item_id    = rep(item_ids, times = repetitions),
+      boot_mean  = as.vector(matrix(means, nrow = n_items))
+    )
   }
-
-  if (is.null(seed)) draw() else ._with_local_seed(seed, draw())
+  do.call(rbind, lapply(n_iter, one_size))
 }
 
 #' Default numbers of iterations for the resampling functions
@@ -614,10 +736,12 @@ boot_means <- function(sim_result,
 #'
 #' **Reusing resampled values.** Resampling can take a while. You can run
 #' [boot_means()] once and pass its output as `boot_means_result`. `n_iter` and
-#' `repetitions` are then taken from `boot_means_result`, and `n_iter`,
-#' `repetitions`, `seed` and `llm_col` are not used for resampling.
-#' Conditions that are in the result but missing from `boot_means_result` are left
-#' out with a warning.
+#' `repetitions` are then taken from `boot_means_result`; `n_iter`,
+#' `repetitions` and `seed` given here are ignored, with a warning, and
+#' `llm_col` is not needed. Conditions that are in the result but missing
+#' from `boot_means_result`, and conditions of `boot_means_result` without
+#' criterion values in the result (e.g. because the result was filtered
+#' afterwards), are left out with a warning.
 #'
 #' **Combined results.** All runs must have used the same items in the
 #' same order; see [boot_means()].
@@ -674,7 +798,7 @@ boot_means <- function(sim_result,
 #'
 #' # Correlation with the criterion when averaging 1, 5 or 20 ratings per item
 #' boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                   n_iter = c(1, 5, 20), repetitions = 20, seed = 42)
+#'                   n_iter = c(1, 5, 20), repetitions = 20)
 #'
 boot_correlations <- function(sim_result,
                              llm_col = NULL,
@@ -693,6 +817,10 @@ boot_correlations <- function(sim_result,
   has_boot_means <- !is.null(boot_means_result)
 
   if (!has_boot_means) {
+    if (is.null(llm_col)) {
+      stop("Set llm_col, the column with the model's answers (e.g. llm_col = \"rating\"), ",
+           "or pass boot_means_result.", call. = FALSE)
+    }
     if (is.null(repetitions)) {
       repetitions <- 100
     }
@@ -705,6 +833,16 @@ boot_correlations <- function(sim_result,
                           group_by = group_by, n_iter = n_iter,
                           repetitions = repetitions, seed = seed)
   } else {
+    # The settings of the resampling belong to the boot_means() call that
+    # made the table; given here, they change nothing.
+    given <- c(n_iter = !missing(n_iter), repetitions = !missing(repetitions),
+               seed = !missing(seed))
+    if (any(given)) {
+      warning("With boot_means_result, nothing is resampled, so these arguments are ",
+              "ignored: ", paste(names(given)[given], collapse = ", "),
+              ". The values are taken from the table; to change them, set them in ",
+              "the boot_means() call that made it.", call. = FALSE)
+    }
     # Validate inputs when boot_means_result is provided
     checkmate::assertClass(sim_result, "sim_result")
     data_check <- sim_result[["data"]]
@@ -749,6 +887,24 @@ boot_correlations <- function(sim_result,
   cond_cols <- intersect(unique(c(group_by, ._condition_cols(sim_result))),
                          names(boot_means_result))
 
+  # A boot_means_result split by a further column (e.g. one added by the
+  # user and passed to boot_means() as group_by) has several means per item
+  # here; correlating them together would treat them as separate items.
+  if (has_boot_means &&
+      anyDuplicated(boot_means_result[, c(cond_cols, "n_iter", "repetition", "item_id"),
+                                      drop = FALSE])) {
+    extra <- setdiff(names(boot_means_result),
+                     c(cond_cols, "n_iter", "repetition", "item_id", "boot_mean"))
+    stop("boot_means_result has several means per item, condition, n_iter and repetition",
+         if (length(extra) > 0) paste0(": it is split by ", paste(extra, collapse = ", "),
+                                       ", which is not in group_by"),
+         ". Use the group_by of the boot_means() call that made it",
+         if (length(extra) > 0) paste0(", e.g. group_by = c(\"",
+                                       paste(unique(c(group_by, extra)), collapse = "\", \""),
+                                       "\")"),
+         ".", call. = FALSE)
+  }
+
   # Criterion mean per item and condition
   crit <- stats::aggregate(
     data[[criterion_col]],
@@ -765,6 +921,14 @@ boot_correlations <- function(sim_result,
     if (length(missing_groups) > 0) {
       warning("boot_means_result lacks ", length(missing_groups),
               " condition(s) present in the result; they are left out.", call. = FALSE)
+    }
+    # Conditions of the table without criterion values in the result (e.g.
+    # the result was filtered after boot_means()) cannot be correlated
+    unmatched <- setdiff(unique(boot_means_result$key), unique(crit$key))
+    if (length(unmatched) > 0) {
+      warning("boot_means_result has ", length(unmatched), " condition(s) without ",
+              "criterion values in the result (e.g. because the result was filtered ",
+              "after boot_means()); they are left out.", call. = FALSE)
     }
   }
 

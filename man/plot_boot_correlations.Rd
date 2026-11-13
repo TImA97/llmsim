@@ -49,7 +49,9 @@ used with \code{boot_correlations_result}.}
 for, as a character vector. Default \code{"model"}. See Details for how
 they map to colors and panels, e.g. \code{c("model", "style")} gives one
 colored line per model and one panel per style. With \code{boot_correlations_result},
-use the \code{group_by} of the \code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the
+the default is the grouping of the table (all its columns except the
+output columns such as \code{n_iter} and \code{correlation}); a \code{group_by} you
+give must be that of the \code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the
 column \code{item_id}) is accepted but not useful here, because each
 correlation is computed across the items.}
 
@@ -65,7 +67,7 @@ a warning. Not used with \code{boot_correlations_result}.}
 \code{boot_correlations_result}.}
 
 \item{seed}{A whole number that fixes the random draws, so the plot
-comes out the same each time, e.g. \code{seed = 42}. Default \code{NULL}. Not
+comes out the same each time. Default \code{NULL}. Not
 used with \code{boot_correlations_result}.}
 
 \item{ci_level}{Share of the per-repetition correlations covered by the
@@ -195,16 +197,16 @@ joined <- join_criterion(example_sim, example_criterion,
 
 # One line per model (few repetitions to keep the example fast)
 plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                       n_iter = c(1, 2, 5, 10, 20), repetitions = 20, seed = 1)
+                       n_iter = c(1, 2, 5, 10, 20), repetitions = 20)
 
 # One panel per level of `example`, logarithmic x axis
 plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                        group_by = c("model", "example"), x_scale = "log2",
-                       n_iter = c(1, 2, 4, 8, 16), repetitions = 20, seed = 1)
+                       n_iter = c(1, 2, 4, 8, 16), repetitions = 20)
 
 # Plot a table computed before, so table and plot show the same numbers
 tab <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                         n_iter = c(1, 5, 20), repetitions = 20, seed = 1)
+                         n_iter = c(1, 5, 20), repetitions = 20)
 plot_boot_correlations(boot_correlations_result = tab)
 
 }

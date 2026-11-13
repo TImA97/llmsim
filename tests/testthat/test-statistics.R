@@ -124,8 +124,11 @@ test_that("group_by on a criterion column correlates within its groups", {
 
 test_that("criterion columns are not treated as model output", {
   res <- run_rated(items6, value_of, iterations = 2)
-  joined <- llmsim::join_criterion(res, crit6[1:4, ], key_col = "item_text",
-                                   drop_unmatched = FALSE)
+  expect_warning(
+    joined <- llmsim::join_criterion(res, crit6[1:4, ], key_col = "item_text",
+                                     drop_unmatched = FALSE),
+    "have no row in the criterion data"
+  )
   agg <- llmsim::aggregate_simulation(joined, group_by = "model")
   expect_true("rating_agg" %in% names(agg))
   expect_false("gold_agg" %in% names(agg))

@@ -150,7 +150,10 @@ test_that("join_criterion drops NA rows when criterion misses items", {
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_criterion(res, crit, key_col = "item_text")
+  expect_warning(
+    joined <- llmsim::join_criterion(res, crit, key_col = "item_text"),
+    "1 of 2 items of the result have no row.*\"B\".*removed"
+  )
   # Rows for item "B" get NA gold_rating from the merge and are dropped
   expect_true(nrow(joined$data) < nrow(res$data))
 })
@@ -164,8 +167,11 @@ test_that("join_criterion keeps unmatched rows when drop_unmatched = FALSE", {
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_criterion(res, crit, key_col = "item_text",
-                                   drop_unmatched = FALSE)
+  expect_warning(
+    joined <- llmsim::join_criterion(res, crit, key_col = "item_text",
+                                     drop_unmatched = FALSE),
+    "kept with NA criterion values"
+  )
   # All original rows kept
   expect_equal(nrow(joined$data), nrow(res$data))
   # Item "B" rows have NA gold_rating
@@ -315,7 +321,10 @@ test_that("join_criterion drops unmatched runs' rows when drop_unmatched = TRUE"
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text")
+  expect_warning(
+    joined <- llmsim::join_criterion(combined, crit, key_col = "item_text"),
+    "2 of 4 items .*\"C\", \"D\""
+  )
 
   expect_equal(nrow(joined$data), nrow(res_a$data))
   expect_true(all(joined$data$simulation_id == "a"))
@@ -332,8 +341,11 @@ test_that("join_criterion keeps unmatched runs' rows (NA-filled) when drop_unmat
     stringsAsFactors = FALSE
   )
 
-  joined <- llmsim::join_criterion(combined, crit, key_col = "item_text",
-                                   drop_unmatched = FALSE)
+  expect_warning(
+    joined <- llmsim::join_criterion(combined, crit, key_col = "item_text",
+                                     drop_unmatched = FALSE),
+    "have no row in the criterion data"
+  )
 
   expect_equal(nrow(joined$data), nrow(combined$data))
   b_rows <- joined$data$simulation_id == "b"
@@ -420,4 +432,33 @@ test_that("join_criterion handles a single-run result carrying a simulation_id c
 
   expect_equal(nrow(joined$data), nrow(res$data))
   expect_true("gold_rating" %in% names(joined$data))
+})
+
+
+test_that("join_criterion reports unmatched entries in both directions", {
+  res <- mock_sim_result()                      # items "A" and "B"
+  crit <- data.frame(item_text = c("A", "b ", "C", "D"), gold_rating = 1:4,
+                     stringsAsFactors = FALSE)
+  msgs <- character()
+  expect_warning(
+    withCallingHandlers(
+      llmsim::join_criterion(res, crit, key_col = "item_text"),
+      message = function(m) { msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage") }
+    ),
+    "only in upper/lower case or spaces: \"B\""
+  )
+  expect_match(msgs, "3 of 4 rows of the criterion data match no item", all = FALSE)
+  expect_match(msgs, "\"b \", \"C\", \"D\"", all = FALSE)
+})
+
+test_that("join_criterion is silent when all items match, also by item_id", {
+  expect_no_warning(expect_no_message(
+    llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  ))
+  crit_id <- data.frame(item_id = 1:21, gold_rating = c(example_criterion$gold_rating, 5))
+  expect_message(
+    expect_no_warning(llmsim::join_criterion(example_sim, crit_id, key_col = "item_id",
+                                             by = "item_id")),
+    "1 of 21 rows of the criterion data match no item.*\"21\""
+  )
 })

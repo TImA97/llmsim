@@ -87,6 +87,14 @@ result (\code{strip_items = TRUE} in \code{\link[=llm_simulation]{llm_simulation
 or \code{\link[=extend_simulation]{extend_simulation()}}, each row is matched using the items of its
 own run, so the runs may use different items.
 
+\strong{Items without a match.} Items of the result that have no row in
+\code{criterion} give a warning naming them; their calls are removed or kept
+with \code{NA} criterion values, as set by \code{drop_unmatched}. Rows of
+\code{criterion} without an item in the result only give a message, since a
+criterion table often covers more items than a study uses. Entries that
+differ only in upper/lower case or in leading or trailing spaces are
+pointed out, as they are a common reason for missing matches.
+
 \strong{Name clashes.} A criterion column whose name already exists in the
 result (other than \code{key_col}) gets the suffix \code{".criterion"}, e.g.
 \code{model} becomes \code{model.criterion}.

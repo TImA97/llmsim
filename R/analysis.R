@@ -1076,6 +1076,53 @@ missingness_report <- function(sim_result,
     dplyr::arrange(dplyr::desc(na_rate))
 }
 
+#' Report items without a match in join_criterion()
+#'
+#' Items of the result without a criterion row give a warning, criterion
+#' rows without an item of the result a message. Each names up to five
+#' entries. Pairs that differ only in case or surrounding spaces are named
+#' in the warning, as a likely cause.
+#'
+#' @param result_keys Item text or item number of every row of the result.
+#' @param criterion_keys The `key_col` values of the criterion data.
+#' @param key_col Name of the key column, for the messages.
+#' @param drop_unmatched The `drop_unmatched` argument of [join_criterion()].
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._report_unmatched_items <- function(result_keys, criterion_keys, key_col,
+                                     drop_unmatched) {
+  result_keys <- unique(as.character(result_keys))
+  criterion_keys <- unique(as.character(criterion_keys))
+  no_criterion <- setdiff(result_keys, criterion_keys)
+  no_item <- setdiff(criterion_keys, result_keys)
+
+  first_five <- function(x) {
+    paste0(paste0("\"", utils::head(x, 5), "\"", collapse = ", "),
+           if (length(x) > 5) paste0(" and ", length(x) - 5, " more"))
+  }
+
+  if (length(no_criterion) > 0) {
+    # Unmatched entries that would match after ignoring case and spaces
+    simplify <- function(x) tolower(trimws(x))
+    near <- no_criterion[simplify(no_criterion) %in% simplify(no_item)]
+    warning(length(no_criterion), " of ", length(result_keys), " items of the result ",
+            "have no row in the criterion data (", key_col, "): ",
+            first_five(no_criterion), ". Their calls are ",
+            if (drop_unmatched) "removed" else "kept with NA criterion values",
+            " (drop_unmatched = ", drop_unmatched, ").",
+            if (length(near) > 0) paste0(" These differ from a criterion entry only in ",
+                                         "upper/lower case or spaces: ", first_five(near), "."),
+            call. = FALSE)
+  }
+  if (length(no_item) > 0) {
+    message(length(no_item), " of ", length(criterion_keys), " rows of the criterion ",
+            "data match no item of the result and are not used: ", first_five(no_item), ".")
+  }
+  invisible(NULL)
+}
+
 #' Resolve per-run items vectors in a combined sim_result
 #'
 #' A combined `sim_result` (from [combine_simulations()] or
@@ -1264,6 +1311,14 @@ missingness_report <- function(sim_result,
 #' **Combined results.** In a result built with [combine_simulations()]
 #' or [extend_simulation()], each row is matched using the items of its
 #' own run, so the runs may use different items.
+#'
+#' **Items without a match.** Items of the result that have no row in
+#' `criterion` give a warning naming them; their calls are removed or kept
+#' with `NA` criterion values, as set by `drop_unmatched`. Rows of
+#' `criterion` without an item in the result only give a message, since a
+#' criterion table often covers more items than a study uses. Entries that
+#' differ only in upper/lower case or in leading or trailing spaces are
+#' pointed out, as they are a common reason for missing matches.
 #'
 #' **Name clashes.** A criterion column whose name already exists in the
 #' result (other than `key_col`) gets the suffix `".criterion"`, e.g.
@@ -1507,6 +1562,8 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 
   # Join criterion on the resolved join column (item_text or item_id) == key_col
   join_on   <- if (is.null(transient)) "item_id" else transient
+  ._report_unmatched_items(with_text[[join_on]], crit[[key_col]], key_col,
+                           drop_unmatched)
   join_by_vec <- stats::setNames(key_col, join_on)
   if (drop_unmatched) {
     joined <- dplyr::inner_join(with_text, crit, by = join_by_vec)

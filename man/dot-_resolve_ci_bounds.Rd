@@ -9,7 +9,7 @@
 \arguments{
 \item{sim_result}{A \code{sim_result} object.}
 
-\item{cols}{The summarised columns.}
+\item{cols}{The summarized columns.}
 
 \item{lower, upper}{The \code{ci_lower_bound} and \code{ci_upper_bound} arguments.}
 

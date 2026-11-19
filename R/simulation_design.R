@@ -338,12 +338,12 @@ expand_design <- function(design, include_prompts = TRUE, labels = FALSE,
   df <- design$design
   df$item_text <- meta$items[df$item_id]
 
-  # The prompts are filled from the full texts, before any labelling
+  # The prompts are filled from the full texts, before any labeling
   if (include_prompts) {
     df$filled_prompt <- ._generate_all_prompts(meta$prompt, df, meta$items)
   }
 
-  # Same two steps as at the end of llm_simulation(), so the labelled
+  # Same two steps as at the end of llm_simulation(), so the labeled
   # columns are exactly those of the result
   if (labels) {
     slim <- ._slim_factor_levels(df, meta$factors, meta$factor_labels,

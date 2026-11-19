@@ -1,9 +1,9 @@
-#' Summarise ratings per item, model or condition
+#' Summarize ratings per item, model or condition
 #'
 #' @description
 #' This function answers what the average rating of each item is and how
 #' certain that average is. It groups the model calls, e.g. by item or by
-#' model, and summarises each answer column per group. By default it
+#' model, and summarizes each answer column per group. By default it
 #' reports the mean with its standard error and confidence interval.
 #'
 #' Use it to get one value per item (for example to compare with criterion
@@ -56,7 +56,7 @@
 #'   the design (the item texts are in `result$metadata$call_args$items`). Examples: `"model"`, `c("model", "item")`,
 #'   `c("model", "style", "item")`. `NULL` or `""` returns the data
 #'   unchanged, one row per call.
-#' @param cols Names of the columns to summarise, as a character vector,
+#' @param cols Names of the columns to summarize, as a character vector,
 #'   e.g. `"rating"`. Default `NULL` uses all numeric fields of your
 #'   `response_schema` (columns added by the package, factor columns and
 #'   criterion columns from [join_criterion()] are skipped). Columns that
@@ -99,7 +99,7 @@
 #'
 #' @return With `group_by = NULL` or `""`: the result data, one row per
 #'   call. Otherwise a data frame with one row per group: the `group_by`
-#'   columns plus, for each summarised column `col` (e.g. `rating`):
+#'   columns plus, for each summarized column `col` (e.g. `rating`):
 #'   * `col_agg`: the result of `fun`, e.g. the mean rating;
 #'   * `col_se`: its standard error;
 #'   * `col_ci_lower`, `col_ci_upper`: the confidence interval;
@@ -110,7 +110,7 @@
 #'   other than letters, digits, `.`, `_` and `-` are removed) or its
 #'   position (`.1`, `.2`, ...). `col_n` appears once. The attribute
 #'   `aggregate_metadata` records the settings used (grouping columns,
-#'   summarised columns, `fun`, `ci_level`, bootstrap settings).
+#'   summarized columns, `fun`, `ci_level`, bootstrap settings).
 #'
 #' @seealso [summary.sim_result()] for a quick printed overview of a run
 #'   (failures, statistics per model and factor); `aggregate_simulation()`
@@ -168,10 +168,10 @@ aggregate_simulation <- function(sim_result,
   multi_info <- ._is_multi_value_fun(fun, data, content_cols, na_rm)
   ._warn_untested_multi(data, content_cols, multi_info)
 
-  summarise_group <- function(grp) {
+  summarize_group <- function(grp) {
     row <- grp[1, group_by, drop = FALSE]
     for (col in content_cols) {
-      cells <- ._summarise_column(grp[[col]], col, fun, na_rm, ci_level, boot,
+      cells <- ._summarize_column(grp[[col]], col, fun, na_rm, ci_level, boot,
                                   repetitions, bounds[[col]], multi_info)
       for (name in names(cells)) row[[name]] <- cells[[name]]
     }
@@ -181,9 +181,9 @@ aggregate_simulation <- function(sim_result,
   # A seed fixes the bootstrap draws without touching the session's
   # random number state
   rows <- if (boot && !is.null(seed)) {
-    ._with_local_seed(seed, lapply(groups, summarise_group))
+    ._with_local_seed(seed, lapply(groups, summarize_group))
   } else {
-    lapply(groups, summarise_group)
+    lapply(groups, summarize_group)
   }
 
   result <- as.data.frame(dplyr::bind_rows(rows))
@@ -291,7 +291,7 @@ aggregate_simulation <- function(sim_result,
   group_by
 }
 
-#' Columns to summarise in aggregate_simulation()
+#' Columns to summarize in aggregate_simulation()
 #'
 #' Without `cols`: every numeric column that is model output, i.e. not a
 #' column added by the package, not a design factor, not `simulation_id`
@@ -340,7 +340,7 @@ aggregate_simulation <- function(sim_result,
 #' without one it assumes a single value.
 #'
 #' @param data Result data.
-#' @param content_cols Columns to summarise.
+#' @param content_cols Columns to summarize.
 #' @param multi_info Output of [._is_multi_value_fun()].
 #'
 #' @return `invisible(NULL)`.
@@ -377,7 +377,7 @@ aggregate_simulation <- function(sim_result,
 #'   `<col>_ci_upper`.
 #'
 #' @keywords internal
-._summarise_column <- function(vals, col, fun, na_rm, ci_level, boot, repetitions,
+._summarize_column <- function(vals, col, fun, na_rm, ci_level, boot, repetitions,
                                bounds, multi_info) {
   cells <- list()
   cells[[paste0(col, "_n")]] <- sum(!is.na(vals))
@@ -462,7 +462,7 @@ aggregate_simulation <- function(sim_result,
 #' result, if `fun` is `mean` or `median`; a message names the limits used.
 #'
 #' @param sim_result A `sim_result` object.
-#' @param cols The summarised columns.
+#' @param cols The summarized columns.
 #' @param lower,upper The `ci_lower_bound` and `ci_upper_bound` arguments.
 #' @param fun_label The `fun` argument as written by the user.
 #' @param ci_level The `ci_level` argument; `NULL` means no interval and

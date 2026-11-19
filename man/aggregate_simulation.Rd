@@ -2,7 +2,7 @@
 % Please edit documentation in R/aggregate_simulation.R
 \name{aggregate_simulation}
 \alias{aggregate_simulation}
-\title{Summarise ratings per item, model or condition}
+\title{Summarize ratings per item, model or condition}
 \usage{
 aggregate_simulation(
   sim_result,
@@ -28,7 +28,7 @@ the design (the item texts are in \code{result$metadata$call_args$items}). Examp
 \code{c("model", "style", "item")}. \code{NULL} or \code{""} returns the data
 unchanged, one row per call.}
 
-\item{cols}{Names of the columns to summarise, as a character vector,
+\item{cols}{Names of the columns to summarize, as a character vector,
 e.g. \code{"rating"}. Default \code{NULL} uses all numeric fields of your
 \code{response_schema} (columns added by the package, factor columns and
 criterion columns from \code{\link[=join_criterion]{join_criterion()}} are skipped). Columns that
@@ -81,7 +81,7 @@ number state of your R session is left unchanged. Only used with
 \value{
 With \code{group_by = NULL} or \code{""}: the result data, one row per
 call. Otherwise a data frame with one row per group: the \code{group_by}
-columns plus, for each summarised column \code{col} (e.g. \code{rating}):
+columns plus, for each summarized column \code{col} (e.g. \code{rating}):
 \itemize{
 \item \code{col_agg}: the result of \code{fun}, e.g. the mean rating;
 \item \code{col_se}: its standard error;
@@ -94,12 +94,12 @@ its name (e.g. \code{rating_agg.25} for the 25 percent quantile; characters
 other than letters, digits, \code{.}, \verb{_} and \code{-} are removed) or its
 position (\code{.1}, \code{.2}, ...). \code{col_n} appears once. The attribute
 \code{aggregate_metadata} records the settings used (grouping columns,
-summarised columns, \code{fun}, \code{ci_level}, bootstrap settings).
+summarized columns, \code{fun}, \code{ci_level}, bootstrap settings).
 }
 \description{
 This function answers what the average rating of each item is and how
 certain that average is. It groups the model calls, e.g. by item or by
-model, and summarises each answer column per group. By default it
+model, and summarizes each answer column per group. By default it
 reports the mean with its standard error and confidence interval.
 
 Use it to get one value per item (for example to compare with criterion

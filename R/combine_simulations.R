@@ -1,7 +1,7 @@
 #' Combine several results into one
 #'
 #' Puts the results of two or more runs into a single result, so you can
-#' analyse them together. Use this when you ran a study in several parts,
+#' analyze them together. Use this when you ran a study in several parts,
 #' e.g. one run per model, or a second run with more items, and want one
 #' table of all answers.
 #'
@@ -48,7 +48,7 @@
 #'   Different columns usually mean different response schemas or factors,
 #'   i.e. runs that measured different things. With `force_join = TRUE`
 #'   they are combined anyway, so check that the runs are comparable before
-#'   analysing them together, and group by `simulation_id` where they are
+#'   analyzing them together, and group by `simulation_id` where they are
 #'   not.
 #' @param names Optional character vector of IDs for the runs, used as
 #'   values of `simulation_id`, e.g. `c("pilot", "main")`. Give one name
@@ -289,7 +289,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' * `"plain"`: one plain value per run; a combined input contributes a list
 #'   of them, which is spliced in ([._flatten_one_level()]);
 #' * a function: the field holds structured entries (lists, data frames,
-#'   calls). The function recognises the entry of one run; lists that are
+#'   calls). The function recognizes the entry of one run; lists that are
 #'   not such an entry come from a combined input and are opened
 #'   ([._flatten_runs()]).
 #'
@@ -386,7 +386,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' Flatten a metadata field to one entry per run
 #'
 #' Walks the field recursively and keeps every element that is the entry
-#' of one run (as recognised by `is_run`) or not a list; other lists are
+#' of one run (as recognized by `is_run`) or not a list; other lists are
 #' entries of a combined input and are opened.
 #'
 #' @param x The field: a list with one element per input.

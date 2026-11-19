@@ -2,7 +2,7 @@
 % Please edit documentation in R/aggregate_simulation.R
 \name{._content_columns}
 \alias{._content_columns}
-\title{Columns to summarise in aggregate_simulation()}
+\title{Columns to summarize in aggregate_simulation()}
 \usage{
 ._content_columns(data, meta, cols)
 }

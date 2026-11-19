@@ -15,7 +15,7 @@
 #' A single run stores its arguments as one list in `metadata$call_args`; a
 #' combined result stores an unnamed list of such lists (the IDs of the
 #' runs are kept apart, in `metadata$simulation_ids`). The argument list of
-#' a run is recognised by any of the entries every run stores (`prompt`,
+#' a run is recognized by any of the entries every run stores (`prompt`,
 #' `items`, `models`, `factors`, `response_schema`); `items` stays as an
 #' (empty) entry when the item texts are removed. Since the list of runs is
 #' unnamed, a run ID such as `"prompt"` cannot be mistaken for one of these
@@ -242,7 +242,7 @@
 #' @examples
 #' res <- remove_items(example_sim)   # remove the item texts before saving
 #' res$metadata$call_args$items       # NULL
-#' res                                # still prints and analyses
+#' res                                # still prints and analyzes
 #'
 #' @export
 remove_items <- function(sim_result) {
@@ -928,7 +928,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'       `mean_cost_usd`, `total_energy_kwh` (divide by `n` for the energy
 #'       per call), `total_duration_s` and `mean_duration_s` (seconds the calls took).
 #'     \item `extrapolation`: a data frame with one row per factor in
-#'       `extrapolate` (labelled e.g. `"5x"`) and the same columns. Left
+#'       `extrapolate` (labeled e.g. `"5x"`) and the same columns. Left
 #'       out when `extrapolate = NULL`.
 #'     \item `wall_clock`: the total run time in seconds, from start to end
 #'       of the run (one value per run for a combined result).

@@ -105,7 +105,7 @@ factor levels, plus the run (\code{simulation_id}) in a combined result (not
 including the item, because the correlation is computed across items).
 Within each repetition, the correlations of conditions that are not in
 \code{group_by} are averaged. This gives one correlation per repetition and
-\code{group_by} combination. These are then summarised over the repetitions:
+\code{group_by} combination. These are then summarized over the repetitions:
 \itemize{
 \item \code{correlation} is their mean.
 \item \code{se} is the standard error of \code{correlation}: the standard deviation

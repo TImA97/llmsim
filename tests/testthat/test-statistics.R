@@ -1,4 +1,4 @@
-# Tests for the statistical behaviour of the analysis functions: what is
+# Tests for the statistical behavior of the analysis functions: what is
 # resampled, what is pooled, and what the reported intervals mean.
 
 schema <- ellmer::type_object(rating = ellmer::type_integer())

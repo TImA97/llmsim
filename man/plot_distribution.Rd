@@ -62,7 +62,7 @@ how the values of one answer column are spread, as a histogram (bars
 counting how often each range of values occurs) or as a smoothed
 density curve.
 
-Use it to check the answers before analysing them, e.g. whether a model
+Use it to check the answers before analyzing them, e.g. whether a model
 uses the whole rating scale or always gives the same rating.
 }
 \examples{

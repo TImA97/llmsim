@@ -61,7 +61,7 @@ test_that("write_design_csv throws on invalid path", {
 
 # --- labels = TRUE -----------------------------------------------------------
 
-labelled_design <- function() {
+labeled_design <- function() {
   llmsim::create_design(
     prompt = "Rate {{item}} {{style}}. {{ex}}{{amount}} {{note}}",
     items = c("one", "two"),
@@ -77,7 +77,7 @@ labelled_design <- function() {
 }
 
 test_that("labels = TRUE shows long texts as labels and keeps short ones", {
-  d <- labelled_design()
+  d <- labeled_design()
   e <- expand_design(d, labels = TRUE)
   expect_equal(levels(e$system_prompt), c("neutral", "expert"))
   expect_equal(levels(e$ex), c("none", "long"))
@@ -93,12 +93,12 @@ test_that("labels = TRUE shows long texts as labels and keeps short ones", {
 })
 
 test_that("labels = FALSE gives the full texts, as before", {
-  d <- labelled_design()
+  d <- labeled_design()
   e <- expand_design(d)
   expect_identical(e[, names(d$design)], d$design)
 })
 
-test_that("labelled columns are those of the result, for any max_text_length", {
+test_that("labeled columns are those of the result, for any max_text_length", {
   local_mocked_bindings(
     ._create_chat_handle = function(...) list(),
     ._dispatch_llm = function(chat_handle, prompt, response_schema) {
@@ -108,7 +108,7 @@ test_that("labelled columns are those of the result, for any max_text_length", {
     },
     .package = "llmsim"
   )
-  d <- labelled_design()
+  d <- labeled_design()
   cols <- c("system_prompt", "style", "ex", "amount", "note", "model")
   for (mtl in c(0, 20, 50)) {
     res <- llmsim::llm_simulation(d, iterations = 1, verbose = FALSE,
@@ -124,14 +124,14 @@ test_that("labelled columns are those of the result, for any max_text_length", {
 
 test_that("write_design_csv writes the labels with labels = TRUE", {
   path <- withr::local_tempfile(fileext = ".csv")
-  write_design_csv(labelled_design(), path, include_prompts = FALSE, labels = TRUE)
+  write_design_csv(labeled_design(), path, include_prompts = FALSE, labels = TRUE)
   csv <- utils::read.csv(path)
   expect_setequal(csv$ex, c("none", "long"))
   expect_setequal(csv$system_prompt, c("neutral", "expert"))
 })
 
 test_that("labels and max_text_length are checked", {
-  d <- labelled_design()
+  d <- labeled_design()
   expect_error(expand_design(d, labels = "yes"))
   expect_error(expand_design(d, labels = TRUE, max_text_length = -1))
 })

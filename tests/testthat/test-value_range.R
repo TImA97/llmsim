@@ -1,5 +1,5 @@
 # Tests for value_range: argument validation, run-time rejection,
-# checkpoint/hash behaviour, apply_value_range(), and the reporting
+# checkpoint/hash behavior, apply_value_range(), and the reporting
 # additions in missingness_report(), print() and summary().
 
 response_schema <- ellmer::type_object(

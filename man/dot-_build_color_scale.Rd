@@ -23,7 +23,7 @@ scale.}
 
 \item{group_values}{Optional character vector of the values that get a
 color; used to warn when named \code{colors} leave some of them out (they
-would be drawn in grey).}
+would be drawn in gray).}
 }
 \value{
 A \code{ggplot2::scale_color_manual} or \code{scale_fill_manual} object.

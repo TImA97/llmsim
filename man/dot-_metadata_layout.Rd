@@ -19,7 +19,7 @@ inputs become one entry per run:
 \item \code{"plain"}: one plain value per run; a combined input contributes a list
 of them, which is spliced in (\code{\link[=._flatten_one_level]{._flatten_one_level()}});
 \item a function: the field holds structured entries (lists, data frames,
-calls). The function recognises the entry of one run; lists that are
+calls). The function recognizes the entry of one run; lists that are
 not such an entry come from a combined input and are opened
 (\code{\link[=._flatten_runs]{._flatten_runs()}}).
 }

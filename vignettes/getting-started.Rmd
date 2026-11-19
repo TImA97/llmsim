@@ -375,7 +375,7 @@ plot_distribution(
 
 ### Correlation Plots
 
-Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `correlation` of `evaluate_correlations()`). Its error bar shows how precisely this average is known (`ci_lower` to `ci_upper`), and the grey tile behind it the average confidence interval of a single correlation (`avg_ci_lower` to `avg_ci_upper`), which mainly reflects the number of items. The plot takes the same arguments as `evaluate_correlations()` and computes the table itself.
+Shows how well LLM ratings align with a criterion (like human judgments) across factor combinations. Correlations near 1 indicate strong agreement; values near 0 or below suggest the model does not follow the criterion. Each point is the average correlation of single iterations (column `correlation` of `evaluate_correlations()`). Its error bar shows how precisely this average is known (`ci_lower` to `ci_upper`), and the gray tile behind it the average confidence interval of a single correlation (`avg_ci_lower` to `avg_ci_upper`), which mainly reflects the number of items. The plot takes the same arguments as `evaluate_correlations()` and computes the table itself.
 
 ```{r, fig.asp = 0.8}
 plot_correlations(

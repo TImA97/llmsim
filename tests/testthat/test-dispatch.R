@@ -223,13 +223,13 @@ test_that("a slash in a model name is only a provider prefix for known providers
   expect_null(ep2$base_url)
 })
 
-test_that("ollama models without host_url honour OLLAMA_BASE_URL", {
+test_that("ollama models without host_url honor OLLAMA_BASE_URL", {
   withr::local_envvar(OLLAMA_BASE_URL = "http://remote:11434")
   ep <- llmsim:::._resolve_endpoint("openai", "ollama/llama3", NULL)
   expect_equal(ep$base_url, "http://remote:11434")
 })
 
-test_that("lmstudio honours LMSTUDIO_BASE_URL and ignores an empty variable", {
+test_that("lmstudio honors LMSTUDIO_BASE_URL and ignores an empty variable", {
   withr::local_envvar(LMSTUDIO_BASE_URL = "http://gpu-box:1234")
   ep <- llmsim:::._resolve_endpoint("lmstudio", "qwen/qwen3-8b", NULL)
   expect_equal(ep$base_url, "http://gpu-box:1234")

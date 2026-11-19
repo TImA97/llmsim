@@ -102,7 +102,7 @@ logarithmic scales.}
 
 \item{dodge_width}{How far lines are shifted sideways so that they do
 not hide each other, as a share of the smallest distance between two
-neighbouring x positions: a number between \code{0} and \code{1}. Default
+neighboring x positions: a number between \code{0} and \code{1}. Default
 \code{0.25}; \code{0} switches the shift off.}
 
 \item{colors}{Colors of the lines, as a character vector with one color
@@ -117,7 +117,7 @@ two numbers. Default \code{c(-1, 1)}. Values outside this range are cut
 off at the edge of the plot, not removed: an error bar that reaches
 past a limit is drawn up to the edge.}
 
-\item{y_breaks}{Values at which the y axis is labelled, as a numeric
+\item{y_breaks}{Values at which the y axis is labeled, as a numeric
 vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 
 \item{y_label}{Title of the y axis, as a string. Default
@@ -130,8 +130,8 @@ vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 \item{errorbar_width}{Width of the small caps at the ends of the error
 bars, as a share of the length of the x axis, so they look the same on
 every \code{x_scale}. Default \code{0.1} (10 percent of the axis). The caps are
-at most 90 percent of the smallest distance between two neighbouring x
-positions wide, so they never reach a neighbouring position.}
+at most 90 percent of the smallest distance between two neighboring x
+positions wide, so they never reach a neighboring position.}
 
 \item{errorbar_linewidth}{Line width of the error bars. Default \code{0.6}.}
 
@@ -182,7 +182,7 @@ steps (1, 2, 4, 8, ...), \code{"log10"} for steps like 1, 10, 100.
 order.
 }
 
-The axis is labelled exactly at the \code{n_iter} values used.
+The axis is labeled exactly at the \code{n_iter} values used.
 
 \strong{Overlapping lines.} Lines with similar values would hide each other's
 points and error bars, so they are shifted slightly sideways

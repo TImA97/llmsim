@@ -21,7 +21,7 @@ test_that("._flatten_runs opens combined inputs down to one entry per run", {
   # NULL entries (a run without energy blocks) are kept as runs
   is_frame <- function(el) is.null(el) || is.data.frame(el)
   expect_length(llmsim:::._flatten_runs(list(NULL, list(df1, NULL)), is_frame), 3)
-  # entries recognised as one run are not opened, even though they are lists
+  # entries recognized as one run are not opened, even though they are lists
   args <- list(items = "a", prompt = "p")
   expect_identical(llmsim:::._flatten_runs(list(args, list(args, args)),
                                            function(el) is.list(el) && "items" %in% names(el)),
@@ -34,7 +34,7 @@ test_that("._flatten_one_level splices the values of combined inputs", {
   expect_identical(llmsim:::._flatten_one_level(list(1, list(2, 3))), list(1, 2, 3))
 })
 
-test_that("._check_same_columns ignores simulation_id and honours force_join", {
+test_that("._check_same_columns ignores simulation_id and honors force_join", {
   a <- list(data = data.frame(model = 1, rating = 2))
   b <- list(data = data.frame(model = 1, rating = 2, simulation_id = "x"))
   c <- list(data = data.frame(model = 1, extra = 3))
@@ -102,7 +102,7 @@ test_that("._is_run_call_args tells one run's arguments from a list of runs", {
   expect_false(llmsim:::._is_run_call_args(list(simulation_1 = run, pilot = run)))
   expect_false(llmsim:::._is_run_call_args(NULL))
   expect_false(llmsim:::._is_run_call_args("prompt"))
-  # still recognised when the item texts are gone, kept as an empty entry
+  # still recognized when the item texts are gone, kept as an empty entry
   # or removed altogether
   expect_true(llmsim:::._is_run_call_args(llmsim::remove_items(example_sim)$metadata$call_args))
   no_items <- run; no_items$items <- NULL

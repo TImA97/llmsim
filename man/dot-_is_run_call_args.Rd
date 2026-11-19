@@ -16,7 +16,7 @@
 A single run stores its arguments as one list in \code{metadata$call_args}; a
 combined result stores an unnamed list of such lists (the IDs of the
 runs are kept apart, in \code{metadata$simulation_ids}). The argument list of
-a run is recognised by any of the entries every run stores (\code{prompt},
+a run is recognized by any of the entries every run stores (\code{prompt},
 \code{items}, \code{models}, \code{factors}, \code{response_schema}); \code{items} stays as an
 (empty) entry when the item texts are removed. Since the list of runs is
 unnamed, a run ID such as \code{"prompt"} cannot be mistaken for one of these

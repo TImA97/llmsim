@@ -14,7 +14,7 @@ plot_correlations(
   colors = NULL,
   ci_level = 0.95,
   min_n = 3,
-  tile_fill = "grey",
+  tile_fill = "gray",
   tile_alpha = 0.4,
   tile_width = 0.7,
   y_limits = c(-1, 1),
@@ -67,7 +67,7 @@ a whole number. Iterations with fewer items are left out of the
 average; a group where this holds for every iteration has no point.
 Default \code{3}.}
 
-\item{tile_fill}{Color of the tiles. Default \code{"grey"}.}
+\item{tile_fill}{Color of the tiles. Default \code{"gray"}.}
 
 \item{tile_alpha}{Opacity of the tiles, from \code{0} (invisible) to \code{1}
 (solid). Default \code{0.4}.}
@@ -79,7 +79,7 @@ two numbers. Default \code{c(-1, 1)}. Values outside this range are cut
 off at the edge of the plot, not removed: an error bar that reaches
 past a limit is drawn up to the edge.}
 
-\item{y_breaks}{Values at which the y axis is labelled, as a numeric
+\item{y_breaks}{Values at which the y axis is labeled, as a numeric
 vector. Default \code{NULL} labels every \code{0.2} from \code{-1} to \code{1}.}
 
 \item{y_label}{Title of the y axis, as a string. Default
@@ -118,7 +118,7 @@ are computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
 \item The error bar around a point shows how precisely this average is
 known: its confidence interval based on the standard error (columns
 \code{ci_lower} to \code{ci_upper}). It gets shorter with more iterations.
-\item The grey tile behind a point shows the average confidence interval
+\item The gray tile behind a point shows the average confidence interval
 of a single correlation (columns \code{avg_ci_lower} to \code{avg_ci_upper}). It
 shows how uncertain the correlation of one iteration is, mainly
 because of the limited number of items.

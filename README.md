@@ -208,7 +208,7 @@ Once you have simulation results, you can compare the LLM ratings with a criteri
 | Run it | `llm_simulation()` with `checkpoint_options()` and `retry_options()`; `continue_simulation()` after an interruption |
 | Look at the result | `print()`, `summary()`, `cost_summary()`, `missingness_report()`, `apply_value_range()` |
 | Compare with a criterion | `join_criterion()`, `evaluate_correlations()`, `evaluate_errors()`, `boot_correlations()`, `boot_means()` |
-| Summarise per group | `aggregate_simulation()` |
+| Summarize per group | `aggregate_simulation()` |
 | Plot | `plot_distribution()`, `plot_correlations()`, `plot_boot_correlations()`, `theme_simulation()` |
 | Add to or repeat a run | `extend_simulation()`, `combine_simulations()`, `replicate_simulation()` |
 | Share | `archive_simulation()`, `read_simulation_archive()`, `remove_items()` |
@@ -330,7 +330,7 @@ plot_correlations(
 )
 ```
 
-Displays mean correlations as points, with their confidence interval as error bars (`ci_lower`, `ci_upper`) and the averaged confidence interval of a single correlation as grey tiles (`avg_ci_lower`, `avg_ci_upper`).
+Displays mean correlations as points, with their confidence interval as error bars (`ci_lower`, `ci_upper`) and the averaged confidence interval of a single correlation as gray tiles (`avg_ci_lower`, `avg_ci_upper`).
 
 ## Reproducibility
 

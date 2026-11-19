@@ -20,7 +20,7 @@ without \code{force_join = TRUE}.
 Different columns usually mean different response schemas or factors,
 i.e. runs that measured different things. With \code{force_join = TRUE}
 they are combined anyway, so check that the runs are comparable before
-analysing them together, and group by \code{simulation_id} where they are
+analyzing them together, and group by \code{simulation_id} where they are
 not.}
 
 \item{names}{Optional character vector of IDs for the runs, used as
@@ -37,7 +37,7 @@ A \code{sim_result} object containing the rows of all inputs, with a
 }
 \description{
 Puts the results of two or more runs into a single result, so you can
-analyse them together. Use this when you ran a study in several parts,
+analyze them together. Use this when you ran a study in several parts,
 e.g. one run per model, or a second run with more items, and want one
 table of all answers.
 }

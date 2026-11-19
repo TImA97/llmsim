@@ -55,6 +55,6 @@ value; this is expected and not an error.
 \examples{
 res <- remove_items(example_sim)   # remove the item texts before saving
 res$metadata$call_args$items       # NULL
-res                                # still prints and analyses
+res                                # still prints and analyzes
 
 }

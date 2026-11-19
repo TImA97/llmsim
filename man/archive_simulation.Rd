@@ -24,7 +24,7 @@ co-authors or reviewers, or to attach it to a paper.
 }
 \details{
 Load the archive again with \code{\link[=read_simulation_archive]{read_simulation_archive()}}, e.g. on another computer.
-The loaded result can be analysed as usual or run again with
+The loaded result can be analyzed as usual or run again with
 \code{\link[=replicate_simulation]{replicate_simulation()}}. The archive can also be opened with any
 archive program; some files in it are plain text, so people without R
 can read the setup.

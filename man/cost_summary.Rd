@@ -29,7 +29,7 @@ row, with columns \code{group}, \code{n} (number of calls), \code{n_with_cost},
 \code{mean_cost_usd}, \code{total_energy_kwh} (divide by \code{n} for the energy
 per call), \code{total_duration_s} and \code{mean_duration_s} (seconds the calls took).
 \item \code{extrapolation}: a data frame with one row per factor in
-\code{extrapolate} (labelled e.g. \code{"5x"}) and the same columns. Left
+\code{extrapolate} (labeled e.g. \code{"5x"}) and the same columns. Left
 out when \code{extrapolate = NULL}.
 \item \code{wall_clock}: the total run time in seconds, from start to end
 of the run (one value per run for a combined result).

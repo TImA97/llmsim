@@ -239,7 +239,7 @@ Schema fields become columns in the result data frame, with the declared type: i
 
 Schema field names must not repeat a built-in result column (`model`, `seed`, `iteration`, ...) or a factor name.
 
-With several numeric fields, `aggregate_simulation()` summarises all of them; `cols` selects the ones you need, e.g. for a run with `complex_schema`:
+With several numeric fields, `aggregate_simulation()` summarizes all of them; `cols` selects the ones you need, e.g. for a run with `complex_schema`:
 
 ```{r, eval = FALSE}
 aggregate_simulation(results, group_by = "model", cols = "confidence")

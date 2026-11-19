@@ -157,7 +157,7 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
 #' co-authors or reviewers, or to attach it to a paper.
 #'
 #' Load the archive again with [read_simulation_archive()], e.g. on another computer.
-#' The loaded result can be analysed as usual or run again with
+#' The loaded result can be analyzed as usual or run again with
 #' [replicate_simulation()]. The archive can also be opened with any
 #' archive program; some files in it are plain text, so people without R
 #' can read the setup.
@@ -382,11 +382,11 @@ archive_simulation <- function(sim_result, path) {
 #' Load a simulation archive
 #'
 #' Opens a simulation archive made with [archive_simulation()] and returns the
-#' result stored in it. You can then analyse the result as usual, or run
+#' result stored in it. You can then analyze the result as usual, or run
 #' the study again with [replicate_simulation()].
 #'
 #' A warning is given if the archive was made with another version of llmsim
-#' than the one you have installed, because results and behaviour can
+#' than the one you have installed, because results and behavior can
 #' differ between versions.
 #'
 #' Only the stored result (`sim_result.rds`) is loaded. The other files in

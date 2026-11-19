@@ -9,7 +9,7 @@
 \arguments{
 \item{data}{Result data.}
 
-\item{content_cols}{Columns to summarise.}
+\item{content_cols}{Columns to summarize.}
 
 \item{multi_info}{Output of \code{\link[=._is_multi_value_fun]{._is_multi_value_fun()}}.}
 }

@@ -98,7 +98,7 @@ list) is treated as the same item in every run. All runs must therefore
 have used the same items in the same order; otherwise the function
 stops with an error. Adding iterations with \code{\link[=extend_simulation]{extend_simulation()}} keeps
 the items, so it is not affected. Runs with different items have to be
-analysed one at a time. Unlike \code{\link[=aggregate_simulation]{aggregate_simulation()}}, this check
+analyzed one at a time. Unlike \code{\link[=aggregate_simulation]{aggregate_simulation()}}, this check
 always runs, because resampling always happens per item.
 }
 \examples{

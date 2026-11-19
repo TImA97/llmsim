@@ -15,12 +15,12 @@ The stored result, a \code{sim_result} object.
 }
 \description{
 Opens a simulation archive made with \code{\link[=archive_simulation]{archive_simulation()}} and returns the
-result stored in it. You can then analyse the result as usual, or run
+result stored in it. You can then analyze the result as usual, or run
 the study again with \code{\link[=replicate_simulation]{replicate_simulation()}}.
 }
 \details{
 A warning is given if the archive was made with another version of llmsim
-than the one you have installed, because results and behaviour can
+than the one you have installed, because results and behavior can
 differ between versions.
 
 Only the stored result (\code{sim_result.rds}) is loaded. The other files in

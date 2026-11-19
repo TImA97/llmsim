@@ -16,7 +16,7 @@ List with one entry per run.
 }
 \description{
 Walks the field recursively and keeps every element that is the entry
-of one run (as recognised by \code{is_run}) or not a list; other lists are
+of one run (as recognized by \code{is_run}) or not a list; other lists are
 entries of a combined input and are opened.
 }
 \keyword{internal}

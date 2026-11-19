@@ -11,7 +11,7 @@
 #'   scale.
 #' @param group_values Optional character vector of the values that get a
 #'   color; used to warn when named `colors` leave some of them out (they
-#'   would be drawn in grey).
+#'   would be drawn in gray).
 #'
 #' @return A `ggplot2::scale_color_manual` or `scale_fill_manual` object.
 #'
@@ -30,12 +30,12 @@
   }
 
   # Named colors are matched by value, so their number may differ; values
-  # without a color would silently be drawn in grey
+  # without a color would silently be drawn in gray
   if (!is.null(names(colors)) && !is.null(group_values)) {
     uncolored <- setdiff(group_values, names(colors))
     if (length(uncolored) > 0) {
       warning("No color given for: ", paste(uncolored, collapse = ", "),
-              ". These are drawn in grey.", call. = FALSE)
+              ". These are drawn in gray.", call. = FALSE)
     }
   }
   if (!is.null(colors) && length(colors) > 1 && is.null(names(colors)) &&
@@ -114,7 +114,7 @@
 #' * `"categorical"`: evenly spaced, one position per value, in increasing
 #'   order.
 #'
-#' The axis is labelled exactly at the `n_iter` values used.
+#' The axis is labeled exactly at the `n_iter` values used.
 #'
 #' **Overlapping lines.** Lines with similar values would hide each other's
 #' points and error bars, so they are shifted slightly sideways
@@ -178,7 +178,7 @@
 #'   logarithmic scales.
 #' @param dodge_width How far lines are shifted sideways so that they do
 #'   not hide each other, as a share of the smallest distance between two
-#'   neighbouring x positions: a number between `0` and `1`. Default
+#'   neighboring x positions: a number between `0` and `1`. Default
 #'   `0.25`; `0` switches the shift off.
 #' @param colors Colors of the lines, as a character vector with one color
 #'   per value of `color_by`, e.g. `c("darkblue", "orange")`, in the order
@@ -190,7 +190,7 @@
 #'   two numbers. Default `c(-1, 1)`. Values outside this range are cut
 #'   off at the edge of the plot, not removed: an error bar that reaches
 #'   past a limit is drawn up to the edge.
-#' @param y_breaks Values at which the y axis is labelled, as a numeric
+#' @param y_breaks Values at which the y axis is labeled, as a numeric
 #'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
 #' @param y_label Title of the y axis, as a string. Default
 #'   `"Correlation with criterion"`.
@@ -199,8 +199,8 @@
 #' @param errorbar_width Width of the small caps at the ends of the error
 #'   bars, as a share of the length of the x axis, so they look the same on
 #'   every `x_scale`. Default `0.1` (10 percent of the axis). The caps are
-#'   at most 90 percent of the smallest distance between two neighbouring x
-#'   positions wide, so they never reach a neighbouring position.
+#'   at most 90 percent of the smallest distance between two neighboring x
+#'   positions wide, so they never reach a neighboring position.
 #' @param errorbar_linewidth Line width of the error bars. Default `0.6`.
 #' @param text_size Base font size. Default `18`.
 #' @param legend_position Where the legend goes: `"bottom"` (default),
@@ -361,7 +361,7 @@ plot_boot_correlations <- function(
 
   # x axis: positions in the units the plot is drawn in. The sideways
   # shift is a share of the smallest gap, so shifted lines never reach the
-  # neighbouring position; the error bar caps are a share of the axis
+  # neighboring position; the error bar caps are a share of the axis
   # length, so they look equally wide on every scale.
   iter_values <- sort(unique(agg_df$n_iter))
   positions <- switch(x_scale,
@@ -477,7 +477,7 @@ plot_boot_correlations <- function(
 #' * The error bar around a point shows how precisely this average is
 #'   known: its confidence interval based on the standard error (columns
 #'   `ci_lower` to `ci_upper`). It gets shorter with more iterations.
-#' * The grey tile behind a point shows the average confidence interval
+#' * The gray tile behind a point shows the average confidence interval
 #'   of a single correlation (columns `avg_ci_lower` to `avg_ci_upper`). It
 #'   shows how uncertain the correlation of one iteration is, mainly
 #'   because of the limited number of items.
@@ -518,7 +518,7 @@ plot_boot_correlations <- function(
 #'   a whole number. Iterations with fewer items are left out of the
 #'   average; a group where this holds for every iteration has no point.
 #'   Default `3`.
-#' @param tile_fill Color of the tiles. Default `"grey"`.
+#' @param tile_fill Color of the tiles. Default `"gray"`.
 #' @param tile_alpha Opacity of the tiles, from `0` (invisible) to `1`
 #'   (solid). Default `0.4`.
 #' @param tile_width Width of the tiles. Default `0.7`.
@@ -526,7 +526,7 @@ plot_boot_correlations <- function(
 #'   two numbers. Default `c(-1, 1)`. Values outside this range are cut
 #'   off at the edge of the plot, not removed: an error bar that reaches
 #'   past a limit is drawn up to the edge.
-#' @param y_breaks Values at which the y axis is labelled, as a numeric
+#' @param y_breaks Values at which the y axis is labeled, as a numeric
 #'   vector. Default `NULL` labels every `0.2` from `-1` to `1`.
 #' @param y_label Title of the y axis, as a string. Default
 #'   `"Correlation with criterion"`.
@@ -562,7 +562,7 @@ plot_correlations <- function(
     colors             = NULL,
     ci_level           = 0.95,
     min_n              = 3,
-    tile_fill          = "grey",
+    tile_fill          = "gray",
     tile_alpha         = 0.4,
     tile_width         = 0.7,
     y_limits           = c(-1, 1),
@@ -683,7 +683,7 @@ plot_correlations <- function(
 #' counting how often each range of values occurs) or as a smoothed
 #' density curve.
 #'
-#' Use it to check the answers before analysing them, e.g. whether a model
+#' Use it to check the answers before analyzing them, e.g. whether a model
 #' uses the whole rating scale or always gives the same rating.
 #'
 #' @param sim_result A `sim_result` object returned by [llm_simulation()].

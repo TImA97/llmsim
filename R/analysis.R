@@ -416,7 +416,7 @@ evaluate_errors <- function(sim_result,
 #' have used the same items in the same order; otherwise the function
 #' stops with an error. Adding iterations with [extend_simulation()] keeps
 #' the items, so it is not affected. Runs with different items have to be
-#' analysed one at a time. Unlike [aggregate_simulation()], this check
+#' analyzed one at a time. Unlike [aggregate_simulation()], this check
 #' always runs, because resampling always happens per item.
 #'
 #' @inheritParams evaluate_correlations
@@ -696,7 +696,7 @@ boot_means <- function(sim_result,
 #' including the item, because the correlation is computed across items).
 #' Within each repetition, the correlations of conditions that are not in
 #' `group_by` are averaged. This gives one correlation per repetition and
-#' `group_by` combination. These are then summarised over the repetitions:
+#' `group_by` combination. These are then summarized over the repetitions:
 #' * `correlation` is their mean.
 #' * `se` is the standard error of `correlation`: the standard deviation
 #'   of the per-repetition correlations divided by the square root of
@@ -1039,7 +1039,7 @@ missingness_report <- function(sim_result,
   data |>
     dplyr::mutate(na_count = na_count, out_of_range = out_of_range) |>
     dplyr::group_by(dplyr::across(dplyr::all_of(group_by))) |>
-    dplyr::summarise(
+    dplyr::summarize(
       n = dplyr::n(),
       n_na = sum(na_count > 0),
       n_out_of_range = sum(out_of_range),

@@ -695,151 +695,230 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   checkmate::assertNumber(n_sd, lower = 0, finite = TRUE)
   data <- object[["data"]]
   meta <- object[["metadata"]]
-
   is_combined <- "simulation_id" %in% names(data)
 
   cat("Summary of simulation\n")
   cat("---------------------\n")
-
-  if (is_combined) {
-    n_sims <- length(meta$call_args)
-    cat(sprintf("  Simulations: %d\n", n_sims))
-    cat(sprintf("  Package versions: %s\n", ._fmt_versions(meta)))
-    cat(sprintf("  R versions: %s\n",
-                paste(meta$r_version, collapse = ", ")))
-    for (i in seq_len(n_sims)) {
-      cat(sprintf("  Run %d: %s to %s (%.1f s)\n",
-                  i,
-                  format(meta$start_time[[i]], "%Y-%m-%d %H:%M:%S"),
-                  format(meta$end_time[[i]], "%H:%M:%S"),
-                  meta$total_seconds[[i]]))
-    }
-    if (any(is.finite(._energy_values(data)))) {
-      cat(sprintf("  Energy:    %.4f kWh total\n", sum(._energy_values(data), na.rm = TRUE)))
-    }
-  } else {
-    cat(sprintf("  Package:   %s\n", ._fmt_versions(meta)))
-    cat(sprintf("  R:         %s\n", meta$r_version))
-    cat(sprintf("  Run:       %s to %s\n",
-                format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
-                format(meta$end_time, "%H:%M:%S")))
-    cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
-    if (any(is.finite(._energy_values(data)))) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(._energy_values(data), na.rm = TRUE)))
-    }
-
-    n_items <- ._fmt_n_items(meta)
-    n_iterations <- meta$call_args$iterations
-    cat(sprintf("  Items:     %s\n", n_items))
-    cat(sprintf("  Iterations: %d\n", n_iterations))
-    models <- sort(unique(data$model))
-    cat(sprintf("  Models:    %s\n", paste(models, collapse = ", ")))
-    if (!is.null(meta$call_args$factors) && length(meta$call_args$factors) > 0) {
-      for (fn in names(meta$call_args$factors)) {
-        cat(sprintf("  %s:      %d levels\n", fn, length(meta$call_args$factors[[fn]])))
-      }
-    }
-  }
-
+  if (is_combined) ._print_runs_overview(data, meta) else ._print_run_overview(data, meta)
   cat("\n")
 
-  # Identify factor columns from call_args to exclude from content_cols
-  if (is_combined) {
-    factor_col_names <- unique(unlist(lapply(meta$call_args, function(ca) {
-      if (!is.null(ca$factors)) names(ca$factors) else character()
-    })))
-  } else {
-    factor_col_names <- if (!is.null(meta$call_args$factors)) names(meta$call_args$factors) else character()
-  }
-  # Criterion columns (from join_criterion()) are not model output.
-  content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names,
-                                         "simulation_id", meta[["criterion_cols"]]))
+  content_cols <- ._model_output_cols(data, meta)
+  ._print_missingness(object, content_cols)
+  ._print_out_of_range(data)
 
-  # Missingness report (always on full data)
+  # Outlier removal applies to the statistics and breakdowns only
+  analysis_data <- data
+  numeric_content <- Filter(function(col) is.numeric(data[[col]]), content_cols)
+  if (remove_outliers && length(numeric_content) > 0) {
+    analysis_data <- ._remove_outliers_with_note(data, numeric_content, n_sd)
+  }
+
+  cat("Summary statistics (across all items):\n")
+  numeric_content <- Filter(function(col) is.numeric(analysis_data[[col]]), content_cols)
+  if (length(numeric_content) > 0) {
+    ._print_stats_table(._compute_summary_stats(analysis_data, numeric_content))
+  } else {
+    cat("  No numeric schema-derived columns found.\n\n")
+  }
+  ._print_factor_breakdowns(analysis_data, meta, content_cols, numeric_content)
+  ._print_slimmed_factors(meta, is_combined)
+
+  cat("\n")
+  invisible(list(data = analysis_data, metadata = meta))
+}
+
+#' Columns of a result that hold the model's answers
+#'
+#' Every column except those added by the package, the design factors,
+#' `simulation_id` and criterion columns added by [join_criterion()]. In a
+#' result of [llm_simulation()] these are the fields of the response
+#' schema. Used by `summary()`, [missingness_report()] and
+#' [aggregate_simulation()].
+#'
+#' @param data,meta Data and metadata of the result.
+#'
+#' @return Character vector of column names (of any type).
+#'
+#' @keywords internal
+._model_output_cols <- function(data, meta) {
+  setdiff(names(data), c(._result_meta_cols, ._get_factor_col_names(meta, data),
+                         "simulation_id", meta[["criterion_cols"]]))
+}
+
+#' Overview of a single run for summary()
+#'
+#' Versions, run time, energy, items, iterations, models and factors.
+#'
+#' @param data,meta Data and metadata of the result.
+#'
+#' @return `invisible(NULL)`; prints the lines.
+#'
+#' @keywords internal
+._print_run_overview <- function(data, meta) {
+  cat(sprintf("  Package:   %s\n", ._fmt_versions(meta)))
+  cat(sprintf("  R:         %s\n", meta$r_version))
+  cat(sprintf("  Run:       %s to %s\n",
+              format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
+              format(meta$end_time, "%H:%M:%S")))
+  cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
+  if (any(is.finite(._energy_values(data)))) {
+    cat(sprintf("  Energy:     %.4f kWh\n", sum(._energy_values(data), na.rm = TRUE)))
+  }
+  cat(sprintf("  Items:     %s\n", ._fmt_n_items(meta)))
+  cat(sprintf("  Iterations: %d\n", meta$call_args$iterations))
+  cat(sprintf("  Models:    %s\n", paste(sort(unique(data$model)), collapse = ", ")))
+  factors <- meta$call_args$factors
+  for (fn in names(factors)) {
+    cat(sprintf("  %s:      %d levels\n", fn, length(factors[[fn]])))
+  }
+  invisible(NULL)
+}
+
+#' Overview of a combined result for summary()
+#'
+#' Number of runs, versions, the time of each run and the total energy.
+#'
+#' @param data,meta Data and metadata of the result.
+#'
+#' @return `invisible(NULL)`; prints the lines.
+#'
+#' @keywords internal
+._print_runs_overview <- function(data, meta) {
+  n_runs <- length(meta$call_args)
+  cat(sprintf("  Simulations: %d\n", n_runs))
+  cat(sprintf("  Package versions: %s\n", ._fmt_versions(meta)))
+  cat(sprintf("  R versions: %s\n", paste(meta$r_version, collapse = ", ")))
+  for (i in seq_len(n_runs)) {
+    cat(sprintf("  Run %d: %s to %s (%.1f s)\n",
+                i,
+                format(meta$start_time[[i]], "%Y-%m-%d %H:%M:%S"),
+                format(meta$end_time[[i]], "%H:%M:%S"),
+                meta$total_seconds[[i]]))
+  }
+  if (any(is.finite(._energy_values(data)))) {
+    cat(sprintf("  Energy:    %.4f kWh total\n", sum(._energy_values(data), na.rm = TRUE)))
+  }
+  invisible(NULL)
+}
+
+#' Missingness section of summary()
+#'
+#' Always computed on the full data, before any outlier removal.
+#'
+#' @param object The result.
+#' @param content_cols Columns with the model's answers.
+#'
+#' @return `invisible(NULL)`; prints the section.
+#'
+#' @keywords internal
+._print_missingness <- function(object, content_cols) {
   cat("Missingness report:\n")
   if (length(content_cols) > 0) {
-    mr <- try(missingness_report(object), silent = TRUE)
-    if (inherits(mr, "data.frame")) {
-      print(mr)
-    }
+    report <- try(missingness_report(object), silent = TRUE)
+    if (inherits(report, "data.frame")) print(report)
   } else {
     cat("  No schema-derived columns found.\n")
   }
   cat("\n")
+  invisible(NULL)
+}
 
-  # Extra line when a value_range rejected numeric answers (during the
-  # run or later through apply_value_range()).
-  n_out_of_range <- sum(._out_of_range_rows(data))
-  if (n_out_of_range > 0) {
+#' Line on answers rejected by a value_range, for summary()
+#'
+#' Printed only when a `value_range` rejected answers, during the run or
+#' later through [apply_value_range()].
+#'
+#' @param data Result data.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._print_out_of_range <- function(data) {
+  n_out <- sum(._out_of_range_rows(data))
+  if (n_out > 0) {
     cat(sprintf("Values outside value_range: %d of %d calls (%.1f%%)\n\n",
-                n_out_of_range, nrow(data),
-                if (nrow(data) > 0) 100 * n_out_of_range / nrow(data) else 0))
+                n_out, nrow(data), if (nrow(data) > 0) 100 * n_out / nrow(data) else 0))
   }
+  invisible(NULL)
+}
 
-  # Outlier removal (applies to summary stats + per-factor breakdowns only)
-  numeric_content <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
-  analysis_data <- data
-  n_outliers_removed <- 0L
-  if (remove_outliers && length(numeric_content) > 0) {
-    outlier_result <- ._remove_outliers(data, numeric_content, n_sd)
-    n_outliers_removed <- outlier_result$n_removed
-    analysis_data <- outlier_result$data
-    if (n_outliers_removed > 0) {
-      cat(sprintf("  Outliers removed: %d row%s (value%s > %.1f SD from per-model group mean)\n",
-                  n_outliers_removed,
-                  ifelse(n_outliers_removed == 1, "", "s"),
-                  ifelse(n_outliers_removed == 1, " was", "s were"),
-                  n_sd))
-      cat("\n")
-    }
+#' Remove outliers for summary() and say how many
+#'
+#' @param data Result data.
+#' @param numeric_content Numeric columns with the model's answers.
+#' @param n_sd Distance from the per-model mean, in standard deviations.
+#'
+#' @return The data without outliers (see [._remove_outliers()]).
+#'
+#' @keywords internal
+._remove_outliers_with_note <- function(data, numeric_content, n_sd) {
+  outliers <- ._remove_outliers(data, numeric_content, n_sd)
+  n <- outliers$n_removed
+  if (n > 0) {
+    cat(sprintf("  Outliers removed: %d row%s (value%s > %.1f SD from per-model group mean)\n",
+                n, ifelse(n == 1, "", "s"), ifelse(n == 1, " was", "s were"), n_sd))
+    cat("\n")
   }
+  outliers$data
+}
 
-  # Summary statistics across all items
-  cat("Summary statistics (across all items):\n")
-  numeric_content <- content_cols[vapply(content_cols, function(col) is.numeric(analysis_data[[col]]), logical(1))]
-  if (length(numeric_content) > 0) {
-    stats_df <- ._compute_summary_stats(analysis_data, numeric_content)
-    ._print_stats_table(stats_df)
-  } else {
-    cat("  No numeric schema-derived columns found.\n\n")
-  }
-
-  # Per-factor breakdowns
+#' Per-factor breakdowns section of summary()
+#'
+#' Statistics per level of each design column with at least two levels:
+#' model, temperature, system prompt and the factors.
+#'
+#' @param analysis_data Data after outlier removal.
+#' @param meta Metadata of the result.
+#' @param content_cols,numeric_content Columns with the model's answers,
+#'   all and numeric.
+#'
+#' @return `invisible(NULL)`; prints the section.
+#'
+#' @keywords internal
+._print_factor_breakdowns <- function(analysis_data, meta, content_cols, numeric_content) {
   excluded <- c(._result_meta_cols, content_cols, "simulation_id", meta[["criterion_cols"]])
-  factor_cols <- setdiff(names(analysis_data), excluded)
-  factor_cols <- unique(c("model", "temperature", "system_prompt", factor_cols))
-
-  if (length(factor_cols) > 0 && length(numeric_content) > 0) {
-    cat("Per-factor breakdowns:\n")
-    for (fc in factor_cols) {
-      n_levels <- length(unique(analysis_data[[fc]]))
-      if (n_levels < 2) next
-      cat(sprintf("\n  Factor: %s (%d levels)\n", fc, n_levels))
-      f_stats <- ._compute_factor_stats(analysis_data, fc, numeric_content)
-      ._print_stats_table(f_stats, indent = "    ")
-    }
+  factor_cols <- unique(c("model", "temperature", "system_prompt",
+                          setdiff(names(analysis_data), excluded)))
+  if (length(numeric_content) == 0) return(invisible(NULL))
+  cat("Per-factor breakdowns:\n")
+  for (fc in factor_cols) {
+    n_levels <- length(unique(analysis_data[[fc]]))
+    if (n_levels < 2) next
+    cat(sprintf("\n  Factor: %s (%d levels)\n", fc, n_levels))
+    ._print_stats_table(._compute_factor_stats(analysis_data, fc, numeric_content),
+                        indent = "    ")
   }
+  invisible(NULL)
+}
 
-  # Slimmed factors info
+#' Slimmed factors section of summary()
+#'
+#' Lists the factors whose long levels were replaced by short labels, per
+#' run for a combined result.
+#'
+#' @param meta Metadata of the result.
+#' @param is_combined Whether the result is combined.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._print_slimmed_factors <- function(meta, is_combined) {
+  print_mappings <- function(fm) {
+    for (fn in names(fm)) cat(sprintf("  %-20s %d levels\n", fn, nrow(fm[[fn]])))
+  }
   if (is_combined) {
     for (i in seq_along(meta$factor_mappings)) {
       fm <- meta$factor_mappings[[i]]
       if (length(fm) > 0) {
         cat(sprintf("\nSlimmed factors (sim %d):\n", i))
-        for (fn in names(fm)) {
-          cat(sprintf("  %-20s %d levels\n", fn, nrow(fm[[fn]])))
-        }
+        print_mappings(fm)
       }
     }
   } else if (length(meta$factor_mappings) > 0) {
     cat("\nSlimmed factors (text that was abbreviated to shorter labels):\n")
-    for (fn in names(meta$factor_mappings)) {
-      cat(sprintf("  %-20s %d levels\n", fn, nrow(meta$factor_mappings[[fn]])))
-    }
+    print_mappings(meta$factor_mappings)
   }
-
-  cat("\n")
-  invisible(list(data = analysis_data, metadata = meta))
+  invisible(NULL)
 }
 
 
@@ -949,121 +1028,110 @@ cost_summary <- function(sim_result,
   if (!is.null(extrapolate)) {
     checkmate::assertNumeric(extrapolate, lower = 0, any.missing = FALSE)
   }
-
   data <- sim_result[["data"]]
-  meta <- sim_result[["metadata"]]
-
   ._check_columns(group_by, data, "group_by")
 
-  # Helper: safe sum — returns NA if all values are NA, else sum
-  safe_sum <- function(x) {
-    if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
-  }
-
-  safe_mean <- function(x) {
-    if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
-  }
-
-  # Get unique groups
+  # One row per group, labeled "level / level", then the Total row
   groups <- unique(data[, group_by, drop = FALSE])
-  group_labels <- do.call(paste, c(lapply(groups, as.character), sep = " / "))
+  labels <- do.call(paste, c(lapply(groups, as.character), sep = " / "))
+  group_rows <- lapply(seq_len(nrow(groups)), function(i) {
+    ._cost_row(labels[i], data[._group_mask(data, group_by, groups[i, ]), , drop = FALSE])
+  })
+  total_row <- ._cost_row("Total", data)
 
-  # Build summary table
-  summary_list <- lapply(seq_len(nrow(groups)), function(i) {
-    grp <- groups[i, ]
-    # Build an NA-free logical mask. Two NA hazards are handled:
-    #  1. NA group keys: `data[[col]] == NA` yields NA (not TRUE) for NA
-    #     rows, so NA keys need an explicit is.na() match.
-    #  2. NA data values in non-NA groups: `NA == 0.5` is NA, and
-    #     subsetting a data frame with a logical mask containing NAs
-    #     inserts phantom all-NA rows (R >= 4.6), silently inflating the
-    #     group's n.
-    # With NA-free masks, each group counts exactly its own rows and the
-    # per-group n values always sum to the Total row.
-    mask <- mapply(function(col, val) {
-      x <- data[[col]]
-      if (is.na(val)) is.na(x) else !is.na(x) & (x == val)
-    }, group_by, grp, SIMPLIFY = FALSE)
-    mask <- Reduce(`&`, mask)
-    sub <- data[mask, , drop = FALSE]
+  result <- list(summary = do.call(rbind, c(group_rows, list(total_row))))
+  if (!is.null(extrapolate)) {
+    result$extrapolation <- ._extrapolate_costs(total_row, extrapolate)
+  }
+  result$wall_clock <- sim_result[["metadata"]]$total_seconds
+  class(result) <- "cost_summary"
+  result
+}
 
-    # For group label column
-    grp_label <- group_labels[i]
+#' Rows of the data that belong to one group
+#'
+#' The mask has no `NA`: a group whose key is `NA` matches the rows with
+#' `NA` in that column, and rows with `NA` never match a group with a
+#' value. (Comparing with `==` would give `NA`, and subsetting with an `NA`
+#' in the mask adds rows of `NA`, so the counts per group would no longer
+#' add up to the total.)
+#'
+#' @param data Result data.
+#' @param group_by Grouping columns.
+#' @param group One row of the distinct `group_by` values.
+#'
+#' @return Logical vector, one value per row of `data`.
+#'
+#' @keywords internal
+._group_mask <- function(data, group_by, group) {
+  matches <- mapply(function(col, val) {
+    x <- data[[col]]
+    if (is.na(val)) is.na(x) else !is.na(x) & (x == val)
+  }, group_by, group, SIMPLIFY = FALSE)
+  Reduce(`&`, matches)
+}
 
-    n_calls <- nrow(sub)
-    n_cost <- sum(!is.na(sub$cost_usd))
-    t_tokens_in <- safe_sum(sub$tokens_in)
-    t_tokens_out <- safe_sum(sub$tokens_out)
-    t_cost <- safe_sum(sub$cost_usd)
-    m_cost <- safe_mean(sub$cost_usd)
-    t_energy <- safe_sum(._energy_values(sub))
-    t_dur_ms <- safe_sum(sub$duration_ms)
-    m_dur_ms <- safe_mean(sub$duration_ms)
+#' One row of the cost table
+#'
+#' Calls, tokens, cost, energy and duration of a set of calls. Sums and
+#' means are `NA` when every value is missing (e.g. a provider that reports
+#' no cost), not zero.
+#'
+#' @param label Name of the row, e.g. a group or `"Total"`.
+#' @param rows The calls (rows of the result data).
+#'
+#' @return One-row data frame.
+#'
+#' @keywords internal
+._cost_row <- function(label, rows) {
+  sum_or_na <- function(x) if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+  mean_or_na <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
+  seconds <- function(ms) if (is.na(ms)) NA_real_ else ms / 1000
+  data.frame(
+    group = label,
+    n = nrow(rows),
+    n_with_cost = sum(!is.na(rows$cost_usd)),
+    total_tokens_in = sum_or_na(rows$tokens_in),
+    total_tokens_out = sum_or_na(rows$tokens_out),
+    total_cost_usd = sum_or_na(rows$cost_usd),
+    mean_cost_usd = mean_or_na(rows$cost_usd),
+    total_energy_kwh = sum_or_na(._energy_values(rows)),
+    total_duration_s = seconds(sum_or_na(rows$duration_ms)),
+    mean_duration_s = seconds(mean_or_na(rows$duration_ms)),
+    stringsAsFactors = FALSE
+  )
+}
 
+#' Costs of a run that is a multiple of the given one
+#'
+#' Scales the Total row by each factor. Calls without a reported cost are
+#' assumed to cost as much as the average call with a cost; means stay as
+#' they are.
+#'
+#' @param total_row The Total row from [._cost_row()].
+#' @param factors Multiples, e.g. `c(2, 5, 10)`.
+#'
+#' @return Data frame with one row per factor, named e.g. `"2x"`.
+#'
+#' @keywords internal
+._extrapolate_costs <- function(total_row, factors) {
+  rows <- lapply(factors, function(fac) {
+    scaled <- function(x) if (!is.na(x)) x * fac else NA_real_
     data.frame(
-      group = grp_label,
-      n = n_calls,
-      n_with_cost = n_cost,
-      total_tokens_in = t_tokens_in,
-      total_tokens_out = t_tokens_out,
-      total_cost_usd = t_cost,
-      mean_cost_usd = m_cost,
-      total_energy_kwh = t_energy,
-      total_duration_s = if (!is.na(t_dur_ms)) t_dur_ms / 1000 else NA_real_,
-      mean_duration_s = if (!is.na(m_dur_ms)) m_dur_ms / 1000 else NA_real_,
+      group = paste0(fac, "x"),
+      n = total_row$n * fac,
+      n_with_cost = scaled(total_row$n_with_cost),
+      total_tokens_in = scaled(total_row$total_tokens_in),
+      total_tokens_out = scaled(total_row$total_tokens_out),
+      total_cost_usd = scaled(total_row$mean_cost_usd * total_row$n),
+      mean_cost_usd = total_row$mean_cost_usd,
+      total_energy_kwh = scaled(total_row$total_energy_kwh),
+      total_duration_s = scaled(total_row$total_duration_s),
+      mean_duration_s = total_row$mean_duration_s,
       stringsAsFactors = FALSE
     )
   })
-
-  summary_df <- do.call(rbind, summary_list)
-
-  # Add total row
-  total_row <- data.frame(
-    group = "Total",
-    n = nrow(data),
-    n_with_cost = sum(!is.na(data$cost_usd)),
-    total_tokens_in = safe_sum(data$tokens_in),
-    total_tokens_out = safe_sum(data$tokens_out),
-    total_cost_usd = safe_sum(data$cost_usd),
-    mean_cost_usd = safe_mean(data$cost_usd),
-    total_energy_kwh = safe_sum(._energy_values(data)),
-    total_duration_s = safe_sum(data$duration_ms) / 1000,
-    mean_duration_s = safe_mean(data$duration_ms) / 1000,
-    stringsAsFactors = FALSE
-  )
-
-  summary_df <- rbind(summary_df, total_row)
-
-  # Build result list
-  result <- list(summary = summary_df)
-
-  # Build extrapolation table
-  if (!is.null(extrapolate)) {
-    extrap_list <- lapply(extrapolate, function(fac) {
-      data.frame(
-        group = paste0(fac, "x"),
-        n = total_row$n * fac,
-        n_with_cost = if (!is.na(total_row$n_with_cost)) total_row$n_with_cost * fac else NA_real_,
-        total_tokens_in = if (!is.na(total_row$total_tokens_in)) total_row$total_tokens_in * fac else NA_real_,
-        total_tokens_out = if (!is.na(total_row$total_tokens_out)) total_row$total_tokens_out * fac else NA_real_,
-        # Calls without a reported cost are assumed to cost as much as the
-        # average call with a cost
-        total_cost_usd = if (!is.na(total_row$mean_cost_usd)) total_row$mean_cost_usd * total_row$n * fac else NA_real_,
-        mean_cost_usd = total_row$mean_cost_usd,
-        total_energy_kwh = if (!is.na(total_row$total_energy_kwh)) total_row$total_energy_kwh * fac else NA_real_,
-        total_duration_s = if (!is.na(total_row$total_duration_s)) total_row$total_duration_s * fac else NA_real_,
-        mean_duration_s = total_row$mean_duration_s,
-        stringsAsFactors = FALSE
-      )
-    })
-    result$extrapolation <- do.call(rbind, extrap_list)
-  }
-
-  # Attach metadata for print method
-  result$wall_clock <- meta$total_seconds
-  class(result) <- "cost_summary"
-
-  result
+  do.call(rbind, rows)
 }
 
 #' Render a data frame as an aligned fixed-width text table

@@ -313,11 +313,8 @@ aggregate_simulation <- function(sim_result,
       warning("Factor columns from metadata not found in result data: ",
               paste(missing_factors, collapse = ", "),
               ". They will be ignored.", call. = FALSE)
-      factor_cols <- intersect(factor_cols, names(data))
     }
-    candidates <- setdiff(names(data), c(._result_meta_cols, factor_cols,
-                                         "simulation_id", meta[["criterion_cols"]]))
-    content_cols <- Filter(is_numeric_col, candidates)
+    content_cols <- Filter(is_numeric_col, ._model_output_cols(data, meta))
   } else {
     checkmate::assertCharacter(cols, min.len = 1, any.missing = FALSE)
     ._check_columns(cols, data, "cols")

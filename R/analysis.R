@@ -1014,9 +1014,7 @@ missingness_report <- function(sim_result,
   # only, and the default grouping is "model" + the factor columns.
   # Criterion columns (from join_criterion()) are not model output.
   factor_names <- ._get_factor_col_names(sim_result[["metadata"]], data)
-  content_cols <- setdiff(names(data),
-                          c(._result_meta_cols, factor_names, "simulation_id",
-                            sim_result[["metadata"]][["criterion_cols"]]))
+  content_cols <- ._model_output_cols(data, sim_result[["metadata"]])
   if (length(content_cols) == 0) {
     stop("No schema-derived columns found in the result data.")
   }
@@ -1361,55 +1359,74 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
     checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE,
                                .var.name = "items")
   }
-
   ._check_columns(key_col, criterion, "key_col", where = "the criterion data")
-
-  # Determine which criterion columns to carry through
-  if (is.null(add_cols)) {
-    add_cols <- setdiff(names(criterion), key_col)
-  } else {
-    checkmate::assertCharacter(add_cols, min.len = 1, any.missing = FALSE)
-    ._check_columns(add_cols, criterion, "add_cols", where = "the criterion data")
-    if (key_col %in% add_cols) {
-      warning("key_col '", key_col, "' found in add_cols and will be ignored.")
-      add_cols <- setdiff(add_cols, key_col)
-    }
-  }
-
-  # Select relevant criterion columns
+  add_cols <- ._criterion_add_cols(criterion, key_col, add_cols)
   crit <- criterion[, c(key_col, add_cols), drop = FALSE]
+  ._check_unique_keys(criterion[[key_col]], key_col)
 
-  # Retrieve simulation data
-  data        <- sim_result$data
-  is_combined <- "simulation_id" %in% names(data)
-
-  # Resolve the item-text vector(s). When `items` is supplied it overrides
-  # the stored items (which may be NULL after strip_items / remove_items);
-  # for a combined result it is applied to every run.
-  resolve_items <- function() {
-    if (is_combined) {
-      ids <- unique(data$simulation_id)
-      if (!is.null(items)) {
-        return(stats::setNames(rep(list(items), length(ids)), ids))
-      }
-      return(._resolve_items_by_sim_id(sim_result))
-    }
-    # Single run
-    if (!is.null(items)) {
-      return(items)
-    }
-    stored <- sim_result[["metadata"]][["call_args"]][["items"]]
-    if (is.null(stored)) {
-      stop("join_criterion(by = 'item_text') needs the item text, but the ",
-           "stored items vector is NULL (stripped). Supply the items via the ",
-           "'items' argument, or use by = 'item_id'.", call. = FALSE)
-    }
-    stored
+  # Each row of the result gets the key it is matched on: its item number,
+  # or its item text in a temporary column
+  data <- sim_result$data
+  if (by == "item_id") {
+    ._check_item_id_keys(data, criterion[[key_col]], key_col)
+    with_key <- data
+    join_on <- "item_id"
+  } else {
+    with_key <- ._add_item_text(sim_result, items)
+    join_on <- "item_text"
   }
 
-  # Each item must have at most one criterion row; duplicates would copy
-  # simulation rows and fake extra observations.
-  dup_keys <- unique(criterion[[key_col]][duplicated(criterion[[key_col]])])
+  renamed <- ._rename_clashing_columns(crit, key_col, c(names(data), join_on))
+  crit <- renamed$crit
+  ._report_unmatched_items(with_key[[join_on]], crit[[key_col]], key_col, drop_unmatched)
+  join_by <- stats::setNames(key_col, join_on)
+  joined <- if (drop_unmatched) {
+    dplyr::inner_join(with_key, crit, by = join_by)
+  } else {
+    dplyr::left_join(with_key, crit, by = join_by)
+  }
+  # The temporary item text is not part of the result
+  if (join_on == "item_text") joined$item_text <- NULL
+
+  sim_result$data                           <- joined
+  sim_result$metadata$criterion_cols        <- setdiff(names(crit), key_col)
+  sim_result$metadata$criterion_col_renames <- renamed$renames
+  sim_result
+}
+
+#' Criterion columns to add in join_criterion()
+#'
+#' @param criterion The criterion data.
+#' @param key_col The key column.
+#' @param add_cols The `add_cols` argument: `NULL` for all columns except
+#'   the key, or column names (the key is left out with a warning).
+#'
+#' @return Character vector of column names.
+#'
+#' @keywords internal
+._criterion_add_cols <- function(criterion, key_col, add_cols) {
+  if (is.null(add_cols)) return(setdiff(names(criterion), key_col))
+  checkmate::assertCharacter(add_cols, min.len = 1, any.missing = FALSE)
+  ._check_columns(add_cols, criterion, "add_cols", where = "the criterion data")
+  if (key_col %in% add_cols) {
+    warning("key_col '", key_col, "' found in add_cols and will be ignored.")
+    add_cols <- setdiff(add_cols, key_col)
+  }
+  add_cols
+}
+
+#' Stop if an item has more than one criterion row
+#'
+#' Duplicates would copy rows of the result and fake extra observations.
+#'
+#' @param keys The key column of the criterion data.
+#' @param key_col Its name, for the message.
+#'
+#' @return `invisible(NULL)`; an error naming up to five duplicated keys.
+#'
+#' @keywords internal
+._check_unique_keys <- function(keys, key_col) {
+  dup_keys <- unique(keys[duplicated(keys)])
   if (length(dup_keys) > 0) {
     stop("key_col '", key_col, "' has duplicated values in the criterion data: ",
          paste(utils::head(dup_keys, 5), collapse = ", "),
@@ -1417,151 +1434,147 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
          ". Keep one row per item (e.g. aggregate the criterion first).",
          call. = FALSE)
   }
+  invisible(NULL)
+}
 
-  if (by == "item_id") {
-    # Join on the integer item_id index. No item text is required, so this
-    # works even when the items vector has been stripped from the result's
-    # metadata.
+#' Check the keys for joining by item number
+#'
+#' @param data Result data.
+#' @param keys The key column of the criterion data.
+#' @param key_col Its name, for the messages.
+#'
+#' @return `invisible(NULL)`; an error for missing values or keys that are
+#'   not whole, positive numbers.
+#'
+#' @keywords internal
+._check_item_id_keys <- function(data, keys, key_col) {
+  if (anyNA(data$item_id)) {
+    stop("item_id contains NA values.", call. = FALSE)
+  }
+  if (anyNA(keys)) {
+    stop("key_col '", key_col, "' contains NA values; cannot join on item_id.",
+         call. = FALSE)
+  }
+  if (!is.numeric(keys) || any(keys %% 1 != 0) || any(keys < 1)) {
+    stop("key_col '", key_col, "' must contain whole, positive item_id values ",
+         "when by = 'item_id'.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Result data with the item text of each row
+#'
+#' The text is looked up from each row's `item_id` in the items of its run
+#' (in a combined result, each run has its own items). `items`, if given,
+#' replaces the stored items of every run, e.g. after they were removed.
+#'
+#' @param sim_result The result.
+#' @param items The `items` argument of [join_criterion()].
+#'
+#' @return The result data with a column `item_text`; errors when item
+#'   texts are missing or an `item_id` does not fit its items.
+#'
+#' @keywords internal
+._add_item_text <- function(sim_result, items) {
+  data <- sim_result$data
+  if (!"simulation_id" %in% names(data)) {
+    items_vec <- if (is.null(items)) sim_result[["metadata"]][["call_args"]][["items"]] else items
+    if (is.null(items_vec)) {
+      stop("join_criterion(by = 'item_text') needs the item text, but the ",
+           "stored items vector is NULL (stripped). Supply the items via the ",
+           "'items' argument, or use by = 'item_id'.", call. = FALSE)
+    }
     if (anyNA(data$item_id)) {
-      stop("item_id contains NA values.", call. = FALSE)
+      stop("item_id contains NA values.")
     }
-    key_vals <- criterion[[key_col]]
-    if (anyNA(key_vals)) {
-      stop("key_col '", key_col, "' contains NA values; cannot join on item_id.",
-           call. = FALSE)
+    if (any(data$item_id < 1 | data$item_id > length(items_vec))) {
+      stop("item_id values in simulation data are out of range for the items vector.")
     }
-    if (!is.numeric(key_vals) || any(key_vals %% 1 != 0) || any(key_vals < 1)) {
-      stop("key_col '", key_col, "' must contain whole, positive item_id values ",
-           "when by = 'item_id'.", call. = FALSE)
+    if (anyDuplicated(items_vec)) {
+      warning("Duplicate values in the items vector; the join may produce duplicate rows.")
     }
-    with_text <- data
-    transient <- NULL
+    lookup <- data.frame(item_id = seq_along(items_vec), item_text = items_vec,
+                         stringsAsFactors = FALSE)
+    return(dplyr::left_join(data, lookup, by = "item_id"))
+  }
+
+  # Combined result: the items of each run
+  run_ids <- unique(data$simulation_id)
+  items_by_id <- if (is.null(items)) {
+    ._resolve_items_by_sim_id(sim_result)
   } else {
-    # by == "item_text": resolve the per-row item text (requires the items).
-    if (is_combined) {
-      # Combined result: item_id is only meaningful relative to each run's
-      # own items vector, so resolve the item text per row using each run's
-      # items (see ._resolve_items_by_sim_id()).
-      items_by_id <- resolve_items()
-
-      # A NULL entry means that run's items were stripped and no `items`
-      # override was supplied; item_text joining cannot proceed.
-      null_ids <- names(items_by_id)[vapply(items_by_id, is.null, logical(1))]
-      if (length(null_ids) > 0) {
-        stop("join_criterion(by = 'item_text') needs the item text, but the ",
-             "stored items are NULL (stripped) for run(s): ",
-             paste(null_ids, collapse = ", "), ". Supply the items via the ",
-             "'items' argument, or use by = 'item_id'.", call. = FALSE)
-      }
-
-      # Per-run validation of item_id
-      for (id in names(items_by_id)) {
-        items_vec <- items_by_id[[id]]
-        sub_idx   <- which(data$simulation_id == id)
-        sub_ids   <- data$item_id[sub_idx]
-        if (anyNA(sub_ids)) {
-          stop("item_id contains NA values in simulation '", id, "'.")
-        }
-        if (any(sub_ids %% 1 != 0)) {
-          stop("item_id values must be whole numbers in simulation '", id, "'.")
-        }
-        if (any(sub_ids < 1 | sub_ids > length(items_vec))) {
-          stop("item_id values in simulation '", id, "' are out of range for ",
-               "its items vector (", length(items_vec), " item(s)).")
-        }
-        if (anyDuplicated(items_vec)) {
-          warning("Duplicate values in the items vector of simulation '", id,
-                  "'; the join may produce duplicate rows.")
-        }
-      }
-
-      # Per-row item text, preserving the original row order
-      item_text <- character(nrow(data))
-      for (id in names(items_by_id)) {
-        idx <- which(data$simulation_id == id)
-        item_text[idx] <- items_by_id[[id]][data$item_id[idx]]
-      }
-
-      with_text <- data
-      with_text$item_text <- item_text
-    } else {
-      # Single-run result
-      items_vec <- resolve_items()
-
-      # Validate item_id: no NAs, and all values in range
-      if (anyNA(data$item_id)) {
-        stop("item_id contains NA values.")
-      }
-      if (any(data$item_id < 1 | data$item_id > length(items_vec))) {
-        stop("item_id values in simulation data are out of range for the items vector.")
-      }
-
-      # Warn if items has duplicates — join will fan out rows
-      if (anyDuplicated(items_vec)) {
-        warning("Duplicate values in the items vector; the join may produce duplicate rows.")
-      }
-
-      # Build item_id -> item_text lookup table
-      item_lookup <- data.frame(
-        item_id   = seq_along(items_vec),
-        item_text = items_vec,
-        stringsAsFactors = FALSE
-      )
-
-      with_text <- dplyr::left_join(data, item_lookup, by = "item_id")
-    }
-    transient <- "item_text"
+    stats::setNames(rep(list(items), length(run_ids)), run_ids)
+  }
+  stripped <- names(items_by_id)[vapply(items_by_id, is.null, logical(1))]
+  if (length(stripped) > 0) {
+    stop("join_criterion(by = 'item_text') needs the item text, but the ",
+         "stored items are NULL (stripped) for run(s): ",
+         paste(stripped, collapse = ", "), ". Supply the items via the ",
+         "'items' argument, or use by = 'item_id'.", call. = FALSE)
+  }
+  for (id in names(items_by_id)) {
+    ._check_run_item_ids(data$item_id[data$simulation_id == id], items_by_id[[id]], id)
   }
 
-  # Detect and rename criterion columns that clash with simulation columns.
-  # key_col is excluded because it is consumed by the join and never lands in
-  # the result; the transient helper column (item_text, item_text mode only)
-  # is excluded for the same reason.
-  result_cols    <- names(data)
-  crit_payload   <- setdiff(names(crit), key_col)   # cols that will land in result
-  dup_cols       <- intersect(crit_payload, c(result_cols, transient))
-  rename_map     <- character(0)
-
-  if (length(dup_cols) > 0) {
-    rename_map <- stats::setNames(paste0(dup_cols, ".criterion"), dup_cols)
-    colnames(crit)[colnames(crit) %in% dup_cols] <-
-      rename_map[colnames(crit)[colnames(crit) %in% dup_cols]]
+  # Text per row, in the original row order
+  item_text <- character(nrow(data))
+  for (id in names(items_by_id)) {
+    rows <- which(data$simulation_id == id)
+    item_text[rows] <- items_by_id[[id]][data$item_id[rows]]
   }
+  data$item_text <- item_text
+  data
+}
 
-  # Join criterion on the resolved join column (item_text or item_id) == key_col
-  join_on   <- if (is.null(transient)) "item_id" else transient
-  ._report_unmatched_items(with_text[[join_on]], crit[[key_col]], key_col,
-                           drop_unmatched)
-  join_by_vec <- stats::setNames(key_col, join_on)
-  if (drop_unmatched) {
-    joined <- dplyr::inner_join(with_text, crit, by = join_by_vec)
-  } else {
-    joined <- dplyr::left_join(with_text, crit, by = join_by_vec)
+#' Check the item numbers of one run against its items
+#'
+#' @param item_ids The `item_id` values of the run's rows.
+#' @param items The run's items.
+#' @param id The run's `simulation_id`, for the messages.
+#'
+#' @return `invisible(NULL)`; an error for missing, fractional or
+#'   out-of-range numbers, a warning for duplicated items.
+#'
+#' @keywords internal
+._check_run_item_ids <- function(item_ids, items, id) {
+  if (anyNA(item_ids)) {
+    stop("item_id contains NA values in simulation '", id, "'.")
   }
-
-  # Drop the transient helper column (item_text mode only)
-  if (!is.null(transient)) {
-    joined[[transient]] <- NULL
+  if (any(item_ids %% 1 != 0)) {
+    stop("item_id values must be whole numbers in simulation '", id, "'.")
   }
-
-  # Criterion columns in the joined result (after renaming, key excluded)
-  crit_join_cols <- setdiff(names(crit), key_col)
-
-  # Build rename-map data frame only when renames actually occurred
-  rename_df <- if (length(rename_map) > 0) {
-    data.frame(
-      original = names(rename_map),
-      renamed  = unname(rename_map),
-      stringsAsFactors = FALSE
-    )
-  } else {
-    NULL
+  if (any(item_ids < 1 | item_ids > length(items))) {
+    stop("item_id values in simulation '", id, "' are out of range for ",
+         "its items vector (", length(items), " item(s)).")
   }
+  if (anyDuplicated(items)) {
+    warning("Duplicate values in the items vector of simulation '", id,
+            "'; the join may produce duplicate rows.")
+  }
+  invisible(NULL)
+}
 
-  # Update sim_result
-  sim_result$data                             <- joined
-  sim_result$metadata$criterion_cols          <- crit_join_cols
-  sim_result$metadata$criterion_col_renames   <- rename_df
-
-  sim_result
+#' Rename criterion columns whose names exist in the result
+#'
+#' Such a column gets the suffix `".criterion"`, e.g. `model` becomes
+#' `model.criterion`. The key column is not renamed: it is used for the
+#' join and does not appear in the result.
+#'
+#' @param crit Criterion data (key and columns to add).
+#' @param key_col The key column.
+#' @param taken Column names of the result, including the temporary join
+#'   column.
+#'
+#' @return A list with `crit` (renamed) and `renames` (a data frame with
+#'   `original` and `renamed`, or `NULL` if nothing was renamed).
+#'
+#' @keywords internal
+._rename_clashing_columns <- function(crit, key_col, taken) {
+  clashing <- intersect(setdiff(names(crit), key_col), taken)
+  if (length(clashing) == 0) return(list(crit = crit, renames = NULL))
+  new_names <- paste0(clashing, ".criterion")
+  names(crit)[match(clashing, names(crit))] <- new_names
+  list(crit = crit,
+       renames = data.frame(original = clashing, renamed = new_names,
+                            stringsAsFactors = FALSE))
 }

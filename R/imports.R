@@ -1,5 +1,5 @@
 #' @title Imports
 #' @import ellmer
-#' @keywords internal
+#' @noRd
 #' @name llmsim-imports
 NULL

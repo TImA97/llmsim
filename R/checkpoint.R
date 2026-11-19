@@ -20,7 +20,7 @@
 #'   package versions the stored calls were made with (several when the run
 #'   was resumed after an update). Stored outside the call-argument hash.
 #'
-#' @keywords internal
+#' @noRd
 ._save_checkpoint <- function(result_df,
                               seed_array,
                               seed_idx,
@@ -63,13 +63,13 @@
 
 #' Remove a checkpoint after a successful run
 #'
-#' Deletes only the files written by [._save_checkpoint()]. The directory
+#' Deletes only the files written by `._save_checkpoint()`. The directory
 #' itself is removed only if it is empty afterwards, so other files that
 #' happen to live in `checkpoint_dir` are never touched.
 #'
 #' @param checkpoint_dir Directory path containing `checkpoint.rds`.
 #'
-#' @keywords internal
+#' @noRd
 ._remove_checkpoint <- function(checkpoint_dir) {
   if (!dir.exists(checkpoint_dir)) {
     return(invisible(NULL))
@@ -94,7 +94,7 @@
 #' @return A list with `results`, `seed_array`, `seed_idx`, `call_args_hash`,
 #'   and `call_args`, or `NULL` if no checkpoint file exists.
 #'
-#' @keywords internal
+#' @noRd
 ._load_checkpoint <- function(checkpoint_dir, call_args_hash) {
   checkpoint_path <- file.path(checkpoint_dir, "checkpoint.rds")
 

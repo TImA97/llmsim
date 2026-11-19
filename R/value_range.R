@@ -17,7 +17,7 @@
 #'
 #' @return Character scalar without scientific notation or padding.
 #'
-#' @keywords internal
+#' @noRd
 ._fmt_value_num <- function(x) {
   format(x, trim = TRUE, scientific = FALSE)
 }
@@ -35,7 +35,7 @@
 #'
 #' @return The normalized list, or `NULL` if there is nothing to check.
 #'
-#' @keywords internal
+#' @noRd
 ._validate_value_range_structure <- function(value_range) {
   if (is.null(value_range)) return(NULL)
   if (is.list(value_range) && length(value_range) == 0) return(NULL)
@@ -85,7 +85,7 @@
 #'
 #' @return The normalized list, or `NULL`. Raises an error on invalid input.
 #'
-#' @keywords internal
+#' @noRd
 ._validate_value_range <- function(value_range, response_schema) {
   value_range <- ._validate_value_range_structure(value_range)
   if (is.null(value_range)) return(NULL)
@@ -116,7 +116,7 @@
 #'
 #' @return `invisible(NULL)`; raises an error for non-numeric fields.
 #'
-#' @keywords internal
+#' @noRd
 ._check_value_range_field_type <- function(field, type, context = NULL) {
   rtype <- ._schema_r_type(type)
   if (rtype %in% c("integer", "double")) return(invisible(NULL))
@@ -141,7 +141,7 @@
 #' @return A character scalar, e.g.
 #'   `Field 'rating': 12 is outside the value range 1 to 9`.
 #'
-#' @keywords internal
+#' @noRd
 ._range_problem_text <- function(field, value, range) {
   tail <- if (!is.na(range[1]) && !is.na(range[2])) {
     paste(._value_range_phrases[["outside"]],
@@ -164,7 +164,7 @@
 #'
 #' @return Logical vector, `TRUE` for out-of-range values.
 #'
-#' @keywords internal
+#' @noRd
 ._value_out_of_range <- function(x, range) {
   val <- suppressWarnings(as.numeric(x))
   out <- (val < range[1]) | (val > range[2])
@@ -174,18 +174,18 @@
 
 #' Reject out-of-range fields of one extracted result row
 #'
-#' Runs right after [._extract_schema_fields()]: every non-`NA` field
+#' Runs right after `._extract_schema_fields()`: every non-`NA` field
 #' value outside its declared range becomes `NA` and gets a problem text
 #' in the style of the type/enum problems, so the caller can append it to
 #' `failure_reason` (which also keeps `failure_response`).
 #'
-#' @param schema_fields The one-row data frame from [._extract_schema_fields()].
-#' @param value_range The normalized named list from [._validate_value_range()].
+#' @param schema_fields The one-row data frame from `._extract_schema_fields()`.
+#' @param value_range The normalized named list from `._validate_value_range()`.
 #'
 #' @return A list with `fields` (the checked data frame) and `problems`
 #'   (character vector, possibly empty).
 #'
-#' @keywords internal
+#' @noRd
 ._check_value_range <- function(schema_fields, value_range) {
   problems <- character(0)
   for (field in names(value_range)) {
@@ -203,7 +203,7 @@
 #' Which result rows had a value rejected by a value range
 #'
 #' Matches the package's own `failure_reason` wording (see
-#' `._value_range_phrases` and [._range_problem_text()]), so rows rejected
+#' `._value_range_phrases` and `._range_problem_text()`), so rows rejected
 #' during a run and rows rejected later by [apply_value_range()] are both
 #' found. Only the full pattern `Field '<name>': <value> <phrase>` counts,
 #' so error messages from a provider that happen to contain a phrase such
@@ -213,7 +213,7 @@
 #'
 #' @return Logical vector with one value per row.
 #'
-#' @keywords internal
+#' @noRd
 ._out_of_range_rows <- function(data) {
   fr <- data[["failure_reason"]]
   if (is.null(fr)) return(rep(FALSE, nrow(data)))
@@ -232,7 +232,7 @@
 #'
 #' @return The combined named list, or `NULL` if both are `NULL`.
 #'
-#' @keywords internal
+#' @noRd
 ._merge_value_ranges <- function(old, new) {
   if (length(old) == 0) return(new)
   if (length(new) == 0) return(old)
@@ -259,7 +259,7 @@
 #'
 #' @return A list that `jsonlite::write_json()` turns into the form above.
 #'
-#' @keywords internal
+#' @noRd
 ._value_range_json <- function(value_range) {
   lapply(value_range, function(r) lapply(r, function(v) if (is.na(v)) NA else v))
 }
@@ -415,7 +415,7 @@ apply_value_range <- function(sim_result, value_range) {
 #' @return A list of length `n_runs`; each entry is a named list of ranges
 #'   or `NULL`.
 #'
-#' @keywords internal
+#' @noRd
 ._value_range_by_run <- function(metadata, n_runs) {
   vr <- metadata[["value_range"]]
   if (is.null(vr)) return(vector("list", n_runs))
@@ -442,7 +442,7 @@ apply_value_range <- function(sim_result, value_range) {
 #'   and `integer` (`TRUE` if every run declares the field with
 #'   `ellmer::type_integer()`).
 #'
-#' @keywords internal
+#' @noRd
 ._recorded_value_range <- function(sim_result, col) {
   none <- list(range = c(NA_real_, NA_real_), integer = FALSE)
   call_args <- sim_result[["metadata"]][["call_args"]]
@@ -475,7 +475,7 @@ apply_value_range <- function(sim_result, value_range) {
 #'
 #' @return E.g. `"1 to 9"`, `"at least 0"` or `"at most 100"`.
 #'
-#' @keywords internal
+#' @noRd
 ._range_label <- function(range) {
   if (!is.na(range[1]) && !is.na(range[2])) {
     paste(._fmt_value_num(range[1]), "to", ._fmt_value_num(range[2]))
@@ -500,7 +500,7 @@ apply_value_range <- function(sim_result, value_range) {
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._note_unstated_range <- function(value_range, response_schema, texts) {
   if (is.null(value_range)) return(invisible(NULL))
   texts <- as.character(texts)

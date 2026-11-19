@@ -4,7 +4,7 @@
 #'
 #' @return Character vector of provider names.
 #'
-#' @keywords internal
+#' @noRd
 ._known_providers <- function() {
   exports <- getNamespaceExports("ellmer")
   # "lmstudio" (chat_lmstudio(), ellmer >= 0.4.1) is also added explicitly
@@ -15,11 +15,11 @@
 #'
 #' Routers and OpenAI-compatible servers name models like
 #' `"openai/gpt-oss-20b"`; for these providers a model string is not split
-#' into provider and model (see [._resolve_endpoint()]).
+#' into provider and model (see `._resolve_endpoint()`).
 #'
 #' @return Character vector of provider names.
 #'
-#' @keywords internal
+#' @noRd
 ._router_providers <- function() {
   c("openrouter", "lmstudio", "openai_compatible", "vllm", "portkey",
     "huggingface", "cloudflare")
@@ -36,7 +36,7 @@
 #'
 #' @return Character scalar URL or `NULL`.
 #'
-#' @keywords internal
+#' @noRd
 ._default_host_url <- function(provider) {
   switch(tolower(provider),
          ollama   = {
@@ -57,7 +57,7 @@
 #' names a known ellmer provider; otherwise the whole string is the model
 #' name (e.g. LM Studio's `"qwen/qwen3-8b"` with `provider = "lmstudio"`).
 #'
-#' Routers and OpenAI-compatible servers (see [._router_providers()]) use
+#' Routers and OpenAI-compatible servers (see `._router_providers()`) use
 #' model IDs such as `"openai/gpt-oss-20b"` or `"deepseek/deepseek-r1"`
 #' whose first part is a model vendor, not a provider to switch to. With
 #' such a `provider`, the whole model string is the model name; only a
@@ -72,7 +72,7 @@
 #' - a single unnamed URL applies to models that use `provider` (no prefix,
 #'   or a prefix equal to `provider`); models with a different provider
 #'   prefix use that provider's default endpoint;
-#' - `NULL` uses the provider's default endpoint (see [._default_host_url()]).
+#' - `NULL` uses the provider's default endpoint (see `._default_host_url()`).
 #'
 #' @param provider Character scalar default provider.
 #' @param model Character scalar model string.
@@ -82,7 +82,7 @@
 #'   (without prefix), `chat_name` (`"<ellmer provider>/<model>"`) and
 #'   `base_url` (`NULL` for the provider's built-in endpoint).
 #'
-#' @keywords internal
+#' @noRd
 ._resolve_endpoint <- function(provider, model, host_url = NULL) {
   model_provider <- provider
   model_name <- model
@@ -146,7 +146,7 @@
 #'   `provider`, `chat_name` and `base_url` (`NA` for ellmer's built-in
 #'   endpoint).
 #'
-#' @keywords internal
+#' @noRd
 ._model_endpoints <- function(models, provider, host_url = NULL) {
   rows <- lapply(models, function(m) {
     ep <- ._resolve_endpoint(provider, m, host_url)
@@ -167,12 +167,12 @@
 #' server cannot be reached the values are `NA`. The lookup can be
 #' switched off with `options(llmsim.record_model_info = FALSE)`.
 #'
-#' @param endpoints Data frame as returned by [._model_endpoints()].
+#' @param endpoints Data frame as returned by `._model_endpoints()`.
 #'
 #' @return `endpoints` with added columns `model_digest`, `parameter_size`,
 #'   `quantization` and `server_version` (`NA` for non-Ollama models).
 #'
-#' @keywords internal
+#' @noRd
 ._add_model_info <- function(endpoints) {
   endpoints$model_digest <- NA_character_
   endpoints$parameter_size <- NA_character_
@@ -229,12 +229,12 @@
 #'
 #' @param models Character vector of model names (with provider prefix if
 #'   given).
-#' @param provider,host_url,ellmer_params,... As for [._create_chat_handle()].
+#' @param provider,host_url,ellmer_params,... As for `._create_chat_handle()`.
 #'
 #' @return `invisible(NULL)`; an error naming the model if a chat cannot be
 #'   created.
 #'
-#' @keywords internal
+#' @noRd
 ._check_models_usable <- function(models, provider, host_url,
                                   ellmer_params = NULL, ...) {
   for (m in unique(as.character(models))) {
@@ -254,7 +254,7 @@
 #' Create an ellmer chat handle for a provider + model combination
 #'
 #' Uses `ellmer::chat()` as the generic interface. The provider and endpoint
-#' of each model are resolved by [._resolve_endpoint()]; a non-`NULL`
+#' of each model are resolved by `._resolve_endpoint()`; a non-`NULL`
 #' endpoint is passed to ellmer as `base_url`. The seed is always set by
 #' llmsim via `ellmer::params()`; a `temperature` supplied through
 #' `ellmer_params` is respected.
@@ -265,7 +265,7 @@
 #' @param model Character scalar model name, optionally prefixed with a
 #'   provider (`"openai/gpt-4.1-nano"`).
 #' @param host_url `NULL`, a single endpoint URL, or a named vector of URLs
-#'   per model (see [._resolve_endpoint()]).
+#'   per model (see `._resolve_endpoint()`).
 #' @param system_prompt Character vector of system instructions.
 #' @param seed Numeric scalar for reproducible sampling.
 #' @param ellmer_params Optional list of further `ellmer::params()` values.
@@ -273,7 +273,7 @@
 #'
 #' @return An ellmer Chat R6 object ready to receive prompts.
 #'
-#' @keywords internal
+#' @noRd
 ._create_chat_handle <- function(provider, model, host_url, system_prompt, seed,
                                  ellmer_params = NULL, ...) {
   endpoint <- ._resolve_endpoint(provider, model, host_url)
@@ -313,7 +313,7 @@
 #'
 #' @return `TRUE` or `FALSE`, or `NA` if this cannot be determined.
 #'
-#' @keywords internal
+#' @noRd
 ._seed_supported <- function(chat) {
   tryCatch({
     provider <- chat$get_provider()
@@ -353,7 +353,7 @@
 #'       for local providers that do not report usage.}
 #'   }
 #'
-#' @keywords internal
+#' @noRd
 ._dispatch_llm <- function(chat_handle, prompt, response_schema) {
   tryCatch({
     start_time <- Sys.time()
@@ -418,7 +418,7 @@
 #' @return Character scalar, or `NA` if there is no assistant answer (e.g.
 #'   the request itself failed).
 #'
-#' @keywords internal
+#' @noRd
 ._last_response_text <- function(chat) {
   tryCatch({
     turn <- chat$last_turn(role = "assistant")
@@ -445,13 +445,13 @@
 #' (overloaded) are retryable; all other status codes (e.g. 400 bad request,
 #' 401 unauthorized, 404 unknown model) are not. Failures to reach the
 #' server at all (`httr2_failure`) are retryable. For any other error the
-#' message is classified by [._is_retryable_error()].
+#' message is classified by `._is_retryable_error()`.
 #'
 #' @param e A condition object.
 #'
 #' @return Logical scalar.
 #'
-#' @keywords internal
+#' @noRd
 ._is_retryable_condition <- function(e) {
   if (inherits(e, "httr2_http") && is.numeric(e$status)) {
     return(e$status %in% c(408, 425, 429, 529) || e$status >= 500)
@@ -470,7 +470,7 @@
 #' Classify whether an error message indicates a retryable failure
 #'
 #' Fallback for errors without an HTTP status (see
-#' [._is_retryable_condition()]). Retryable: rate limits, timeouts,
+#' `._is_retryable_condition()`). Retryable: rate limits, timeouts,
 #' transient network errors, server errors. Non-retryable: auth failures,
 #' invalid model, validation errors, inputs that are too long.
 #'
@@ -478,7 +478,7 @@
 #'
 #' @return Logical scalar.
 #'
-#' @keywords internal
+#' @noRd
 ._is_retryable_error <- function(error_msg) {
   msg <- tolower(error_msg)
 
@@ -504,7 +504,7 @@
 #'
 #' @return Numeric scalar delay in seconds.
 #'
-#' @keywords internal
+#' @noRd
 ._compute_backoff_delay <- function(attempt, base_delay, max_delay) {
   checkmate::assertInt(attempt, lower = 1)
   delay <- base_delay * (2 ^ (attempt - 1))
@@ -528,7 +528,7 @@
 #' @return Same as `._dispatch_llm()`, with `number_of_retries` added to
 #'   the metadata.
 #'
-#' @keywords internal
+#' @noRd
 ._dispatch_with_retry <- function(chat_handle, prompt, response_schema,
                                   max_retries = 3, backoff_base = 5,
                                   backoff_max = 60) {
@@ -570,7 +570,7 @@
 #'
 #' @return The value of `fn()`.
 #'
-#' @keywords internal
+#' @noRd
 ._retry_on_error <- function(fn, max_retries = 3, backoff_base = 5, backoff_max = 60) {
   attempt <- 0
   repeat {

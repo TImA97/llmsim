@@ -11,13 +11,13 @@
 #'
 #' Rejects factor names that collide with any built-in condition-grid or
 #' result column (`item`, `condition_id`, `simulation_id`, and every
-#' column in [._result_meta_cols]).
+#' column in `._result_meta_cols`).
 #'
 #' @param factors A named list of factor vectors.
 #'
 #' @return `invisible(NULL)` on success; raises an error on clash.
 #'
-#' @keywords internal
+#' @noRd
 ._check_reserved_keys <- function(factors) {
   clashes <- intersect(names(factors), ._reserved_keys)
   if (length(clashes) > 0) {
@@ -36,7 +36,7 @@
 #'
 #' @return `invisible(NULL)` on success; raises an error on unknown placeholders.
 #'
-#' @keywords internal
+#' @noRd
 ._check_placeholders <- function(template, factors) {
   placeholders <- ._extract_placeholders(template)
 
@@ -75,7 +75,7 @@
 #'
 #' @return A named list of parameters, or `NULL` if none apply.
 #'
-#' @keywords internal
+#' @noRd
 ._model_params <- function(ellmer_params, model) {
   if (is.null(ellmer_params) || length(ellmer_params) == 0) return(NULL)
   is_entry <- vapply(ellmer_params, is.list, logical(1))
@@ -100,7 +100,7 @@
 #'
 #' @return `invisible(NULL)`; raises an error on invalid input.
 #'
-#' @keywords internal
+#' @noRd
 ._validate_ellmer_params <- function(ellmer_params, models) {
   if (is.null(ellmer_params)) return(invisible(NULL))
   if (!is.list(ellmer_params)) {
@@ -179,7 +179,7 @@
 #'
 #' @return `invisible(NULL)`; warns if a temperature value is outside `[0, 2]`.
 #'
-#' @keywords internal
+#' @noRd
 ._check_temperature_range <- function(params, context) {
   if (is.null(params) || !is.list(params) || !("temperature" %in% names(params))) {
     return(invisible(NULL))
@@ -222,7 +222,7 @@
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
-#' @keywords internal
+#' @noRd
 ._validate_simulation_inputs <- function(template,
                                          items,
                                          factors,
@@ -317,7 +317,7 @@
 #'
 #' @return `invisible(NULL)`; an error if a column is missing.
 #'
-#' @keywords internal
+#' @noRd
 ._check_columns <- function(cols, data, arg, where = "the result data", hint = NULL) {
   missing <- setdiff(cols, names(data))
   if (length(missing) == 0) return(invisible(NULL))

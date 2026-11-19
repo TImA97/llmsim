@@ -29,7 +29,7 @@ The examples below use **Ollama** as the LLM backend with locally-hosted models.
 - Ollama is running (`ollama serve`)
 - The models you reference are pulled (`ollama pull gemma3:4b`, `ollama pull gemma3:12b`, `ollama pull llama3.1:8b`)
 
-In `llm_simulation()` you choose the backend with `provider = "ollama"` and its address with `host_url = "http://localhost:11434"` (the default for Ollama). The `provider = "ollama"` argument tells `llmsim` to use `ellmer::chat_ollama()`. Other providers (openai, anthropic, lmstudio) work the same way — just change the `provider` value (see "Setting API Keys" at the end).
+In `llm_simulation()` you choose the backend with `provider = "ollama"` and its address with `host_url = "http://localhost:11434"` (the default for Ollama). The `provider = "ollama"` argument tells `llmsim` to use `ellmer::chat_ollama()`. Other providers (`"openai"`, `"anthropic"`, `"lmstudio"`) work the same way — just change the `provider` value (see "Setting API Keys" at the end).
 
 ## Load Libraries
 

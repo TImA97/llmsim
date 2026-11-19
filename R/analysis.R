@@ -1,7 +1,7 @@
 #' Confidence interval helper
 #'
 #' Computes mean ± z*SE confidence intervals.
-#' @keywords internal
+#' @noRd
 ._ci <- function(x, p = .95, which = "both") {
   m <- mean(x, na.rm = TRUE)
   s <- ._se(x)
@@ -20,7 +20,7 @@
 #'
 #' Wraps `._ci()` and clips bounds to -1 and 1. Use for correlations
 #' where the Wald approximation can produce out-of-bounds values.
-#' @keywords internal
+#' @noRd
 ._clip_ci <- function(x, p = .95, which = "both") {
   ci <- ._ci(x, p = p, which = "both")
   ci["lower"] <- pmax(ci["lower"], -1)
@@ -39,7 +39,7 @@
 #'
 #' @return Character vector of column names present in the data.
 #'
-#' @keywords internal
+#' @noRd
 ._condition_cols <- function(sim_result) {
   runs <- ._call_args_by_run(sim_result[["metadata"]][["call_args"]])
   factors <- unique(unlist(lapply(runs, function(run) names(run[["factors"]])),
@@ -57,7 +57,7 @@
 #'
 #' @return Character vector with one key per row.
 #'
-#' @keywords internal
+#' @noRd
 ._group_keys <- function(df, cols) {
   if (length(cols) == 0) return(rep("", nrow(df)))
   parts <- lapply(cols, function(col) {
@@ -69,7 +69,7 @@
 }
 
 #' Validate inputs for comparison functions
-#' @keywords internal
+#' @noRd
 ._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
@@ -526,9 +526,9 @@ boot_means <- function(sim_result,
 #' @param cond_cols Columns that define a condition.
 #'
 #' @return Named integer vector, one value per condition, named by the
-#'   condition key of [._group_keys()].
+#'   condition key of `._group_keys()`.
 #'
-#' @keywords internal
+#' @noRd
 ._iterations_per_condition <- function(data, cond_cols) {
   calls <- table(._group_keys(data, cond_cols), data$item_id)
   apply(calls, 1, max)
@@ -545,7 +545,7 @@ boot_means <- function(sim_result,
 #' @return The values of `n_iter` that are at most `max_iter`; an error if
 #'   none is left.
 #'
-#' @keywords internal
+#' @noRd
 ._drop_large_n_iter <- function(n_iter, max_iter) {
   too_large <- n_iter[n_iter > max_iter]
   if (length(too_large) > 0) {
@@ -568,14 +568,14 @@ boot_means <- function(sim_result,
 #' names the first five of them with their number of iterations.
 #'
 #' @param iterations Iterations per condition, from
-#'   [._iterations_per_condition()].
+#'   `._iterations_per_condition()`.
 #' @param largest The largest `n_iter` value in use.
 #' @param data,cond_cols Result data and condition columns, for the labels.
 #' @param as_warning `TRUE` for a warning, `FALSE` for a message.
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._report_short_conditions <- function(iterations, largest, data, cond_cols, as_warning) {
   short <- names(iterations)[iterations < largest]
   if (length(short) == 0) return(invisible(NULL))
@@ -606,7 +606,7 @@ boot_means <- function(sim_result,
 #'
 #' @return Character vector, one label per element of `rows`.
 #'
-#' @keywords internal
+#' @noRd
 ._condition_labels <- function(data, cols, rows) {
   varying <- Filter(function(col) length(unique(data[[col]])) > 1, cols)
   if (length(varying) == 0) varying <- cols
@@ -629,7 +629,7 @@ boot_means <- function(sim_result,
 #'   `boot_mean`; for each `n_iter` value, all items of repetition 1, then
 #'   of repetition 2, and so on.
 #'
-#' @keywords internal
+#' @noRd
 ._resample_item_means <- function(ratings, n_iter, repetitions) {
   item_ids <- as.integer(names(ratings))
   n_items <- length(ratings)
@@ -660,7 +660,7 @@ boot_means <- function(sim_result,
 #' @return Sorted numeric vector (numeric like values given by the user,
 #'   so the `n_iter` column has the same type either way).
 #'
-#' @keywords internal
+#' @noRd
 ._default_n_iter <- function(max_iter) {
   steps <- as.vector(outer(c(1, 2, 5), 10^(0:ceiling(log10(max_iter)))))
   sort(unique(c(steps[steps <= max_iter], as.numeric(max_iter))))
@@ -1062,7 +1062,7 @@ missingness_report <- function(sim_result,
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._report_unmatched_items <- function(result_keys, criterion_keys, key_col,
                                      drop_unmatched) {
   result_keys <- unique(as.character(result_keys))
@@ -1116,7 +1116,7 @@ missingness_report <- function(sim_result,
 #' @return A named list mapping each `simulation_id` value to the character
 #'   vector of items used by that run.
 #'
-#' @keywords internal
+#' @noRd
 ._resolve_items_by_sim_id <- function(sim_result) {
   data      <- sim_result$data
   call_args <- sim_result[["metadata"]][["call_args"]]
@@ -1191,7 +1191,7 @@ missingness_report <- function(sim_result,
 #' @return `invisible(NULL)`; errors when the runs use different item
 #'   vectors.
 #'
-#' @keywords internal
+#' @noRd
 ._assert_identical_item_sets <- function(sim_result, what) {
   data <- sim_result[["data"]]
   meta <- sim_result[["metadata"]]
@@ -1403,7 +1403,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #'
 #' @return Character vector of column names.
 #'
-#' @keywords internal
+#' @noRd
 ._criterion_add_cols <- function(criterion, key_col, add_cols) {
   if (is.null(add_cols)) return(setdiff(names(criterion), key_col))
   checkmate::assertCharacter(add_cols, min.len = 1, any.missing = FALSE)
@@ -1424,7 +1424,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #'
 #' @return `invisible(NULL)`; an error naming up to five duplicated keys.
 #'
-#' @keywords internal
+#' @noRd
 ._check_unique_keys <- function(keys, key_col) {
   dup_keys <- unique(keys[duplicated(keys)])
   if (length(dup_keys) > 0) {
@@ -1446,7 +1446,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #' @return `invisible(NULL)`; an error for missing values or keys that are
 #'   not whole, positive numbers.
 #'
-#' @keywords internal
+#' @noRd
 ._check_item_id_keys <- function(data, keys, key_col) {
   if (anyNA(data$item_id)) {
     stop("item_id contains NA values.", call. = FALSE)
@@ -1474,7 +1474,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #' @return The result data with a column `item_text`; errors when item
 #'   texts are missing or an `item_id` does not fit its items.
 #'
-#' @keywords internal
+#' @noRd
 ._add_item_text <- function(sim_result, items) {
   data <- sim_result$data
   if (!"simulation_id" %in% names(data)) {
@@ -1535,7 +1535,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #' @return `invisible(NULL)`; an error for missing, fractional or
 #'   out-of-range numbers, a warning for duplicated items.
 #'
-#' @keywords internal
+#' @noRd
 ._check_run_item_ids <- function(item_ids, items, id) {
   if (anyNA(item_ids)) {
     stop("item_id contains NA values in simulation '", id, "'.")
@@ -1568,7 +1568,7 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
 #' @return A list with `crit` (renamed) and `renames` (a data frame with
 #'   `original` and `renamed`, or `NULL` if nothing was renamed).
 #'
-#' @keywords internal
+#' @noRd
 ._rename_clashing_columns <- function(crit, key_col, taken) {
   clashing <- intersect(setdiff(names(crit), key_col), taken)
   if (length(clashing) == 0) return(list(crit = crit, renames = NULL))

@@ -102,7 +102,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return List of `sim_result` objects.
 #'
-#' @keywords internal
+#' @noRd
 ._as_sim_result_list <- function(sims) {
   # combine_simulations(list(a, b))
   if (length(sims) == 1 && all(vapply(sims[[1]], inherits, logical(1), what = "sim_result"))) {
@@ -133,7 +133,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return Character vector of length `n_new`.
 #'
-#' @keywords internal
+#' @noRd
 ._new_simulation_ids <- function(tagged_sims, n_new, names) {
   if (!is.null(names)) {
     checkmate::assertCharacter(names, len = n_new, any.missing = FALSE)
@@ -152,7 +152,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' Inputs without IDs get the next of `names`. Inputs with IDs keep them,
 #' unless an earlier input already used one of them; then their numbered
 #' IDs are shifted to continue after the IDs used so far (see
-#' [._shift_sim_ids()]). The first input to use an ID always keeps it.
+#' `._shift_sim_ids()`). The first input to use an ID always keeps it.
 #'
 #' @param sims List of `sim_result` objects.
 #' @param has_sim_id Logical, one per input: does it carry IDs already?
@@ -163,7 +163,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'   in the order of its `call_args`) and `labels` (per input, a label for
 #'   error messages).
 #'
-#' @keywords internal
+#' @noRd
 ._tag_simulation_ids <- function(sims, has_sim_id, names) {
   n_sims <- length(sims)
   data_frames <- vector("list", n_sims)
@@ -228,7 +228,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return `invisible(NULL)`; an error listing the missing columns per input.
 #'
-#' @keywords internal
+#' @noRd
 ._check_same_columns <- function(sims, labels, force_join) {
   cols <- lapply(sims, function(s) setdiff(names(s[["data"]]), "simulation_id"))
   if (force_join || length(unique(lapply(cols, sort))) == 1) return(invisible(NULL))
@@ -254,9 +254,9 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' Slimmed factor IDs are assigned per run, so the same ID can stand for
 #' different level texts in different runs; every level text first gets one
-#' ID across all inputs ([._harmonize_factor_ids()]). The rows are bound as
+#' ID across all inputs (`._harmonize_factor_ids()`). The rows are bound as
 #' text, and the design columns are turned back into factors with their
-#' levels merged in run order ([._restore_factor_columns()]).
+#' levels merged in run order (`._restore_factor_columns()`).
 #'
 #' @param sims List of `sim_result` objects.
 #' @param data_frames Their data, with `simulation_id`.
@@ -264,7 +264,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @return A list with `data` (the combined table) and `mappings` (the
 #'   harmonized factor mappings, one per input).
 #'
-#' @keywords internal
+#' @noRd
 ._bind_simulation_data <- function(sims, data_frames) {
   # Levels of the factor columns, recorded before harmonizing turns them into text
   input_levels <- lapply(data_frames, function(d) lapply(Filter(is.factor, d), levels))
@@ -287,17 +287,17 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' inputs become one entry per run:
 #' * `"join"`: the values of all runs are joined into one vector (seeds);
 #' * `"plain"`: one plain value per run; a combined input contributes a list
-#'   of them, which is spliced in ([._flatten_one_level()]);
+#'   of them, which is spliced in (`._flatten_one_level()`);
 #' * a function: the field holds structured entries (lists, data frames,
 #'   calls). The function recognizes the entry of one run; lists that are
 #'   not such an entry come from a combined input and are opened
-#'   ([._flatten_runs()]).
+#'   (`._flatten_runs()`).
 #'
 #' `simulation_ids`, `value_range` and the criterion fields are merged
-#' separately in [._combine_metadata()].
+#' separately in `._combine_metadata()`.
 #'
 #' @format A named list of rules.
-#' @keywords internal
+#' @noRd
 ._metadata_layout <- local({
   is_frame <- function(el) is.null(el) || is.data.frame(el)
   # A run's entry is a plain vector, never a list, so every list is the
@@ -333,7 +333,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' Most fields become lists with one entry per run, in run order; the seeds
 #' are joined into one vector. Fields of an input that is itself a
 #' combined result are already such lists and are flattened, so that every
-#' field has one entry per run (see [._flatten_runs()]).
+#' field has one entry per run (see `._flatten_runs()`).
 #'
 #' @param sims List of `sim_result` objects.
 #' @param mappings Harmonized factor mappings, one per input.
@@ -341,7 +341,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return The metadata list.
 #'
-#' @keywords internal
+#' @noRd
 ._combine_metadata <- function(sims, mappings, run_ids) {
   metas <- lapply(sims, function(s) s[["metadata"]])
   for (i in seq_along(metas)) {
@@ -394,7 +394,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return List with one entry per run.
 #'
-#' @keywords internal
+#' @noRd
 ._flatten_runs <- function(x, is_run) {
   out <- list()
   for (el in x) {
@@ -412,7 +412,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return List with one value per run.
 #'
-#' @keywords internal
+#' @noRd
 ._flatten_one_level <- function(x) {
   is_list <- vapply(x, is.list, logical(1))
   if (all(is_list)) return(unlist(x, recursive = FALSE))
@@ -434,7 +434,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #'
 #' @return List with one entry per run, or `NULL` if no run has a range.
 #'
-#' @keywords internal
+#' @noRd
 ._combined_value_range <- function(metas) {
   ranges <- do.call(c, lapply(metas, function(m) {
     ._value_range_by_run(m, max(1L, length(._call_args_by_run(m[["call_args"]]))))
@@ -461,7 +461,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @return A character vector of the same length as `ids` with the
 #'   renumbered values (same positions).
 #'
-#' @keywords internal
+#' @noRd
 ._shift_sim_ids <- function(ids, used_ids) {
   if (length(intersect(ids, used_ids)) == 0) {
     return(ids)
@@ -498,7 +498,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @return Named list of data frames (`id`, `level`), one per slimmed
 #'   factor; for combined results the runs' mappings are merged.
 #'
-#' @keywords internal
+#' @noRd
 ._merged_factor_mappings <- function(sim) {
   fm <- sim[["metadata"]][["factor_mappings"]]
   if (length(fm) == 0) return(list())
@@ -528,10 +528,10 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @return A list with `data_frames` (rewritten), `mappings` (one
 #'   factor-mapping entry per input, in the same structure as the input's
 #'   `metadata$factor_mappings`) and `shared` (the label-to-text table per
-#'   slimmed column across all inputs, used by [._restore_factor_columns()]
+#'   slimmed column across all inputs, used by `._restore_factor_columns()`
 #'   to rebuild the factor levels).
 #'
-#' @keywords internal
+#' @noRd
 ._harmonize_factor_ids <- function(sims, data_frames) {
   maps <- lapply(sims, ._merged_factor_mappings)
   original <- lapply(sims, function(s) s[["metadata"]][["factor_mappings"]])
@@ -607,7 +607,7 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' A column that is a factor in at least one input becomes a factor in the
 #' combined data. Its levels are those of the inputs in run order (levels
 #' of the first run first, new levels of later runs appended); for slimmed
-#' columns with shared IDs (see [._harmonize_factor_ids()]) the order of the
+#' columns with shared IDs (see `._harmonize_factor_ids()`) the order of the
 #' shared IDs. Values from inputs where the column was text are added at
 #' the end.
 #'
@@ -615,11 +615,11 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @param input_levels List with one element per input: a named list of the
 #'   levels of its factor columns.
 #' @param shared Named list of shared ID tables from
-#'   [._harmonize_factor_ids()].
+#'   `._harmonize_factor_ids()`.
 #'
 #' @return `combined_data` with these columns as factors.
 #'
-#' @keywords internal
+#' @noRd
 ._restore_factor_columns <- function(combined_data, input_levels, shared) {
   cols <- unique(unlist(lapply(input_levels, names)))
   for (col in intersect(cols, names(combined_data))) {

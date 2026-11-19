@@ -1,13 +1,25 @@
 Package: llmsim
-Title: LLM-Based Simulation Studies
+Title: Simulation Studies with Large Language Models
 Version: 0.1.0
 Authors@R: 
-    person("Tim", "Angelike", , "tim.angelike@uni-duesseldorf.de", role = c("aut", "cre"))
-Description: Runs LLM-based simulation studies. Accepts a prompt template with placeholder markers, a vector of stimuli items, and a list of experimental factors, then crosses all dimensions (models, conditions, items, iterations) and calls an LLM backend via 'ellmer' to collect structured ratings.
+    person("Tim", "Angelike", , "tim.angelike@uni-duesseldorf.de", role = c("aut", "cre", "cph"))
+Description: Run reproducible simulation studies with large language models
+    (LLMs). A design crosses a prompt template, stimulus items, experimental
+    factors, models and system prompts, and every combination is sent to a
+    local or commercial model (e.g. through 'Ollama' or 'OpenAI') via
+    'ellmer' with structured output, per-call seeds, retries and resumable
+    checkpoints. Results keep the full provenance of a run and can be
+    compared with a criterion, such as human ratings or known true values,
+    through correlations, error metrics and resampling curves that show how
+    many repetitions a study needs. Optional energy tracking uses the
+    Python package 'codecarbon'.
 License: MIT + file LICENSE
 URL: https://github.com/TImA97/llmsim
 BugReports: https://github.com/TImA97/llmsim/issues
 Encoding: UTF-8
+Language: en-US
+SystemRequirements: Python with the 'codecarbon' package (optional, for
+    energy tracking)
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)
 Depends:
@@ -31,6 +43,7 @@ Suggests:
     R6,
     rmarkdown,
     reticulate,
+    spelling,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3

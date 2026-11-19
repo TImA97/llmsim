@@ -151,7 +151,7 @@ print.retry_options <- function(x, ...) {
 #'
 #' @return `x`; an error names the function that creates the object.
 #'
-#' @keywords internal
+#' @noRd
 ._check_options <- function(x, class) {
   if (!inherits(x, class)) {
     fn <- sub("_options$", "_options()", class)
@@ -170,7 +170,7 @@ print.retry_options <- function(x, ...) {
 #'
 #' @return `invisible(NULL)`; an error if an old name is used.
 #'
-#' @keywords internal
+#' @noRd
 ._stop_on_replaced_args <- function(dot_names) {
   replaced <- c(checkpoint_dir = "checkpoint_options(dir = ...)",
                 checkpoint_interval = "checkpoint_options(interval = ...)",

@@ -214,7 +214,7 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @return `invisible(NULL)`; an error for invalid values.
 #'
-#' @keywords internal
+#' @noRd
 ._check_aggregate_args <- function(na_rm, boot, repetitions, seed, ci_level,
                                    ci_lower_bound, ci_upper_bound) {
   checkmate::assertLogical(na_rm, len = 1)
@@ -255,7 +255,7 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._warn_formula_ci <- function(fun_label, boot, ci_level) {
   if (!boot && !is.null(ci_level) && !grepl("^(base::)?mean$", fun_label, ignore.case = TRUE)) {
     warning(
@@ -279,7 +279,7 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @return The prepared `group_by`.
 #'
-#' @keywords internal
+#' @noRd
 ._check_aggregate_groups <- function(group_by, sim_result) {
   data <- sim_result[["data"]]
   checkmate::assertCharacter(group_by, min.len = 1, any.missing = FALSE)
@@ -303,7 +303,7 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @return Character vector of column names; an error if none is numeric.
 #'
-#' @keywords internal
+#' @noRd
 ._content_columns <- function(data, meta, cols) {
   is_numeric_col <- function(col) is.numeric(data[[col]])
   if (is.null(cols)) {
@@ -333,16 +333,16 @@ aggregate_simulation <- function(sim_result,
 
 #' Warn when no column could show whether fun returns several values
 #'
-#' [._is_multi_value_fun()] needs a non-missing value to try `fun` on;
+#' `._is_multi_value_fun()` needs a non-missing value to try `fun` on;
 #' without one it assumes a single value.
 #'
 #' @param data Result data.
 #' @param content_cols Columns to summarize.
-#' @param multi_info Output of [._is_multi_value_fun()].
+#' @param multi_info Output of `._is_multi_value_fun()`.
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._warn_untested_multi <- function(data, content_cols, multi_info) {
   has_values <- any(vapply(content_cols, function(col) any(!is.na(data[[col]])), logical(1)))
   if (!has_values && !multi_info$is_multi) {
@@ -366,14 +366,14 @@ aggregate_simulation <- function(sim_result,
 #' @param col The column name, used as prefix of the output columns.
 #' @param bounds Lower and upper limit of the interval for this column
 #'   (`NA` for none).
-#' @param multi_info Output of [._is_multi_value_fun()].
+#' @param multi_info Output of `._is_multi_value_fun()`.
 #' @inheritParams aggregate_simulation
 #'
 #' @return Named list of output values, in output column order:
 #'   `<col>_n`, then per value `<col>_agg`, `<col>_se`, `<col>_ci_lower`,
 #'   `<col>_ci_upper`.
 #'
-#' @keywords internal
+#' @noRd
 ._summarize_column <- function(vals, col, fun, na_rm, ci_level, boot, repetitions,
                                bounds, multi_info) {
   cells <- list()
@@ -421,11 +421,11 @@ aggregate_simulation <- function(sim_result,
 #' The names of the values (e.g. `".25%"` becomes `".25"`), or their
 #' positions (`".1"`, `".2"`) when they have no names.
 #'
-#' @param multi_info Output of [._is_multi_value_fun()].
+#' @param multi_info Output of `._is_multi_value_fun()`.
 #'
 #' @return Character vector, one suffix per value.
 #'
-#' @keywords internal
+#' @noRd
 ._multi_value_suffixes <- function(multi_info) {
   raw_names <- multi_info$names
   if (!is.null(raw_names) && any(nzchar(raw_names))) {
@@ -443,7 +443,7 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @return `invisible(NULL)`; an error for other values.
 #'
-#' @keywords internal
+#' @noRd
 ._check_ci_bound <- function(x, name) {
   if (is.null(x) || identical(x, "value_range")) return(invisible(NULL))
   if (!checkmate::testNumber(x, finite = TRUE)) {
@@ -468,7 +468,7 @@ aggregate_simulation <- function(sim_result,
 #' @return A named list with one `c(lower, upper)` per column, `NA` for no
 #'   limit on that side.
 #'
-#' @keywords internal
+#' @noRd
 ._resolve_ci_bounds <- function(sim_result, cols, lower, upper, fun_label, ci_level) {
   location <- grepl("^((base::)?mean|(stats::)?median)$", fun_label)
   use_lower <- identical(lower, "value_range")
@@ -509,7 +509,7 @@ aggregate_simulation <- function(sim_result,
 #' checks report the problem.
 #' @return `group_by` with `"item"` replaced by `"item_id"`, without
 #'   duplicates.
-#' @keywords internal
+#' @noRd
 ._resolve_item_alias <- function(group_by, data) {
   if (inherits(data, "sim_result")) data <- data[["data"]]
   if (!is.character(group_by) || !is.data.frame(data)) return(group_by)
@@ -521,7 +521,7 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Ensure fun is a callable function (also accepts one-sided formulas)
-#' @keywords internal
+#' @noRd
 ._ensure_function <- function(fun) {
   if (is.function(fun) && !inherits(fun, "formula")) return(fun)
   if (inherits(fun, "formula")) {
@@ -543,7 +543,7 @@ aggregate_simulation <- function(sim_result,
 #' input is empty. Many functions return `NaN`, `-Inf` or an error for a
 #' zero-length vector, so `NA_real_` is returned instead and `fun` is not
 #' called.
-#' @keywords internal
+#' @noRd
 ._call_fun <- function(vals, fun, na_rm) {
   if (na_rm) vals <- vals[!is.na(vals)]
   if (length(vals) == 0) return(NA_real_)
@@ -552,7 +552,7 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Get factor column names from metadata (works for single and combined sim_result)
-#' @keywords internal
+#' @noRd
 ._get_factor_col_names <- function(meta, data) {
   runs <- Filter(is.list, ._call_args_by_run(meta$call_args))
   factor_names <- unique(unlist(lapply(runs, function(run) names(run$factors))))
@@ -561,7 +561,7 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Check if fun returns multiple values (vector output)
-#' @keywords internal
+#' @noRd
 ._is_multi_value_fun <- function(fun, data, content_cols, na_rm) {
   for (col in content_cols) {
     sample_vals <- utils::head(data[[col]][!is.na(data[[col]])], 5)
@@ -581,7 +581,7 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Clip CI bounds to user-specified limits (NA-safe)
-#' @keywords internal
+#' @noRd
 ._clip_ci_bounds <- function(ci_lower, ci_upper, lo_bound = NULL, hi_bound = NULL) {
   # NULL or NA: no limit on that side
   if (length(lo_bound) == 1 && !is.na(lo_bound)) ci_lower <- pmax(ci_lower, lo_bound)
@@ -590,7 +590,7 @@ aggregate_simulation <- function(sim_result,
 }
 
 #' Compute SE and CI from a bootstrap distribution (percentile method)
-#' @keywords internal
+#' @noRd
 ._compute_boot_ci <- function(boot_stats, ci_level,
                               ci_lower_bound = NULL, ci_upper_bound = NULL,
                               n_obs = Inf) {
@@ -610,7 +610,7 @@ aggregate_simulation <- function(sim_result,
 }
 
 #' Compute SE and CI analytically (t-based) from raw data
-#' @keywords internal
+#' @noRd
 ._compute_analytical_ci <- function(agg_val, vals, ci_level,
                                      ci_lower_bound = NULL, ci_upper_bound = NULL) {
   n_valid <- sum(!is.na(vals))
@@ -629,7 +629,7 @@ aggregate_simulation <- function(sim_result,
 }
 
 #' Bootstrap a statistic by resampling and applying fun
-#' @keywords internal
+#' @noRd
 ._bootstrap_statistic <- function(vals, fun, na_rm, repetitions) {
   # Missing values are left out before resampling, so every resample has
   # the same number of valid values
@@ -647,7 +647,7 @@ aggregate_simulation <- function(sim_result,
 }
 
 #' Produce a clean function name from a deparse() output
-#' @keywords internal
+#' @noRd
 ._fun_clean_name <- function(fun_label) {
   # Strip ~ prefix from formula deparsing; strip "base::" qualifier.
   out <- sub("^~", "", fun_label)
@@ -656,11 +656,11 @@ aggregate_simulation <- function(sim_result,
 }
 
 #' Sanitize a name for use as a column suffix
-#' @keywords internal
+#' @noRd
 ._sanitize_name <- function(x) gsub("[^a-zA-Z0-9._-]", "", x)
 
 #' Bootstrap a multi-value statistic, returning an repetitions x n_values matrix
-#' @keywords internal
+#' @noRd
 ._bootstrap_statistic_multi <- function(vals, fun, na_rm, repetitions, n_values) {
   if (na_rm) vals <- vals[!is.na(vals)]
   n <- length(vals)

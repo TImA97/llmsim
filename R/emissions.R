@@ -41,7 +41,7 @@
 #'
 #' @return Logical scalar: TRUE if energy tracking can be performed.
 #'
-#' @keywords internal
+#' @noRd
 ._emissions_available <- function() {
   if (identical(Sys.getenv("LLMSIM_DISABLE_ENERGY"), "true")) {
     return(FALSE)
@@ -73,7 +73,7 @@
 #'
 #' @return Logical scalar: TRUE if the call targets local hardware.
 #'
-#' @keywords internal
+#' @noRd
 ._is_local_inference <- function(provider, host_url) {
   p <- tolower(as.character(provider))
 
@@ -100,7 +100,7 @@
 #' @return Logical scalar: TRUE if the host is confirmed local, FALSE if it
 #'   is remote or cannot be determined (NULL/empty).
 #'
-#' @keywords internal
+#' @noRd
 ._is_local_host <- function(host_url) {
   if (is.null(host_url) || is.na(host_url) || !nzchar(as.character(host_url))) {
     # No host to inspect: locality cannot be confirmed, so report FALSE
@@ -134,7 +134,7 @@
 #'
 #' @return An R handle to a codecarbon tracker object.
 #'
-#' @keywords internal
+#' @noRd
 ._create_emissions_tracker <- function() {
   cc <- reticulate::import("codecarbon")
   cls <- ._emissions_tracker_class(cc)
@@ -164,7 +164,7 @@
 #'
 #' @return Invisibly `NULL`.
 #'
-#' @keywords internal
+#' @noRd
 ._silence_codecarbon_logger <- function() {
   tryCatch({
     logging <- reticulate::import("logging")
@@ -179,7 +179,7 @@
 #'
 #' @return The tracker handle (invisibly).
 #'
-#' @keywords internal
+#' @noRd
 ._start_emissions_tracker <- function(tracker) {
   tracker$start()
   invisible(tracker)
@@ -191,7 +191,7 @@
 #'
 #' @return Invisibly NULL.
 #'
-#' @keywords internal
+#' @noRd
 ._stop_emissions_tracker <- function(tracker) {
   if (is.null(tracker)) return(invisible(NULL))
   tryCatch(suppressWarnings(tracker$stop()), error = function(e) NULL)
@@ -210,7 +210,7 @@
 #' @return The task name, or `NULL` if no tracker is given or the task could
 #'   not be started.
 #'
-#' @keywords internal
+#' @noRd
 ._start_energy_block <- function(tracker, id) {
   if (is.null(tracker)) return(NULL)
   task <- paste0("llmsim_block_", id)
@@ -223,12 +223,12 @@
 #' Stop measuring a block of calls
 #'
 #' @param tracker An emissions tracker handle, or `NULL`.
-#' @param task Task name returned by [._start_energy_block()], or `NULL`.
+#' @param task Task name returned by `._start_energy_block()`, or `NULL`.
 #'
 #' @return Energy consumed during the block in kWh, or `NA` if it could not
 #'   be measured. Never throws.
 #'
-#' @keywords internal
+#' @noRd
 ._stop_energy_block <- function(tracker, task) {
   if (is.null(tracker) || is.null(task)) return(NA_real_)
   ed <- tryCatch(suppressWarnings(tracker$stop_task(task)), error = function(e) NULL)
@@ -246,7 +246,7 @@
 #'
 #' @return Numeric vector of the same length as `durations`.
 #'
-#' @keywords internal
+#' @noRd
 ._split_block_energy <- function(kwh, durations) {
   n <- length(durations)
   if (n == 0) return(numeric(0))
@@ -264,7 +264,7 @@
 #'
 #' @return Numeric scalar (kWh), or NA if unavailable.
 #'
-#' @keywords internal
+#' @noRd
 ._extract_energy_kwh <- function(ed) {
   if (is.null(ed)) return(NA_real_)
   x <- tryCatch(ed$energy_consumed, error = function(e) NULL)

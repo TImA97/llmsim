@@ -3,7 +3,7 @@
 #' Each LLM call appends these columns automatically. Schema-derived columns
 #' (e.g. `rating`, `confidence`) are added on top and are identified as the
 #' set difference: `setdiff(names(df), ._result_meta_cols)`.
-#' @keywords internal
+#' @noRd
 ._result_meta_cols <- c("iteration", "item_id", "system_prompt", "temperature",
                         "model", "condition_id", "number_of_retries",
                         "iteration_start_time", "duration_ms",
@@ -25,7 +25,7 @@
 #'
 #' @return `TRUE` or `FALSE`.
 #'
-#' @keywords internal
+#' @noRd
 ._is_run_call_args <- function(x) {
   is.list(x) && any(c("prompt", "items", "models", "factors", "response_schema") %in% names(x))
 }
@@ -39,14 +39,14 @@
 #'
 #' @return List of argument lists; empty if nothing is stored.
 #'
-#' @keywords internal
+#' @noRd
 ._call_args_by_run <- function(call_args) {
   if (is.null(call_args)) return(list())
   if (._is_run_call_args(call_args)) list(call_args) else call_args
 }
 
 #' Standard error helper
-#' @keywords internal
+#' @noRd
 ._se <- function(x, na.rm = TRUE) {
   stats::sd(x, na.rm = na.rm) / sqrt(sum(!is.na(x)))
 }
@@ -63,15 +63,15 @@
 #' @param start_time POSIXct start time
 #' @param end_time POSIXct end time
 #' @param endpoints Data frame with the provider, ellmer chat name and base
-#'   URL of each model (see [._model_endpoints()]), or `NULL`.
+#'   URL of each model (see `._model_endpoints()`), or `NULL`.
 #' @param run_order Integer vector of grid positions in the order the calls
-#'   were run (see [._call_order()]), or `NULL`.
+#'   were run (see `._call_order()`), or `NULL`.
 #' @param energy_blocks Data frame of measured energy blocks (see
 #'   [llm_simulation()], `track_energy`), or `NULL` if energy was not tracked.
 #'
 #' @return A sim_result S3 object
 #'
-#' @keywords internal
+#' @noRd
 ._build_simulation_result <- function(data, call_args, call_args_hash, full_call,
                                condition_grid, seeds, factor_mappings,
                                start_time, end_time, endpoints = NULL,
@@ -128,7 +128,7 @@
 #'
 #' @return The modified `sim_result` (the input is not modified in place).
 #'
-#' @keywords internal
+#' @noRd
 ._strip_result <- function(sim_result) {
   checkmate::assertClass(sim_result, "sim_result")
   meta <- sim_result$metadata
@@ -263,7 +263,7 @@ remove_items <- function(sim_result) {
 #'
 #' @return A character string: the count if known, else `"(stripped)"`.
 #'
-#' @keywords internal
+#' @noRd
 ._fmt_n_items <- function(meta, i = NULL) {
   if (!is.null(i)) {
     if (!is.null(meta$n_items) && length(meta$n_items) >= i &&
@@ -298,7 +298,7 @@ remove_items <- function(sim_result) {
 #'
 #' @return Character vector of column names present in `x$data`.
 #'
-#' @keywords internal
+#' @noRd
 ._response_cols <- function(x) {
   runs <- ._call_args_by_run(x[["metadata"]][["call_args"]])
   fields <- unlist(lapply(runs, function(run) {
@@ -320,7 +320,7 @@ remove_items <- function(sim_result) {
 #' @return Numeric vector with one value per row (`NA` where no energy is
 #'   available).
 #'
-#' @keywords internal
+#' @noRd
 ._energy_values <- function(data) {
   if (!"energy_kwh_share" %in% names(data)) return(rep(NA_real_, nrow(data)))
   suppressWarnings(as.numeric(data[["energy_kwh_share"]]))
@@ -488,7 +488,7 @@ print.sim_result <- function(x, ...) {
 #'
 #' @return A data frame with columns: column, mean, median, sd, se, ci_lower, ci_upper
 #'
-#' @keywords internal
+#' @noRd
 ._compute_summary_stats <- function(df, content_cols) {
   if (length(content_cols) == 0) return(data.frame())
 
@@ -525,7 +525,7 @@ print.sim_result <- function(x, ...) {
 #'
 #' @return A data frame with columns: level, column, mean, median, sd, se, ci_lower, ci_upper
 #'
-#' @keywords internal
+#' @noRd
 ._compute_factor_stats <- function(df, factor_col, content_cols) {
   if (length(content_cols) == 0) return(data.frame())
 
@@ -548,7 +548,7 @@ print.sim_result <- function(x, ...) {
 #' @param stats_df A data frame with columns including mean, median, sd, se, ci_lower, ci_upper
 #' @param indent String prefix for each line
 #'
-#' @keywords internal
+#' @noRd
 ._print_stats_table <- function(stats_df, indent = "  ") {
   if (nrow(stats_df) == 0) return(invisible(NULL))
 
@@ -605,7 +605,7 @@ print.sim_result <- function(x, ...) {
 #'
 #' @return A list with `data` (filtered data frame) and `n_removed` (integer)
 #'
-#' @keywords internal
+#' @noRd
 ._remove_outliers <- function(df, content_cols, n_sd) {
   if (length(content_cols) == 0 || nrow(df) == 0) {
     return(list(data = df, n_removed = 0L))
@@ -739,7 +739,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return Character vector of column names (of any type).
 #'
-#' @keywords internal
+#' @noRd
 ._model_output_cols <- function(data, meta) {
   setdiff(names(data), c(._result_meta_cols, ._get_factor_col_names(meta, data),
                          "simulation_id", meta[["criterion_cols"]]))
@@ -753,7 +753,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`; prints the lines.
 #'
-#' @keywords internal
+#' @noRd
 ._print_run_overview <- function(data, meta) {
   cat(sprintf("  Package:   %s\n", ._fmt_versions(meta)))
   cat(sprintf("  R:         %s\n", meta$r_version))
@@ -782,7 +782,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`; prints the lines.
 #'
-#' @keywords internal
+#' @noRd
 ._print_runs_overview <- function(data, meta) {
   n_runs <- length(meta$call_args)
   cat(sprintf("  Simulations: %d\n", n_runs))
@@ -810,7 +810,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`; prints the section.
 #'
-#' @keywords internal
+#' @noRd
 ._print_missingness <- function(object, content_cols) {
   cat("Missingness report:\n")
   if (length(content_cols) > 0) {
@@ -832,7 +832,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._print_out_of_range <- function(data) {
   n_out <- sum(._out_of_range_rows(data))
   if (n_out > 0) {
@@ -848,9 +848,9 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #' @param numeric_content Numeric columns with the model's answers.
 #' @param n_sd Distance from the per-model mean, in standard deviations.
 #'
-#' @return The data without outliers (see [._remove_outliers()]).
+#' @return The data without outliers (see `._remove_outliers()`).
 #'
-#' @keywords internal
+#' @noRd
 ._remove_outliers_with_note <- function(data, numeric_content, n_sd) {
   outliers <- ._remove_outliers(data, numeric_content, n_sd)
   n <- outliers$n_removed
@@ -874,7 +874,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`; prints the section.
 #'
-#' @keywords internal
+#' @noRd
 ._print_factor_breakdowns <- function(analysis_data, meta, content_cols, numeric_content) {
   excluded <- c(._result_meta_cols, content_cols, "simulation_id", meta[["criterion_cols"]])
   factor_cols <- unique(c("model", "temperature", "system_prompt",
@@ -901,7 +901,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._print_slimmed_factors <- function(meta, is_combined) {
   print_mappings <- function(fm) {
     for (fn in names(fm)) cat(sprintf("  %-20s %d levels\n", fn, nrow(fm[[fn]])))
@@ -1062,7 +1062,7 @@ cost_summary <- function(sim_result,
 #'
 #' @return Logical vector, one value per row of `data`.
 #'
-#' @keywords internal
+#' @noRd
 ._group_mask <- function(data, group_by, group) {
   matches <- mapply(function(col, val) {
     x <- data[[col]]
@@ -1082,7 +1082,7 @@ cost_summary <- function(sim_result,
 #'
 #' @return One-row data frame.
 #'
-#' @keywords internal
+#' @noRd
 ._cost_row <- function(label, rows) {
   sum_or_na <- function(x) if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
   mean_or_na <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
@@ -1108,12 +1108,12 @@ cost_summary <- function(sim_result,
 #' assumed to cost as much as the average call with a cost; means stay as
 #' they are.
 #'
-#' @param total_row The Total row from [._cost_row()].
+#' @param total_row The Total row from `._cost_row()`.
 #' @param factors Multiples, e.g. `c(2, 5, 10)`.
 #'
 #' @return Data frame with one row per factor, named e.g. `"2x"`.
 #'
-#' @keywords internal
+#' @noRd
 ._extrapolate_costs <- function(total_row, factors) {
   rows <- lapply(factors, function(fac) {
     scaled <- function(x) if (!is.na(x)) x * fac else NA_real_
@@ -1151,7 +1151,7 @@ cost_summary <- function(sim_result,
 #' @return Character vector of table lines: header, separator, one line per
 #'   row, separator.
 #'
-#' @keywords internal
+#' @noRd
 ._render_table <- function(x, header = NULL,
                            min_label_width = 20, max_label_width = 30) {
   x <- as.data.frame(x, stringsAsFactors = FALSE)
@@ -1282,7 +1282,7 @@ print.cost_summary <- function(x, ...) {
 #'
 #' @return Character scalar, e.g. `"llmsim 0.1.0; ellmer 0.4.0, 0.5.0"`.
 #'
-#' @keywords internal
+#' @noRd
 ._fmt_versions <- function(meta) {
   fmt <- function(pkg, versions) {
     versions <- unique(unlist(versions, use.names = FALSE))

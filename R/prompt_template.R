@@ -7,7 +7,7 @@
 #'   leading and trailing whitespace removed (for files and inline text
 #'   alike, so a stored prompt resolves to itself again on resume).
 #'
-#' @keywords internal
+#' @noRd
 ._resolve_prompt <- function(prompt) {
   # A single string ending in .md/.txt without spaces is meant as a file;
   # a missing file is an error rather than becoming the prompt text.
@@ -37,7 +37,7 @@
 #'
 #' @return A character vector of placeholder names, or `character(0)` if none.
 #'
-#' @keywords internal
+#' @noRd
 ._extract_placeholders <- function(template) {
   full <- unique(regmatches(template, gregexpr("\\{\\{([^}]+)\\}\\}", template))[[1]])
   unique(trimws(gsub("\\{\\{(.+)\\}\\}", "\\1", full)))
@@ -56,7 +56,7 @@
 #'
 #' @return A single character string with all placeholders replaced.
 #'
-#' @keywords internal
+#' @noRd
 ._fill_placeholders <- function(template, condition_row, item = NULL) {
   envir <- list()
   envir[names(condition_row)] <- lapply(condition_row, ._as_prompt_text)
@@ -74,7 +74,7 @@
 #'
 #' @return Character vector.
 #'
-#' @keywords internal
+#' @noRd
 ._as_prompt_text <- function(x) {
   if (!is.numeric(x)) return(as.character(x))
   out <- as.character(x)
@@ -93,7 +93,7 @@
 #'
 #' @return A character vector of resolved prompts, one per condition row.
 #'
-#' @keywords internal
+#' @noRd
 ._generate_all_prompts <- function(prompt, conditions, items = NULL) {
   n <- nrow(conditions)
   all_prompts <- character(n)

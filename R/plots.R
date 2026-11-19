@@ -15,7 +15,7 @@
 #'
 #' @return A `ggplot2::scale_color_manual` or `scale_fill_manual` object.
 #'
-#' @keywords internal
+#' @noRd
 ._build_color_scale <- function(n_colors, colors = NULL, is_fill = FALSE,
                                 group_values = NULL) {
   if (!is.null(colors)) {
@@ -63,7 +63,7 @@
 #'
 #' @return A single non-`NULL` character scalar.
 #'
-#' @keywords internal
+#' @noRd
 ._resolve_criterion_col <- function(sim_result, criterion_col) {
   if (is.null(criterion_col)) {
     crit_cols <- sim_result$metadata$criterion_cols
@@ -327,7 +327,7 @@ plot_boot_correlations <- function(
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._warn_ignored_settings <- function(given) {
   if (any(given)) {
     warning("With boot_correlations_result, the values are not recomputed, so these ",
@@ -351,7 +351,7 @@ plot_boot_correlations <- function(
 #'
 #' @return A list with `table` (a data frame) and `group_by`.
 #'
-#' @keywords internal
+#' @noRd
 ._check_boot_correlations_table <- function(table, group_by, group_by_given) {
   checkmate::assertDataFrame(table)
   table <- as.data.frame(table)
@@ -385,7 +385,7 @@ plot_boot_correlations <- function(
 #'
 #' @return A list with `table` and `group_by`.
 #'
-#' @keywords internal
+#' @noRd
 ._boot_correlations_for_plot <- function(sim_result, llm_col, criterion_col, group_by,
                                          n_iter, repetitions, ci_level, seed, min_n) {
   if (is.null(sim_result)) {
@@ -423,7 +423,7 @@ plot_boot_correlations <- function(
 #'
 #' @return `invisible(NULL)`; an error otherwise.
 #'
-#' @keywords internal
+#' @noRd
 ._check_color_by <- function(color_by, group_by) {
   if (!color_by %in% group_by) {
     stop("color_by must be one of the group_by columns, got: ", color_by, call. = FALSE)
@@ -437,7 +437,7 @@ plot_boot_correlations <- function(
 #'
 #' @return `invisible(NULL)`; an error otherwise.
 #'
-#' @keywords internal
+#' @noRd
 ._check_facet_by <- function(facet_by, group_by) {
   checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
   not_grouped <- setdiff(facet_by, group_by)
@@ -456,7 +456,7 @@ plot_boot_correlations <- function(
 #' @return A factor; a single level `"all"` when every group has its own
 #'   panel.
 #'
-#' @keywords internal
+#' @noRd
 ._line_groups <- function(df, line_cols) {
   if (length(line_cols) == 0) {
     factor("all")
@@ -477,7 +477,7 @@ plot_boot_correlations <- function(
 #'
 #' @return `x`, as a factor if it was numeric or logical.
 #'
-#' @keywords internal
+#' @noRd
 ._as_color_groups <- function(x) {
   if (is.numeric(x) || is.logical(x)) factor(x) else x
 }
@@ -488,9 +488,9 @@ plot_boot_correlations <- function(
 #' @param color_by Column that sets the color.
 #' @param colors The `colors` argument of the plot.
 #'
-#' @return A ggplot2 color scale (see [._build_color_scale()]).
+#' @return A ggplot2 color scale (see `._build_color_scale()`).
 #'
-#' @keywords internal
+#' @noRd
 ._color_scale_for <- function(df, color_by, colors) {
   values <- unique(as.character(df[[color_by]]))
   ._build_color_scale(length(values), colors, group_values = values)
@@ -506,7 +506,7 @@ plot_boot_correlations <- function(
 #'
 #' @return A ggplot2 scale.
 #'
-#' @keywords internal
+#' @noRd
 ._correlation_y_scale <- function(y_label, y_limits, y_breaks) {
   ggplot2::scale_y_continuous(
     name   = y_label,
@@ -534,7 +534,7 @@ plot_boot_correlations <- function(
 #'   categorical axis), `scale`, `dodge` (the sideways shift) and
 #'   `cap_width`.
 #'
-#' @keywords internal
+#' @noRd
 ._iteration_x_axis <- function(n_iter, x_scale, x_label, dodge_width, errorbar_width) {
   iter_values <- sort(unique(n_iter))
   positions <- switch(x_scale,
@@ -574,7 +574,7 @@ plot_boot_correlations <- function(
 #'
 #' @return A ggplot2 facet layer, or `NULL` for a single panel.
 #'
-#' @keywords internal
+#' @noRd
 ._facet_layer <- function(facet_by, labeller = ggplot2::label_both) {
   if (length(facet_by) == 2) {
     ggplot2::facet_grid(
@@ -914,7 +914,7 @@ plot_distribution <- function(sim_result,
 #'
 #' @return A numeric vector of breaks.
 #'
-#' @keywords internal
+#' @noRd
 ._integer_breaks <- function(limits) {
   if (any(!is.finite(limits))) return(numeric())
   if (diff(limits) <= 12) {

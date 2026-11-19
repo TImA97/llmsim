@@ -9,7 +9,7 @@
 #' @param dots The `list(...)` of extra arguments.
 #' @param known_params Character vector of real parameter names.
 #'
-#' @keywords internal
+#' @noRd
 ._check_dots <- function(dots, known_params) {
   dot_names <- names(dots)
   if (is.null(dot_names)) {
@@ -37,7 +37,7 @@
 #' Replace the values of `...` arguments in a stored call
 #'
 #' Arguments passed through `...` are forwarded to `ellmer::chat()` and often
-#' carry credentials (API keys, auth headers). The stored call keeps their
+#' carry credentials (API keys, authentication headers). The stored call keeps their
 #' names but replaces each value with the string `"<not stored>"`, so a saved
 #' result or simulation archive never contains them.
 #'
@@ -46,7 +46,7 @@
 #'
 #' @return The modified call.
 #'
-#' @keywords internal
+#' @noRd
 ._redact_dots_in_call <- function(call, known_params) {
   arg_names <- names(call)
   if (is.null(arg_names)) return(call)
@@ -887,13 +887,13 @@ llm_simulation <- function(design,
 #' Select the `...` arguments that may be stored with a result
 #'
 #' Arguments whose name suggests a credential (API key, token, password,
-#' auth header, ...) are left out; all other named arguments are kept.
+#' authentication header, ...) are left out; all other named arguments are kept.
 #'
 #' @param dots The `list(...)` passed to [llm_simulation()].
 #'
 #' @return A named list, or `NULL` if nothing is kept.
 #'
-#' @keywords internal
+#' @noRd
 ._storable_chat_args <- function(dots) {
   nm <- names(dots)
   if (length(dots) == 0 || is.null(nm)) return(NULL)
@@ -923,7 +923,7 @@ llm_simulation <- function(design,
 #'
 #' @return A list.
 #'
-#' @keywords internal
+#' @noRd
 ._merge_chat_args <- function(stored, supplied) {
   if (is.null(stored)) return(supplied)
   c(stored[setdiff(names(stored), names(supplied))], supplied)
@@ -939,7 +939,7 @@ llm_simulation <- function(design,
 #'
 #' @return `invisible(NULL)`.
 #'
-#' @keywords internal
+#' @noRd
 ._warn_failed_calls <- function(result_df) {
   reasons <- result_df$failure_reason[!is.na(result_df$failure_reason)]
   if (length(reasons) == 0) return(invisible(NULL))
@@ -966,7 +966,7 @@ llm_simulation <- function(design,
 #'
 #' @return Character scalar hash.
 #'
-#' @keywords internal
+#' @noRd
 ._hash_call_args <- function(call_args) {
   hashed <- call_args
   hashed[c("delay", "max_text_length", "track_energy", "strip_items",
@@ -998,7 +998,7 @@ llm_simulation <- function(design,
 #'
 #' @param seconds Numeric >= 0. Seconds to sleep.
 #'
-#' @keywords internal
+#' @noRd
 ._apply_delay <- function(seconds) {
   if (seconds > 0) Sys.sleep(seconds)
 }
@@ -1018,7 +1018,7 @@ llm_simulation <- function(design,
 #' @param remaining Estimated seconds left, or `NA`.
 #' @param width Width of the bar in characters.
 #'
-#' @keywords internal
+#' @noRd
 ._draw_progress <- function(done, total, remaining = NA_real_, width = 50) {
   share <- if (total > 0) min(done / total, 1) else 1
   filled <- round(width * share)
@@ -1041,7 +1041,7 @@ llm_simulation <- function(design,
 #'
 #' @return Character scalar such as `"<10s"`, `"45s"`, `"12m"` or `"3.5h"`.
 #'
-#' @keywords internal
+#' @noRd
 ._format_duration <- function(seconds) {
   if (seconds < 10) {
     "<10s"
@@ -1073,7 +1073,7 @@ llm_simulation <- function(design,
 #'
 #' @return Integer vector: grid positions in run order.
 #'
-#' @keywords internal
+#' @noRd
 ._call_order <- function(tasks, seeds, call_order = "grid") {
   n <- nrow(tasks)
   if (call_order == "grid" || n < 2) return(seq_len(n))
@@ -1103,7 +1103,7 @@ llm_simulation <- function(design,
 #'
 #' @return The value of `expr`.
 #'
-#' @keywords internal
+#' @noRd
 ._with_local_seed <- function(seed, expr) {
   had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
@@ -1135,12 +1135,12 @@ llm_simulation <- function(design,
 #' @param result_count Number of calls already completed.
 #' @param resume_results Data frame of completed calls from a checkpoint.
 #' @param versions Named list of llmsim/ellmer versions to record in
-#'   checkpoints (see [._save_checkpoint()]).
+#'   checkpoints (see `._save_checkpoint()`).
 #' @inheritParams llm_simulation
 #'
 #' @return A data frame with one row per call, in run order.
 #'
-#' @keywords internal
+#' @noRd
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
                                   response_schema, all_seeds, seed_idx,
                                   value_range = NULL,
@@ -1523,7 +1523,7 @@ llm_simulation <- function(design,
 #'
 #' @return A numeric vector of length `n`.
 #'
-#' @keywords internal
+#' @noRd
 ._generate_seeds <- function(n, seeds = NULL) {
   if (is.null(seeds)) {
     # sample.int() samples directly from the range without materializing
@@ -1541,7 +1541,7 @@ llm_simulation <- function(design,
 #' \code{max_text_length} characters, all levels of that factor are replaced
 #' by their labels (the names of the levels, or IDs such as
 #' \code{example_1}). System prompts are treated the same way, with the
-#' labels from [._system_prompt_labels()]; their mapping is stored under
+#' labels from `._system_prompt_labels()`; their mapping is stored under
 #' `system_prompt`.
 #'
 #' @param result_df The results data frame from the simulation loop.
@@ -1561,7 +1561,7 @@ llm_simulation <- function(design,
 #'   for every factor in the intersection of factors and result_df columns,
 #'   plus `system_prompt` when the system prompts were slimmed).
 #'
-#' @keywords internal
+#' @noRd
 ._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20,
                                  system_prompt = NULL) {
   if (is.null(max_text_length) || max_text_length <= 0 || nrow(result_df) == 0) {
@@ -1611,14 +1611,14 @@ llm_simulation <- function(design,
 #' Levels come from the design, so a level without rows (e.g. a model whose
 #' calls all failed) is kept.
 #'
-#' @param result_df The results data frame, after [._slim_factor_levels()].
+#' @param result_df The results data frame, after `._slim_factor_levels()`.
 #' @param models,system_prompt,factors The design's models, system prompts
 #'   and factors.
-#' @param factor_mappings The mappings returned by [._slim_factor_levels()].
+#' @param factor_mappings The mappings returned by `._slim_factor_levels()`.
 #'
 #' @return `result_df` with the design columns as factors.
 #'
-#' @keywords internal
+#' @noRd
 ._as_design_factors <- function(result_df, models, system_prompt, factors,
                                 factor_mappings) {
   to_factor <- function(df, col, levels) {
@@ -1668,7 +1668,7 @@ llm_simulation <- function(design,
 #'
 #' @return A one-row data frame with columns matching the schema fields.
 #'
-#' @keywords internal
+#' @noRd
 ._extract_schema_fields <- function(parsed, response_schema = NULL) {
   if (is.data.frame(parsed)) {
     if (nrow(parsed) > 1) {
@@ -1715,7 +1715,7 @@ llm_simulation <- function(design,
 #' @return A list with `value` (length-one atomic vector) and `problem`
 #'   (`NULL`, or a character description of a failed conversion).
 #'
-#' @keywords internal
+#' @noRd
 ._field_to_scalar <- function(value, type) {
   target <- ._schema_r_type(type)
 
@@ -1787,7 +1787,7 @@ llm_simulation <- function(design,
 #' @return One of `"integer"`, `"double"`, `"logical"`, `"character"`,
 #'   `"json"` (arrays and objects), or `"unknown"`.
 #'
-#' @keywords internal
+#' @noRd
 ._schema_r_type <- function(type) {
   if (is.null(type)) return("unknown")
   if (inherits(type, "ellmer::TypeBasic")) {

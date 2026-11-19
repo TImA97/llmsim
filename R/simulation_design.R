@@ -117,7 +117,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'   prompts, the first one, and the values that are empty or start or end
 #'   with a space.
 #'
-#' @keywords internal
+#' @noRd
 ._check_prompt_whitespace <- function(design) {
   meta <- design[["metadata"]]
   grid <- design[["design"]]
@@ -171,7 +171,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
-#' @keywords internal
+#' @noRd
 ._validate_design_inputs <- function(template,
                                      items,
                                      models,
@@ -250,7 +250,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'
 #' @return A sim_design S3 object
 #'
-#' @keywords internal
+#' @noRd
 ._build_simulation_design <- function(prompt, items, models, system_prompt, factors) {
   design_grid <- ._build_condition_grid(items, models, system_prompt, factors)
 
@@ -572,7 +572,7 @@ show_prompts.sim_design <- function(x, ...) {
 #'   `model`, `system_prompt`, and `item_id` (integer index into
 #'   the items vector) columns.
 #'
-#' @keywords internal
+#' @noRd
 ._build_condition_grid <- function(items, models, system_prompt, factors) {
   all_factors <- c(
     list(
@@ -591,7 +591,7 @@ show_prompts.sim_design <- function(x, ...) {
 
 #' Expand a base condition grid by replicating each row for multiple iterations.
 #'
-#' Takes a condition grid (as produced by [._build_condition_grid()]) and
+#' Takes a condition grid (as produced by `._build_condition_grid()`) and
 #' duplicates each row `iterations` times, inserting an `iteration` column as
 #' the second column (right after `condition_id`).
 #'
@@ -602,7 +602,7 @@ show_prompts.sim_design <- function(x, ...) {
 #' @return A data frame with `nrow(base_grid) * iterations` rows. The
 #'   `iteration` column is inserted as the second column.
 #'
-#' @keywords internal
+#' @noRd
 ._extend_grid_with_iterations <- function(base_grid, iterations) {
   reps <- rep(1:nrow(base_grid), each = iterations)
   out  <- base_grid[reps, , drop = FALSE]
@@ -628,7 +628,7 @@ show_prompts.sim_design <- function(x, ...) {
 #'
 #' @return Character vector of labels, one per system prompt.
 #'
-#' @keywords internal
+#' @noRd
 ._system_prompt_labels <- function(system_prompt) {
   nms <- names(system_prompt)
   if (!is.null(nms) && all(nzchar(nms))) {

@@ -341,7 +341,7 @@ archive_simulation <- function(sim_result, path) {
 #'
 #' @return A named list.
 #'
-#' @keywords internal
+#' @noRd
 ._run_config <- function(ca, provenance = list()) {
   keep_names <- function(x) if (!is.null(names(x)) && is.atomic(x)) as.list(x) else x
   json_safe <- function(x) {
@@ -435,7 +435,7 @@ read_simulation_archive <- function(path) {
 #'
 #' @param sim_result A \code{sim_result} object from [llm_simulation()].
 #'
-#' @keywords internal
+#' @noRd
 ._warn_version_mismatch <- function(sim_result) {
   current <- c(llmsim = as.character(utils::packageVersion("llmsim")),
                ellmer = as.character(utils::packageVersion("ellmer")))
@@ -482,7 +482,7 @@ read_simulation_archive <- function(path) {
 #'
 #' @return A character vector of the printed session info lines.
 #'
-#' @keywords internal
+#' @noRd
 ._render_session_info <- function(si) {
   capture.output(print(structure(si, class = "sessionInfo")))
 }
@@ -494,7 +494,7 @@ read_simulation_archive <- function(path) {
 #' @return A named list with `fields` (named list of field names, types,
 #'   descriptions) and `required` / `additional_properties` flags.
 #'
-#' @keywords internal
+#' @noRd
 ._describe_response_schema <- function(schema) {
   if (is.null(schema)) {
     return(NULL)
@@ -522,7 +522,7 @@ read_simulation_archive <- function(path) {
 #'
 #' @return A named list.
 #'
-#' @keywords internal
+#' @noRd
 ._describe_type <- function(type) {
   # A missing `required` property is described as TRUE
   base <- list(description = type@description,

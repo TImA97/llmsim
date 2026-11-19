@@ -90,11 +90,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Tim Angelike \email{tim.angelike@uni-duesseldorf.de}
+\strong{Maintainer}: Tim Angelike \email{tim.angelike@uni-duesseldorf.de} [copyright holder]
 
 Authors:
 \itemize{
-  \item Tim Angelike \email{tim.angelike@uni-duesseldorf.de}
+  \item Tim Angelike \email{tim.angelike@uni-duesseldorf.de} [copyright holder]
 }
 
 }

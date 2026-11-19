@@ -1,0 +1,76 @@
+# Helpers of plot_boot_correlations() and plot_correlations()
+
+test_that("._iteration_x_axis spaces positions and caps per scale", {
+  n <- c(1, 2, 4, 8, 1, 2, 4, 8)
+  lin <- llmsim:::._iteration_x_axis(n, "linear", NULL, 0.25, 0.1)
+  expect_identical(lin$values, n)
+  expect_equal(lin$scale$name, "Number of iterations averaged")
+  expect_equal(lin$cap_width, min(0.1 * 7, 0.9 * 1))   # axis 1..8, smallest gap 1
+  log2_axis <- llmsim:::._iteration_x_axis(n, "log2", NULL, 0.25, 0.1)
+  expect_equal(log2_axis$scale$name, "Number of iterations averaged (log scale)")
+  expect_equal(log2_axis$cap_width, 0.1 * 3)           # log2 positions 0..3, gap 1
+  cat_axis <- llmsim:::._iteration_x_axis(n, "categorical", "Runs", 0.25, 0.5)
+  expect_s3_class(cat_axis$values, "factor")
+  expect_equal(levels(cat_axis$values), c("1", "2", "4", "8"))
+  expect_equal(cat_axis$scale$name, "Runs")
+  expect_equal(cat_axis$cap_width, 0.9)                 # capped at 90 percent of a gap
+  one <- llmsim:::._iteration_x_axis(c(5, 5), "linear", NULL, 0.25, 0.1)
+  expect_equal(one$cap_width, 0.1)
+})
+
+test_that("._line_groups gives one line per combination, or one for all", {
+  df <- data.frame(model = c("a", "a", "b"), ex = c("x", "y", "x"))
+  expect_equal(levels(llmsim:::._line_groups(df, c("model", "ex"))), c("a.x", "a.y", "b.x"))
+  expect_equal(as.character(llmsim:::._line_groups(df, character(0))), "all")
+})
+
+test_that("._correlation_y_scale labels every 0.2 by default and keeps outside values", {
+  s <- llmsim:::._correlation_y_scale("r", c(0, 1), NULL)
+  expect_equal(s$breaks, seq(-1, 1, by = 0.2))
+  # values outside the limits come back unchanged instead of NA
+  expect_equal(s$oob(c(-0.5, 0.5, 1.5), c(0, 1)), c(-0.5, 0.5, 1.5))
+  expect_equal(llmsim:::._correlation_y_scale("r", c(0, 1), c(0, 0.5))$breaks, c(0, 0.5))
+})
+
+test_that("._check_boot_correlations_table reads the grouping from the table", {
+  tab <- data.frame(model = c("a", "a", "b", "b"), ex = c("x", "y", "x", "y"), n_iter = 1,
+                    correlation = 0.5, se = 0.1, ci_lower = 0.4, ci_upper = 0.6,
+                    boot_ci_lower = 0.3, boot_ci_upper = 0.7, n = 10)
+  expect_equal(llmsim:::._check_boot_correlations_table(tab, "model", FALSE)$group_by,
+               c("model", "ex"))
+  expect_error(llmsim:::._check_boot_correlations_table(tab, "model", TRUE),
+               "grouped by model, ex")
+  expect_error(llmsim:::._check_boot_correlations_table(tab[, -4], NULL, FALSE),
+               "column 'correlation' not found in the table")
+})
+
+test_that("._check_color_by and ._check_facet_by accept only group_by columns", {
+  expect_null(llmsim:::._check_color_by("model", c("model", "ex")))
+  expect_error(llmsim:::._check_color_by("ex", "model"), "color_by must be one of the group_by")
+  expect_null(llmsim:::._check_facet_by(character(0), "model"))
+  expect_error(llmsim:::._check_facet_by("ex", "model"), "facet_by columns must be part of group_by: ex")
+  expect_error(llmsim:::._check_facet_by(c("a", "b", "c"), c("a", "b", "c")), "length <= 2")
+})
+
+test_that("._as_color_groups turns numbers into groups and leaves text alone", {
+  expect_equal(levels(llmsim:::._as_color_groups(c(10, 2, 2))), c("2", "10"))
+  expect_s3_class(llmsim:::._as_color_groups(c(TRUE, FALSE)), "factor")
+  expect_identical(llmsim:::._as_color_groups(c("b", "a")), c("b", "a"))
+  f <- factor(c("z", "a"), levels = c("z", "a"))
+  expect_identical(llmsim:::._as_color_groups(f), f)
+})
+
+test_that("a numeric color_by column works in both correlation plots", {
+  joined <- llmsim::join_criterion(example_sim, example_criterion,
+                                   key_col = "item_text", add_cols = "gold_rating")
+  boot <- llmsim::plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                         group_by = c("model", "item"), color_by = "item",
+                                         facet_by = "model", n_iter = c(1, 5), repetitions = 5)
+  built <- ggplot2::ggplot_build(boot)
+  expect_equal(length(unique(built$data[[1]]$colour)), 20)
+  expect_equal(nrow(built$layout$layout), 3)
+
+  cor <- llmsim::plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                                   group_by = c("model", "item"), color_by = "item")
+  expect_equal(length(unique(ggplot2::ggplot_build(cor)$data[[4]]$colour)), 20)
+})

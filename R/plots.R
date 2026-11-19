@@ -262,108 +262,281 @@ plot_boot_correlations <- function(
   checkmate::assertString(x_label, null.ok = TRUE)
 
   if (!is.null(boot_correlations_result)) {
-    # The settings of the computation belong to the boot_correlations()
-    # call that made the table; given here, they change nothing, so the
-    # user is told that they are ignored.
-    given <- c(llm_col = !missing(llm_col), criterion_col = !missing(criterion_col),
-               n_iter = !missing(n_iter), repetitions = !missing(repetitions),
-               seed = !missing(seed), ci_level = !missing(ci_level),
-               min_n = !missing(min_n))
-    if (any(given)) {
-      warning("With boot_correlations_result, the values are not recomputed, so these ",
-              "arguments are ignored: ", paste(names(given)[given], collapse = ", "),
-              ". The plot shows the table as it is; to change these settings, ",
-              "set them in the boot_correlations() call that made the table.",
-              call. = FALSE)
-    }
-    checkmate::assertDataFrame(boot_correlations_result)
-    agg_df <- as.data.frame(boot_correlations_result)
-    # The table's own grouping: every column that boot_correlations() adds
-    # besides the group_by columns is an output column
-    table_groups <- setdiff(names(agg_df),
-                            c("n_iter", "correlation", "se", "ci_lower", "ci_upper",
-                              "boot_ci_lower", "boot_ci_upper", "n"))
-    if (missing(group_by) && length(table_groups) > 0) group_by <- table_groups
-    group_by <- ._resolve_item_alias(group_by, agg_df)
-    checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
-                               any.missing = FALSE)
-    required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
-    ._check_columns(required, agg_df, "boot_correlations_result", where = "the table",
-                    hint = paste("Pass a table returned by boot_correlations() and use",
-                                 "the group_by of that call."))
-    if (anyDuplicated(agg_df[, c(group_by, "n_iter"), drop = FALSE])) {
-      stop("boot_correlations_result has several rows per group_by combination and n_iter: ",
-           "the table is grouped by ", paste(table_groups, collapse = ", "),
-           ". Use group_by = c(\"", paste(table_groups, collapse = "\", \""),
-           "\"), or leave out group_by to use the grouping of the table.",
-           call. = FALSE)
-    }
+    ._warn_ignored_settings(c(llm_col = !missing(llm_col), criterion_col = !missing(criterion_col),
+                              n_iter = !missing(n_iter), repetitions = !missing(repetitions),
+                              seed = !missing(seed), ci_level = !missing(ci_level),
+                              min_n = !missing(min_n)))
+    input <- ._check_boot_correlations_table(boot_correlations_result, group_by,
+                                             group_by_given = !missing(group_by))
   } else {
-    if (is.null(sim_result)) {
-      stop("Supply sim_result (a result of join_criterion()) or boot_correlations_result ",
-           "(a table of boot_correlations()).", call. = FALSE)
-    }
-    if (is.null(llm_col)) {
-      stop("Set llm_col, the column with the model's answers (e.g. llm_col = \"rating\"), ",
-           "or pass boot_correlations_result.", call. = FALSE)
-    }
-    # Auto-pick criterion column when none specified
-    criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
-    group_by <- ._resolve_item_alias(group_by, sim_result)
-    ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-    checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
-                               any.missing = FALSE)
-    agg_df <- boot_correlations(
-      sim_result = sim_result,
-      llm_col = llm_col,
-      criterion_col = criterion_col,
-      group_by = group_by,
-      n_iter = n_iter,
-      repetitions = repetitions,
-      ci_level = ci_level,
-      seed = seed,
-      min_n = min_n
-    )
+    input <- ._boot_correlations_for_plot(sim_result, llm_col, criterion_col, group_by,
+                                          n_iter, repetitions, ci_level, seed, min_n)
   }
+  agg_df <- input$table
+  group_by <- input$group_by
 
   # Colors, panels and lines
   color_by <- ._resolve_item_alias(color_by, agg_df)
   if (is.null(color_by)) color_by <- group_by[1]
   checkmate::assertString(color_by)
-  if (!color_by %in% group_by) {
-    stop("color_by must be one of the group_by columns, got: ", color_by,
-         call. = FALSE)
-  }
+  ._check_color_by(color_by, group_by)
   facet_by <- ._resolve_item_alias(facet_by, agg_df)
   if (is.null(facet_by)) facet_by <- setdiff(group_by, color_by)
+  ._check_facet_by(facet_by, group_by)
+  agg_df[[color_by]] <- ._as_color_groups(agg_df[[color_by]])
+  agg_df$.line <- ._line_groups(agg_df, setdiff(group_by, facet_by))
+
+  x_axis <- ._iteration_x_axis(agg_df$n_iter, x_scale, x_label, dodge_width, errorbar_width)
+  agg_df$n_iter <- x_axis$values
+
+  ggplot2::ggplot(
+    agg_df,
+    ggplot2::aes(
+      x     = .data$n_iter,
+      y     = .data$correlation,
+      col   = .data[[color_by]],
+      group = .data$.line
+    )
+  ) +
+    theme_simulation() +
+    ggplot2::geom_line(linewidth = line_width, position = x_axis$dodge) +
+    ggplot2::geom_point(size = point_size, position = x_axis$dodge) +
+    ggplot2::geom_errorbar(
+      ggplot2::aes(ymin = .data$boot_ci_lower, ymax = .data$boot_ci_upper),
+      width     = x_axis$cap_width,
+      linewidth = errorbar_linewidth,
+      position  = x_axis$dodge
+    ) +
+    ._correlation_y_scale(y_label, y_limits, y_breaks) +
+    x_axis$scale +
+    ._facet_layer(facet_by) +
+    ._color_scale_for(agg_df, color_by, colors) +
+    ggplot2::theme(
+      legend.position  = legend_position,
+      axis.text.x      = ggplot2::element_text(angle = 45, hjust = 1),
+      text             = ggplot2::element_text(size = text_size)
+    )
+}
+
+#' Warn about settings that a precomputed table makes pointless
+#'
+#' With `boot_correlations_result`, [plot_boot_correlations()] plots the
+#' table as it is; settings of the computation change nothing.
+#'
+#' @param given Named logical vector: which of these arguments were given.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._warn_ignored_settings <- function(given) {
+  if (any(given)) {
+    warning("With boot_correlations_result, the values are not recomputed, so these ",
+            "arguments are ignored: ", paste(names(given)[given], collapse = ", "),
+            ". The plot shows the table as it is; to change these settings, ",
+            "set them in the boot_correlations() call that made the table.",
+            call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Check a table of boot_correlations() given to the plot
+#'
+#' Without a `group_by` of the user, the table's own grouping is used:
+#' every column that is not an output column of [boot_correlations()].
+#' Errors name the table's grouping when `group_by` does not fit it.
+#'
+#' @param table The `boot_correlations_result` argument.
+#' @param group_by The `group_by` argument.
+#' @param group_by_given Whether the user gave `group_by`.
+#'
+#' @return A list with `table` (a data frame) and `group_by`.
+#'
+#' @keywords internal
+._check_boot_correlations_table <- function(table, group_by, group_by_given) {
+  checkmate::assertDataFrame(table)
+  table <- as.data.frame(table)
+  table_groups <- setdiff(names(table),
+                          c("n_iter", "correlation", "se", "ci_lower", "ci_upper",
+                            "boot_ci_lower", "boot_ci_upper", "n"))
+  if (!group_by_given && length(table_groups) > 0) group_by <- table_groups
+  group_by <- ._resolve_item_alias(group_by, table)
+  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
+                             any.missing = FALSE)
+  required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
+  ._check_columns(required, table, "boot_correlations_result", where = "the table",
+                  hint = paste("Pass a table returned by boot_correlations() and use",
+                               "the group_by of that call."))
+  if (anyDuplicated(table[, c(group_by, "n_iter"), drop = FALSE])) {
+    stop("boot_correlations_result has several rows per group_by combination and n_iter: ",
+         "the table is grouped by ", paste(table_groups, collapse = ", "),
+         ". Use group_by = c(\"", paste(table_groups, collapse = "\", \""),
+         "\"), or leave out group_by to use the grouping of the table.",
+         call. = FALSE)
+  }
+  list(table = table, group_by = group_by)
+}
+
+#' Compute the table of plot_boot_correlations() from a result
+#'
+#' Checks the input and calls [boot_correlations()]. Without
+#' `criterion_col`, the first criterion column is used (with a message).
+#'
+#' @inheritParams plot_boot_correlations
+#'
+#' @return A list with `table` and `group_by`.
+#'
+#' @keywords internal
+._boot_correlations_for_plot <- function(sim_result, llm_col, criterion_col, group_by,
+                                         n_iter, repetitions, ci_level, seed, min_n) {
+  if (is.null(sim_result)) {
+    stop("Supply sim_result (a result of join_criterion()) or boot_correlations_result ",
+         "(a table of boot_correlations()).", call. = FALSE)
+  }
+  if (is.null(llm_col)) {
+    stop("Set llm_col, the column with the model's answers (e.g. llm_col = \"rating\"), ",
+         "or pass boot_correlations_result.", call. = FALSE)
+  }
+  criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
+  group_by <- ._resolve_item_alias(group_by, sim_result)
+  ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
+  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
+                             any.missing = FALSE)
+  table <- boot_correlations(
+    sim_result = sim_result,
+    llm_col = llm_col,
+    criterion_col = criterion_col,
+    group_by = group_by,
+    n_iter = n_iter,
+    repetitions = repetitions,
+    ci_level = ci_level,
+    seed = seed,
+    min_n = min_n
+  )
+  list(table = table, group_by = group_by)
+}
+
+#' Check that color_by is one of the group_by columns
+#'
+#' The plotted tables only contain the `group_by` columns.
+#'
+#' @param color_by,group_by Column names.
+#'
+#' @return `invisible(NULL)`; an error otherwise.
+#'
+#' @keywords internal
+._check_color_by <- function(color_by, group_by) {
+  if (!color_by %in% group_by) {
+    stop("color_by must be one of the group_by columns, got: ", color_by, call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Check that facet_by holds at most two of the group_by columns
+#'
+#' @param facet_by,group_by Column names.
+#'
+#' @return `invisible(NULL)`; an error otherwise.
+#'
+#' @keywords internal
+._check_facet_by <- function(facet_by, group_by) {
   checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
   not_grouped <- setdiff(facet_by, group_by)
   if (length(not_grouped) > 0) {
     stop("facet_by columns must be part of group_by: ",
          paste(not_grouped, collapse = ", "), call. = FALSE)
   }
-  # One line per combination of the group_by columns within a panel
-  line_cols <- setdiff(group_by, facet_by)
-  # With every group_by column in facet_by, each panel holds one line
-  agg_df$.line <- if (length(line_cols) == 0) {
+  invisible(NULL)
+}
+
+#' Line of each row in a plot: one line per combination of the line columns
+#'
+#' @param df The plotted table.
+#' @param line_cols The `group_by` columns not used for panels.
+#'
+#' @return A factor; a single level `"all"` when every group has its own
+#'   panel.
+#'
+#' @keywords internal
+._line_groups <- function(df, line_cols) {
+  if (length(line_cols) == 0) {
     factor("all")
   } else {
-    interaction(agg_df[line_cols], drop = TRUE, lex.order = TRUE)
+    interaction(df[line_cols], drop = TRUE, lex.order = TRUE)
   }
+}
 
-  color_values <- unique(as.character(agg_df[[color_by]]))
-  color_scale <- ._build_color_scale(length(color_values), colors,
-                                     group_values = color_values)
+#' Values of color_by as groups for the color scale
+#'
+#' The color scale gives each value its own color, which needs groups, not
+#' numbers: a numeric column such as `item_id` would otherwise be treated as
+#' continuous by ggplot2 and fail on the discrete scale. Numbers and
+#' logical values become a factor with their values in increasing order;
+#' text and factors are returned unchanged.
+#'
+#' @param x The `color_by` column.
+#'
+#' @return `x`, as a factor if it was numeric or logical.
+#'
+#' @keywords internal
+._as_color_groups <- function(x) {
+  if (is.numeric(x) || is.logical(x)) factor(x) else x
+}
 
-  if (is.null(y_breaks)) {
-    y_breaks <- seq(-1, 1, by = 0.2)
-  }
+#' Color scale for the values of color_by in a table
+#'
+#' @param df The plotted table.
+#' @param color_by Column that sets the color.
+#' @param colors The `colors` argument of the plot.
+#'
+#' @return A ggplot2 color scale (see [._build_color_scale()]).
+#'
+#' @keywords internal
+._color_scale_for <- function(df, color_by, colors) {
+  values <- unique(as.character(df[[color_by]]))
+  ._build_color_scale(length(values), colors, group_values = values)
+}
 
-  # x axis: positions in the units the plot is drawn in. The sideways
-  # shift is a share of the smallest gap, so shifted lines never reach the
-  # neighboring position; the error bar caps are a share of the axis
-  # length, so they look equally wide on every scale.
-  iter_values <- sort(unique(agg_df$n_iter))
+#' y scale of the correlation plots
+#'
+#' Values outside `y_limits` are kept and cut off at the panel edge, so an
+#' error bar or tile that reaches past a limit is still drawn. Without
+#' `y_breaks`, the axis is labeled every 0.2 from -1 to 1.
+#'
+#' @param y_label,y_limits,y_breaks The arguments of the plot.
+#'
+#' @return A ggplot2 scale.
+#'
+#' @keywords internal
+._correlation_y_scale <- function(y_label, y_limits, y_breaks) {
+  ggplot2::scale_y_continuous(
+    name   = y_label,
+    limits = y_limits,
+    oob    = scales::oob_keep,
+    breaks = if (is.null(y_breaks)) seq(-1, 1, by = 0.2) else y_breaks,
+    labels = scales::number_format(accuracy = 0.01),
+    expand = FALSE
+  )
+}
+
+#' x axis of plot_boot_correlations()
+#'
+#' The numbers of iterations on a linear, logarithmic or categorical axis.
+#' Positions are measured in the units the plot is drawn in: the sideways
+#' shift of lines is a share of the smallest gap between positions, so
+#' shifted lines never reach a neighboring position, and the error bar
+#' caps are a share of the axis length (at most 90 percent of the smallest
+#' gap), so they look equally wide on every scale.
+#'
+#' @param n_iter The `n_iter` column of the table.
+#' @inheritParams plot_boot_correlations
+#'
+#' @return A list with `values` (the column to plot: a factor for the
+#'   categorical axis), `scale`, `dodge` (the sideways shift) and
+#'   `cap_width`.
+#'
+#' @keywords internal
+._iteration_x_axis <- function(n_iter, x_scale, x_label, dodge_width, errorbar_width) {
+  iter_values <- sort(unique(n_iter))
   positions <- switch(x_scale,
                       linear      = iter_values,
                       log2        = log2(iter_values),
@@ -377,59 +550,19 @@ plot_boot_correlations <- function(
                       if (x_scale %in% c("log2", "log10")) " (log scale)")
   }
   if (x_scale == "categorical") {
-    agg_df$n_iter <- factor(agg_df$n_iter, levels = iter_values)
-    x_scale_layer <- ggplot2::scale_x_discrete(name = x_label)
+    values <- factor(n_iter, levels = iter_values)
+    scale <- ggplot2::scale_x_discrete(name = x_label)
   } else {
-    x_scale_layer <- ggplot2::scale_x_continuous(
+    values <- n_iter
+    scale <- ggplot2::scale_x_continuous(
       name = x_label,
       breaks = iter_values,
       transform = if (x_scale == "linear") "identity" else x_scale
     )
   }
-  dodge <- ggplot2::position_dodge(width = dodge_width * unit)
-  # Caps are limited to 90 percent of the smallest gap between x positions
-  cap_width <- min(errorbar_width * axis_length, 0.9 * unit)
-
-  facet_layer <- ._facet_layer(facet_by)
-
-  p <- ggplot2::ggplot(
-    agg_df,
-    ggplot2::aes(
-      x     = .data$n_iter,
-      y     = .data$correlation,
-      col   = .data[[color_by]],
-      group = .data$.line
-    )
-  ) +
-    theme_simulation() +
-    ggplot2::geom_line(linewidth = line_width, position = dodge) +
-    ggplot2::geom_point(size = point_size, position = dodge) +
-    ggplot2::geom_errorbar(
-      ggplot2::aes(ymin = .data$boot_ci_lower, ymax = .data$boot_ci_upper),
-      width     = cap_width,
-      linewidth = errorbar_linewidth,
-      position  = dodge
-    ) +
-    ggplot2::scale_y_continuous(
-      name   = y_label,
-      limits = y_limits,
-      # Values outside the limits are kept and cut off at the panel edge,
-      # so an error bar or tile that reaches past a limit is still drawn
-      oob    = scales::oob_keep,
-      breaks = y_breaks,
-      labels = scales::number_format(accuracy = 0.01),
-      expand = FALSE
-    ) +
-    x_scale_layer +
-    facet_layer +
-    color_scale +
-    ggplot2::theme(
-      legend.position  = legend_position,
-      axis.text.x      = ggplot2::element_text(angle = 45, hjust = 1),
-      text             = ggplot2::element_text(size = text_size)
-    )
-
-  p
+  list(values = values, scale = scale,
+       dodge = ggplot2::position_dodge(width = dodge_width * unit),
+       cap_width = min(errorbar_width * axis_length, 0.9 * unit))
 }
 
 #' Panel layer for one or two facet columns
@@ -574,34 +707,20 @@ plot_correlations <- function(
     text_size          = 18,
     legend_position    = "bottom"
 ) {
-  # Auto-pick criterion column when none specified
   criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
-
-  # Check whether input is valid
   group_by <- ._resolve_item_alias(group_by, sim_result)
   facet_by <- ._resolve_item_alias(facet_by, sim_result)
   color_by <- ._resolve_item_alias(color_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
-  # Panels come from group_by columns other than the x axis (the
-  # correlation table only contains the group_by columns)
+  # The first group_by column is the x axis; panels come from the others
   x_var <- group_by[1]
   if (is.null(facet_by)) facet_by <- setdiff(group_by, x_var)
-  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
-  not_grouped <- setdiff(facet_by, group_by)
-  if (length(not_grouped) > 0) {
-    stop("facet_by columns must be part of group_by: ",
-         paste(not_grouped, collapse = ", "), call. = FALSE)
-  }
+  ._check_facet_by(facet_by, group_by)
   facet_by <- setdiff(facet_by, x_var)
+  ._check_color_by(color_by, group_by)
 
-  # Validate color_by is a group_by column (cor_df only has group_by columns)
-  if (!color_by %in% group_by) {
-    stop("color_by must be one of the group_by columns, got: ", color_by)
-  }
-
-  # Compute correlations per group
   cor_df <- evaluate_correlations(
     sim_result = sim_result,
     llm_col = llm_col,
@@ -610,20 +729,9 @@ plot_correlations <- function(
     ci_level = ci_level,
     min_n = min_n
   )
+  cor_df[[color_by]] <- ._as_color_groups(cor_df[[color_by]])
 
-  facet_layer <- ._facet_layer(facet_by)
-
-  # Build color scale
-  color_values <- unique(as.character(cor_df[[color_by]]))
-  color_scale <- ._build_color_scale(length(color_values), colors,
-                                     group_values = color_values)
-
-  # Default y_breaks to fixed -1 to 1 in steps of 0.2
-  if (is.null(y_breaks)) {
-    y_breaks <- seq(-1, 1, by = 0.2)
-  }
-
-  p <- ggplot2::ggplot(
+  ggplot2::ggplot(
     cor_df,
     ggplot2::aes(
       x   = .data[[x_var]],
@@ -632,7 +740,7 @@ plot_correlations <- function(
     )
   ) +
     theme_simulation() +
-    # Uncertainty interval tiles
+    # Averaged interval of a single iteration's correlation
     ggplot2::geom_tile(
       data = cor_df,
       ggplot2::aes(
@@ -645,36 +753,25 @@ plot_correlations <- function(
       fill        = tile_fill,
       alpha       = tile_alpha
     ) +
-    # Hard boundaries at 0 and 1
+    # Reference lines at 0 and 1
     ggplot2::geom_hline(yintercept = 0, linetype = "solid") +
     ggplot2::geom_hline(yintercept = 1, linetype = "solid") +
-    # Data layers
     ggplot2::geom_point(size = point_size) +
     ggplot2::geom_errorbar(
       ggplot2::aes(ymin = ci_lower, ymax = ci_upper),
       width     = errorbar_width,
       linewidth = errorbar_linewidth
     ) +
-    ggplot2::scale_y_continuous(
-      name   = y_label,
-      limits = y_limits,
-      # Values outside the limits are kept and cut off at the panel edge,
-      # so an error bar or tile that reaches past a limit is still drawn
-      oob    = scales::oob_keep,
-      breaks = y_breaks,
-      labels = scales::number_format(accuracy = 0.01),
-      expand = FALSE
-    ) +
-    facet_layer +
-    color_scale +
+    ._correlation_y_scale(y_label, y_limits, y_breaks) +
+    ._facet_layer(facet_by) +
+    ._color_scale_for(cor_df, color_by, colors) +
     ggplot2::theme(
       legend.position  = legend_position,
       axis.text.x      = ggplot2::element_text(angle = 90, hjust = 1),
       text             = ggplot2::element_text(size = text_size)
     )
-
-  p
 }
+
 #' Plot the distribution of ratings
 #'
 #' @description

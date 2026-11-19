@@ -12,9 +12,11 @@
 \item{data_frames}{List of their data frames (with \code{simulation_id}).}
 }
 \value{
-A list with \code{data_frames} (rewritten) and \code{mappings} (one
+A list with \code{data_frames} (rewritten), \code{mappings} (one
 factor-mapping entry per input, in the same structure as the input's
-\code{metadata$factor_mappings}).
+\code{metadata$factor_mappings}) and \code{shared} (the label-to-text table per
+slimmed column across all inputs, used by \code{\link[=._restore_factor_columns]{._restore_factor_columns()}}
+to rebuild the factor levels).
 }
 \description{
 Each input's factor columns hold IDs from its own mapping (\code{id} ->

@@ -72,84 +72,121 @@
 #' table(combined$data$simulation_id)   # rows per run
 #'
 combine_simulations <- function(..., force_join = FALSE, names = NULL) {
-  sims <- list(...)
+  sims <- ._as_sim_result_list(list(...))
 
-  # Handle wrapping in a single list: combine_simulations(list(a, b))
+  # Inputs from an earlier combine_simulations() or extend_simulation()
+  # already carry a simulation_id; only the others get a new one
+  has_sim_id <- vapply(sims, function(s) "simulation_id" %in% names(s[["data"]]),
+                       logical(1))
+  names <- ._new_simulation_ids(sims[has_sim_id], sum(!has_sim_id), names)
+  tagged <- ._tag_simulation_ids(sims, has_sim_id, names)
+
+  ._check_same_columns(sims, tagged$labels, force_join)
+  bound <- ._bind_simulation_data(sims, tagged$data_frames)
+
+  structure(
+    list(
+      data = bound$data,
+      metadata = ._combine_metadata(sims, bound$mappings, tagged$run_ids)
+    ),
+    class = "sim_result"
+  )
+}
+
+#' The inputs of combine_simulations() as a list of results
+#'
+#' Accepts separate results or one list of them, and checks that there
+#' are at least two and that each is a `sim_result`.
+#'
+#' @param sims `list(...)` of [combine_simulations()].
+#'
+#' @return List of `sim_result` objects.
+#'
+#' @keywords internal
+._as_sim_result_list <- function(sims) {
+  # combine_simulations(list(a, b))
   if (length(sims) == 1 && all(vapply(sims[[1]], inherits, logical(1), what = "sim_result"))) {
     sims <- sims[[1]]
   }
-
   if (length(sims) < 2) {
     stop("At least two sim_result objects are required.", call. = FALSE)
   }
-
   for (i in seq_along(sims)) {
-    checkmate::assertClass(sims[[i]], "sim_result")
-  }
-
-  n_sims <- length(sims)
-
-  # Which inputs already carry a simulation_id (from a prior
-  # combine_simulations() or extend_simulation())?
-  has_sim_id <- vapply(sims,
-                       function(s) "simulation_id" %in% names(s[["data"]]),
-                       logical(1))
-  n_new <- sum(!has_sim_id)
-
-  # Generate simulation IDs for the inputs that do not already carry one.
-  # Auto names continue the numeric sequence over the "simulation_<n>" IDs
-  # already present in *all* inputs, so chained combines never produce
-  # duplicate simulation_id values.
-  if (is.null(names)) {
-    if (n_new > 0) {
-      existing <- unlist(lapply(sims[has_sim_id],
-                                function(s) unique(s[["data"]]$simulation_id)))
-      existing <- existing[grepl("^simulation_\\d+$", existing)]
-      nums <- as.integer(sub("^simulation_(\\d+)$", "\\1", existing))
-      next_id <- if (length(nums) > 0) max(nums) + 1L else 1L
-      names <- paste0("simulation_", seq(next_id, length.out = n_new))
-    } else {
-      names <- character(0)
+    if (!inherits(sims[[i]], "sim_result")) {
+      stop("Input ", i, " is of class '", class(sims[[i]])[1], "', not a sim_result. ",
+           "Pass results of llm_simulation(), combine_simulations() or ",
+           "extend_simulation().", call. = FALSE)
     }
-  } else {
-    checkmate::assertCharacter(names, len = n_new, any.missing = FALSE)
   }
+  sims
+}
 
-  # Add simulation_id and bind data.
-  # If an input already has simulation_id (from a prior combine), preserve
-  # it — unless it collides with IDs already assigned by an earlier input
-  # (e.g. combining two independently combined results), in which case the
-  # later input's numeric "simulation_<n>" sequence is re-based so it
-  # continues after the IDs used so far. The first input that used an ID
-  # always keeps it.
-  new_idx <- 1L
+#' simulation_id values for inputs that do not have one yet
+#'
+#' Without `names`, the IDs are `"simulation_<n>"`, continuing after the
+#' highest number already used by the inputs that carry IDs, so chained
+#' combines never repeat an ID.
+#'
+#' @param tagged_sims The inputs that already carry a `simulation_id`.
+#' @param n_new Number of inputs without one.
+#' @param names The `names` argument of [combine_simulations()].
+#'
+#' @return Character vector of length `n_new`.
+#'
+#' @keywords internal
+._new_simulation_ids <- function(tagged_sims, n_new, names) {
+  if (!is.null(names)) {
+    checkmate::assertCharacter(names, len = n_new, any.missing = FALSE)
+    return(names)
+  }
+  if (n_new == 0) return(character(0))
+  existing <- unlist(lapply(tagged_sims, function(s) unique(s[["data"]]$simulation_id)))
+  existing <- existing[grepl("^simulation_\\d+$", existing)]
+  nums <- as.integer(sub("^simulation_(\\d+)$", "\\1", existing))
+  next_id <- if (length(nums) > 0) max(nums) + 1L else 1L
+  paste0("simulation_", seq(next_id, length.out = n_new))
+}
+
+#' Add the simulation_id column to the data of every input
+#'
+#' Inputs without IDs get the next of `names`. Inputs with IDs keep them,
+#' unless an earlier input already used one of them; then their numbered
+#' IDs are shifted to continue after the IDs used so far (see
+#' [._shift_sim_ids()]). The first input to use an ID always keeps it.
+#'
+#' @param sims List of `sim_result` objects.
+#' @param has_sim_id Logical, one per input: does it carry IDs already?
+#' @param names IDs for the inputs without one, in input order.
+#'
+#' @return A list with `data_frames` (the data of each input with
+#'   `simulation_id`), `run_ids` (per input, a list of the IDs of its runs,
+#'   in the order of its `call_args`) and `labels` (per input, a label for
+#'   error messages).
+#'
+#' @keywords internal
+._tag_simulation_ids <- function(sims, has_sim_id, names) {
+  n_sims <- length(sims)
   data_frames <- vector("list", n_sims)
-  input_sim_ids <- vector("list", n_sims)
-  input_labels <- character(n_sims)
+  run_ids <- vector("list", n_sims)
+  labels <- character(n_sims)
   used_ids <- character(0)
+  new_idx <- 1L
+
   for (i in seq_len(n_sims)) {
     df <- sims[[i]][["data"]]
     if (has_sim_id[i]) {
-      # Per-run IDs for this input, aligned with its (flattened) call_args.
-      # Combined results store them explicitly; without that mapping, fall
-      # back to first-appearance order in the data (the order the flattened
-      # call_args list follows).
-      s_meta <- sims[[i]][["metadata"]]
-      if (!is.null(s_meta$simulation_ids)) {
-        run_ids <- s_meta$simulation_ids
-      } else {
-        run_ids <- as.list(df$simulation_id[!duplicated(df$simulation_id)])
-      }
+      # IDs of the runs of this input, aligned with its (flattened)
+      # call_args; without the stored mapping, the order of first appearance
+      # in the data (the order the flattened call_args follow)
+      ids <- sims[[i]][["metadata"]]$simulation_ids
+      if (is.null(ids)) ids <- as.list(df$simulation_id[!duplicated(df$simulation_id)])
       if (length(intersect(unique(df$simulation_id), used_ids)) > 0) {
-        all_ids <- unique(c(unique(df$simulation_id), unlist(run_ids)))
-        new_ids <- ._shift_sim_ids(all_ids, used_ids)
-        id_map <- stats::setNames(new_ids, all_ids)
+        all_ids <- unique(c(unique(df$simulation_id), unlist(ids)))
+        id_map <- stats::setNames(._shift_sim_ids(all_ids, used_ids), all_ids)
         df$simulation_id <- unname(id_map[df$simulation_id])
-        run_ids <- lapply(run_ids, function(id) unname(id_map[id]))
+        ids <- lapply(ids, function(id) unname(id_map[id]))
       }
-      data_frames[[i]] <- df
-      input_sim_ids[[i]] <- run_ids
-      input_labels[i] <- paste0("<combined: ", paste(unique(df$simulation_id), collapse = ", "), ">")
+      labels[i] <- paste0("<combined: ", paste(unique(df$simulation_id), collapse = ", "), ">")
       used_ids <- c(used_ids, unique(df$simulation_id))
     } else {
       assigned <- names[new_idx]
@@ -159,14 +196,15 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
              "used by another input. Use a distinct name.", call. = FALSE)
       }
       df$simulation_id <- assigned
-      data_frames[[i]] <- df
-      input_sim_ids[[i]] <- list(assigned)
-      input_labels[i] <- assigned
+      ids <- list(assigned)
+      labels[i] <- assigned
       used_ids <- c(used_ids, assigned)
     }
+    data_frames[[i]] <- df
+    run_ids[[i]] <- ids
   }
 
-  # Defensive net: no duplicate simulation_id values may survive.
+  # Defensive net: no duplicate simulation_id values may survive
   all_assigned <- unlist(lapply(data_frames, function(d) unique(d$simulation_id)))
   dup_ids <- all_assigned[duplicated(all_assigned)]
   if (length(dup_ids) > 0) {
@@ -175,266 +213,233 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
          "please report it as a bug.", call. = FALSE)
   }
 
-  # Extract and compare columns. The managed simulation_id column is
-  # excluded: it is owned by combine_simulations() itself, so combining a
-  # fresh result with an already-combined one must not require force_join.
+  list(data_frames = data_frames, run_ids = run_ids, labels = labels)
+}
+
+#' Stop if the inputs have different columns (unless force_join)
+#'
+#' The `simulation_id` column is not compared: it is managed by
+#' [combine_simulations()], so a combined result can be combined with a new
+#' one without `force_join`.
+#'
+#' @param sims List of `sim_result` objects.
+#' @param labels Label of each input for the message.
+#' @param force_join The `force_join` argument of [combine_simulations()].
+#'
+#' @return `invisible(NULL)`; an error listing the missing columns per input.
+#'
+#' @keywords internal
+._check_same_columns <- function(sims, labels, force_join) {
   cols <- lapply(sims, function(s) setdiff(names(s[["data"]]), "simulation_id"))
+  if (force_join || length(unique(lapply(cols, sort))) == 1) return(invisible(NULL))
+
   all_cols <- unique(unlist(cols))
-  unique_sets <- unique(lapply(cols, sort))
-
-  if (length(unique_sets) > 1 && !force_join) {
-    missing_info <- character()
-    for (i in seq_len(n_sims)) {
-      missing <- setdiff(all_cols, cols[[i]])
-      if (length(missing) > 0) {
-        missing_info <- c(missing_info,
-          paste0("  ", input_labels[i], ": missing ", paste(missing, collapse = ", ")))
-      }
+  missing_info <- character()
+  for (i in seq_along(sims)) {
+    lacking <- setdiff(all_cols, cols[[i]])
+    if (length(lacking) > 0) {
+      missing_info <- c(missing_info,
+                        paste0("  ", labels[i], ": missing ", paste(lacking, collapse = ", ")))
     }
-    stop(
-      "Input simulations have different column sets.\n",
-      "Use force_join = TRUE to combine anyway (missing columns will be NA).\n",
-      paste(missing_info, collapse = "\n"),
-      call. = FALSE
-    )
   }
+  stop(
+    "Input simulations have different column sets.\n",
+    "Use force_join = TRUE to combine anyway (missing columns will be NA).\n",
+    paste(missing_info, collapse = "\n"),
+    call. = FALSE
+  )
+}
 
-  # Slimmed factor IDs are assigned per run, so the same ID can stand for
-  # different level texts in different runs. Give every level text one ID
-  # across all inputs before the rows are bound.
-  # Levels of factor columns per input, recorded before harmonizing turns
-  # them into text
-  input_levels <- lapply(data_frames, function(d) {
-    lapply(Filter(is.factor, d), levels)
-  })
-
+#' Bind the data of all inputs into one table
+#'
+#' Slimmed factor IDs are assigned per run, so the same ID can stand for
+#' different level texts in different runs; every level text first gets one
+#' ID across all inputs ([._harmonize_factor_ids()]). The rows are bound as
+#' text, and the design columns are turned back into factors with their
+#' levels merged in run order ([._restore_factor_columns()]).
+#'
+#' @param sims List of `sim_result` objects.
+#' @param data_frames Their data, with `simulation_id`.
+#'
+#' @return A list with `data` (the combined table) and `mappings` (the
+#'   harmonized factor mappings, one per input).
+#'
+#' @keywords internal
+._bind_simulation_data <- function(sims, data_frames) {
+  # Levels of the factor columns, recorded before harmonizing turns them into text
+  input_levels <- lapply(data_frames, function(d) lapply(Filter(is.factor, d), levels))
   harmonized <- ._harmonize_factor_ids(sims, data_frames)
-  data_frames <- harmonized$data_frames
 
-  combined_data <- dplyr::bind_rows(lapply(data_frames, function(d) {
+  as_text <- function(d) {
     d[] <- lapply(d, function(x) if (is.factor(x)) as.character(x) else x)
     d
-  }))
-  combined_data <- ._restore_factor_columns(combined_data, input_levels,
-                                            harmonized$shared)
+  }
+  data <- dplyr::bind_rows(lapply(harmonized$data_frames, as_text))
+  list(data = ._restore_factor_columns(data, input_levels, harmonized$shared),
+       mappings = harmonized$mappings)
+}
 
-  # Merge metadata — all fields preserved as lists
+#' How each metadata field is merged by combine_simulations()
+#'
+#' One entry per metadata field of a single run. Every field of a result of
+#' [llm_simulation()] must be listed here, otherwise it is lost when results
+#' are combined (a test checks this). The rule says how the values of the
+#' inputs become one entry per run:
+#' * `"join"`: the values of all runs are joined into one vector (seeds);
+#' * `"plain"`: one plain value per run; a combined input contributes a list
+#'   of them, which is spliced in ([._flatten_one_level()]);
+#' * a function: the field holds structured entries (lists, data frames,
+#'   calls). The function recognises the entry of one run; lists that are
+#'   not such an entry come from a combined input and are opened
+#'   ([._flatten_runs()]).
+#'
+#' `simulation_ids`, `value_range` and the criterion fields are merged
+#' separately in [._combine_metadata()].
+#'
+#' @format A named list of rules.
+#' @keywords internal
+._metadata_layout <- local({
+  is_frame <- function(el) is.null(el) || is.data.frame(el)
+  # A run's entry is a plain vector, never a list, so every list is the
+  # entries of a combined input and is opened
+  no_list_entry <- function(el) FALSE
+  list(
+    call            = function(el) is.null(el) || is.language(el),
+    # called through a function: the helper is defined in a file loaded later
+    call_args       = function(el) ._is_run_call_args(el),
+    call_args_hash  = "plain",
+    condition_grid  = function(el) is.data.frame(el) && "condition_id" %in% names(el),
+    seeds           = "join",
+    start_time      = "plain",
+    end_time        = "plain",
+    total_seconds   = "plain",
+    package_version = "plain",
+    r_version       = "plain",
+    session_info    = function(el) is.list(el) && "platform" %in% names(el),
+    factor_labels   = "plain",
+    factor_mappings = function(el) {
+      is.list(el) && (length(el) == 0 || all(vapply(el, is.data.frame, logical(1))))
+    },
+    n_items         = "plain",
+    energy_blocks   = is_frame,
+    endpoints       = is_frame,
+    run_order       = no_list_entry,
+    ellmer_version  = "plain"
+  )
+})
+
+#' Metadata of a combined result
+#'
+#' Most fields become lists with one entry per run, in run order; the seeds
+#' are joined into one vector. Fields of an input that is itself a
+#' combined result are already such lists and are flattened, so that every
+#' field has one entry per run (see [._flatten_runs()]).
+#'
+#' @param sims List of `sim_result` objects.
+#' @param mappings Harmonized factor mappings, one per input.
+#' @param run_ids Per input, the list of its runs' `simulation_id` values.
+#'
+#' @return The metadata list.
+#'
+#' @keywords internal
+._combine_metadata <- function(sims, mappings, run_ids) {
   metas <- lapply(sims, function(s) s[["metadata"]])
   for (i in seq_along(metas)) {
-    metas[[i]]$factor_mappings <- harmonized$mappings[[i]]
+    metas[[i]]$factor_mappings <- mappings[[i]]
   }
+  per_input <- function(field) lapply(metas, `[[`, field)
 
-  combined_metadata <- list(
-    call              = lapply(metas, `[[`, "call"),
-    call_args         = lapply(metas, `[[`, "call_args"),
-    call_args_hash    = lapply(metas, `[[`, "call_args_hash"),
-    condition_grid    = lapply(metas, `[[`, "condition_grid"),
-    seeds             = do.call(c, lapply(metas, `[[`, "seeds")),
-    start_time        = lapply(metas, `[[`, "start_time"),
-    end_time          = lapply(metas, `[[`, "end_time"),
-    total_seconds     = lapply(metas, `[[`, "total_seconds"),
-    package_version   = lapply(metas, `[[`, "package_version"),
-    r_version         = lapply(metas, `[[`, "r_version"),
-    session_info      = lapply(metas, `[[`, "session_info"),
-    factor_labels     = lapply(metas, `[[`, "factor_labels"),
-    factor_mappings   = lapply(metas, `[[`, "factor_mappings"),
-    n_items           = lapply(metas, `[[`, "n_items"),
-    energy_blocks     = lapply(metas, `[[`, "energy_blocks"),
-    endpoints         = lapply(metas, `[[`, "endpoints"),
-    run_order         = lapply(metas, `[[`, "run_order"),
-    ellmer_version    = lapply(metas, `[[`, "ellmer_version")
-  )
-
-  # Per-run simulation_id mapping: the i-th entry is the simulation_id of
-  # the run described by the i-th (flattened) call_args entry, so consumers
-  # such as print.sim_result() do not depend on the row order of the data.
-  combined_metadata$simulation_ids <- do.call(c, input_sim_ids)
-
-  # Metadata fields of an input that is itself a combined result are
-  # already lists, so lapply() above nests them one level deeper. Flatten
-  # them to one list entry per run. call_args, factor_mappings and similar
-  # structured fields are flattened by the dedicated helpers below.
-  ._flatten_metadata <- function(x) {
-    all_list <- vapply(x, is.list, logical(1))
-    if (all(all_list)) {
-      # Every element is a list — flatten one level
-      unlist(x, recursive = FALSE)
-    } else if (any(all_list)) {
-      # Mixed: some elements are lists, some are scalars.
-      result <- vector("list", 0)
-      for (el in x) {
-        if (is.list(el)) {
-          result <- c(result, el)
-        } else {
-          result <- c(result, list(el))
-        }
-      }
-      result
+  combined <- list()
+  for (field in names(._metadata_layout)) {
+    rule <- ._metadata_layout[[field]]
+    values <- per_input(field)
+    if (identical(rule, "join")) {
+      # [<- keeps the field even when it is NULL, as list() would
+      combined[field] <- list(do.call(c, values))
+    } else if (identical(rule, "plain")) {
+      combined[[field]] <- ._flatten_one_level(values)
     } else {
-      x
+      combined[[field]] <- ._flatten_runs(values, rule)
     }
   }
-
-  # Flatten call_args: when an input is itself a prior combine_simulations result,
-  # its call_args is a list of call objects rather than a single call object.
-  # Recursively flatten to a flat list of call objects. A call object is
-  # identified by having an "items" key.
-  ._flatten_call_args <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.list(el) && "items" %in% names(el)) {
-        result <- c(result, list(el))
-      } else if (is.list(el)) {
-        result <- c(result, ._flatten_call_args(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
+  # The i-th entry is the simulation_id of the run described by the i-th
+  # call_args entry, so print.sim_result() and others do not depend on the
+  # row order of the data
+  combined$simulation_ids <- do.call(c, run_ids)
+  if (length(combined$simulation_ids) != length(combined$call_args)) {
+    stop("Combining gave ", length(combined$simulation_ids), " simulation IDs for ",
+         length(combined$call_args), " runs. This should not happen; please report ",
+         "it as a bug.", call. = FALSE)
   }
 
-  # Flatten factor_mappings: each element is either a single mapping
-  # (named list of data.frames, or empty list) or a nested list of mappings.
-  # Empty mappings must be preserved — they represent sims with no slimmed factors.
-  ._flatten_factor_mappings <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.list(el) && (length(el) == 0 || all(vapply(el, is.data.frame, logical(1))))) {
-        result <- c(result, list(el))
-      } else if (is.list(el)) {
-        result <- c(result, ._flatten_factor_mappings(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
-  }
+  combined$value_range <- ._combined_value_range(metas)
 
-  # Flatten session_info: detect individual sessionInfo objects by "platform" key.
-  ._flatten_session_info <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.list(el) && "platform" %in% names(el)) {
-        result <- c(result, list(el))
-      } else if (is.list(el)) {
-        result <- c(result, ._flatten_session_info(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
-  }
+  # Criterion columns: the union over all inputs; renames as a list
+  crit_cols <- Filter(Negate(is.null), per_input("criterion_cols"))
+  if (length(crit_cols) > 0) combined$criterion_cols <- Reduce(union, crit_cols)
+  crit_renames <- Filter(Negate(is.null), per_input("criterion_col_renames"))
+  if (length(crit_renames) > 0) combined$criterion_col_renames <- crit_renames
 
-  # Flatten call: detect individual call expressions via is.language() or is.null().
-  ._flatten_call <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.null(el) || is.language(el)) {
-        result <- c(result, list(el))
-      } else if (is.list(el)) {
-        result <- c(result, ._flatten_call(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
-  }
+  combined
+}
 
-  # Flatten per-run data frames (energy_blocks, endpoints) to one entry per
-  # run: a data frame, or NULL when the run has none.
-  ._flatten_frames <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.null(el) || is.data.frame(el)) {
-        result <- c(result, list(el))
-      } else {
-        result <- c(result, ._flatten_frames(el))
-      }
-    }
-    result
+#' Flatten a metadata field to one entry per run
+#'
+#' Walks the field recursively and keeps every element that is the entry
+#' of one run (as recognised by `is_run`) or not a list; other lists are
+#' entries of a combined input and are opened.
+#'
+#' @param x The field: a list with one element per input.
+#' @param is_run Function that returns `TRUE` for the entry of one run.
+#'
+#' @return List with one entry per run.
+#'
+#' @keywords internal
+._flatten_runs <- function(x, is_run) {
+  out <- list()
+  for (el in x) {
+    out <- c(out, if (is_run(el) || !is.list(el)) list(el) else ._flatten_runs(el, is_run))
   }
+  out
+}
 
-  # Flatten per-run vectors (run_order) to one entry per run.
-  ._flatten_vectors <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.list(el)) {
-        result <- c(result, ._flatten_vectors(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
+#' Flatten a metadata field with one plain value per run by one level
+#'
+#' Inputs that are themselves combined contribute a list of values; these
+#' are spliced in, so the field has one value per run.
+#'
+#' @param x The field: a list with one element per input.
+#'
+#' @return List with one value per run.
+#'
+#' @keywords internal
+._flatten_one_level <- function(x) {
+  is_list <- vapply(x, is.list, logical(1))
+  if (all(is_list)) return(unlist(x, recursive = FALSE))
+  if (!any(is_list)) return(x)
+  out <- list()
+  for (el in x) {
+    out <- c(out, if (is.list(el)) el else list(el))
   }
+  out
+}
 
-  # Flatten condition_grid: detect individual condition grids via data.frame with "condition_id" column.
-  ._flatten_condition_grid <- function(x) {
-    result <- vector("list", 0)
-    for (el in x) {
-      if (is.data.frame(el) && "condition_id" %in% names(el)) {
-        result <- c(result, list(el))
-      } else if (is.list(el)) {
-        result <- c(result, ._flatten_condition_grid(el))
-      } else {
-        result <- c(result, list(el))
-      }
-    }
-    result
-  }
-
-  combined_metadata$total_seconds     <- ._flatten_metadata(combined_metadata$total_seconds)
-  combined_metadata$start_time        <- ._flatten_metadata(combined_metadata$start_time)
-  combined_metadata$end_time          <- ._flatten_metadata(combined_metadata$end_time)
-  combined_metadata$package_version   <- ._flatten_metadata(combined_metadata$package_version)
-  combined_metadata$r_version         <- ._flatten_metadata(combined_metadata$r_version)
-  combined_metadata$call_args_hash    <- ._flatten_metadata(combined_metadata$call_args_hash)
-  combined_metadata$call_args         <- ._flatten_call_args(combined_metadata$call_args)
-  combined_metadata$factor_labels     <- ._flatten_metadata(combined_metadata$factor_labels)
-  combined_metadata$factor_mappings   <- ._flatten_factor_mappings(combined_metadata$factor_mappings)
-  combined_metadata$session_info      <- ._flatten_session_info(combined_metadata$session_info)
-  combined_metadata$call              <- ._flatten_call(combined_metadata$call)
-  combined_metadata$condition_grid    <- ._flatten_condition_grid(combined_metadata$condition_grid)
-  combined_metadata$energy_blocks     <- ._flatten_frames(combined_metadata$energy_blocks)
-  combined_metadata$endpoints         <- ._flatten_frames(combined_metadata$endpoints)
-  combined_metadata$run_order         <- ._flatten_vectors(combined_metadata$run_order)
-  combined_metadata$ellmer_version    <- ._flatten_metadata(combined_metadata$ellmer_version)
-  combined_metadata$n_items           <- ._flatten_metadata(combined_metadata$n_items)
-  # value_range: one rule (or NULL) per run. An input without any range has
-  # no entry at all, so the number of runs comes from its call_args (one
-  # argument list for a single run, a list of them for a combined input).
-  combined_metadata$value_range <- do.call(c, lapply(metas, function(m) {
-    ca <- m[["call_args"]]
-    n_runs <- if (is.list(ca) && "prompt" %in% names(ca)) 1L else max(1L, length(ca))
-    ._value_range_by_run(m, n_runs)
+#' value_range of a combined result
+#'
+#' One rule (or `NULL`) per run. An input without any range has no entry at
+#' all, so the number of its runs comes from its `call_args` (one argument
+#' list for a single run, a list of them for a combined input).
+#'
+#' @param metas Metadata of the inputs.
+#'
+#' @return List with one entry per run, or `NULL` if no run has a range.
+#'
+#' @keywords internal
+._combined_value_range <- function(metas) {
+  ranges <- do.call(c, lapply(metas, function(m) {
+    ._value_range_by_run(m, max(1L, length(._call_args_by_run(m[["call_args"]]))))
   }))
-  # Without any range the field is left out, as in a single run
-  if (all(vapply(combined_metadata$value_range, is.null, logical(1)))) {
-    combined_metadata$value_range <- NULL
-  }
-
-  # Criterion columns: union of all criterion column names
-  crit_cols <- lapply(metas, `[[`, "criterion_cols")
-  crit_cols <- Filter(Negate(is.null), crit_cols)
-  if (length(crit_cols) > 0) {
-    combined_metadata$criterion_cols <- Reduce(union, crit_cols)
-  } else {
-    combined_metadata$criterion_cols <- NULL
-  }
-
-  # Criterion col renames: list of original rename data frames
-  crit_renames <- lapply(metas, `[[`, "criterion_col_renames")
-  crit_renames <- Filter(Negate(is.null), crit_renames)
-  if (length(crit_renames) > 0) {
-    combined_metadata$criterion_col_renames <- crit_renames
-  }
-
-  structure(
-    list(
-      data = combined_data,
-      metadata = combined_metadata
-    ),
-    class = "sim_result"
-  )
+  if (all(vapply(ranges, is.null, logical(1)))) NULL else ranges
 }
 
 #' Renumber an input's existing simulation_id values to avoid collisions
@@ -520,9 +525,11 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
 #' @param sims List of sim_result objects.
 #' @param data_frames List of their data frames (with `simulation_id`).
 #'
-#' @return A list with `data_frames` (rewritten) and `mappings` (one
+#' @return A list with `data_frames` (rewritten), `mappings` (one
 #'   factor-mapping entry per input, in the same structure as the input's
-#'   `metadata$factor_mappings`).
+#'   `metadata$factor_mappings`) and `shared` (the label-to-text table per
+#'   slimmed column across all inputs, used by [._restore_factor_columns()]
+#'   to rebuild the factor levels).
 #'
 #' @keywords internal
 ._harmonize_factor_ids <- function(sims, data_frames) {

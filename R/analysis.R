@@ -41,8 +41,7 @@
 #'
 #' @keywords internal
 ._condition_cols <- function(sim_result) {
-  ca <- sim_result[["metadata"]][["call_args"]]
-  runs <- if (any(c("prompt", "items", "models", "factors") %in% names(ca))) list(ca) else ca
+  runs <- ._call_args_by_run(sim_result[["metadata"]][["call_args"]])
   factors <- unique(unlist(lapply(runs, function(run) names(run[["factors"]])),
                            use.names = FALSE))
   cols <- c("model", "system_prompt", "temperature", factors, "simulation_id")
@@ -1131,11 +1130,11 @@ missingness_report <- function(sim_result,
          "per-run call_args in its metadata.")
   }
 
-  # A single-run call_args object (one argument list) rather than a list of
-  # per-run argument lists: only resolvable when there is exactly one
-  # simulation ID in the data.
-  all_per_run <- all(vapply(call_args, is.list, logical(1)))
-  if (!all_per_run) {
+  # One run's argument list rather than a list of them: only resolvable
+  # when there is exactly one simulation ID in the data. A list whose
+  # entries are not all argument lists is treated the same way, so that it
+  # gets the error below.
+  if (._is_run_call_args(call_args) || !all(vapply(call_args, is.list, logical(1)))) {
     if (is.null(call_args$items)) {
       stop("Cannot join criterion data: the call_args stored in the combined ",
            "result metadata do not look like per-run argument lists.")

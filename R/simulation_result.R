@@ -10,6 +10,41 @@
                         "tokens_in", "tokens_out", "cost_usd", "energy_kwh_share",
                         "failure_reason", "failure_response", "seed")
 
+#' Is this the argument list of one run?
+#'
+#' A single run stores its arguments as one list in `metadata$call_args`; a
+#' combined result stores an unnamed list of such lists (the IDs of the
+#' runs are kept apart, in `metadata$simulation_ids`). The argument list of
+#' a run is recognised by any of the entries every run stores (`prompt`,
+#' `items`, `models`, `factors`, `response_schema`); `items` stays as an
+#' (empty) entry when the item texts are removed. Since the list of runs is
+#' unnamed, a run ID such as `"prompt"` cannot be mistaken for one of these
+#' entries.
+#'
+#' @param x A `call_args` value, or an element of one.
+#'
+#' @return `TRUE` or `FALSE`.
+#'
+#' @keywords internal
+._is_run_call_args <- function(x) {
+  is.list(x) && any(c("prompt", "items", "models", "factors", "response_schema") %in% names(x))
+}
+
+#' Argument lists of a result, one per run
+#'
+#' Turns `metadata$call_args` into a list with one argument list per run,
+#' for single and combined results alike.
+#'
+#' @param call_args `metadata$call_args` of a result.
+#'
+#' @return List of argument lists; empty if nothing is stored.
+#'
+#' @keywords internal
+._call_args_by_run <- function(call_args) {
+  if (is.null(call_args)) return(list())
+  if (._is_run_call_args(call_args)) list(call_args) else call_args
+}
+
 #' Standard error helper
 #' @keywords internal
 ._se <- function(x, na.rm = TRUE) {
@@ -102,11 +137,9 @@
     return(invisible(sim_result))
   }
 
-  # A single-run result stores one call object; a combined result stores a
-  # list of call objects. Normalise to a list of call objects so one loop
-  # handles both. A call object is a list carrying an "items" key.
-  single    <- is.list(ca) && "items" %in% names(ca)
-  call_objs <- if (single) list(ca) else ca
+  # One argument list per run, for single and combined results alike
+  single    <- ._is_run_call_args(ca)
+  call_objs <- ._call_args_by_run(ca)
   if (length(call_objs) == 0) {
     return(invisible(sim_result))
   }
@@ -267,9 +300,7 @@ remove_items <- function(sim_result) {
 #'
 #' @keywords internal
 ._response_cols <- function(x) {
-  ca <- x[["metadata"]][["call_args"]]
-  single <- any(c("prompt", "items", "models", "response_schema") %in% names(ca))
-  runs <- if (single) list(ca) else ca
+  runs <- ._call_args_by_run(x[["metadata"]][["call_args"]])
   fields <- unlist(lapply(runs, function(run) {
     if (!is.list(run)) return(NULL)
     schema <- run[["response_schema"]]

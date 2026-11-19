@@ -326,10 +326,8 @@ apply_value_range <- function(sim_result, value_range) {
          "metadata, but none is stored.", call. = FALSE)
   }
 
-  # One argument list per simulated run (a combined result stores a list
-  # of argument lists; a call object is recognised by its prompt key).
-  single <- is.list(call_args) && "prompt" %in% names(call_args)
-  runs <- if (single) list(call_args) else call_args
+  single <- ._is_run_call_args(call_args)
+  runs <- ._call_args_by_run(call_args)
   schemas <- lapply(runs, function(run) {
     if (is.list(run)) run[["response_schema"]] else NULL
   })
@@ -449,8 +447,7 @@ apply_value_range <- function(sim_result, value_range) {
   none <- list(range = c(NA_real_, NA_real_), integer = FALSE)
   call_args <- sim_result[["metadata"]][["call_args"]]
   if (is.null(call_args)) return(none)
-  single <- is.list(call_args) && "prompt" %in% names(call_args)
-  runs <- if (single) list(call_args) else call_args
+  runs <- ._call_args_by_run(call_args)
   ranges <- tryCatch(._value_range_by_run(sim_result[["metadata"]], length(runs)),
                      error = function(e) NULL)
   if (is.null(ranges)) return(none)

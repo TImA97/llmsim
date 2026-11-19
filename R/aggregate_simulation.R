@@ -499,23 +499,9 @@ aggregate_simulation <- function(sim_result,
 #' Get factor column names from metadata (works for single and combined sim_result)
 #' @keywords internal
 ._get_factor_col_names <- function(meta, data) {
-  call_args <- meta$call_args
-  if (is.null(call_args)) return(character())
-  # Single sim: call_args has 'items' at the top level.
-  # Combined sim_result has call_args as a flat list of call objects (see ._flatten_call_args).
-  if (is.list(call_args) && "items" %in% names(call_args)) {
-    if (!is.null(call_args$factors)) return(names(call_args$factors))
-    return(character())
-  }
-  # Combined sim: collect factor names from each call object.
-  if (is.list(call_args) && length(call_args) > 0 && is.list(call_args[[1]])) {
-    all_factors <- lapply(call_args, function(ca) {
-      if (!is.null(ca$factors)) return(names(ca$factors))
-      character()
-    })
-    return(unique(unlist(all_factors)))
-  }
-  character()
+  runs <- Filter(is.list, ._call_args_by_run(meta$call_args))
+  factor_names <- unique(unlist(lapply(runs, function(run) names(run$factors))))
+  if (is.null(factor_names)) character() else factor_names
 }
 
 

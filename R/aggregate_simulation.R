@@ -148,6 +148,75 @@ aggregate_simulation <- function(sim_result,
                                  seed = NULL) {
 
   checkmate::assertClass(sim_result, "sim_result")
+  ._check_aggregate_args(na_rm, boot, repetitions, seed, ci_level,
+                         ci_lower_bound, ci_upper_bound)
+  # The label of fun as written in the call, e.g. "median"
+  fun_label <- deparse1(substitute(fun), width.cutoff = 500L)
+  ._warn_formula_ci(fun_label, boot, ci_level)
+
+  data <- sim_result[["data"]]
+  # No grouping: the data as it is
+  if (is.null(group_by) || identical(group_by, "")) {
+    return(data)
+  }
+  group_by <- ._check_aggregate_groups(group_by, sim_result)
+  fun <- ._ensure_function(fun)
+  content_cols <- ._content_columns(data, sim_result[["metadata"]], cols)
+
+  bounds <- ._resolve_ci_bounds(sim_result, content_cols, ci_lower_bound,
+                                ci_upper_bound, fun_label, ci_level)
+  multi_info <- ._is_multi_value_fun(fun, data, content_cols, na_rm)
+  ._warn_untested_multi(data, content_cols, multi_info)
+
+  summarise_group <- function(grp) {
+    row <- grp[1, group_by, drop = FALSE]
+    for (col in content_cols) {
+      cells <- ._summarise_column(grp[[col]], col, fun, na_rm, ci_level, boot,
+                                  repetitions, bounds[[col]], multi_info)
+      for (name in names(cells)) row[[name]] <- cells[[name]]
+    }
+    row
+  }
+  groups <- dplyr::group_split(data, dplyr::across(dplyr::all_of(group_by)), .keep = TRUE)
+  # A seed fixes the bootstrap draws without touching the session's
+  # random number state
+  rows <- if (boot && !is.null(seed)) {
+    ._with_local_seed(seed, lapply(groups, summarise_group))
+  } else {
+    lapply(groups, summarise_group)
+  }
+
+  result <- as.data.frame(dplyr::bind_rows(rows))
+  attr(result, "aggregate_metadata") <- list(
+    group_by       = group_by,
+    cols           = content_cols,
+    fun_name       = ._fun_clean_name(fun_label),
+    fun_expression = fun_label,
+    ci_level       = ci_level,
+    ci_bounds      = bounds,
+    is_multi_value = multi_info$is_multi,
+    n_values       = multi_info$n_values,
+    value_names    = multi_info$names,
+    boot           = boot,
+    repetitions    = repetitions,
+    seed           = seed
+  )
+  result
+}
+
+#' Check the settings of aggregate_simulation()
+#'
+#' Checks `na_rm`, `boot`, `repetitions`, `seed`, `ci_level` and the two
+#' interval bounds, and warns when `ci_level = NULL` makes `boot = TRUE`
+#' pointless.
+#'
+#' @inheritParams aggregate_simulation
+#'
+#' @return `invisible(NULL)`; an error for invalid values.
+#'
+#' @keywords internal
+._check_aggregate_args <- function(na_rm, boot, repetitions, seed, ci_level,
+                                   ci_lower_bound, ci_upper_bound) {
   checkmate::assertLogical(na_rm, len = 1)
   checkmate::assertLogical(boot, len = 1)
   if (boot) checkmate::assertInt(repetitions, lower = 2)
@@ -167,7 +236,6 @@ aggregate_simulation <- function(sim_result,
     stop("ci_lower_bound must be less than ci_upper_bound when both are specified.", call. = FALSE)
   }
 
-  # Catch contradictory flag combination before running bootstrap work that produces no output.
   if (is.null(ci_level) && boot) {
     warning(
       "ci_level = NULL with boot = TRUE: bootstrap will be skipped ",
@@ -175,11 +243,20 @@ aggregate_simulation <- function(sim_result,
       call. = FALSE
     )
   }
+  invisible(NULL)
+}
 
-  # Capture the original expression label before ._ensure_function converts it
-  fun_label <- deparse1(substitute(fun), width.cutoff = 500L)
-
-  # Warn if analytical SE/CI is used with a non-mean function
+#' Warn when the formula interval is used for a summary other than the mean
+#'
+#' The usual formula for SE and interval fits the mean only.
+#'
+#' @param fun_label `fun` as written in the call.
+#' @inheritParams aggregate_simulation
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._warn_formula_ci <- function(fun_label, boot, ci_level) {
   if (!boot && !is.null(ci_level) && !grepl("^(base::)?mean$", fun_label, ignore.case = TRUE)) {
     warning(
       "Analytical SE/CI assumes fun = mean. For other functions the ",
@@ -188,196 +265,177 @@ aggregate_simulation <- function(sim_result,
       call. = FALSE
     )
   }
+  invisible(NULL)
+}
 
+#' Check and prepare group_by of aggregate_simulation()
+#'
+#' Turns `"item"` into `item_id`, removes duplicates and checks that the
+#' columns exist. Grouping by item in a combined result needs the same
+#' items in the same order in every run.
+#'
+#' @param group_by The `group_by` argument (not `NULL` or `""`).
+#' @param sim_result The result.
+#'
+#' @return The prepared `group_by`.
+#'
+#' @keywords internal
+._check_aggregate_groups <- function(group_by, sim_result) {
   data <- sim_result[["data"]]
-  meta <- sim_result[["metadata"]]
-
-  # return raw data when no grouping
-  if (is.null(group_by) || identical(group_by, "")) {
-    return(data)
-  }
-
-  # Validate group_by is a character vector
   checkmate::assertCharacter(group_by, min.len = 1, any.missing = FALSE)
-
-  # Resolve "item" -> "item_id" alias and deduplicate
-  group_by <- ._resolve_item_alias(group_by, data)
-  group_by <- unique(group_by)
-
+  group_by <- unique(._resolve_item_alias(group_by, data))
   ._check_columns(group_by, data, "group_by")
-
-  # Grouping by item on a combined result pools item_id across runs; only
-  # valid when every run used identical items in identical order.
   if ("item_id" %in% group_by) {
     ._assert_identical_item_sets(sim_result, "aggregate_simulation()")
   }
+  group_by
+}
 
-  # Validate fun is a function or formula
-  fun <- ._ensure_function(fun)
-
-  # Identify content columns
+#' Columns to summarise in aggregate_simulation()
+#'
+#' Without `cols`: every numeric column that is model output, i.e. not a
+#' column added by the package, not a design factor, not `simulation_id`
+#' and not a criterion column. With `cols`: those columns, leaving out
+#' non-numeric ones with a warning.
+#'
+#' @param data,meta Data and metadata of the result.
+#' @param cols The `cols` argument.
+#'
+#' @return Character vector of column names; an error if none is numeric.
+#'
+#' @keywords internal
+._content_columns <- function(data, meta, cols) {
+  is_numeric_col <- function(col) is.numeric(data[[col]])
   if (is.null(cols)) {
-    factor_col_names <- ._get_factor_col_names(meta, data)
-    # Validate that metadata-reported factor names actually exist in the data.
-    # The helper uses a heuristic to detect combined-sim structure; this guards
-    # against silent mismatches where returned names don't match actual columns.
-    missing_factors <- setdiff(factor_col_names, names(data))
+    factor_cols <- ._get_factor_col_names(meta, data)
+    missing_factors <- setdiff(factor_cols, names(data))
     if (length(missing_factors) > 0) {
       warning("Factor columns from metadata not found in result data: ",
               paste(missing_factors, collapse = ", "),
               ". They will be ignored.", call. = FALSE)
-      factor_col_names <- intersect(factor_col_names, names(data))
+      factor_cols <- intersect(factor_cols, names(data))
     }
-    # Criterion columns (from join_criterion()) are not model output.
-    content_cols <- setdiff(names(data), c(._result_meta_cols, factor_col_names,
-                                           "simulation_id", meta[["criterion_cols"]]))
-    content_cols <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
+    candidates <- setdiff(names(data), c(._result_meta_cols, factor_cols,
+                                         "simulation_id", meta[["criterion_cols"]]))
+    content_cols <- Filter(is_numeric_col, candidates)
   } else {
     checkmate::assertCharacter(cols, min.len = 1, any.missing = FALSE)
     ._check_columns(cols, data, "cols")
-    non_numeric <- cols[!vapply(cols, function(col) is.numeric(data[[col]]), logical(1))]
+    non_numeric <- Filter(Negate(is_numeric_col), cols)
     if (length(non_numeric) > 0) {
       warning("Non-numeric columns dropped from aggregation: ",
               paste(non_numeric, collapse = ", "))
     }
-    content_cols <- cols[vapply(cols, function(col) is.numeric(data[[col]]), logical(1))]
+    content_cols <- Filter(is_numeric_col, cols)
   }
-
   if (length(content_cols) == 0) {
     stop("No numeric content columns found to aggregate.")
   }
+  content_cols
+}
 
-  # Validate that every selected content column actually exists in the data.
-  missing_content <- setdiff(content_cols, names(data))
-  if (length(missing_content) > 0) {
-    stop("Content columns not found in sim_result data: ",
-         paste(missing_content, collapse = ", "))
-  }
-
-  # Limits of the interval per column
-  bounds <- ._resolve_ci_bounds(sim_result, content_cols, ci_lower_bound,
-                                ci_upper_bound, fun_label, ci_level)
-
-  # Test fun on a sample to determine if it returns scalar or vector
-  multi_info <- ._is_multi_value_fun(fun, data, content_cols, na_rm)
-  is_multi   <- multi_info$is_multi
-
-  # Warn if no column had enough observations to test multi-value behavior.
-  # The helper silently falls back to scalar in that case; surface the decision.
-  has_tested <- FALSE
-  for (col in content_cols) {
-    if (any(!is.na(data[[col]]))) {
-      has_tested <- TRUE
-      break
-    }
-  }
-  if (!has_tested && !multi_info$is_multi) {
+#' Warn when no column could show whether fun returns several values
+#'
+#' [._is_multi_value_fun()] needs a non-missing value to try `fun` on;
+#' without one it assumes a single value.
+#'
+#' @param data Result data.
+#' @param content_cols Columns to summarise.
+#' @param multi_info Output of [._is_multi_value_fun()].
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @keywords internal
+._warn_untested_multi <- function(data, content_cols, multi_info) {
+  has_values <- any(vapply(content_cols, function(col) any(!is.na(data[[col]])), logical(1)))
+  if (!has_values && !multi_info$is_multi) {
     warning(
       "No column had enough non-NA values to test multi-value behavior. ",
       "Falling back to scalar aggregation.",
       call. = FALSE
     )
   }
+  invisible(NULL)
+}
 
-  # Split data by groups
-  split_list <- dplyr::group_split(
-    data,
-    dplyr::across(dplyr::all_of(group_by)),
-    .keep = TRUE
-  )
+#' Summary of one column within one group
+#'
+#' Applies `fun` and adds the number of values, the standard error and the
+#' interval, from the formula or the bootstrap. A `fun` that returns
+#' several values gives one set of columns per value, with the value's name
+#' or position as suffix (e.g. `rating_agg.25`).
+#'
+#' @param vals The values of the column in this group.
+#' @param col The column name, used as prefix of the output columns.
+#' @param bounds Lower and upper limit of the interval for this column
+#'   (`NA` for none).
+#' @param multi_info Output of [._is_multi_value_fun()].
+#' @inheritParams aggregate_simulation
+#'
+#' @return Named list of output values, in output column order:
+#'   `<col>_n`, then per value `<col>_agg`, `<col>_se`, `<col>_ci_lower`,
+#'   `<col>_ci_upper`.
+#'
+#' @keywords internal
+._summarise_column <- function(vals, col, fun, na_rm, ci_level, boot, repetitions,
+                               bounds, multi_info) {
+  cells <- list()
+  cells[[paste0(col, "_n")]] <- sum(!is.na(vals))
+  agg_val <- ._call_fun(vals, fun, na_rm)
 
-  # Aggregation of one group
-  summarise_group <- function(grp) {
-    row <- grp[1, group_by, drop = FALSE]
-    for (col in content_cols) {
-      vals    <- grp[[col]]
-      agg_val <- ._call_fun(vals, fun, na_rm)
-      row[[paste0(col, "_n")]] <- sum(!is.na(vals))
-
-      if (is_multi) {
-        n_vals    <- multi_info$n_values
-        raw_names <- multi_info$names
-        suffixes <- if (!is.null(raw_names) && any(nzchar(raw_names))) {
-          paste0(".", ._sanitize_name(raw_names))
-        } else {
-          paste0(".", seq_len(n_vals))
-        }
-
-        # All-NA group: ._call_fun() returns a scalar NA; expand it to one
-        # value per position so the per-position indexing below does not
-        # warn on out-of-bounds subscripts.
-        if (length(agg_val) == 1 && is.na(agg_val)) {
-          agg_val <- rep(NA_real_, n_vals)
-        }
-
-        boot_matrix <- if (boot && !is.null(ci_level)) {
-          ._bootstrap_statistic_multi(vals, fun, na_rm, repetitions, n_vals)
-        } else {
-          NULL
-        }
-
-        for (j in seq_len(n_vals)) {
-          row[[paste0(col, "_agg", suffixes[j])]] <- agg_val[j]
-          if (!is.null(ci_level)) {
-            ci <- if (boot) {
-              ._compute_boot_ci(boot_matrix[, j], ci_level, bounds[[col]][1], bounds[[col]][2],
-                                n_obs = sum(!is.na(vals)))
-            } else {
-              ._compute_analytical_ci(agg_val[j], vals, ci_level, bounds[[col]][1], bounds[[col]][2])
-            }
-            row[[paste0(col, "_se", suffixes[j])]]       <- ci$se
-            row[[paste0(col, "_ci_lower", suffixes[j])]] <- ci$ci_lower
-            row[[paste0(col, "_ci_upper", suffixes[j])]] <- ci$ci_upper
-          }
-        }
-      } else {
-        row[[paste0(col, "_agg")]] <- agg_val
-        if (!is.null(ci_level)) {
-          ci <- if (boot) {
-            ._compute_boot_ci(
-              ._bootstrap_statistic(vals, fun, na_rm, repetitions),
-              ci_level, bounds[[col]][1], bounds[[col]][2],
-              n_obs = sum(!is.na(vals))
-            )
-          } else {
-            ._compute_analytical_ci(agg_val, vals, ci_level, bounds[[col]][1], bounds[[col]][2])
-          }
-          row[[paste0(col, "_se")]]       <- ci$se
-          row[[paste0(col, "_ci_lower")]] <- ci$ci_lower
-          row[[paste0(col, "_ci_upper")]] <- ci$ci_upper
-        }
-      }
+  if (multi_info$is_multi) {
+    n_vals <- multi_info$n_values
+    suffixes <- ._multi_value_suffixes(multi_info)
+    # An all-NA group gives a single NA; one per value is needed
+    if (length(agg_val) == 1 && is.na(agg_val)) agg_val <- rep(NA_real_, n_vals)
+    value_at <- function(j) agg_val[j]
+    boot_stats <- if (boot && !is.null(ci_level)) {
+      ._bootstrap_statistic_multi(vals, fun, na_rm, repetitions, n_vals)
     }
-    row
-  }
-
-  # A seed fixes the bootstrap draws without touching the session's
-  # random number state
-  results <- if (boot && !is.null(seed)) {
-    ._with_local_seed(seed, lapply(split_list, summarise_group))
   } else {
-    lapply(split_list, summarise_group)
+    n_vals <- 1
+    suffixes <- ""
+    value_at <- function(j) agg_val
+    boot_stats <- NULL
   }
 
-  result <- as.data.frame(dplyr::bind_rows(results))
+  for (j in seq_len(n_vals)) {
+    cells[[paste0(col, "_agg", suffixes[j])]] <- value_at(j)
+    if (is.null(ci_level)) next
+    ci <- if (boot) {
+      draws <- if (is.null(boot_stats)) {
+        ._bootstrap_statistic(vals, fun, na_rm, repetitions)
+      } else {
+        boot_stats[, j]
+      }
+      ._compute_boot_ci(draws, ci_level, bounds[1], bounds[2], n_obs = sum(!is.na(vals)))
+    } else {
+      ._compute_analytical_ci(value_at(j), vals, ci_level, bounds[1], bounds[2])
+    }
+    cells[[paste0(col, "_se", suffixes[j])]]       <- ci$se
+    cells[[paste0(col, "_ci_lower", suffixes[j])]] <- ci$ci_lower
+    cells[[paste0(col, "_ci_upper", suffixes[j])]] <- ci$ci_upper
+  }
+  cells
+}
 
-  # Attach metadata
-  attr(result, "aggregate_metadata") <- list(
-    group_by       = group_by,
-    cols           = content_cols,
-    fun_name       = ._fun_clean_name(fun_label),
-    fun_expression = fun_label,
-    ci_level       = ci_level,
-    ci_bounds      = bounds,
-    is_multi_value = multi_info$is_multi,
-    n_values       = multi_info$n_values,
-    value_names    = multi_info$names,
-    boot           = boot,
-    repetitions    = repetitions,
-    seed           = seed
-  )
-
-  result
+#' Column suffixes for a fun that returns several values
+#'
+#' The names of the values (e.g. `".25%"` becomes `".25"`), or their
+#' positions (`".1"`, `".2"`) when they have no names.
+#'
+#' @param multi_info Output of [._is_multi_value_fun()].
+#'
+#' @return Character vector, one suffix per value.
+#'
+#' @keywords internal
+._multi_value_suffixes <- function(multi_info) {
+  raw_names <- multi_info$names
+  if (!is.null(raw_names) && any(nzchar(raw_names))) {
+    paste0(".", ._sanitize_name(raw_names))
+  } else {
+    paste0(".", seq_len(multi_info$n_values))
+  }
 }
 
 

@@ -141,7 +141,7 @@ test_that("bad group_by column throws error", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 1, n_factors = 1)
 
   expect_error(aggregate_simulation(sim, group_by = "nonexistent"),
-               "group_by columns not found")
+               "group_by: column 'nonexistent' not found in the result data")
 })
 
 test_that("non-function fun throws error", {

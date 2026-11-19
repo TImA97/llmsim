@@ -83,23 +83,15 @@
     stop("No criterion columns found. Have you run join_criterion() yet?")
   }
 
-  if (!llm_col %in% names(data)) {
-    stop("llm_col '", llm_col, "' not found in result data.")
-  }
-
-  if (!criterion_col %in% names(data)) {
-    stop("criterion_col '", criterion_col, "' not found in result data.")
-  }
+  ._check_columns(llm_col, data, "llm_col")
+  ._check_columns(criterion_col, data, "criterion_col")
 
   if (!criterion_col %in% sim_result$metadata$criterion_cols) {
     stop("criterion_col '", criterion_col, "' is not a criterion column. ",
          "Criterion columns are: ", paste(sim_result$metadata$criterion_cols, collapse = ", "))
   }
 
-  missing_grp <- setdiff(group_by, names(data))
-  if (length(missing_grp) > 0) {
-    stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
-  }
+  ._check_columns(group_by, data, "group_by")
 }
 
 #' Correlate model ratings with criterion values
@@ -481,19 +473,13 @@ boot_means <- function(sim_result,
 
   data <- sim_result[["data"]]
 
-  if (!llm_col %in% names(data)) {
-    stop("llm_col '", llm_col, "' not found in result data.")
-  }
+  ._check_columns(llm_col, data, "llm_col")
   if (!is.numeric(data[[llm_col]]) && !is.logical(data[[llm_col]])) {
     stop("llm_col '", llm_col, "' must hold numbers, but it is of type ",
          class(data[[llm_col]])[1], ". Means can only be computed from ",
          "numeric answers.", call. = FALSE)
   }
-
-  missing_grp <- setdiff(group_by, names(data))
-  if (length(missing_grp) > 0) {
-    stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
-  }
+  ._check_columns(group_by, data, "group_by")
 
   # item_id is only meaningful within each run's own items vector: refuse
   # to pool rows of runs that used different item sets.
@@ -849,24 +835,16 @@ boot_correlations <- function(sim_result,
     checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
     checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
 
-    if (!criterion_col %in% names(data_check)) {
-      stop("criterion_col '", criterion_col, "' not found in result data.")
-    }
-
-    missing_grp <- setdiff(group_by, names(data_check))
-    if (length(missing_grp) > 0) {
-      stop("group_by columns not found: ", paste(missing_grp, collapse = ", "))
-    }
+    ._check_columns(criterion_col, data_check, "criterion_col")
+    ._check_columns(group_by, data_check, "group_by")
 
     # item_id is only meaningful within each run's own items vector: refuse
     # to pool rows of runs that used different item sets. (The boot_means_result = NULL
     # path is covered by the check inside boot_means().)
     ._assert_identical_item_sets(sim_result, "boot_correlations()")
 
-    # Validate llm_col when boot_means_result is provided externally
-    if (!is.null(llm_col) && !llm_col %in% names(data_check)) {
-      stop("llm_col '", llm_col, "' not found in result data.")
-    }
+    # llm_col is not needed here, but a given one must exist
+    ._check_columns(llm_col, data_check, "llm_col")
 
     # Validate boot_means_result contains required columns
     required_boot <- c("n_iter", "repetition", "item_id", "boot_mean", group_by)
@@ -1051,10 +1029,7 @@ missingness_report <- function(sim_result,
   }
 
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)
-  if (!all(group_by %in% names(data))) {
-    stop("group_by columns must exist in the result data: ",
-         paste(setdiff(group_by, names(data)), collapse = ", "))
-  }
+  ._check_columns(group_by, data, "group_by")
 
   # Per-row NA count across all schema-derived columns
   na_count <- rowSums(is.na(data[, content_cols, drop = FALSE]))
@@ -1388,20 +1363,14 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
                                .var.name = "items")
   }
 
-  if (!key_col %in% names(criterion)) {
-    stop("key_col '", key_col, "' not found in criterion data.")
-  }
+  ._check_columns(key_col, criterion, "key_col", where = "the criterion data")
 
   # Determine which criterion columns to carry through
   if (is.null(add_cols)) {
     add_cols <- setdiff(names(criterion), key_col)
   } else {
     checkmate::assertCharacter(add_cols, min.len = 1, any.missing = FALSE)
-    missing_cols <- setdiff(add_cols, names(criterion))
-    if (length(missing_cols) > 0) {
-      stop("add_cols columns not found in criterion: ",
-           paste(missing_cols, collapse = ", "))
-    }
+    ._check_columns(add_cols, criterion, "add_cols", where = "the criterion data")
     if (key_col %in% add_cols) {
       warning("key_col '", key_col, "' found in add_cols and will be ignored.")
       add_cols <- setdiff(add_cols, key_col)

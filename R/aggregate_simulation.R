@@ -204,12 +204,7 @@ aggregate_simulation <- function(sim_result,
   group_by <- ._resolve_item_alias(group_by, data)
   group_by <- unique(group_by)
 
-  # Validate group_by columns exist
-  missing_grp <- setdiff(group_by, names(data))
-  if (length(missing_grp) > 0) {
-    stop("group_by columns not found in result data: ",
-         paste(missing_grp, collapse = ", "))
-  }
+  ._check_columns(group_by, data, "group_by")
 
   # Grouping by item on a combined result pools item_id across runs; only
   # valid when every run used identical items in identical order.
@@ -239,10 +234,7 @@ aggregate_simulation <- function(sim_result,
     content_cols <- content_cols[vapply(content_cols, function(col) is.numeric(data[[col]]), logical(1))]
   } else {
     checkmate::assertCharacter(cols, min.len = 1, any.missing = FALSE)
-    missing_cols <- setdiff(cols, names(data))
-    if (length(missing_cols) > 0) {
-      stop("cols not found in result data: ", paste(missing_cols, collapse = ", "))
-    }
+    ._check_columns(cols, data, "cols")
     non_numeric <- cols[!vapply(cols, function(col) is.numeric(data[[col]]), logical(1))]
     if (length(non_numeric) > 0) {
       warning("Non-numeric columns dropped from aggregation: ",

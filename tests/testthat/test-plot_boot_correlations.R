@@ -351,7 +351,7 @@ test_that("boot_correlations_result plots a precomputed table unchanged", {
   expect_error(plot_boot_correlations(boot_correlations_result = tab, group_by = "model"),
                "several rows per group_by combination")
   expect_error(plot_boot_correlations(boot_correlations_result = tab, group_by = "temperature"),
-               "lacks the column")
+               "boot_correlations_result: column 'temperature' not found in the table")
   # Neither input
   expect_error(plot_boot_correlations(), "Supply sim_result")
 })

@@ -288,12 +288,9 @@ plot_boot_correlations <- function(
     checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
                                any.missing = FALSE)
     required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
-    missing_cols <- setdiff(required, names(agg_df))
-    if (length(missing_cols) > 0) {
-      stop("boot_correlations_result lacks the column(s) ", paste(missing_cols, collapse = ", "),
-           ". Pass a table returned by boot_correlations() and use the group_by ",
-           "of that call.", call. = FALSE)
-    }
+    ._check_columns(required, agg_df, "boot_correlations_result", where = "the table",
+                    hint = paste("Pass a table returned by boot_correlations() and use",
+                                 "the group_by of that call."))
     if (anyDuplicated(agg_df[, c(group_by, "n_iter"), drop = FALSE])) {
       stop("boot_correlations_result has several rows per group_by combination and n_iter: ",
            "the table is grouped by ", paste(table_groups, collapse = ", "),
@@ -753,19 +750,12 @@ plot_distribution <- function(sim_result,
 
   data <- sim_result[["data"]]
 
-  if (!llm_col %in% names(data)) {
-    stop("llm_col '", llm_col, "' not found in result data. ",
-         "Available: ", paste(names(data), collapse = ", "))
-  }
+  ._check_columns(llm_col, data, "llm_col")
 
   facet_by <- ._resolve_item_alias(facet_by, data)
   checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE,
                              any.missing = FALSE, null.ok = TRUE)
-  missing_facets <- setdiff(facet_by, names(data))
-  if (length(missing_facets) > 0) {
-    stop("facet_by column(s) not found in result data: ",
-         paste(missing_facets, collapse = ", "), call. = FALSE)
-  }
+  ._check_columns(facet_by, data, "facet_by")
 
   # Rows without a value (failed or rejected answers) have nothing to show
   plot_data <- data[!is.na(data[[llm_col]]), c(llm_col, facet_by), drop = FALSE]

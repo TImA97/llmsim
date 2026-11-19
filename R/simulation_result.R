@@ -922,11 +922,7 @@ cost_summary <- function(sim_result,
   data <- sim_result[["data"]]
   meta <- sim_result[["metadata"]]
 
-  # Validate group_by columns exist
-  if (!all(group_by %in% names(data))) {
-    stop("group_by columns must exist in the result data: ",
-         paste(setdiff(group_by, names(data)), collapse = ", "))
-  }
+  ._check_columns(group_by, data, "group_by")
 
   # Helper: safe sum — returns NA if all values are NA, else sum
   safe_sum <- function(x) {

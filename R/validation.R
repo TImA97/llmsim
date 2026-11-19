@@ -302,3 +302,28 @@
   invisible(NULL)
 }
 
+
+#' Check that columns named in an argument exist
+#'
+#' One error for all functions that take column names (`group_by`,
+#' `llm_col`, `criterion_col`, ...): it names the argument, the missing
+#' columns and the columns that are available, so a typo is easy to spot.
+#'
+#' @param cols Column names given by the user.
+#' @param data The data frame that should contain them.
+#' @param arg Name of the argument, for the message, e.g. `"group_by"`.
+#' @param where What `data` is, for the message. Default `"the result data"`.
+#' @param hint Optional sentence added at the end of the message.
+#'
+#' @return `invisible(NULL)`; an error if a column is missing.
+#'
+#' @keywords internal
+._check_columns <- function(cols, data, arg, where = "the result data", hint = NULL) {
+  missing <- setdiff(cols, names(data))
+  if (length(missing) == 0) return(invisible(NULL))
+  stop(arg, ": ", if (length(missing) == 1) "column " else "columns ",
+       paste0("'", missing, "'", collapse = ", "), " not found in ", where,
+       ". Available columns: ", paste(names(data), collapse = ", "), ".",
+       if (!is.null(hint)) paste0(" ", hint),
+       call. = FALSE)
+}

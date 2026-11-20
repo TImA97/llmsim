@@ -60,3 +60,58 @@ test_that("._rename_clashing_columns adds .criterion to names taken in the resul
   expect_identical(none$crit, crit)
   expect_null(none$renames)
 })
+
+reversed_run <- function() {
+  s2 <- example_sim
+  s2$metadata$call_args$items <- rev(example_sim$metadata$call_args$items)
+  s2
+}
+
+test_that("reordering or filtering the rows of a combined result keeps the item mapping", {
+  combined <- llmsim::combine_simulations(example_sim, reversed_run())
+  gold_of_first <- function(r) {
+    j <- suppressWarnings(suppressMessages(
+      llmsim::join_criterion(r, example_criterion, key_col = "item_text")))
+    j$data$gold_rating[j$data$simulation_id == "simulation_1" & j$data$item_id == 1][1]
+  }
+  true_gold <- example_criterion$gold_rating[
+    example_criterion$item_text == example_sim$metadata$call_args$items[1]]
+  reordered <- combined
+  reordered$data <- reordered$data[order(reordered$data$simulation_id != "simulation_2"), ]
+  expect_equal(gold_of_first(combined), true_gold)
+  expect_equal(gold_of_first(reordered), true_gold)
+
+  only_second <- combined
+  only_second$data <- only_second$data[only_second$data$simulation_id == "simulation_2", ]
+  items <- llmsim:::._resolve_items_by_sim_id(only_second)
+  expect_named(items, "simulation_2")
+  expect_equal(items$simulation_2, rev(example_sim$metadata$call_args$items))
+  expect_no_error(suppressMessages(llmsim::aggregate_simulation(only_second, group_by = "model")))
+})
+
+test_that("a second join_criterion() call keeps the first criterion", {
+  j <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  j2 <- llmsim::join_criterion(j, data.frame(item_text = example_criterion$item_text,
+                                              other = 1:20), key_col = "item_text")
+  expect_equal(j2$metadata$criterion_cols, c("gold_rating", "other"))
+  expect_false(any(grepl("gold_rating", names(suppressMessages(
+    llmsim::aggregate_simulation(j2, group_by = "model"))))))
+  expect_no_error(llmsim::evaluate_correlations(j2, "rating", "gold_rating"))
+  # a clash with the first criterion is renamed and recorded
+  j3 <- llmsim::join_criterion(j, example_criterion, key_col = "item_text")
+  expect_true("gold_rating.criterion" %in% j3$metadata$criterion_cols)
+  expect_equal(j3$metadata$criterion_col_renames$renamed, "gold_rating.criterion")
+})
+
+test_that("join_criterion(by = \"item_id\") requires the same items in every run", {
+  crit_id <- data.frame(item_id = 1:20, gold = 1:20)
+  expect_error(
+    llmsim::join_criterion(llmsim::combine_simulations(example_sim, reversed_run()),
+                           crit_id, key_col = "item_id", by = "item_id"),
+    "runs use different item sets")
+  same <- llmsim::combine_simulations(example_sim, example_sim)
+  expect_equal(nrow(llmsim::join_criterion(same, crit_id, key_col = "item_id",
+                                           by = "item_id")$data), 9600)
+  expect_equal(nrow(llmsim::join_criterion(llmsim::remove_items(same), crit_id,
+                                           key_col = "item_id", by = "item_id")$data), 9600)
+})

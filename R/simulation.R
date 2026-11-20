@@ -701,6 +701,7 @@ llm_simulation <- function(design,
   # order; the run order is derived from the seeds, so a resumed run
   # continues in the same order.
   run_order <- ._call_order(tasks, all_seeds, call_order)
+  if (resuming) ._check_saved_calls(saved$results, tasks, run_order, checkpoint_dir)
 
   checkpoint_counter <- 0
 
@@ -886,8 +887,13 @@ llm_simulation <- function(design,
 
 #' Select the `...` arguments that may be stored with a result
 #'
-#' Arguments whose name suggests a credential (API key, token, password,
-#' authentication header, ...) are left out; all other named arguments are kept.
+#' Top-level arguments whose name suggests a credential (API key, token,
+#' password, authentication header, ...) are left out; for ellmer these
+#' are `api_key`, `api_headers`, `credentials` and the like. Inside nested
+#' options such as `api_args` (the request body), only fields whose whole
+#' name is a credential name are left out: names like
+#' `max_completion_tokens` or `budget_tokens` are settings, and dropping
+#' them would make a continued run use other settings than the original.
 #'
 #' @param dots The `list(...)` passed to [llm_simulation()].
 #'
@@ -901,11 +907,14 @@ llm_simulation <- function(design,
                   ignore.case = TRUE)
   keep <- dots[nzchar(nm) & !secret]
   if (length(keep) == 0) return(NULL)
-  # Options such as api_args can hold credentials in nested elements
+  # Options such as api_args can hold credentials in nested elements;
+  # there only exact credential names are dropped
+  secret_names <- c("api_key", "apikey", "key", "x-api-key", "token", "access_token",
+                    "auth_token", "bearer", "secret", "client_secret", "password",
+                    "authorization", "credentials", "headers", "api_headers")
   drop_secrets <- function(x) {
     if (!is.list(x) || is.null(names(x))) return(x)
-    x <- x[!grepl("key|token|secret|password|credential|header|auth", names(x),
-                  ignore.case = TRUE)]
+    x <- x[!tolower(names(x)) %in% secret_names]
     lapply(x, drop_secrets)
   }
   keep <- lapply(keep, drop_secrets)
@@ -1054,6 +1063,38 @@ llm_simulation <- function(design,
   }
 }
 
+#' Check that a checkpoint holds the first calls of the run order
+#'
+#' A resumed run continues after the calls saved in the checkpoint, so these
+#' must be exactly the first calls of the (recomputed) run order. Otherwise
+#' some calls would run twice and others never.
+#'
+#' @param saved_results Rows saved in the checkpoint.
+#' @param tasks Condition grid with one row per call, in grid order.
+#' @param run_order Permutation of `tasks` in which the calls run.
+#' @param checkpoint_dir Checkpoint folder, for the message.
+#'
+#' @return `invisible(NULL)`; an error if the saved calls do not match.
+#'
+#' @noRd
+._check_saved_calls <- function(saved_results, tasks, run_order, checkpoint_dir) {
+  n <- nrow(saved_results)
+  if (n == 0 || !all(c("condition_id", "iteration") %in% names(saved_results))) {
+    return(invisible(NULL))
+  }
+  expected <- tasks[run_order[seq_len(n)], c("condition_id", "iteration")]
+  saved <- saved_results[, c("condition_id", "iteration")]
+  same <- as.integer(saved$condition_id) == as.integer(expected$condition_id) &
+    as.integer(saved$iteration) == as.integer(expected$iteration)
+  if (!isTRUE(all(same))) {
+    stop("The calls saved in the checkpoint in '", checkpoint_dir, "' are not the ",
+         "first ", n, " calls of this run's call order (first difference at call ",
+         which(!same)[1], "). Continuing would repeat some calls and skip others. ",
+         "Start a fresh run in a new checkpoint folder.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' Determine the order in which the calls of a simulation are run
 #'
 #' `"grid"` runs the calls in condition-grid order (models one after
@@ -1107,14 +1148,20 @@ llm_simulation <- function(design,
 ._with_local_seed <- function(seed, expr) {
   had_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old_seed <- if (had_seed) get(".Random.seed", envir = globalenv())
+  old_kind <- RNGkind()
   on.exit({
+    suppressWarnings(RNGkind(old_kind[1], old_kind[2], old_kind[3]))
     if (had_seed) {
       assign(".Random.seed", old_seed, envir = globalenv())
     } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
       rm(".Random.seed", envir = globalenv())
     }
   })
-  set.seed(seed)
+  # R's default generator, whatever the session uses, so that the same seed
+  # gives the same draws in every session (e.g. the call order of a resumed
+  # run after RNGkind("L'Ecuyer-CMRG") was set for parallel work)
+  suppressWarnings(set.seed(seed, kind = "Mersenne-Twister", normal.kind = "Inversion",
+                            sample.kind = "Rejection"))
   expr
 }
 

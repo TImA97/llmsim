@@ -933,3 +933,91 @@ test_that("the remaining time is rounded so that it does not jump", {
                c("<10s", "<10s", "10s", "25s", "45s", "55s", "1m", "1m", "1m",
                  "13m", "90m", "3.5h"))
 })
+
+test_that("._with_local_seed draws the same in every RNG kind and restores the kind", {
+  withr::local_rng_version("4.0.0")
+  draw <- function() llmsim:::._with_local_seed(7, sample.int(100, 5))
+  default <- draw()
+  withr::with_preserve_seed({
+    suppressWarnings(RNGkind("L'Ecuyer-CMRG", sample.kind = "Rounding"))
+    expect_equal(draw(), default)
+    expect_equal(RNGkind()[c(1, 3)], c("L'Ecuyer-CMRG", "Rounding"))
+    RNGkind("default", "default", "default")
+  })
+})
+
+test_that("a random-order run resumed under another RNG kind runs every call once", {
+  dir <- withr::local_tempdir()
+  n <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1
+      if (n == 5) stop("server gone")
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  design <- small_design(models = c("m1", "m2"))
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    design, iterations = 2, seeds = 1:12, call_order = "random", verbose = FALSE,
+    response_schema = rating_schema, checkpoint = checkpoint_options(dir = dir))),
+    "server gone")
+  withr::with_preserve_seed({
+    suppressWarnings(RNGkind("L'Ecuyer-CMRG", sample.kind = "Rounding"))
+    res <- llmsim::continue_simulation(dir, verbose = FALSE)
+    RNGkind("default", "default", "default")
+  })
+  calls <- unique(res$data[, c("model", "item_id", "iteration")])
+  expect_equal(nrow(res$data), 12)
+  expect_equal(nrow(calls), 12)
+  expect_equal(res$data$seed, res$metadata$seeds)
+})
+
+test_that("._check_saved_calls stops when the checkpoint holds other calls", {
+  tasks <- data.frame(condition_id = c(1, 2, 3), iteration = c(1, 1, 1))
+  saved <- tasks[c(2, 1), ]
+  expect_null(llmsim:::._check_saved_calls(saved, tasks, c(2, 1, 3), "ck"))
+  expect_error(llmsim:::._check_saved_calls(saved, tasks, c(1, 2, 3), "ck"),
+               "not the first 2 calls of this run's call order \\(first difference at call 1\\)")
+})
+
+test_that("settings nested in api_args are stored; only credentials are dropped", {
+  stored <- llmsim:::._storable_chat_args(list(
+    api_key = "sk-1", api_headers = list(a = 1), echo = "none",
+    api_args = list(max_completion_tokens = 50,
+                    thinking = list(type = "enabled", budget_tokens = 1024),
+                    Authorization = "Bearer x", extra = list(token = "t", keywords = "k"))
+  ))
+  expect_named(stored, c("api_args", "echo"))
+  expect_equal(stored$api_args$max_completion_tokens, 50)
+  expect_equal(stored$api_args$thinking$budget_tokens, 1024)
+  expect_null(stored$api_args$Authorization)
+  expect_null(stored$api_args$extra$token)
+  expect_equal(stored$api_args$extra$keywords, "k")
+})
+
+test_that("continue_simulation() keeps nested api_args settings", {
+  dir <- withr::local_tempdir()
+  seen <- list()
+  n <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, host_url, system_prompt, seed,
+                                    ellmer_params = NULL, ...) {
+      seen[[length(seen) + 1]] <<- list(...)$api_args
+      list()
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1
+      if (n == 2) stop("server gone")
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    small_design(), iterations = 1, verbose = FALSE, response_schema = rating_schema,
+    checkpoint = checkpoint_options(dir = dir),
+    api_args = list(max_completion_tokens = 50))), "server gone")
+  llmsim::continue_simulation(dir, verbose = FALSE)
+  expect_true(all(vapply(seen, function(a) identical(a$max_completion_tokens, 50), logical(1))))
+})

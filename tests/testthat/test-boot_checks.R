@@ -167,3 +167,40 @@ test_that("boot_correlations warns about table conditions without criterion valu
   )
   expect_false("llama3.1:8b" %in% r$model[!is.na(r$correlation)])
 })
+
+test_that("._runs_can_be_pooled accepts runs that differ only in iterations", {
+  expect_true(llmsim:::._runs_can_be_pooled(example_sim))
+  expect_true(llmsim:::._runs_can_be_pooled(llmsim::combine_simulations(example_sim, example_sim)))
+  other_prompt <- example_sim
+  other_prompt$metadata$call_args$prompt <- "Another prompt for {{item}} {{example}}"
+  expect_false(llmsim:::._runs_can_be_pooled(llmsim::combine_simulations(example_sim, other_prompt)))
+  other_items <- example_sim
+  other_items$metadata$call_args$items <- rev(example_sim$metadata$call_args$items)
+  expect_false(llmsim:::._runs_can_be_pooled(llmsim::combine_simulations(example_sim, other_items)))
+  # models, system prompts and factor levels are columns and may differ
+  other_models <- example_sim
+  other_models$metadata$call_args$models <- "another-model"
+  expect_true(llmsim:::._runs_can_be_pooled(llmsim::combine_simulations(example_sim, other_models)))
+})
+
+test_that("boot_means() pools the iterations of runs that differ only in iterations", {
+  both <- llmsim::combine_simulations(example_sim, example_sim)
+  pooled <- llmsim::boot_means(both, "rating", n_iter = c(1, 40), repetitions = 2, seed = 1)
+  expect_equal(sort(unique(pooled$n_iter)), c(1, 40))
+  expect_false("simulation_id" %in% names(pooled))
+  # simulation_id in group_by keeps the runs apart
+  expect_warning(
+    apart <- llmsim::boot_means(both, "rating", group_by = c("model", "simulation_id"),
+                                n_iter = c(1, 40), repetitions = 2, seed = 1),
+    "40 exceed the 20 iterations")
+  expect_true("simulation_id" %in% names(apart))
+})
+
+test_that("boot_correlations() reaches 40 iterations for a run extended by 20", {
+  j <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  both <- llmsim::combine_simulations(j, j)
+  r <- llmsim::boot_correlations(both, "rating", "gold_rating", n_iter = c(1, 40),
+                                 repetitions = 5, seed = 1)
+  expect_equal(sort(unique(r$n_iter)), c(1, 40))
+  expect_equal(nrow(r), 3 * 2)
+})

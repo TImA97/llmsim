@@ -179,7 +179,7 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
                                      factors) {
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
-  checkmate::assertList(factors, min.len = 0, names = "named")
+  checkmate::assertList(factors, min.len = 0, names = "unique")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   sp_names <- names(system_prompt)
@@ -189,6 +189,16 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   }
   ._check_reserved_keys(factors)
   ._check_placeholders(template, factors)
+
+  # Level names become the labels of long levels in the result, so they
+  # must tell the levels apart: all levels named, uniquely, or none
+  for (nm in names(factors)) {
+    lv_names <- names(factors[[nm]])
+    if (!is.null(lv_names) && (any(!nzchar(lv_names)) || anyDuplicated(lv_names))) {
+      stop("The level names of factor '", nm, "' must be unique and non-empty: ",
+           "name all levels or none.", call. = FALSE)
+    }
+  }
 
   # Factor levels must be unique within each factor. Duplicated levels would
   # collapse onto the first match during slimming (match(value, levels)) while

@@ -85,7 +85,13 @@ result (\code{strip_items = TRUE} in \code{\link[=llm_simulation]{llm_simulation
 
 \strong{Combined results.} In a result built with \code{\link[=combine_simulations]{combine_simulations()}}
 or \code{\link[=extend_simulation]{extend_simulation()}}, each row is matched using the items of its
-own run, so the runs may use different items.
+own run, so with \code{by = "item_text"} the runs may use different items.
+With \code{by = "item_id"}, item numbers are only comparable when all runs
+used the same items in the same order; otherwise the function stops.
+
+\strong{Several criteria.} \code{join_criterion()} can be called again to add
+further criterion columns; the columns of earlier calls stay criterion
+columns.
 
 \strong{Items without a match.} Items of the result that have no row in
 \code{criterion} give a warning naming them; their calls are removed or kept

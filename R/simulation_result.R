@@ -14,7 +14,7 @@
 #'
 #' A single run stores its arguments as one list in `metadata$call_args`; a
 #' combined result stores an unnamed list of such lists (the IDs of the
-#' runs are kept apart, in `metadata$simulation_ids`). The argument list of
+#' runs are stored separately, in `metadata$simulation_ids`). The argument list of
 #' a run is recognized by any of the entries every run stores (`prompt`,
 #' `items`, `models`, `factors`, `response_schema`); `items` stays as an
 #' (empty) entry when the item texts are removed. Since the list of runs is

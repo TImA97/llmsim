@@ -20,10 +20,11 @@ boot_means(
 \item{llm_col}{Name of the column that holds the model's ratings, as a
 string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 
-\item{group_by}{Names of columns to keep apart, as a character vector.
-Default \code{"model"}. Conditions (see Details) are always kept apart, so
-this matters only for further columns, e.g. a column you added
-yourself. \code{"item"} stands for the column \code{item_id}.}
+\item{group_by}{Names of columns whose values are resampled separately,
+as a character vector. Default \code{"model"}. Conditions (see Details) are
+always resampled separately, so this matters only for further
+columns, e.g. a column you added yourself. \code{"item"} stands for the
+column \code{item_id}.}
 
 \item{n_iter}{The numbers of iterations to simulate, as a vector of
 whole numbers. For example, \code{n_iter = c(1, 10)} simulates studies that
@@ -45,7 +46,10 @@ draws each time).}
 A data frame with one row per condition, \code{n_iter} value,
 repetition and item, and these columns:
 \itemize{
-\item the \code{group_by} and condition columns;
+\item the columns that define a condition: \code{model}, \code{system_prompt},
+\code{temperature}, one column per factor of the design, any further
+\code{group_by} columns, and \code{simulation_id} when the runs of a combined
+result are resampled separately (see Details);
 \item \code{n_iter}: the number of ratings drawn;
 \item \code{repetition}: the number of the repetition (\code{1} to \code{repetitions});
 \item \code{item_id}: the item;
@@ -73,12 +77,34 @@ is called the bootstrap. Because draws are with replacement, even
 \code{n_iter} equal to the number of iterations gives slightly different
 values than the plain mean of all ratings.
 
-\strong{Conditions are kept apart.} Ratings are only drawn within one
-condition: one combination of model, system prompt, temperature and
-factor levels, plus the run (\code{simulation_id}) in a combined result
-(items are kept apart anyway, since each item gets its own mean). The
-\code{group_by} columns are kept apart as well. The output therefore
-contains all of these columns, not only \code{group_by}.
+\strong{Which ratings are drawn together.} The ratings of an item are drawn
+only from the ratings this item received in one condition. A condition
+is one combination of model, system prompt, temperature and the levels
+of the design's factors (e.g. \code{example}). So ratings of different items,
+and ratings from different conditions, are never mixed. In particular,
+an item's mean always comes from the ratings of one model; to average
+over models, leave \code{model} out of \code{group_by} in \code{\link[=boot_correlations]{boot_correlations()}},
+which then averages the correlations of the models. Columns you name in
+\code{group_by} are resampled separately in the same way, even if they are
+not part of the design (e.g. a column you added yourself).
+
+\strong{What the output contains.} \code{boot_means()} does not average over
+models or other conditions: each row of its output is the simulated
+mean of one item in one condition, for one \code{n_iter} value and one
+repetition. To show which condition a row belongs to, the output always
+has the columns \code{model}, \code{system_prompt}, \code{temperature} and one column
+per factor of the design, plus any further \code{group_by} columns. Averaging
+over conditions happens only afterwards, in \code{\link[=boot_correlations]{boot_correlations()}}: its
+output has just the columns named in its \code{group_by}, e.g. no \code{model}
+column with \code{group_by = "example"}.
+
+\strong{Combined results.} Runs that differ only in their iterations (same
+prompt, items, response schema, provider, server and model settings)
+are one pool: e.g. a run with 20 iterations extended by 20 more allows
+\code{n_iter} up to 40. Runs that differ in anything else are resampled
+separately, like different conditions, and the output then has a
+\code{simulation_id} column. To resample the runs separately in any case,
+add \code{"simulation_id"} to \code{group_by}.
 
 \strong{Missing ratings.} Failed calls (rating \code{NA}) are left out before
 drawing, so each item is resampled from its valid ratings only.

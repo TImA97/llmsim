@@ -5,6 +5,8 @@
 # `seed` / `number_of_retries` get dplyr `...N` suffixes). `._result_meta_cols`
 # is defined in simulation_result.R and lists all managed result columns.
 ._reserved_keys <- unique(c("item", "simulation_id", "condition_id",
+                            # columns added by expand_design() and join_criterion()
+                            "item_text", "filled_prompt",
                             ._result_meta_cols))
 
 #' Check for reserved-key clashes in factor names
@@ -238,7 +240,7 @@
   # --- type / value checks ---
   checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
-  checkmate::assertList(factors, min.len = 0, names = "named")
+  checkmate::assertList(factors, min.len = 0, names = "unique")
   checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
   if (!is.null(host_url)) {

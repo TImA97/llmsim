@@ -53,7 +53,9 @@ of one iteration's correlation, not an interval for \code{correlation});
 \item \code{n}: the largest number of items used in a single correlation.
 }
 
-The same names mean the same in \code{\link[=boot_correlations]{boot_correlations()}}.
+\code{\link[=boot_correlations]{boot_correlations()}} uses the same names, but its \code{se} and
+\code{ci_lower}/\code{ci_upper} describe the precision of the bootstrap, not
+the variation between iterations (see its Details).
 }
 \description{
 This function answers how closely a model's ratings agree with the

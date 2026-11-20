@@ -415,7 +415,7 @@ test_that("join_criterion errors on combined results whose call_args cannot be m
   bad$metadata$call_args <- combined$metadata$call_args[1:1]
   expect_error(
     llmsim::join_criterion(bad, crit, key_col = "item_text"),
-    "cannot map"
+    "Cannot match the runs of this combined result to their item lists"
   )
 })
 

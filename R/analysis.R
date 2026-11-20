@@ -179,7 +179,9 @@
 #'     of one iteration's correlation, not an interval for `correlation`);
 #'   * `n`: the largest number of items used in a single correlation.
 #'
-#'   The same names mean the same in [boot_correlations()].
+#'   [boot_correlations()] uses the same names, but its `se` and
+#'   `ci_lower`/`ci_upper` describe the precision of the bootstrap, not
+#'   the variation between iterations (see its Details).
 #'
 #' @seealso [boot_correlations()] for correlations of ratings averaged over
 #'   several iterations, [evaluate_errors()] for the size of rating
@@ -390,12 +392,34 @@ evaluate_errors <- function(sim_result,
 #' `n_iter` equal to the number of iterations gives slightly different
 #' values than the plain mean of all ratings.
 #'
-#' **Conditions are kept apart.** Ratings are only drawn within one
-#' condition: one combination of model, system prompt, temperature and
-#' factor levels, plus the run (`simulation_id`) in a combined result
-#' (items are kept apart anyway, since each item gets its own mean). The
-#' `group_by` columns are kept apart as well. The output therefore
-#' contains all of these columns, not only `group_by`.
+#' **Which ratings are drawn together.** The ratings of an item are drawn
+#' only from the ratings this item received in one condition. A condition
+#' is one combination of model, system prompt, temperature and the levels
+#' of the design's factors (e.g. `example`). So ratings of different items,
+#' and ratings from different conditions, are never mixed. In particular,
+#' an item's mean always comes from the ratings of one model; to average
+#' over models, leave `model` out of `group_by` in [boot_correlations()],
+#' which then averages the correlations of the models. Columns you name in
+#' `group_by` are resampled separately in the same way, even if they are
+#' not part of the design (e.g. a column you added yourself).
+#'
+#' **What the output contains.** `boot_means()` does not average over
+#' models or other conditions: each row of its output is the simulated
+#' mean of one item in one condition, for one `n_iter` value and one
+#' repetition. To show which condition a row belongs to, the output always
+#' has the columns `model`, `system_prompt`, `temperature` and one column
+#' per factor of the design, plus any further `group_by` columns. Averaging
+#' over conditions happens only afterwards, in [boot_correlations()]: its
+#' output has just the columns named in its `group_by`, e.g. no `model`
+#' column with `group_by = "example"`.
+#'
+#' **Combined results.** Runs that differ only in their iterations (same
+#' prompt, items, response schema, provider, server and model settings)
+#' are one pool: e.g. a run with 20 iterations extended by 20 more allows
+#' `n_iter` up to 40. Runs that differ in anything else are resampled
+#' separately, like different conditions, and the output then has a
+#' `simulation_id` column. To resample the runs separately in any case,
+#' add `"simulation_id"` to `group_by`.
 #'
 #' **Missing ratings.** Failed calls (rating `NA`) are left out before
 #' drawing, so each item is resampled from its valid ratings only.
@@ -422,10 +446,11 @@ evaluate_errors <- function(sim_result,
 #' @inheritParams evaluate_correlations
 #' @param sim_result A `sim_result` object returned by [llm_simulation()]
 #'   (criterion columns are not needed).
-#' @param group_by Names of columns to keep apart, as a character vector.
-#'   Default `"model"`. Conditions (see Details) are always kept apart, so
-#'   this matters only for further columns, e.g. a column you added
-#'   yourself. `"item"` stands for the column `item_id`.
+#' @param group_by Names of columns whose values are resampled separately,
+#'   as a character vector. Default `"model"`. Conditions (see Details) are
+#'   always resampled separately, so this matters only for further
+#'   columns, e.g. a column you added yourself. `"item"` stands for the
+#'   column `item_id`.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
 #'   whole numbers. For example, `n_iter = c(1, 10)` simulates studies that
 #'   asked the model once and ten times per item. Default `NULL`: the steps
@@ -442,7 +467,10 @@ evaluate_errors <- function(sim_result,
 #'
 #' @return A data frame with one row per condition, `n_iter` value,
 #'   repetition and item, and these columns:
-#'   * the `group_by` and condition columns;
+#'   * the columns that define a condition: `model`, `system_prompt`,
+#'     `temperature`, one column per factor of the design, any further
+#'     `group_by` columns, and `simulation_id` when the runs of a combined
+#'     result are resampled separately (see Details);
 #'   * `n_iter`: the number of ratings drawn;
 #'   * `repetition`: the number of the repetition (`1` to `repetitions`);
 #'   * `item_id`: the item;
@@ -486,8 +514,13 @@ boot_means <- function(sim_result,
 
   # Resampling happens within each condition, so ratings of different
   # conditions are never mixed in one item mean. item_id is left out here
-  # because the output has one row per item anyway.
+  # because the output has one row per item anyway. Runs that differ only
+  # in their iterations are one pool (e.g. a run extended with more
+  # iterations), unless simulation_id is asked for in group_by.
   cond_cols <- setdiff(unique(c(group_by, ._condition_cols(sim_result))), "item_id")
+  if (!"simulation_id" %in% group_by && ._runs_can_be_pooled(sim_result)) {
+    cond_cols <- setdiff(cond_cols, "simulation_id")
+  }
 
   # Sample sizes that fit the iterations collected, overall and per condition
   iterations <- ._iterations_per_condition(data, cond_cols)
@@ -692,28 +725,52 @@ boot_means <- function(sim_result,
 #' item means of one repetition are correlated with the criterion across
 #' items (Pearson correlation). This happens separately for every
 #' condition: one combination of model, system prompt, temperature and
-#' factor levels, plus the run (`simulation_id`) in a combined result (not
-#' including the item, because the correlation is computed across items).
-#' Within each repetition, the correlations of conditions that are not in
-#' `group_by` are averaged. This gives one correlation per repetition and
-#' `group_by` combination. These are then summarized over the repetitions:
+#' factor levels (not including the item, because the correlation is
+#' computed across items). Runs of a combined result that differ only in
+#' their iterations are one pool (see [boot_means()]); other runs are
+#' separate conditions. Within each repetition, the correlations of the
+#' conditions in a `group_by` combination are averaged (each condition
+#' counts equally). This gives one correlation per repetition and
+#' `group_by` combination, e.g. with `group_by = "model"` and four levels of
+#' a factor, the average of the model's four correlations. These values
+#' are then summarized over the repetitions:
 #' * `correlation` is their mean.
-#' * `se` is the standard error of `correlation`: the standard deviation
-#'   of the per-repetition correlations divided by the square root of
-#'   their number. It shows how precisely `correlation` is known and gets
-#'   smaller with more `repetitions`.
-#' * `ci_lower` and `ci_upper` are a confidence interval for
-#'   `correlation`: `correlation` plus or minus a normal quantile times
-#'   `se`, kept between `-1` and `1`.
-#' * `boot_ci_lower` and `boot_ci_upper` are a percentile bootstrap
-#'   interval of the correlation of a **single study** with `n_iter`
-#'   iterations per item: the middle `ci_level` share of the
-#'   per-repetition correlations (e.g. their 2.5th and 97.5th percentile
-#'   for `ci_level = 0.95`). It shows how much one such study's result
-#'   could vary. Only the model's answers are resampled; the items stay
-#'   the same, so the interval reflects the randomness of the answers, not
-#'   the choice of items. It is not an interval for `correlation` and does
-#'   not get narrower with more `repetitions`.
+#' * `boot_ci_lower` and `boot_ci_upper` are their middle `ci_level` share
+#'   (e.g. their 2.5th and 97.5th percentile for `ci_level = 0.95`): a
+#'   percentile bootstrap interval. It shows how much the value in
+#'   `correlation` could vary from one study with `n_iter` iterations per
+#'   item to the next. When `group_by` pools several conditions, that value
+#'   is an average over conditions: the interval then refers to a study
+#'   that covers all these conditions with `n_iter` iterations each and
+#'   reports the average of their correlations. Such an average varies
+#'   less than the correlation of a single condition, so the interval is
+#'   narrower than for each condition alone; with all conditions in
+#'   `group_by`, you get the interval per condition. Only the model's answers are resampled; the
+#'   items stay the same, so the interval reflects the randomness of the
+#'   answers, not the choice of items. It does not get narrower with more
+#'   `repetitions`.
+#' * `se`, `ci_lower` and `ci_upper` describe how precisely the bootstrap
+#'   has determined `correlation`: `se` is the standard deviation of the
+#'   per-repetition values divided by the square root of `repetitions`, and
+#'   `ci_lower`/`ci_upper` are `correlation` plus or minus a normal quantile
+#'   times `se`, kept between `-1` and `1`. They get smaller with more
+#'   `repetitions` and are not the uncertainty of a study; use them only to
+#'   check that `repetitions` is large enough for a smooth curve.
+#'
+#' **Compared with [evaluate_correlations()].** The column names are the
+#' same, but `se` and `ci_lower`/`ci_upper` mean something different: there
+#' they come from the variation between the iterations of the simulation,
+#' i.e. the uncertainty of the mean correlation of single iterations. Here
+#' they come from the variation between bootstrap repetitions. Conditions
+#' are also combined differently: when `group_by` pools several
+#' conditions, [evaluate_correlations()] pools all single correlations
+#' (e.g. 4 conditions x 20 iterations = 80 values), while this function
+#' first averages the conditions within each repetition (e.g. 4
+#' correlations into 1) and then summarizes the repetitions (e.g. 100
+#' values). `correlation` is the same either way when every condition has
+#' the same number of iterations; otherwise [evaluate_correlations()] gives
+#' a condition with more iterations more weight, while here each condition
+#' counts equally.
 #'
 #' A correlation needs at least `min_n` items (default 3) with both a
 #' simulated mean and a criterion value; with fewer, it is `NA` and left
@@ -765,15 +822,17 @@ boot_means <- function(sim_result,
 #'   * `n_iter`: the number of iterations per item;
 #'   * `correlation`: mean correlation with the criterion over the
 #'     repetitions;
-#'   * `se`: standard error of `correlation`;
-#'   * `ci_lower`, `ci_upper`: confidence interval of `correlation`, based
-#'     on `se`;
-#'   * `boot_ci_lower`, `boot_ci_upper`: percentile bootstrap interval of
-#'     the correlation of a single study with `n_iter` iterations per item
-#'     (not an interval for `correlation`);
+#'   * `se`: precision of `correlation` from the bootstrap (gets smaller
+#'     with more `repetitions`; see Details);
+#'   * `ci_lower`, `ci_upper`: `correlation` plus or minus a normal
+#'     quantile times `se` (precision of the bootstrap, see Details);
+#'   * `boot_ci_lower`, `boot_ci_upper`: percentile bootstrap interval:
+#'     how much `correlation` could vary between studies with `n_iter`
+#'     iterations per item;
 #'   * `n`: number of items used for the correlations.
 #'
-#'   The same names mean the same in [evaluate_correlations()].
+#'   The names are those of [evaluate_correlations()], but `se` and
+#'   `ci_lower`/`ci_upper` mean something different there (see Details).
 #'
 #' @export
 #'
@@ -1095,20 +1154,43 @@ missingness_report <- function(sim_result,
   invisible(NULL)
 }
 
+#' Can the runs of a combined result be pooled for resampling?
+#'
+#' Runs are one pool when they differ only in their iterations: same
+#' prompt, items, response schema, provider, server address, model
+#' settings and further chat options. Models, system prompts, temperature
+#' and factor levels may differ, since they are columns that keep the
+#' conditions apart anyway. A single run counts as poolable.
+#'
+#' @param sim_result A result.
+#'
+#' @return `TRUE` or `FALSE`.
+#'
+#' @noRd
+._runs_can_be_pooled <- function(sim_result) {
+  runs <- ._call_args_by_run(sim_result[["metadata"]][["call_args"]])
+  if (length(runs) < 2) return(TRUE)
+  setup_of <- function(run) {
+    list(prompt = run$prompt, items = run$items,
+         response_schema = ._describe_response_schema(run$response_schema),
+         provider = run$provider, host_url = run$host_url,
+         ellmer_params = run$ellmer_params, chat_args = run$chat_args)
+  }
+  first <- setup_of(runs[[1]])
+  all(vapply(runs[-1], function(run) identical(setup_of(run), first), logical(1)))
+}
+
 #' Resolve per-run items vectors in a combined sim_result
 #'
 #' A combined `sim_result` (from [combine_simulations()] or
-#' [extend_simulation()]) stores one argument list per simulated run in
-#' `metadata$call_args` — a flat list whose order matches the order in
-#' which `simulation_id` values first appear in the data. This helper maps
-#' each `simulation_id` to the `items` vector of its own run.
-#'
-#' If the stored `call_args` list is named, the mapping is done by name
-#' (robust to reordering or subsetting of the data). Otherwise the mapping
-#' is positional and requires that the number of distinct `simulation_id`
-#' values equals the number of stored `call_args` entries; a mismatch (for
-#' example when two combined results share the same simulation IDs) results
-#' in a clear error rather than a silently mis-resolved join.
+#' [extend_simulation()]) stores one argument list per run in
+#' `metadata$call_args` and the `simulation_id` of each run, in the same
+#' order, in `metadata$simulation_ids`. This helper maps each
+#' `simulation_id` in the data to the `items` vector of its own run, by
+#' these IDs, so reordering or filtering the rows does not change the
+#' mapping. Results without stored IDs are mapped by the names of
+#' `call_args`, or else by the order in which the IDs first appear in the
+#' data.
 #'
 #' @param sim_result A `sim_result` object whose data contains a
 #'   `simulation_id` column (combined result).
@@ -1120,12 +1202,12 @@ missingness_report <- function(sim_result,
 ._resolve_items_by_sim_id <- function(sim_result) {
   data      <- sim_result$data
   call_args <- sim_result[["metadata"]][["call_args"]]
-
-  sim_ids <- unique(data$simulation_id)
+  run_ids   <- unlist(sim_result[["metadata"]][["simulation_ids"]])
+  sim_ids   <- unique(as.character(data$simulation_id))
+  cannot <- "Cannot match the runs of this combined result to their item lists: "
 
   if (is.null(call_args) || !is.list(call_args) || length(call_args) == 0) {
-    stop("Cannot join criterion data: the combined result does not store ",
-         "per-run call_args in its metadata.")
+    stop(cannot, "the result does not store the arguments of its runs.", call. = FALSE)
   }
 
   # One run's argument list rather than a list of them: only resolvable
@@ -1134,42 +1216,45 @@ missingness_report <- function(sim_result,
   # gets the error below.
   if (._is_run_call_args(call_args) || !all(vapply(call_args, is.list, logical(1)))) {
     if (is.null(call_args$items)) {
-      stop("Cannot join criterion data: the call_args stored in the combined ",
-           "result metadata do not look like per-run argument lists.")
+      stop(cannot, "the stored arguments do not look like one list per run.",
+           call. = FALSE)
     }
     if (length(sim_ids) != 1L) {
-      stop("Cannot join criterion data: the data contains ", length(sim_ids),
-           " distinct simulation_id values but the metadata stores a single ",
-           "run's call_args.")
+      stop(cannot, "the data contains ", length(sim_ids), " simulation_id values ",
+           "but the metadata stores the arguments of a single run.", call. = FALSE)
     }
     return(stats::setNames(list(call_args$items), sim_ids))
   }
 
-  # Note: entries whose items vector is NULL (stripped via strip_items /
-  # remove_items) are returned as NULL here rather than erroring; callers
-  # that need the actual text (join_criterion by = "item_text") check for
-  # NULL themselves.
+  # Entries whose items vector is NULL (stripped via strip_items /
+  # remove_items) are returned as NULL rather than erroring; callers that
+  # need the actual text (join_criterion by = "item_text") check for NULL
+  # themselves.
+  items_of_runs <- lapply(call_args, `[[`, "items")
 
-  # Named call_args: map by name (robust to reordering/subsetting of data).
+  # combine_simulations() stores the simulation_id of each run in the order
+  # of call_args: map by these IDs, so the order and the subset of rows in
+  # the data do not matter
+  if (length(run_ids) == length(call_args)) {
+    unknown <- setdiff(sim_ids, run_ids)
+    if (length(unknown) > 0) {
+      stop(cannot, "the data contains simulation_id value(s) ",
+           paste(unknown, collapse = ", "), " that the metadata does not list.",
+           call. = FALSE)
+    }
+    return(stats::setNames(items_of_runs, run_ids)[sim_ids])
+  }
+
+  # Without stored IDs: by name, or by the order of first appearance in the
+  # data (the order in which combine_simulations() bound the runs)
   if (!is.null(names(call_args)) && all(sim_ids %in% names(call_args))) {
-    items_by_id <- stats::setNames(
-      lapply(call_args, `[[`, "items"),
-      names(call_args)
-    )
-    return(items_by_id[sim_ids])
+    return(stats::setNames(items_of_runs, names(call_args))[sim_ids])
   }
-
-  # Unnamed: positional mapping — the order of the flattened call_args list
-  # matches the first-appearance order of simulation_id values in the data
-  # (combine_simulations() concatenates data and metadata in the same order).
   if (length(sim_ids) != length(call_args)) {
-    stop("Cannot join criterion data: the combined result has ",
-         length(sim_ids), " distinct simulation_id values but ",
-         length(call_args), " stored call_args entries; cannot map each run ",
-         "to its items vector.")
+    stop(cannot, "the data has ", length(sim_ids), " simulation_id values but ",
+         length(call_args), " runs are stored.", call. = FALSE)
   }
-
-  stats::setNames(lapply(call_args, `[[`, "items"), sim_ids)
+  stats::setNames(items_of_runs, sim_ids)
 }
 
 #' Assert that all runs of a combined sim_result use identical item vectors
@@ -1282,7 +1367,13 @@ missingness_report <- function(sim_result,
 #'
 #' **Combined results.** In a result built with [combine_simulations()]
 #' or [extend_simulation()], each row is matched using the items of its
-#' own run, so the runs may use different items.
+#' own run, so with `by = "item_text"` the runs may use different items.
+#' With `by = "item_id"`, item numbers are only comparable when all runs
+#' used the same items in the same order; otherwise the function stops.
+#'
+#' **Several criteria.** `join_criterion()` can be called again to add
+#' further criterion columns; the columns of earlier calls stay criterion
+#' columns.
 #'
 #' **Items without a match.** Items of the result that have no row in
 #' `criterion` give a warning naming them; their calls are removed or kept
@@ -1369,6 +1460,9 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   data <- sim_result$data
   if (by == "item_id") {
     ._check_item_id_keys(data, criterion[[key_col]], key_col)
+    # Item numbers only mean the same item in every run if all runs used
+    # the same items in the same order
+    ._assert_identical_item_sets(sim_result, "join_criterion(by = \"item_id\")")
     with_key <- data
     join_on <- "item_id"
   } else {
@@ -1389,8 +1483,11 @@ join_criterion <- function(sim_result, criterion, key_col, add_cols = NULL,
   if (join_on == "item_text") joined$item_text <- NULL
 
   sim_result$data                           <- joined
-  sim_result$metadata$criterion_cols        <- setdiff(names(crit), key_col)
-  sim_result$metadata$criterion_col_renames <- renamed$renames
+  # Columns of an earlier join_criterion() call stay criterion columns
+  meta <- sim_result$metadata
+  meta$criterion_cols <- union(meta$criterion_cols, setdiff(names(crit), key_col))
+  meta$criterion_col_renames <- rbind(meta$criterion_col_renames, renamed$renames)
+  sim_result$metadata <- meta
   sim_result
 }
 

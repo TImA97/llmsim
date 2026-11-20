@@ -93,11 +93,13 @@
 #' **What the plot shows.** Each point is the mean correlation over the
 #' repetitions of the resampling (column `correlation` of
 #' [boot_correlations()]). The error bars run from `boot_ci_lower` to
-#' `boot_ci_upper`: the percentile bootstrap interval in which the
-#' correlation of a single study with that many iterations per item would
-#' typically fall. They are not a confidence interval of the point. Columns of the result
-#' that are not in `group_by` (e.g. a factor of your design) are averaged
-#' over, so they never produce extra lines.
+#' `boot_ci_upper`: the percentile bootstrap interval in which the point's
+#' value would typically fall in a study with that many iterations per
+#' item. They are not a confidence interval of the point. Columns of the
+#' result that are not in `group_by` (e.g. a factor of your design) are
+#' averaged over, so they never produce extra lines; the interval then
+#' belongs to that average and is narrower than for each condition alone
+#' (see [boot_correlations()]).
 #'
 #' **Colors, lines and panels.** `color_by` sets the line color and
 #' `facet_by` splits the plot into panels. A `group_by` column that is

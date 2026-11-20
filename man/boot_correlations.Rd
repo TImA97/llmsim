@@ -66,16 +66,18 @@ A data frame with one row per \code{group_by} combination and
 \item \code{n_iter}: the number of iterations per item;
 \item \code{correlation}: mean correlation with the criterion over the
 repetitions;
-\item \code{se}: standard error of \code{correlation};
-\item \code{ci_lower}, \code{ci_upper}: confidence interval of \code{correlation}, based
-on \code{se};
-\item \code{boot_ci_lower}, \code{boot_ci_upper}: percentile bootstrap interval of
-the correlation of a single study with \code{n_iter} iterations per item
-(not an interval for \code{correlation});
+\item \code{se}: precision of \code{correlation} from the bootstrap (gets smaller
+with more \code{repetitions}; see Details);
+\item \code{ci_lower}, \code{ci_upper}: \code{correlation} plus or minus a normal
+quantile times \code{se} (precision of the bootstrap, see Details);
+\item \code{boot_ci_lower}, \code{boot_ci_upper}: percentile bootstrap interval:
+how much \code{correlation} could vary between studies with \code{n_iter}
+iterations per item;
 \item \code{n}: number of items used for the correlations.
 }
 
-The same names mean the same in \code{\link[=evaluate_correlations]{evaluate_correlations()}}.
+The names are those of \code{\link[=evaluate_correlations]{evaluate_correlations()}}, but \code{se} and
+\code{ci_lower}/\code{ci_upper} mean something different there (see Details).
 }
 \description{
 This function answers how many times you need to ask a model about each
@@ -101,30 +103,54 @@ true values).
 item means of one repetition are correlated with the criterion across
 items (Pearson correlation). This happens separately for every
 condition: one combination of model, system prompt, temperature and
-factor levels, plus the run (\code{simulation_id}) in a combined result (not
-including the item, because the correlation is computed across items).
-Within each repetition, the correlations of conditions that are not in
-\code{group_by} are averaged. This gives one correlation per repetition and
-\code{group_by} combination. These are then summarized over the repetitions:
+factor levels (not including the item, because the correlation is
+computed across items). Runs of a combined result that differ only in
+their iterations are one pool (see \code{\link[=boot_means]{boot_means()}}); other runs are
+separate conditions. Within each repetition, the correlations of the
+conditions in a \code{group_by} combination are averaged (each condition
+counts equally). This gives one correlation per repetition and
+\code{group_by} combination, e.g. with \code{group_by = "model"} and four levels of
+a factor, the average of the model's four correlations. These values
+are then summarized over the repetitions:
 \itemize{
 \item \code{correlation} is their mean.
-\item \code{se} is the standard error of \code{correlation}: the standard deviation
-of the per-repetition correlations divided by the square root of
-their number. It shows how precisely \code{correlation} is known and gets
-smaller with more \code{repetitions}.
-\item \code{ci_lower} and \code{ci_upper} are a confidence interval for
-\code{correlation}: \code{correlation} plus or minus a normal quantile times
-\code{se}, kept between \code{-1} and \code{1}.
-\item \code{boot_ci_lower} and \code{boot_ci_upper} are a percentile bootstrap
-interval of the correlation of a \strong{single study} with \code{n_iter}
-iterations per item: the middle \code{ci_level} share of the
-per-repetition correlations (e.g. their 2.5th and 97.5th percentile
-for \code{ci_level = 0.95}). It shows how much one such study's result
-could vary. Only the model's answers are resampled; the items stay
-the same, so the interval reflects the randomness of the answers, not
-the choice of items. It is not an interval for \code{correlation} and does
-not get narrower with more \code{repetitions}.
+\item \code{boot_ci_lower} and \code{boot_ci_upper} are their middle \code{ci_level} share
+(e.g. their 2.5th and 97.5th percentile for \code{ci_level = 0.95}): a
+percentile bootstrap interval. It shows how much the value in
+\code{correlation} could vary from one study with \code{n_iter} iterations per
+item to the next. When \code{group_by} pools several conditions, that value
+is an average over conditions: the interval then refers to a study
+that covers all these conditions with \code{n_iter} iterations each and
+reports the average of their correlations. Such an average varies
+less than the correlation of a single condition, so the interval is
+narrower than for each condition alone; with all conditions in
+\code{group_by}, you get the interval per condition. Only the model's answers are resampled; the
+items stay the same, so the interval reflects the randomness of the
+answers, not the choice of items. It does not get narrower with more
+\code{repetitions}.
+\item \code{se}, \code{ci_lower} and \code{ci_upper} describe how precisely the bootstrap
+has determined \code{correlation}: \code{se} is the standard deviation of the
+per-repetition values divided by the square root of \code{repetitions}, and
+\code{ci_lower}/\code{ci_upper} are \code{correlation} plus or minus a normal quantile
+times \code{se}, kept between \code{-1} and \code{1}. They get smaller with more
+\code{repetitions} and are not the uncertainty of a study; use them only to
+check that \code{repetitions} is large enough for a smooth curve.
 }
+
+\strong{Compared with \code{\link[=evaluate_correlations]{evaluate_correlations()}}.} The column names are the
+same, but \code{se} and \code{ci_lower}/\code{ci_upper} mean something different: there
+they come from the variation between the iterations of the simulation,
+i.e. the uncertainty of the mean correlation of single iterations. Here
+they come from the variation between bootstrap repetitions. Conditions
+are also combined differently: when \code{group_by} pools several
+conditions, \code{\link[=evaluate_correlations]{evaluate_correlations()}} pools all single correlations
+(e.g. 4 conditions x 20 iterations = 80 values), while this function
+first averages the conditions within each repetition (e.g. 4
+correlations into 1) and then summarizes the repetitions (e.g. 100
+values). \code{correlation} is the same either way when every condition has
+the same number of iterations; otherwise \code{\link[=evaluate_correlations]{evaluate_correlations()}} gives
+a condition with more iterations more weight, while here each condition
+counts equally.
 
 A correlation needs at least \code{min_n} items (default 3) with both a
 simulated mean and a criterion value; with fewer, it is \code{NA} and left

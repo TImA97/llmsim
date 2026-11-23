@@ -267,26 +267,8 @@
   checkmate::assertInt(iterations, lower = 1)
   checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)
 
-  # response_schema: NULL or ellmer type_object
-  if (!is.null(response_schema) && !inherits(response_schema, "ellmer::TypeObject")) {
-    stop("response_schema must be NULL or an ellmer type_object.", call. = FALSE)
-  }
-
-  # Each schema field becomes a result column, so its name must not repeat
-  # a built-in column or a factor column.
-  if (!is.null(response_schema) && length(response_schema@properties) == 0) {
-    stop("response_schema has no fields; define at least one, e.g. ",
-         "type_object(rating = type_integer()).", call. = FALSE)
-  }
-  if (!is.null(response_schema)) {
-    field_names <- names(response_schema@properties)
-    clashes <- intersect(field_names, c(._reserved_keys, names(factors)))
-    if (length(clashes) > 0) {
-      stop("response_schema field name(s) ", paste(clashes, collapse = ", "),
-           " clash with built-in result columns or factor names. ",
-           "Rename these schema fields.", call. = FALSE)
-    }
-  }
+  # response_schema: shape, fields and column clashes (see ._check_response_schema())
+  ._check_response_schema(response_schema, factors)
 
   # seeds: NULL or whole numbers (providers reject fractional seeds)
   if (!is.null(seeds)) {

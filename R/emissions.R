@@ -3,7 +3,12 @@
 #
 # All functions here are internal (`._` prefix). Energy tracking is optional
 # and degrades gracefully: if `reticulate` or `codecarbon` is unavailable,
-# `llm_simulation()` warns and continues with `energy_kwh = NA`.
+# `llm_simulation()` warns and continues with `energy_kwh_share = NA`.
+#
+# Energy is measured per block of calls: a block ends at a checkpoint save,
+# at a model change and at the end of the run. The measured blocks are
+# stored in `metadata$energy_blocks`, and each call gets a duration-weighted
+# estimate of its block's consumption in the `energy_kwh_share` column.
 #
 # Design note: codecarbon measures *local hardware* power draw. It is
 # meaningful for local inference (Ollama, vLLM, LM Studio, any

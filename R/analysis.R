@@ -107,37 +107,53 @@
   do.call(paste, c(parts, sep = "\u0002"))
 }
 
+#' The criterion and group columns of a comparison
+#'
+#' The checks that [evaluate_correlations()], [evaluate_errors()] and
+#' [boot_correlations()] share: the criterion column must be one of the
+#' criterion columns added by [join_criterion()] and must hold numbers,
+#' and `group_by` must name existing columns.
+#'
+#' @param sim_result The result to check.
+#' @param criterion_col Criterion column name.
+#' @param group_by Grouping columns.
+#'
+#' @return `NULL`, invisibly; an error if a check fails.
+#'
+#' @noRd
+._check_criterion_columns <- function(sim_result, criterion_col, group_by) {
+  checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
+  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
+  if (is.null(sim_result$metadata$criterion_cols)) {
+    stop("No criterion columns found. Have you run join_criterion() yet?")
+  }
+  data <- sim_result[["data"]]
+  ._check_columns(criterion_col, data, "criterion_col")
+  if (!is.numeric(data[[criterion_col]]) && !is.logical(data[[criterion_col]])) {
+    stop("criterion_col '", criterion_col, "' must hold numbers, but it is of type ",
+         class(data[[criterion_col]])[1], ". Correlations and errors need numeric ",
+         "values.", call. = FALSE)
+  }
+  if (!criterion_col %in% sim_result$metadata$criterion_cols) {
+    stop("criterion_col '", criterion_col, "' is not a criterion column. ",
+         "Criterion columns are: ", paste(sim_result$metadata$criterion_cols, collapse = ", "))
+  }
+  ._check_columns(group_by, data, "group_by")
+}
+
 #' Validate inputs for comparison functions
 #' @noRd
 ._validate_comparison_inputs <- function(sim_result, llm_col, criterion_col, group_by) {
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
-  checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
-  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
-
+  ._check_criterion_columns(sim_result, criterion_col, group_by)
   data <- sim_result[["data"]]
-
-  if (is.null(sim_result$metadata$criterion_cols)) {
-    stop("No criterion columns found. Have you run join_criterion() yet?")
-  }
-
   ._check_columns(llm_col, data, "llm_col")
-  ._check_columns(criterion_col, data, "criterion_col")
-  for (arg in c("llm_col", "criterion_col")) {
-    col <- get(arg)
-    if (!is.numeric(data[[col]]) && !is.logical(data[[col]])) {
-      stop(arg, " '", col, "' must hold numbers, but it is of type ",
-           class(data[[col]])[1], ". Correlations and errors need numeric ",
-           "values.", call. = FALSE)
-    }
+  if (!is.numeric(data[[llm_col]]) && !is.logical(data[[llm_col]])) {
+    stop("llm_col '", llm_col, "' must hold numbers, but it is of type ",
+         class(data[[llm_col]])[1], ". Correlations and errors need numeric ",
+         "values.", call. = FALSE)
   }
-
-  if (!criterion_col %in% sim_result$metadata$criterion_cols) {
-    stop("criterion_col '", criterion_col, "' is not a criterion column. ",
-         "Criterion columns are: ", paste(sim_result$metadata$criterion_cols, collapse = ", "))
-  }
-
-  ._check_columns(group_by, data, "group_by")
 }
 
 #' Correlate model ratings with criterion values
@@ -967,9 +983,8 @@ boot_correlations <- function(sim_result,
   ._check_ci_level(ci_level)
   checkmate::assertInt(min_n, lower = 1)
 
-  has_boot_means <- !is.null(boot_means_result)
-
-  if (!has_boot_means) {
+  from_table <- !is.null(boot_means_result)
+  if (!from_table) {
     if (is.null(llm_col)) {
       stop("Set llm_col, the column with the model's answers (e.g. llm_col = \"rating\"), ",
            "or pass boot_means_result.", call. = FALSE)
@@ -986,42 +1001,11 @@ boot_correlations <- function(sim_result,
                           group_by = group_by, n_iter = n_iter,
                           repetitions = repetitions, seed = seed)
   } else {
-    # The settings of the resampling belong to the boot_means() call that
-    # made the table; given here, they change nothing.
-    given <- c(n_iter = !missing(n_iter), repetitions = !missing(repetitions),
-               seed = !missing(seed))
-    if (any(given)) {
-      warning("With boot_means_result, nothing is resampled, so these arguments are ",
-              "ignored: ", paste(names(given)[given], collapse = ", "),
-              ". The values are taken from the table; to change them, set them in ",
-              "the boot_means() call that made it.", call. = FALSE)
-    }
-    # Validate inputs when boot_means_result is provided
-    checkmate::assertClass(sim_result, "sim_result")
-    data_check <- sim_result[["data"]]
-    checkmate::assertCharacter(criterion_col, len = 1, any.missing = FALSE)
-    checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
-
-    ._check_columns(criterion_col, data_check, "criterion_col")
-    ._check_columns(group_by, data_check, "group_by")
-
-    # item_id is only meaningful within each run's own items vector: refuse
-    # to pool rows of runs that used different item sets. (The boot_means_result = NULL
-    # path is covered by the check inside boot_means().)
-    ._assert_identical_item_sets(sim_result, "boot_correlations()")
-
-    # llm_col is not needed here, but a given one must exist
-    ._check_columns(llm_col, data_check, "llm_col")
-
-    # Validate boot_means_result contains required columns
-    required_boot <- c("n_iter", "repetition", "item_id", "boot_mean", group_by)
-    missing_boot <- setdiff(required_boot, names(boot_means_result))
-    if (length(missing_boot) > 0) {
-      stop("boot_means_result missing required columns: ", paste(missing_boot, collapse = ", "))
-    }
-
-    n_iter <- sort(unique(boot_means_result$n_iter))
-    repetitions <- max(boot_means_result$repetition)
+    ._check_boot_means_table(
+      sim_result, llm_col, criterion_col, group_by, boot_means_result,
+      given = c(n_iter = !missing(n_iter), repetitions = !missing(repetitions),
+                seed = !missing(seed))
+    )
   }
 
   data <- sim_result[["data"]]
@@ -1032,36 +1016,12 @@ boot_correlations <- function(sim_result,
   cond_cols <- intersect(unique(c(group_by, ._condition_cols(sim_result))),
                          names(boot_means_result))
 
-  # A boot_means_result split by a further column (e.g. one added by the
-  # user and passed to boot_means() as group_by) has several means per item
-  # here; correlating them together would treat them as separate items.
-  if (has_boot_means &&
-      anyDuplicated(boot_means_result[, c(cond_cols, "n_iter", "repetition", "item_id"),
-                                      drop = FALSE])) {
-    extra <- setdiff(names(boot_means_result),
-                     c(cond_cols, "n_iter", "repetition", "item_id", "boot_mean"))
-    stop("boot_means_result has several means per item, condition, n_iter and repetition",
-         if (length(extra) > 0) paste0(": it is split by ", paste(extra, collapse = ", "),
-                                       ", which is not in group_by"),
-         ". Use the group_by of the boot_means() call that made it",
-         if (length(extra) > 0) paste0(", e.g. group_by = c(\"",
-                                       paste(unique(c(group_by, extra)), collapse = "\", \""),
-                                       "\")"),
-         ".", call. = FALSE)
-  }
-
-  # Criterion mean per item and condition
-  crit <- stats::aggregate(
-    data[[criterion_col]],
-    by = list(key = ._group_keys(data, cond_cols), item_id = data$item_id),
-    FUN = mean
-  )
-  names(crit)[3] <- "criterion"
+  # Criterion mean per item and condition, added to the resampled means
+  crit <- ._criterion_by_condition(data, criterion_col, cond_cols)
   boot_means_result$key <- ._group_keys(boot_means_result, cond_cols)
   boot_means_result$criterion <- crit$criterion[match(paste(boot_means_result$key, boot_means_result$item_id),
                                             paste(crit$key, crit$item_id))]
-
-  if (has_boot_means) {
+  if (from_table) {
     missing_groups <- setdiff(unique(crit$key), unique(boot_means_result$key))
     if (length(missing_groups) > 0) {
       warning("boot_means_result lacks ", length(missing_groups),
@@ -1077,8 +1037,113 @@ boot_correlations <- function(sim_result,
     }
   }
 
-  # One correlation per condition, n_iter and repetition (across items)
-  per_rep <- dplyr::summarize(
+  # One correlation per condition, n_iter and repetition (across items),
+  # then averaged over the conditions and the repetitions
+  per_rep <- ._correlations_per_repetition(boot_means_result, cond_cols, min_n)
+  as.data.frame(._summarize_repetitions(per_rep, group_by, ci_level))
+}
+
+#' Check a precomputed boot_means_result
+#'
+#' The checks a table passed as `boot_means_result` must pass: the
+#' criterion and group columns, the resampling settings that cannot be
+#' used any more, one mean per item, condition, `n_iter` and repetition.
+#'
+#' @param sim_result The result whose criterion values are correlated.
+#' @param llm_col Model-answer column, or `NULL`; not needed for the
+#'   table, but a given one must exist.
+#' @param criterion_col Criterion column name.
+#' @param group_by The resolved `group_by` columns.
+#' @param boot_means_result The table passed to [boot_correlations()].
+#' @param given Named logical vector: which of `n_iter`, `repetitions`
+#'   and `seed` were supplied to [boot_correlations()].
+#'
+#' @return `NULL`, invisibly; an error or warning if a check fails.
+#'
+#' @noRd
+._check_boot_means_table <- function(sim_result, llm_col, criterion_col, group_by,
+                                     boot_means_result, given) {
+  # The settings of the resampling belong to the boot_means() call that
+  # made the table; given here, they change nothing.
+  if (any(given)) {
+    warning("With boot_means_result, nothing is resampled, so these arguments are ",
+            "ignored: ", paste(names(given)[given], collapse = ", "),
+            ". The values are taken from the table; to change them, set them in ",
+            "the boot_means() call that made it.", call. = FALSE)
+  }
+  ._check_criterion_columns(sim_result, criterion_col, group_by)
+
+  # item_id is only meaningful within each run's own items vector: refuse
+  # to pool rows of runs that used different item sets. (The
+  # boot_means_result = NULL path is covered by the check inside boot_means().)
+  ._assert_identical_item_sets(sim_result, "boot_correlations()")
+
+  # llm_col is not needed here, but a given one must exist
+  ._check_columns(llm_col, sim_result[["data"]], "llm_col")
+
+  required_boot <- c("n_iter", "repetition", "item_id", "boot_mean", group_by)
+  missing_boot <- setdiff(required_boot, names(boot_means_result))
+  if (length(missing_boot) > 0) {
+    stop("boot_means_result missing required columns: ", paste(missing_boot, collapse = ", "))
+  }
+
+  cond_cols <- intersect(unique(c(group_by, ._condition_cols(sim_result))),
+                         names(boot_means_result))
+  # A table split by a further column (e.g. one added by the user and
+  # passed to boot_means() as group_by) has several means per item here;
+  # correlating them together would treat them as separate items.
+  if (anyDuplicated(boot_means_result[, c(cond_cols, "n_iter", "repetition", "item_id"),
+                                      drop = FALSE])) {
+    extra <- setdiff(names(boot_means_result),
+                     c(cond_cols, "n_iter", "repetition", "item_id", "boot_mean"))
+    stop("boot_means_result has several means per item, condition, n_iter and repetition",
+         if (length(extra) > 0) paste0(": it is split by ", paste(extra, collapse = ", "),
+                                       ", which is not in group_by"),
+         ". Use the group_by of the boot_means() call that made it",
+         if (length(extra) > 0) paste0(", e.g. group_by = c(\"",
+                                       paste(unique(c(group_by, extra)), collapse = "\", \""),
+                                       "\")"),
+         ".", call. = FALSE)
+  }
+}
+
+#' Criterion mean per item and condition
+#'
+#' @param data Result data, with the rows without criterion value already
+#'   removed.
+#' @param criterion_col Criterion column name.
+#' @param cond_cols Columns that define a condition.
+#'
+#' @return Data frame with `key` (the condition key of `._group_keys()`),
+#'   `item_id` and the mean `criterion` of the item within the condition.
+#'
+#' @noRd
+._criterion_by_condition <- function(data, criterion_col, cond_cols) {
+  crit <- stats::aggregate(
+    data[[criterion_col]],
+    by = list(key = ._group_keys(data, cond_cols), item_id = data$item_id),
+    FUN = mean
+  )
+  names(crit)[3] <- "criterion"
+  crit
+}
+
+#' One correlation per condition, n_iter and repetition
+#'
+#' Correlates the resampled item means with the criterion values across
+#' the items of one condition.
+#'
+#' @param boot_means_result The resampled means, with the `key` and
+#'   `criterion` columns added.
+#' @param cond_cols Columns that define a condition.
+#' @param min_n Smallest number of items a correlation needs.
+#'
+#' @return Data frame (tibble) with one row per condition, `n_iter` and
+#'   `repetition`, with columns `cor` and `n_items`.
+#'
+#' @noRd
+._correlations_per_repetition <- function(boot_means_result, cond_cols, min_n) {
+  dplyr::summarize(
     dplyr::group_by(boot_means_result, dplyr::across(dplyr::all_of(c(cond_cols, "n_iter", "repetition")))),
     cor = {
       ok <- stats::complete.cases(boot_mean, criterion)
@@ -1088,7 +1153,24 @@ boot_correlations <- function(sim_result,
     n_items = sum(stats::complete.cases(boot_mean, criterion)),
     .groups = "drop"
   )
+}
 
+#' Summary columns of the aggregation-to-stability curve
+#'
+#' Averages the correlations of `._correlations_per_repetition()` over
+#' the conditions that are not part of `group_by` (per repetition), then
+#' over the repetitions, and adds the interval columns.
+#'
+#' @param per_rep Correlations from `._correlations_per_repetition()`.
+#' @param group_by Columns to keep separate.
+#' @param ci_level Level of the normal-approximation interval.
+#'
+#' @return A tibble with one row per combination of `group_by` and
+#'   `n_iter`, with `correlation`, `se`, `ci_lower`, `ci_upper`,
+#'   `boot_ci_lower`, `boot_ci_upper` and `n`.
+#'
+#' @noRd
+._summarize_repetitions <- function(per_rep, group_by, ci_level) {
   # Average over conditions outside group_by, per repetition
   per_group <- dplyr::summarize(
     dplyr::group_by(per_rep, dplyr::across(dplyr::all_of(c(group_by, "n_iter", "repetition")))),
@@ -1098,7 +1180,7 @@ boot_correlations <- function(sim_result,
   )
 
   alpha <- (1 - ci_level) / 2
-  out <- dplyr::summarize(
+  dplyr::summarize(
     dplyr::group_by(per_group, dplyr::across(dplyr::all_of(c(group_by, "n_iter")))),
     correlation = if (all(is.na(cor))) NA_real_ else mean(cor, na.rm = TRUE),
     se = if (sum(!is.na(cor)) < 2) NA_real_ else ._se(cor),
@@ -1113,7 +1195,6 @@ boot_correlations <- function(sim_result,
     n = max(n_items),
     .groups = "drop"
   )
-  as.data.frame(out)
 }
 
 #' Report missing answers

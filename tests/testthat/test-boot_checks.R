@@ -49,6 +49,72 @@ test_that("boot_means_result split by a column outside group_by is refused", {
   expect_equal(nrow(r), 3 * 2 * 2)
 })
 
+test_that("boot_means_result: criterion_col must be one of the criterion columns", {
+  j <- boot_joined()
+  bm <- llmsim::boot_means(j, "rating", n_iter = c(1, 5), repetitions = 5, seed = 1)
+  # the model's own answers are a numeric column, but not a criterion:
+  # correlating the resampled ratings with them would give plausible-
+  # looking but wrong numbers
+  expect_error(
+    llmsim::boot_correlations(j, criterion_col = "rating", boot_means_result = bm),
+    "criterion_col 'rating' is not a criterion column\\. Criterion columns are: gold_rating"
+  )
+  # the same message as without a precomputed table
+  expect_error(
+    llmsim::boot_correlations(j, llm_col = "rating", criterion_col = "rating",
+                              n_iter = 1, repetitions = 5),
+    "criterion_col 'rating' is not a criterion column\\. Criterion columns are: gold_rating"
+  )
+})
+
+test_that("._check_criterion_columns demands a joined, numeric criterion", {
+  j <- boot_joined()
+  expect_null(llmsim:::._check_criterion_columns(j, "gold_rating", "model"))
+  expect_error(llmsim:::._check_criterion_columns(j, "rating", "model"),
+               "is not a criterion column")
+  expect_error(llmsim:::._check_criterion_columns(example_sim, "rating", "model"),
+               "No criterion columns found")
+  j2 <- j
+  j2$data$gold_text <- as.character(j2$data$gold_rating)
+  expect_error(llmsim:::._check_criterion_columns(j2, "gold_text", "model"),
+               "must hold numbers")
+  expect_error(llmsim:::._check_criterion_columns(j, "gold_rating", "nosuch"),
+               "group_by")
+})
+
+test_that("._criterion_by_condition gives one criterion mean per item and condition", {
+  data <- data.frame(model = c("a", "a", "a", "b"), item_id = c(1, 1, 2, 1),
+                     gold = c(2, 4, 6, 8))
+  crit <- llmsim:::._criterion_by_condition(data, "gold", "model")
+  expect_named(crit, c("key", "item_id", "criterion"))
+  expect_equal(crit$criterion[crit$key == "a"], c(3, 6))  # mean of (2,4) and 6
+  expect_equal(crit$criterion[crit$key == "b"], 8)
+})
+
+test_that("._correlations_per_repetition and ._summarize_repetitions chain to the curve", {
+  tab <- data.frame(model = rep("a", 8), n_iter = rep(1L, 8),
+                    repetition = rep(1:4, each = 2), item_id = rep(1:2, 4),
+                    boot_mean = c(1, 2, 1.1, 2.1, 0.9, 1.9, 1.05, 2.05),
+                    criterion = rep(c(1, 2), 4))
+  per_rep <- llmsim:::._correlations_per_repetition(tab, "model", min_n = 3)
+  expect_equal(nrow(per_rep), 4)
+  expect_equal(per_rep$n_items, rep(2, 4))
+  # two perfectly ordered items are fewer than min_n: correlations are NA
+  expect_true(all(is.na(per_rep$cor)))
+  per_rep <- llmsim:::._correlations_per_repetition(tab, "model", min_n = 2)
+  expect_equal(per_rep$cor, rep(1, 4), tolerance = 1e-8)
+
+  out <- llmsim:::._summarize_repetitions(per_rep, "model", ci_level = 0.95)
+  expect_equal(nrow(out), 1)
+  expect_equal(out$correlation, 1, tolerance = 1e-8)
+  expect_equal(out$n, 2)
+  expect_equal(out$boot_ci_lower, 1, tolerance = 1e-8)
+  # with min_n = 3 every correlation was NA
+  out_na <- llmsim:::._summarize_repetitions(
+    llmsim:::._correlations_per_repetition(tab, "model", min_n = 3), "model", 0.95)
+  expect_true(all(is.na(out_na[c("correlation", "se", "ci_lower", "boot_ci_lower")])))
+})
+
 test_that("a text column cannot be resampled", {
   j <- boot_joined()
   j$data$rating_text <- as.character(j$data$rating)

@@ -655,3 +655,128 @@ show_prompts.sim_design <- function(x, ...) {
     paste0("system_prompt_", seq_along(system_prompt))
   }
 }
+
+#' Replace long factor levels with short IDs to slim result rows
+#'
+#' Uses the pre-generated factor labels from the design metadata as the
+#' authoritative source for IDs. If any level of a factor is longer than
+#' \code{max_text_length} characters, all levels of that factor are replaced
+#' by their labels (the names of the levels, or IDs such as
+#' \code{example_1}). System prompts are treated the same way, with the
+#' labels from `._system_prompt_labels()`; their mapping is stored under
+#' `system_prompt`.
+#'
+#' @param result_df The results data frame from the simulation loop.
+#' @param factors The named list of experimental factors passed to
+#'   \code{llm_simulation()}.
+#' @param factor_labels Named list of pre-generated factor labels from
+#'   \code{sim_design$metadata$factor_labels}.
+#' @param max_text_length Integer. A factor is slimmed if any of its levels
+#'   is longer than this many characters. Set to \code{NULL} (or \code{0}) to
+#'   disable.
+#' @param system_prompt Character vector of the design's system prompts, or
+#'   `NULL`. Slimmed under the same rule; a mapping entry `system_prompt` is
+#'   only added when they are slimmed.
+#'
+#' @return A list with \code{result_df} (the slimmed data frame) and
+#'   \code{factor_mappings} (named list of data frames with `id` and `level` columns
+#'   for every factor in the intersection of factors and result_df columns,
+#'   plus `system_prompt` when the system prompts were slimmed).
+#'
+#' @noRd
+._slim_factor_levels <- function(result_df, factors, factor_labels, max_text_length = 20,
+                                 system_prompt = NULL) {
+  if (is.null(max_text_length) || max_text_length <= 0 || nrow(result_df) == 0) {
+    return(list(result_df = result_df, factor_mappings = list()))
+  }
+
+  mappings <- list()
+
+  for (fac_name in intersect(names(factors), names(result_df))) {
+    # Use the original factor-level order (same order as factor_labels) rather
+    # than unique(result_df[...]) whose order depends on row appearance.
+    levels <- as.character(factors[[fac_name]])
+    ids <- factor_labels[[fac_name]]
+
+    # Factors with short levels keep their values (and type, e.g. numeric);
+    # their mapping simply lists each level as its own ID.
+    needs_slim <- any(nchar(levels, type = "chars") > max_text_length)
+    if (needs_slim) {
+      result_df[[fac_name]] <- ids[match(result_df[[fac_name]], levels)]
+    } else {
+      ids <- levels
+    }
+
+    mappings[[fac_name]] <- data.frame(id = ids, level = levels,
+                                       stringsAsFactors = FALSE)
+  }
+
+  # System prompts: same rule; only recorded when slimmed, since unslimmed
+  # system prompts keep their full text in the result
+  if (!is.null(system_prompt) && "system_prompt" %in% names(result_df) &&
+      any(nchar(system_prompt, type = "chars") > max_text_length)) {
+    texts <- unname(system_prompt)
+    ids <- ._system_prompt_labels(system_prompt)
+    result_df$system_prompt <- ids[match(result_df$system_prompt, texts)]
+    mappings$system_prompt <- data.frame(id = ids, level = texts,
+                                         stringsAsFactors = FALSE)
+  }
+
+  list(result_df = result_df, factor_mappings = mappings)
+}
+
+#' Turn the design columns of a result into factors in design order
+#'
+#' `model`, `system_prompt` and every design factor become factors whose
+#' levels follow the order given in the design (labels for slimmed
+#' columns). A design factor whose levels are all numbers stays numeric.
+#' Levels come from the design, so a level without rows (e.g. a model whose
+#' calls all failed) is kept.
+#'
+#' @param result_df The results data frame, after `._slim_factor_levels()`.
+#' @param models,system_prompt,factors The design's models, system prompts
+#'   and factors.
+#' @param factor_mappings The mappings returned by `._slim_factor_levels()`.
+#'
+#' @return `result_df` with the design columns as factors.
+#'
+#' @noRd
+._as_design_factors <- function(result_df, models, system_prompt, factors,
+                                factor_mappings) {
+  to_factor <- function(df, col, levels) {
+    if (!col %in% names(df)) return(df)
+    values <- as.character(df[[col]])
+    levels <- unique(c(as.character(levels), setdiff(unique(values), c(levels, NA))))
+    df[[col]] <- factor(values, levels = levels)
+    df
+  }
+  result_df <- to_factor(result_df, "model", models)
+  sp_levels <- if (!is.null(factor_mappings$system_prompt)) {
+    factor_mappings$system_prompt$id
+  } else {
+    unname(system_prompt)
+  }
+  result_df <- to_factor(result_df, "system_prompt", sp_levels)
+  for (fac in names(factors)) {
+    levels <- factors[[fac]]
+    mapping <- factor_mappings[[fac]]
+    slimmed <- !is.null(mapping) && any(mapping$id != mapping$level)
+    if (!slimmed && is.numeric(levels)) next
+    result_df <- to_factor(result_df, fac, if (slimmed) mapping$id else unname(levels))
+  }
+  result_df
+}
+
+#' @importFrom stats complete.cases
+NULL
+
+utils::globalVariables(
+  c(".data", "across", "all_of", "cur_data", "desc",
+    "n", "n_na", "n_out_of_range", "na_rate", "sd",
+    "out_of_range",
+    "cor", "correlation", "correlation_mean", "single_lower", "single_upper",
+    "ci_lower", "ci_upper", "avg_ci_lower", "avg_ci_upper",
+    "boot_ci_lower", "boot_ci_upper", "n_items",
+    "mae", "rmse", "n_iter", "item_id", "item_text",
+    "dimension", "levels", "boot_mean", "criterion", "n_items")
+)

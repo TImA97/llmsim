@@ -133,16 +133,11 @@ extend_simulation <- function(sim_result,
   ._stop_on_replaced_args(names(list(...)))
   checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
 
-  # Call arguments of the most recent run. For a combined result,
-  # metadata$call_args is a list of per-run lists; its last entry is the
-  # most recent run.
-  raw_ca <- sim_result$metadata$call_args
-  if (is.list(raw_ca[[1]])) {
-    call_args <- raw_ca[[length(raw_ca)]]
-  } else {
-    call_args <- raw_ca
-  }
-  n_runs <- if (is.list(raw_ca[[1]])) length(raw_ca) else 1L
+  # Call arguments of the most recent run; ._call_args_by_run() gives one
+  # argument list per run for single and combined results alike.
+  run_call_args <- ._call_args_by_run(sim_result$metadata$call_args)
+  call_args <- run_call_args[[length(run_call_args)]]
+  n_runs <- length(run_call_args)
 
   # The value range in force for that run: the one set during the run plus
   # any applied afterwards with apply_value_range(), so the new calls are
@@ -225,30 +220,11 @@ extend_simulation <- function(sim_result,
   new_result <- do.call(llm_simulation,
                         c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 
-  # Determine the simulation ID for the new run. If the input already
-  # has simulation_id (from a prior extend_simulation), the new run
-  # gets the next numerical ID. combine_simulations preserves existing
+  # The new run's ID: the next number after the runs already in the result
+  # (see ._next_simulation_id()). combine_simulations() preserves existing
   # simulation_id columns, so the original IDs are not overwritten.
   base_has_ids <- "simulation_id" %in% names(sim_result[["data"]])
-  if (base_has_ids) {
-    existing_ids <- unique(sim_result[["data"]]$simulation_id)
-    # Only IDs of the form "simulation_<digits>" take part in the numeric
-    # sequence; custom names (e.g. from combine_simulations(names = ...))
-    # are ignored. Filter before as.integer() so non-matching names do not
-    # trigger a "NAs introduced by coercion" warning. If no numeric IDs
-    # exist, fall back to a count-based ID.
-    matches <- existing_ids[grepl("^simulation_\\d+$", existing_ids)]
-    numeric_ids <- as.integer(sub("^simulation_(\\d+)$", "\\1", matches))
-    if (length(numeric_ids) > 0) {
-      next_id <- max(numeric_ids) + 1L
-    } else {
-      next_id <- length(existing_ids) + 1L
-    }
-    new_id <- paste0("simulation_", next_id)
-  } else {
-    new_id <- "simulation_2"
-  }
-  new_result$data$simulation_id <- new_id
+  new_result$data$simulation_id <- ._next_simulation_id(sim_result[["data"]])
 
   # The new run already carries its simulation_id; only the base result
   # (when fresh) still needs one. Under combine_simulations()'s names

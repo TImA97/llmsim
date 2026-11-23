@@ -190,6 +190,35 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   paste0("simulation_", seq(next_id, length.out = n_new))
 }
 
+#' simulation_id for a run added to data that already carries IDs
+#'
+#' `extend_simulation()` uses this to name the new run. The number follows
+#' the highest `simulation_<n>` already present; custom names (e.g. from
+#' `combine_simulations(names = ...)`) do not take part in the number
+#' sequence, and with no numeric ID at all the new ID is numbered by count.
+#'
+#' @param data Result data frame, with or without a `simulation_id` column;
+#'   without one, the new run is `"simulation_2"` (the base run is 1).
+#'
+#' @return A single ID (character).
+#'
+#' @noRd
+._next_simulation_id <- function(data) {
+  if (!"simulation_id" %in% names(data)) return("simulation_2")
+  existing_ids <- as.character(unique(data$simulation_id))
+  # Only IDs of the form "simulation_<digits>" take part in the numeric
+  # sequence. Filter before as.integer() so non-matching names do not
+  # trigger a "NAs introduced by coercion" warning.
+  matches <- existing_ids[grepl("^simulation_\\d+$", existing_ids)]
+  if (length(matches) > 0) {
+    numeric_ids <- as.integer(sub("^simulation_(\\d+)$", "\\1", matches))
+    next_id <- max(numeric_ids) + 1L
+  } else {
+    next_id <- length(existing_ids) + 1L
+  }
+  paste0("simulation_", next_id)
+}
+
 #' Add the simulation_id column to the data of every input
 #'
 #' Inputs without IDs get the next of `names`. Inputs with IDs keep them,

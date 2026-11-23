@@ -11,6 +11,23 @@ test_that("._new_simulation_ids continues after the highest number in use", {
   expect_error(llmsim:::._new_simulation_ids(list(), 2, "main"), "length 2")
 })
 
+test_that("._next_simulation_id numbers a new run after the existing ones", {
+  # no simulation_id column yet: the base run is 1, the new run is 2
+  expect_equal(llmsim:::._next_simulation_id(data.frame(x = 1)), "simulation_2")
+  # plain IDs: the number follows the highest one in use
+  plain <- data.frame(simulation_id = c("simulation_2", "simulation_1", "simulation_2"))
+  expect_equal(llmsim:::._next_simulation_id(plain), "simulation_3")
+  # custom names do not take part in the number sequence
+  mixed <- data.frame(simulation_id = c("pilot", "simulation_2"))
+  expect_equal(llmsim:::._next_simulation_id(mixed), "simulation_3")
+  # only custom names: the new ID is numbered by the number of runs
+  named <- data.frame(simulation_id = c("pilot", "main", "pilot"))
+  expect_equal(llmsim:::._next_simulation_id(named), "simulation_3")
+  # a factor column (as restored by combine_simulations) gives the same ID
+  fac <- data.frame(simulation_id = factor(c("simulation_1", "simulation_2")))
+  expect_equal(llmsim:::._next_simulation_id(fac), "simulation_3")
+})
+
 test_that("._flatten_runs opens combined inputs down to one entry per run", {
   df1 <- data.frame(condition_id = 1); df2 <- data.frame(condition_id = 2)
   is_grid <- function(el) is.data.frame(el) && "condition_id" %in% names(el)

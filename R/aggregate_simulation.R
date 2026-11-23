@@ -152,13 +152,13 @@ aggregate_simulation <- function(sim_result,
                          ci_lower_bound, ci_upper_bound)
   # The label of fun as written in the call, e.g. "median"
   fun_label <- deparse1(substitute(fun), width.cutoff = 500L)
-  ._warn_formula_ci(fun_label, boot, ci_level)
 
   data <- sim_result[["data"]]
   # No grouping: the data as it is
   if (is.null(group_by) || identical(group_by, "")) {
     return(data)
   }
+  ._warn_formula_ci(fun_label, boot, ci_level)
   group_by <- ._check_aggregate_groups(group_by, sim_result)
   fun <- ._ensure_function(fun)
   content_cols <- ._content_columns(data, sim_result[["metadata"]], cols)
@@ -222,12 +222,7 @@ aggregate_simulation <- function(sim_result,
   if (boot) checkmate::assertInt(repetitions, lower = 2)
   checkmate::assertInt(seed, null.ok = TRUE)
 
-  if (!is.null(ci_level)) {
-    checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
-    if (ci_level <= 0 || ci_level >= 1) {
-      stop("ci_level must be strictly between 0 and 1.", call. = FALSE)
-    }
-  }
+  if (!is.null(ci_level)) ._check_ci_level(ci_level)
 
   ._check_ci_bound(ci_lower_bound, "ci_lower_bound")
   ._check_ci_bound(ci_upper_bound, "ci_upper_bound")
@@ -406,6 +401,10 @@ aggregate_simulation <- function(sim_result,
         boot_stats[, j]
       }
       ._compute_boot_ci(draws, ci_level, bounds[1], bounds[2], n_obs = sum(!is.na(vals)))
+    } else if (!na_rm && anyNA(vals)) {
+      # With missing values kept, the summary is NA, and so are its SE and
+      # interval (instead of computing them from the other values)
+      list(se = NA_real_, ci_lower = NA_real_, ci_upper = NA_real_)
     } else {
       ._compute_analytical_ci(value_at(j), vals, ci_level, bounds[1], bounds[2])
     }

@@ -84,6 +84,14 @@
 
   ._check_columns(llm_col, data, "llm_col")
   ._check_columns(criterion_col, data, "criterion_col")
+  for (arg in c("llm_col", "criterion_col")) {
+    col <- get(arg)
+    if (!is.numeric(data[[col]]) && !is.logical(data[[col]])) {
+      stop(arg, " '", col, "' must hold numbers, but it is of type ",
+           class(data[[col]])[1], ". Correlations and errors need numeric ",
+           "values.", call. = FALSE)
+    }
+  }
 
   if (!criterion_col %in% sim_result$metadata$criterion_cols) {
     stop("criterion_col '", criterion_col, "' is not a criterion column. ",
@@ -209,7 +217,7 @@ evaluate_correlations <- function(sim_result,
   ## Validate function input
   group_by <- ._resolve_item_alias(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
+  ._check_ci_level(ci_level)
   checkmate::assertInt(min_n, lower = 1)
 
   ## Correlate across items within each iteration of each condition (all
@@ -240,10 +248,12 @@ evaluate_correlations <- function(sim_result,
       return(row)
     }
 
-    ct <- stats::cor.test(
+    # Equal values in all items give no correlation; this is reported once
+    # for all units after the loop instead of once per unit
+    ct <- suppressWarnings(stats::cor.test(
       llm_vals[complete], crit_vals[complete],
       method = "pearson", conf.level = ci_level
-    )
+    ))
 
     # cor.test() gives no confidence interval for 3 or fewer pairs
     ci <- if (is.null(ct$conf.int)) c(NA_real_, NA_real_) else ct$conf.int
@@ -256,6 +266,7 @@ evaluate_correlations <- function(sim_result,
   })
 
   raw_correlations <- dplyr::bind_rows(results)
+  ._warn_constant_units(raw_correlations, min_n)
 
   ## Average per group_by combination. Units with too few complete pairs
   ## (correlation = NA) are left out of all averages; groups in which every
@@ -272,7 +283,31 @@ evaluate_correlations <- function(sim_result,
       n = max(n_items),
       .groups = "drop"
     ) |>
-    dplyr::rename(correlation = correlation_mean)
+    dplyr::rename(correlation = correlation_mean) |>
+    as.data.frame()
+}
+
+#' Warn once about units without a correlation because of equal values
+#'
+#' A unit (one iteration of one condition) whose ratings or criterion
+#' values are all the same has no correlation and is left out of the
+#' averages. Units with too few items are not counted here.
+#'
+#' @param raw Correlations per unit, with `correlation` and `n_items`.
+#' @param min_n Smallest number of items for a correlation.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._warn_constant_units <- function(raw, min_n) {
+  constant <- is.na(raw$correlation) & raw$n_items >= min_n
+  if (any(constant)) {
+    warning(sum(constant), " of ", nrow(raw), " units (one iteration of one ",
+            "condition) have the same rating or the same criterion value for all ",
+            "items, so they have no correlation and are left out of the averages.",
+            call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' Measure how far model ratings are from criterion values
@@ -366,7 +401,7 @@ evaluate_errors <- function(sim_result,
     row
   })
 
-  dplyr::bind_rows(results)
+  as.data.frame(dplyr::bind_rows(results))
 }
 
 #' Simulate average ratings for smaller numbers of iterations
@@ -863,7 +898,7 @@ boot_correlations <- function(sim_result,
                              boot_means_result = NULL,
                              min_n = 3) {
   group_by <- ._resolve_item_alias(group_by, sim_result)
-  checkmate::assertNumeric(ci_level, len = 1, lower = 0, upper = 1)
+  ._check_ci_level(ci_level)
   checkmate::assertInt(min_n, lower = 1)
 
   has_boot_means <- !is.null(boot_means_result)
@@ -1112,7 +1147,8 @@ missingness_report <- function(sim_result,
       .groups = "drop"
     ) |>
     dplyr::mutate(flagged = na_rate > threshold) |>
-    dplyr::arrange(dplyr::desc(na_rate))
+    dplyr::arrange(dplyr::desc(na_rate)) |>
+    as.data.frame()
 }
 
 #' Report items without a match in join_criterion()

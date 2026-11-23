@@ -19,7 +19,9 @@
 #'
 #' @noRd
 ._fmt_value_num <- function(x) {
-  format(x, trim = TRUE, scientific = FALSE)
+  # Up to 15 significant digits, so a value just outside a bound (9.0000001)
+  # is not printed as the bound itself
+  format(x, trim = TRUE, scientific = FALSE, digits = 15)
 }
 
 #' Check the structure of a value_range argument

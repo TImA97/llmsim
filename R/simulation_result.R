@@ -289,27 +289,6 @@ remove_items <- function(sim_result) {
 }
 
 
-#' Names of the response columns of a sim_result
-#'
-#' Response columns are the fields of the response schema(s) stored in the
-#' metadata (one schema per run for combined results).
-#'
-#' @param x A sim_result object.
-#'
-#' @return Character vector of column names present in `x$data`.
-#'
-#' @noRd
-._response_cols <- function(x) {
-  runs <- ._call_args_by_run(x[["metadata"]][["call_args"]])
-  fields <- unlist(lapply(runs, function(run) {
-    if (!is.list(run)) return(NULL)
-    schema <- run[["response_schema"]]
-    if (inherits(schema, "ellmer::TypeObject")) names(schema@properties)
-  }))
-  intersect(unique(fields), names(x[["data"]]))
-}
-
-
 #' Energy values of a result's rows
 #'
 #' The energy attributed to each call is stored in `energy_kwh_share` (a
@@ -337,18 +316,17 @@ remove_items <- function(sim_result) {
 #' number of rows and columns of the data, the models, items, factors and
 #' iterations, and how long the run took.
 #'
-#' **Failed calls** are calls that produced no valid answer, e.g. because
-#' the server was unreachable or the answer did not match the response
-#' schema. Their reason is in the `failure_reason` column, the model's
-#' complete answer (if one arrived) in `failure_response`.
+#' **Total failed calls** are calls that produced no valid answer, e.g.
+#' because the server was unreachable, the answer did not match the
+#' response schema, or a numeric answer lay outside a `value_range`. Their
+#' reason is in the `failure_reason` column, the model's complete answer
+#' (if one arrived) in `failure_response`. Their answer fields are `NA`;
+#' [missingness_report()] shows how many per model and condition.
 #'
-#' **Values outside value_range** is shown only when numeric answers were
-#' rejected because they lay outside a `value_range` (set in
-#' [llm_simulation()] or applied later with [apply_value_range()]). Those
-#' values are `NA` and already counted in the two lines above.
-#'
-#' **Missing responses** is the share of empty (`NA`) values in the response
-#' columns, i.e. the columns defined by your `response_schema`.
+#' **outside value_range**, shown below the total, is the part of these
+#' calls whose numeric answer was rejected because it lay outside a
+#' `value_range` (set in [llm_simulation()] or applied later with
+#' [apply_value_range()]). It is shown only when there are such calls.
 #'
 #' **Energy** is shown only when energy was measured during the run (see
 #' `track_energy` in [llm_simulation()]).
@@ -377,14 +355,6 @@ print.sim_result <- function(x, ...) {
 
   models <- sort(unique(data$model))
 
-  # Missing values are counted in the response columns only (one column per
-  # field of the response schema), not in factor or criterion columns.
-  response_cols <- ._response_cols(x)
-  na_rate <- if (length(response_cols) > 0 && n_rows > 0) {
-    mean(is.na(data[, response_cols, drop = FALSE]))
-  } else {
-    0
-  }
   n_failed <- sum(!is.na(data$failure_reason))
   # Calls whose answer was rejected by a value_range (during the run or
   # later by apply_value_range()); detected via the failure_reason wording.
@@ -408,11 +378,10 @@ print.sim_result <- function(x, ...) {
   failed <- sprintf("%d of %d (%.1f%%)%s", n_failed, n_rows,
                     if (n_rows > 0) 100 * n_failed / n_rows else 0,
                     if (n_failed > 0) "; see failure_reason, failure_response" else "")
+  # Part of the failed calls, so shown indented below the total
   out_of_range <- if (n_out_of_range > 0) {
-    sprintf("%d of %d calls (%.1f%%)", n_out_of_range, n_rows,
-            if (n_rows > 0) 100 * n_out_of_range / n_rows else 0)
+    sprintf("%d of these %d", n_out_of_range, n_failed)
   }
-  missing <- sprintf("%.1f%%", na_rate * 100)
   energy_total <- if (has_energy) sprintf("%.4f kWh", sum(energy, na.rm = TRUE))
 
   cat("sim_result object\n")
@@ -447,9 +416,8 @@ print.sim_result <- function(x, ...) {
     }
     ._print_factor_block(data, meta)
     ._print_fields(list(
-      "Failed calls" = failed,
-      "Values outside value_range" = out_of_range,
-      "Missing responses" = missing,
+      "Total failed calls" = failed,
+      "  outside value_range" = out_of_range,
       "Durations" = paste(paste(sprintf("%.1f", unlist(meta$total_seconds)), collapse = ", "),
                           "seconds"),
       "Energy" = energy_total
@@ -459,9 +427,8 @@ print.sim_result <- function(x, ...) {
     ._print_factor_block(data, meta)
     ._print_fields(list(
       "Iterations" = meta$call_args$iterations,
-      "Failed calls" = failed,
-      "Values outside value_range" = out_of_range,
-      "Missing responses" = missing,
+      "Total failed calls" = failed,
+      "  outside value_range" = out_of_range,
       "Duration" = sprintf("%.1f seconds", meta$total_seconds),
       "Energy" = energy_total
     ))
@@ -811,7 +778,10 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
   cat("Missingness report:\n")
   if (length(content_cols) > 0) {
     report <- try(missingness_report(object), silent = TRUE)
-    if (inherits(report, "data.frame")) print(report)
+    if (inherits(report, "data.frame")) {
+      report$na_rate <- round(report$na_rate, 3)
+      print(report, row.names = FALSE)
+    }
   } else {
     cat("  No schema-derived columns found.\n")
   }
@@ -1308,7 +1278,7 @@ print.cost_summary <- function(x, ...) {
 #' @return `invisible(NULL)`.
 #'
 #' @noRd
-._print_fields <- function(fields, width = nchar("Values outside value_range")) {
+._print_fields <- function(fields, width = nchar("  outside value_range")) {
   for (label in names(fields)) {
     value <- fields[[label]]
     if (length(value) == 0) next

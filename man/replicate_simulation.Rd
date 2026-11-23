@@ -79,7 +79,11 @@ when the model and all settings are the same.
 Settings that are not arguments here (retries, waiting times, call
 order, energy tracking, shortening of long factor levels) are taken from
 the original run. If the original result had its items removed, the
-re-run's result has them removed too.
+re-run's result has them removed too. The value range in force for the
+original result is used: the one set during the run together with any
+applied afterwards with \code{\link[=apply_value_range]{apply_value_range()}} (as in
+\code{\link[=extend_simulation]{extend_simulation()}}), so the new answers are checked like the
+existing ones.
 
 \strong{API keys and other credentials.} Credentials (API keys, tokens,
 passwords, authentication headers) are never stored in a result. Pass

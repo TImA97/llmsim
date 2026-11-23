@@ -619,7 +619,7 @@ test_that("verbose progress output works for grouped and shuffled orders", {
   expect_true(any(grepl("All 12 calls (2 models, random order)", out, fixed = TRUE)))
 })
 
-test_that("print reports failed calls and missing responses", {
+test_that("print reports failed calls without a separate missing-responses line", {
   local_mock_dispatch(function(n) if (n == 1) NULL else list(rating = 2L))
   local_mocked_bindings(
     ._dispatch_llm = local({
@@ -645,9 +645,11 @@ test_that("print reports failed calls and missing responses", {
     "HTTP 401 Unauthorized \\(1x\\)"
   )
   out <- paste(capture.output(print(res)), collapse = "\n")
-  expect_match(out, "Failed calls *: 1 of 4 \\(25.0%\\)")
-  # Only the rating column counts: 1 of 4 values missing
-  expect_match(out, "Missing responses *: 25.0%")
+  expect_match(out, "Total failed calls *: 1 of 4 \\(25.0%\\)")
+  # Missing answers are the failed calls, so no extra line repeats them
+  expect_no_match(out, "Missing responses")
+  # No value_range was set, so no sub-line for rejected values
+  expect_no_match(out, "outside value_range")
 })
 
 test_that("a model that cannot be used stops the run before a checkpoint is written", {
@@ -691,7 +693,7 @@ test_that("a run in which every call fails can still be inspected and combined",
     "6 of 6 LLM calls failed"
   )
   expect_type(failed$data$rating, "integer")
-  expect_output(print(failed), "Failed calls *: 6 of 6")
+  expect_output(print(failed), "Total failed calls *: 6 of 6")
   expect_output(summary(failed), "Summary of simulation")
   agg <- suppressWarnings(llmsim::aggregate_simulation(failed, group_by = "model"))
   expect_true(is.na(agg$rating_agg))

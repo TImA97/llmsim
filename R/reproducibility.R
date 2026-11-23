@@ -36,7 +36,11 @@
 #' Settings that are not arguments here (retries, waiting times, call
 #' order, energy tracking, shortening of long factor levels) are taken from
 #' the original run. If the original result had its items removed, the
-#' re-run's result has them removed too.
+#' re-run's result has them removed too. The value range in force for the
+#' original result is used: the one set during the run together with any
+#' applied afterwards with [apply_value_range()] (as in
+#' [extend_simulation()]), so the new answers are checked like the
+#' existing ones.
 #'
 #' **API keys and other credentials.** Credentials (API keys, tokens,
 #' passwords, authentication headers) are never stored in a result. Pass
@@ -137,7 +141,9 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
     provider        = call_args$provider,
     host_url        = call_args$host_url,
     response_schema = call_args$response_schema,
-    value_range     = call_args$value_range,
+    # The range in force: set during the run, plus any applied afterwards
+    value_range     = ._merge_value_ranges(call_args$value_range,
+                                           ._value_range_by_run(sim_result$metadata, 1L)[[1]]),
     seeds           = seeds,
     max_text_length = call_args$max_text_length,
     retry           = retry_options(max_retries  = call_args$max_retries,
@@ -262,8 +268,13 @@ archive_simulation <- function(sim_result, path) {
     config <- list(combined = TRUE, n_sims = length(meta$call_args),
                    simulation_ids = meta$simulation_ids, runs = runs)
     # session_info is a list of sessionInfo objects for combined results
-    sess_texts <- lapply(meta$session_info, ._render_session_info)
-    sess_text  <- unlist(sess_texts, recursive = FALSE)
+    # One block per run, headed by the run's number and simulation_id
+    run_ids <- unlist(meta$simulation_ids)
+    sess_text <- unlist(lapply(seq_along(meta$session_info), function(i) {
+      c(sprintf("== Run %d%s ==", i,
+                if (i <= length(run_ids)) paste0(" (", run_ids[[i]], ")") else ""),
+        ._render_session_info(meta$session_info[[i]]), "")
+    }))
   } else {
     config <- ._run_config(meta$call_args, list(
       package_version = meta$package_version,
@@ -363,7 +374,7 @@ archive_simulation <- function(sim_result, path) {
     items           = ca$items,
     factors         = lapply(ca$factors, keep_names),
     models          = ca$models,
-    system_prompt   = ca$system_prompt,
+    system_prompt   = keep_names(ca$system_prompt),
     provider        = ca$provider,
     host_url        = keep_names(ca$host_url),
     ellmer_params   = ca$ellmer_params,

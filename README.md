@@ -87,7 +87,7 @@ See `?example_sim` for how the data was made.
 
 ### Before your first real run
 
-- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `failure_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
+- Run a pilot (a few items, `iterations = 1`) and look at `results$data$failure_reason` and `failure_response`. A run whose calls fail (wrong model name, missing API key, server not running, answers that do not fit the schema) still completes; it warns at the end and reports `Total failed calls` in `print(results)`. Use `show_errors = TRUE` to see failures as they happen.
 - A model name that is wrong or not installed, or a local server that is not running, stops the run before the first call. For cloud providers, a missing API key or an unknown model name shows at the first call of that model, which then stops the run. A pilot run catches both before you start a long run.
 - Always set a stable checkpoint folder for long runs (`checkpoint = checkpoint_options(dir = ...)`). Progress is saved every `interval` calls and when the run stops (error or Ctrl-C); resume with `continue_simulation()`.
 - Use `call_order = "random_within_model"` (local models) or `"random"` (cloud APIs) so that changes over the course of a run do not line up with your conditions.

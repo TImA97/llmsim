@@ -24,18 +24,17 @@ i.e. combinations of model, system prompt, item and factor levels), the
 number of rows and columns of the data, the models, items, factors and
 iterations, and how long the run took.
 
-\strong{Failed calls} are calls that produced no valid answer, e.g. because
-the server was unreachable or the answer did not match the response
-schema. Their reason is in the \code{failure_reason} column, the model's
-complete answer (if one arrived) in \code{failure_response}.
+\strong{Total failed calls} are calls that produced no valid answer, e.g.
+because the server was unreachable, the answer did not match the
+response schema, or a numeric answer lay outside a \code{value_range}. Their
+reason is in the \code{failure_reason} column, the model's complete answer
+(if one arrived) in \code{failure_response}. Their answer fields are \code{NA};
+\code{\link[=missingness_report]{missingness_report()}} shows how many per model and condition.
 
-\strong{Values outside value_range} is shown only when numeric answers were
-rejected because they lay outside a \code{value_range} (set in
-\code{\link[=llm_simulation]{llm_simulation()}} or applied later with \code{\link[=apply_value_range]{apply_value_range()}}). Those
-values are \code{NA} and already counted in the two lines above.
-
-\strong{Missing responses} is the share of empty (\code{NA}) values in the response
-columns, i.e. the columns defined by your \code{response_schema}.
+\strong{outside value_range}, shown below the total, is the part of these
+calls whose numeric answer was rejected because it lay outside a
+\code{value_range} (set in \code{\link[=llm_simulation]{llm_simulation()}} or applied later with
+\code{\link[=apply_value_range]{apply_value_range()}}). It is shown only when there are such calls.
 
 \strong{Energy} is shown only when energy was measured during the run (see
 \code{track_energy} in \code{\link[=llm_simulation]{llm_simulation()}}).

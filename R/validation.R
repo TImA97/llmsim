@@ -329,3 +329,22 @@
        if (!is.null(hint)) paste0(" ", hint),
        call. = FALSE)
 }
+
+
+#' Check a ci_level argument
+#'
+#' A confidence level must be a single number strictly between 0 and 1: 0
+#' would give an interval of width zero, 1 an interval over all values.
+#'
+#' @param ci_level The value given.
+#'
+#' @return `invisible(NULL)`; an error otherwise.
+#'
+#' @noRd
+._check_ci_level <- function(ci_level) {
+  checkmate::assertNumber(ci_level, finite = TRUE)
+  if (ci_level <= 0 || ci_level >= 1) {
+    stop("ci_level must be strictly between 0 and 1, e.g. 0.95.", call. = FALSE)
+  }
+  invisible(NULL)
+}

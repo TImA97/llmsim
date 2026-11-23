@@ -8,6 +8,28 @@ test_that("._model_output_cols leaves out package, design, run and criterion col
   expect_equal(llmsim:::._model_output_cols(d, joined$metadata), c("rating", "label"))
 })
 
+test_that("._get_run_facts gives the overview values of print() and summary()", {
+  facts <- llmsim:::._get_run_facts(example_sim$data, example_sim$metadata)
+  expect_equal(facts$models,
+               paste(sort(unique(example_sim$data$model)), collapse = ", "))
+  expect_equal(facts$items, as.character(length(example_sim$metadata$call_args$items)))
+  expect_equal(facts$iterations, example_sim$metadata$call_args$iterations)
+  # example_sim was made with track_energy: shares per row and a kWh total
+  shares <- suppressWarnings(as.numeric(example_sim$data$energy_kwh_share))
+  expect_equal(facts$energy_values, shares)
+  expect_equal(facts$energy_total, sprintf("%.4f kWh", sum(shares, na.rm = TRUE)))
+  # no measured energy: NULL total, one NA per row
+  no_energy <- example_sim$data
+  no_energy$energy_kwh_share <- NULL
+  facts <- llmsim:::._get_run_facts(no_energy, example_sim$metadata)
+  expect_null(facts$energy_total)
+  expect_equal(facts$energy_values, rep(NA_real_, nrow(no_energy)))
+  # stripped items: count from the stored call arguments
+  stripped <- llmsim::remove_items(example_sim)
+  expect_equal(llmsim:::._get_run_facts(stripped$data, stripped$metadata)$items,
+               as.character(length(example_sim$metadata$call_args$items)))
+})
+
 test_that("._print_out_of_range reports rejected answers only when there are some", {
   clean <- example_sim$data
   clean$failure_reason <- NA_character_

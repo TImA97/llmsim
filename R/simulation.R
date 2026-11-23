@@ -967,9 +967,10 @@ llm_simulation <- function(design,
 #' The arguments every re-run takes unchanged from the stored ones
 #' (provider, server address, schema, value range, text shortening, retry,
 #' model settings, delay, energy tracking, call order), with the defaults
-#' for results of older package versions in one place. Each caller adds
-#' its own remaining arguments (design, iterations, seeds, checkpoint,
-#' item removal, messages) and overrides these where it changes them.
+#' for results of older package versions in one place, plus the given
+#' `design`. Each caller adds its own remaining arguments (iterations,
+#' seeds, checkpoint, item removal, messages) and overrides these where it
+#' changes them.
 #'
 #' @param call_args Named list of stored call arguments.
 #' @param design The `sim_design` for the new run

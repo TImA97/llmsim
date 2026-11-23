@@ -6,7 +6,7 @@
 \usage{
 aggregate_simulation(
   sim_result,
-  group_by = c("item"),
+  group_by = NULL,
   cols = NULL,
   fun = mean,
   na_rm = TRUE,
@@ -21,12 +21,15 @@ aggregate_simulation(
 \arguments{
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
-\item{group_by}{Names of the columns that define the groups, as a
-character vector. Default \code{"item"}: one group per item. Items are
-identified by the column \code{item_id}, their position in the \code{items} of
-the design (the item texts are in \code{result$metadata$call_args$items}). Examples: \code{"model"}, \code{c("model", "item")},
-\code{c("model", "style", "item")}. \code{NULL} or \code{""} returns the data
-unchanged, one row per call.}
+\item{group_by}{Names of the columns that define the groups, as a character
+vector. Default \code{NULL}: one group per item and combination of \code{model} and
+every setting that was varied, i.e. the factors of your design and
+\code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). \code{"item"} stands for the column \code{item_id}, the position of an item
+in the \code{items} of the design (the item texts are in
+\code{result$metadata$call_args$items}). Examples: \code{"model"}, \code{c("model", "item")}, \code{c("model", "style", "item")}. \code{""} returns the data unchanged,
+one row per call.}
 
 \item{cols}{Names of the columns to summarize, as a character vector,
 e.g. \code{"rating"}. Default \code{NULL} uses all numeric fields of your
@@ -79,8 +82,8 @@ number state of your R session is left unchanged. Only used with
 \code{boot = TRUE}. Default \code{NULL} (different draws each time).}
 }
 \value{
-With \code{group_by = NULL} or \code{""}: the result data, one row per
-call. Otherwise a data frame with one row per group: the \code{group_by}
+With \code{group_by = ""}: the result data, one row per call.
+Otherwise a data frame with one row per group: the \code{group_by}
 columns plus, for each summarized column \code{col} (e.g. \code{rating}):
 \itemize{
 \item \code{col_agg}: the result of \code{fun}, e.g. the mean rating;
@@ -109,9 +112,12 @@ own summary such as the median.
 \details{
 \strong{Grouping.} All calls with the same values in the \code{group_by} columns
 form one group, and each group becomes one row. Everything not named in
-\code{group_by} is pooled. With the default \code{group_by = "item"}, the ratings
-of all models, system prompts, factor levels and iterations are pooled
-per item. To keep models apart, use \code{group_by = c("model", "item")}.
+\code{group_by} is pooled. With the default \code{group_by = NULL}, each item gets
+one row per combination of model and varied settings, so only its
+iterations are pooled. With \code{group_by = "item"}, the ratings of all
+models, system prompts, factor levels and iterations are
+pooled per item; with \code{group_by = c("model", "item")}, those of all
+settings except the model.
 
 \strong{Standard error and confidence interval.} The standard error (SE)
 describes how precisely the group mean is known from the calls you
@@ -146,11 +152,11 @@ of an item in the item list) is treated as the same item in every run.
 Otherwise the function stops with an error.
 }
 \examples{
-# Mean rating per item (all models and levels of `example` pooled)
-aggregate_simulation(example_sim)
+# Mean rating per model, level of `example` and item
+head(aggregate_simulation(example_sim))
 
-# Mean rating per model and item
-head(aggregate_simulation(example_sim, group_by = c("model", "item")))
+# Mean rating per item, pooled over models and levels of `example`
+head(aggregate_simulation(example_sim, group_by = "item"))
 
 # Mean rating per model; the CI stays within the value range of the
 # run (1 to 9). NULL removes the limits.

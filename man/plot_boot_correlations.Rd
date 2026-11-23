@@ -8,7 +8,7 @@ plot_boot_correlations(
   sim_result = NULL,
   llm_col = NULL,
   criterion_col = NULL,
-  group_by = c("model"),
+  group_by = NULL,
   n_iter = NULL,
   repetitions = 100,
   seed = NULL,
@@ -45,15 +45,19 @@ string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
 added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message. Not
 used with \code{boot_correlations_result}.}
 
-\item{group_by}{Names of one to three columns to draw separate lines
-for, as a character vector. Default \code{"model"}. See Details for how
-they map to colors and panels, e.g. \code{c("model", "style")} gives one
-colored line per model and one panel per style. With \code{boot_correlations_result},
-the default is the grouping of the table (all its columns except the
-output columns such as \code{n_iter} and \code{correlation}); a \code{group_by} you
-give must be that of the \code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the
-column \code{item_id}) is accepted but not useful here, because each
-correlation is computed across the items.}
+\item{group_by}{Names of the columns to draw separate lines for, as a
+character vector. Default \code{NULL}: \code{model} plus every setting that was
+varied, i.e. the factors of your design and \code{system_prompt} where they
+have more than one value in the data (\code{temperature} only where it differs,
+e.g. between the runs of a combined result). See Details for how they map
+to colors and panels, e.g. \code{c("model", "style")} gives one colored line
+per model and one panel per style; \code{"model"} averages over all other
+settings. With \code{boot_correlations_result}, the default is the grouping of
+the table (all its columns except the output columns such as \code{n_iter} and
+\code{correlation}); a \code{group_by} you give must be that of the
+\code{\link[=boot_correlations]{boot_correlations()}} call. \code{"item"} (the column \code{item_id}) is accepted
+but not useful here, because each correlation is computed across the
+items.}
 
 \item{n_iter}{The numbers of iterations per item to show on the x axis,
 as a vector of whole numbers, e.g. \code{c(1, 2, 5, 10, 20)}. Default
@@ -77,9 +81,9 @@ with \code{boot_correlations_result}.}
 \item{x_scale}{How the x axis is spaced: \code{"linear"} (default), \code{"log2"},
 \code{"log10"} or \code{"categorical"} (see Details).}
 
-\item{facet_by}{Names of up to two \code{group_by} columns that split the
-plot into panels, e.g. \code{"style"}. With two columns the panels form a
-grid. Default \code{NULL} uses all \code{group_by} columns except \code{color_by}.
+\item{facet_by}{Names of \code{group_by} columns that split the plot into
+panels, e.g. \code{"style"} (see Details for the layout). Default \code{NULL}
+uses all \code{group_by} columns except \code{color_by}.
 Use \code{character(0)} for a single panel.}
 
 \item{color_by}{Name of the \code{group_by} column that sets the line color,
@@ -161,17 +165,23 @@ repetitions of the resampling (column \code{correlation} of
 \code{\link[=boot_correlations]{boot_correlations()}}). The error bars run from \code{boot_ci_lower} to
 \code{boot_ci_upper}: the percentile bootstrap interval in which the point's
 value would typically fall in a study with that many iterations per
-item. They are not a confidence interval of the point. Columns of the
-result that are not in \code{group_by} (e.g. a factor of your design) are
-averaged over, so they never produce extra lines; the interval then
-belongs to that average and is narrower than for each condition alone
-(see \code{\link[=boot_correlations]{boot_correlations()}}).
+item. They are not a confidence interval of the point. By default
+(\code{group_by = NULL}), every combination of model and varied settings gets
+its own line. Columns of the result that you leave out of \code{group_by}
+(e.g. a factor of your design) are averaged over, so they never produce
+extra lines; the interval then belongs to that average and is narrower
+than for each condition alone (see \code{\link[=boot_correlations]{boot_correlations()}}).
 
 \strong{Colors, lines and panels.} \code{color_by} sets the line color and
 \code{facet_by} splits the plot into panels. A \code{group_by} column that is
 neither \code{color_by} nor in \code{facet_by} gives separate lines in the same
-color. By default the first \code{group_by} column sets the color and the
-others make the panels.
+color. By default the first \code{group_by} column (the model) sets the
+color and the others make the panels: one column gives panels in rows,
+two a grid (first column in rows, second in columns), three or more
+panels in rows, each titled with all its values. A plot with more than
+30 panels gives a warning; average over a column by leaving it out of
+\code{group_by}, plot part of the data (see the advanced-features vignette),
+or set \code{color_by} to a factor.
 
 \strong{x axis.} \code{x_scale} decides how the numbers of iterations are spaced:
 \itemize{
@@ -197,13 +207,14 @@ it is small; \code{x_scale = "log10"} or \code{"categorical"} suits such steps.
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
 
-# One line per model (few repetitions to keep the example fast)
+# One line per model and one panel per level of `example` (the default;
+# few repetitions to keep the example fast)
 plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                        n_iter = c(1, 2, 5, 10, 20), repetitions = 20)
 
-# One panel per level of `example`, logarithmic x axis
+# One line per model, averaged over the levels of `example`; logarithmic x axis
 plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                       group_by = c("model", "example"), x_scale = "log2",
+                       group_by = "model", x_scale = "log2",
                        n_iter = c(1, 2, 4, 8, 16), repetitions = 20)
 
 # Plot a table computed before, so table and plot show the same numbers

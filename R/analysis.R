@@ -48,6 +48,45 @@
   intersect(cols, names(sim_result[["data"]]))
 }
 
+#' Default grouping: model and every setting that was varied
+#'
+#' Used when `group_by` is `NULL`. `model` is always included; system
+#' prompt, temperature and design factors only when they hold more than one
+#' value in the data, so that settings held constant add no column.
+#' `simulation_id` is left out: runs of a combined result that differ in a
+#' setting are kept apart by that setting's column, and runs that differ
+#' only in their iterations should be pooled (see `._runs_can_be_pooled()`).
+#'
+#' @param sim_result A sim_result object.
+#'
+#' @return Character vector of column names, starting with `"model"`.
+#'
+#' @noRd
+._varied_setting_cols <- function(sim_result) {
+  data <- sim_result[["data"]]
+  settings <- setdiff(._condition_cols(sim_result), c("model", "simulation_id"))
+  is_varied <- vapply(settings, function(col) length(unique(data[[col]])) > 1,
+                      logical(1))
+  c(intersect("model", names(data)), settings[is_varied])
+}
+
+#' Resolve the group_by argument of the analysis functions
+#'
+#' `NULL` becomes the default grouping (`._varied_setting_cols()`), and
+#' `"item"` stands for the column `item_id`.
+#'
+#' @param group_by The `group_by` argument.
+#' @param sim_result A sim_result object.
+#'
+#' @return Character vector of column names (or `group_by` unchanged when
+#'   it is not character, so that the caller's checks report it).
+#'
+#' @noRd
+._resolve_group_by <- function(group_by, sim_result) {
+  if (is.null(group_by)) return(._varied_setting_cols(sim_result))
+  ._resolve_item_alias(group_by, sim_result)
+}
+
 #' Row keys for grouping by several columns
 #'
 #' Unlike `==` comparisons, missing values form their own group.
@@ -123,15 +162,19 @@
 #' @details
 #' **How the values are computed.** The data are split into the smallest
 #' units that belong together: one iteration of one condition. A condition
-#' here is one combination of model, system prompt, temperature and factor
-#' levels, plus the run (`simulation_id`) in a combined result; unlike
+#' here is one combination of model, system prompt and factor levels (and
+#' temperature, where it differs between the runs of a combined result),
+#' plus the run (`simulation_id`) in a combined result; unlike
 #' `condition_id`, it does not include the item, because the correlation
 #' is computed across items. The
 #' `group_by` columns are added to this split as well. Within each unit,
 #' the model's ratings of all items are correlated with the criterion
 #' ratings of the same items. The correlations of all units that share
 #' the same `group_by` values are then averaged. With the default
-#' `group_by = "model"`, you get one averaged correlation per model.
+#' `group_by = NULL`, every combination of model and varied settings is
+#' its own group, so only iterations are averaged. With
+#' `group_by = "model"`, you get one correlation per model, averaged over
+#' all its system prompts and factor levels.
 #'
 #' **Precision of the average (`se`, `ci_lower`, `ci_upper`).** `se` is
 #' the standard error of `correlation`: the standard deviation of the
@@ -163,11 +206,15 @@
 #' @param criterion_col Name of the criterion column to compare with, as a
 #'   string, e.g. `"gold_rating"`. It must be one of the columns added by
 #'   [join_criterion()].
-#' @param group_by Names of the columns to report results for, as a
-#'   character vector. You get one row per combination of their values.
-#'   Default `"model"`. Use e.g. `c("model", "style")` to see each model
-#'   separately for each level of the factor `style`. `"item"` (the column `item_id`) is accepted but not useful here,
-#'   because each correlation is computed across the items.
+#' @param group_by Names of the columns to report results for, as a character
+#'   vector. You get one row per combination of their values. Default `NULL`:
+#'   `model` plus every setting that was varied, i.e. the factors of your
+#'   design and `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). Give e.g. `"model"` to average over all other settings, or
+#'   `c("model", "style")` to keep only the factor `style` apart. `"item"` (the
+#'   column `item_id`) is accepted but not useful here, because each
+#'   correlation is computed across the items.
 #' @param ci_level Confidence level of the intervals, a number between `0`
 #'   and `1`. Default `0.95` (95 percent intervals).
 #' @param min_n Smallest number of items (with both a model and a
@@ -201,21 +248,22 @@
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
 #'
-#' # One average correlation per model
+#' # One average correlation per model and level of the factor `example`
+#' # (the default: model and every varied setting)
 #' evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'
-#' # One average correlation per model and level of the factor `example`
+#' # One average correlation per model, averaged over the factor levels
 #' evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                      group_by = c("model", "example"))
+#'                      group_by = "model")
 #'
 evaluate_correlations <- function(sim_result,
                                  llm_col,
                                  criterion_col,
-                                 group_by = c("model"),
+                                 group_by = NULL,
                                  ci_level = 0.95,
                                  min_n = 3) {
   ## Validate function input
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+  group_by <- ._resolve_group_by(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   ._check_ci_level(ci_level)
   checkmate::assertInt(min_n, lower = 1)
@@ -336,16 +384,21 @@ evaluate_correlations <- function(sim_result,
 #'
 #' **Which calls are pooled.** All calls with the same `group_by` values
 #' are pooled, across all iterations, items and any conditions not named
-#' in `group_by`. With the default `group_by = "model"`, the MAE of a model
-#' covers all its system prompts, factor levels and iterations. Add those
-#' columns to `group_by` to see them separately. Calls without a model
-#' rating or without a criterion value are left out.
+#' in `group_by`. With the default `group_by = NULL`, every combination of
+#' model and varied settings is its own group, so the MAE covers its
+#' iterations and items. With `group_by = "model"`, the MAE of a model
+#' covers all its system prompts, factor levels and iterations. Calls
+#' without a model rating or without a criterion value are left out.
 #'
 #' @inheritParams evaluate_correlations
-#' @param group_by Names of the columns to report results for, as a
-#'   character vector. You get one row per combination of their values.
-#'   Default `"model"`. Use e.g. `c("model", "item")` for the errors of each
-#'   model on each item; `"item"` stands for the column `item_id`.
+#' @param group_by Names of the columns to report results for, as a character
+#'   vector. You get one row per combination of their values. Default `NULL`:
+#'   `model` plus every setting that was varied, i.e. the factors of your
+#'   design and `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). Give e.g. `"model"` to pool all other settings, or `c("model",
+#'   "item")` for the errors of each model on each item; `"item"` stands for
+#'   the column `item_id`.
 #'
 #' @return A data frame with one row per `group_by` combination and these
 #'   columns:
@@ -368,8 +421,8 @@ evaluate_correlations <- function(sim_result,
 evaluate_errors <- function(sim_result,
                            llm_col,
                            criterion_col,
-                           group_by = c("model")) {
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+                           group_by = NULL) {
+  group_by <- ._resolve_group_by(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
 
   data <- sim_result[["data"]]
@@ -429,8 +482,9 @@ evaluate_errors <- function(sim_result,
 #'
 #' **Which ratings are drawn together.** The ratings of an item are drawn
 #' only from the ratings this item received in one condition. A condition
-#' is one combination of model, system prompt, temperature and the levels
-#' of the design's factors (e.g. `example`). So ratings of different items,
+#' is one combination of model, system prompt and the levels of the
+#' design's factors (e.g. `example`), and of temperature where it differs
+#' between the runs of a combined result. So ratings of different items,
 #' and ratings from different conditions, are never mixed. In particular,
 #' an item's mean always comes from the ratings of one model; to average
 #' over models, leave `model` out of `group_by` in [boot_correlations()],
@@ -481,11 +535,14 @@ evaluate_errors <- function(sim_result,
 #' @inheritParams evaluate_correlations
 #' @param sim_result A `sim_result` object returned by [llm_simulation()]
 #'   (criterion columns are not needed).
-#' @param group_by Names of columns whose values are resampled separately,
-#'   as a character vector. Default `"model"`. Conditions (see Details) are
-#'   always resampled separately, so this matters only for further
-#'   columns, e.g. a column you added yourself. `"item"` stands for the
-#'   column `item_id`.
+#' @param group_by Names of columns whose values are resampled separately, as a
+#'   character vector. Default `NULL`: `model` plus every setting that was
+#'   varied, i.e. the factors of your design and `system_prompt` where they
+#'   have more than one value in the data (`temperature` only where it differs,
+#'   e.g. between the runs of a combined result). Conditions (see Details) are
+#'   always resampled separately, so this matters only for further columns,
+#'   e.g. a column you added yourself. `"item"` stands for the column
+#'   `item_id`.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
 #'   whole numbers. For example, `n_iter = c(1, 10)` simulates studies that
 #'   asked the model once and ten times per item. Default `NULL`: the steps
@@ -521,12 +578,12 @@ evaluate_errors <- function(sim_result,
 #'
 boot_means <- function(sim_result,
                        llm_col,
-                       group_by = c("model"),
+                       group_by = NULL,
                        n_iter = NULL,
                        repetitions = 100,
                        seed = NULL) {
   checkmate::assertClass(sim_result, "sim_result")
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+  group_by <- ._resolve_group_by(group_by, sim_result)
   checkmate::assertCharacter(llm_col, len = 1, any.missing = FALSE)
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertIntegerish(n_iter, min.len = 1, lower = 1, null.ok = TRUE)
@@ -767,15 +824,18 @@ boot_means <- function(sim_result,
 #' **How the values are computed.** For each `n_iter` value, the simulated
 #' item means of one repetition are correlated with the criterion across
 #' items (Pearson correlation). This happens separately for every
-#' condition: one combination of model, system prompt, temperature and
-#' factor levels (not including the item, because the correlation is
-#' computed across items). Runs of a combined result that differ only in
+#' condition: one combination of model, system prompt and factor levels,
+#' and of temperature where it differs between the runs of a combined
+#' result (not including the item, because the correlation is computed
+#' across items). Runs of a combined result that differ only in
 #' their iterations are one pool (see [boot_means()]); other runs are
 #' separate conditions. Within each repetition, the correlations of the
 #' conditions in a `group_by` combination are averaged (each condition
 #' counts equally). This gives one correlation per repetition and
-#' `group_by` combination, e.g. with `group_by = "model"` and four levels of
-#' a factor, the average of the model's four correlations. These values
+#' `group_by` combination. With the default `group_by = NULL`, each
+#' combination of model and varied settings is its own group, so nothing
+#' is averaged; with `group_by = "model"` and four levels of a factor, it
+#' is the average of the model's four correlations. These values
 #' are then summarized over the repetitions:
 #' * `correlation` is their mean.
 #' * `boot_ci_lower` and `boot_ci_upper` are their middle `ci_level` share
@@ -787,8 +847,9 @@ boot_means <- function(sim_result,
 #'   that covers all these conditions with `n_iter` iterations each and
 #'   reports the average of their correlations. Such an average varies
 #'   less than the correlation of a single condition, so the interval is
-#'   narrower than for each condition alone; with all conditions in
-#'   `group_by`, you get the interval per condition. Only the model's answers are resampled; the
+#'   narrower than for each condition alone; with the default
+#'   `group_by = NULL`, you get the interval per condition. Only the
+#'   model's answers are resampled; the
 #'   items stay the same, so the interval reflects the randomness of the
 #'   answers, not the choice of items. It does not get narrower with more
 #'   `repetitions`.
@@ -838,10 +899,14 @@ boot_means <- function(sim_result,
 #'   string, e.g. `"rating"`. Needed unless you supply `boot_means_result`.
 #' @param criterion_col Name of the criterion column to compare with, as a
 #'   string, e.g. `"gold_rating"`.
-#' @param group_by Names of the columns to report results for, as a
-#'   character vector. You get one curve per combination of their values.
-#'   Default `"model"`. `"item"` (the column `item_id`) is accepted but not useful here,
-#'   because each correlation is computed across the items.
+#' @param group_by Names of the columns to report results for, as a character
+#'   vector. You get one curve per combination of their values. Default `NULL`:
+#'   `model` plus every setting that was varied, i.e. the factors of your
+#'   design and `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). Give e.g. `"model"` to average the correlations over all other
+#'   settings (see Details). `"item"` (the column `item_id`) is accepted but
+#'   not useful here, because each correlation is computed across the items.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
 #'   whole numbers, e.g. `c(1, 5, 10, 25)`. Default `NULL`: the steps 1,
 #'   2, 5, 10, 20, 50, 100, ... up to the number of iterations you
@@ -890,14 +955,15 @@ boot_means <- function(sim_result,
 boot_correlations <- function(sim_result,
                              llm_col = NULL,
                              criterion_col,
-                             group_by = c("model"),
+                             group_by = NULL,
                              n_iter = NULL,
                              repetitions = NULL,
                              ci_level = 0.95,
                              seed = NULL,
                              boot_means_result = NULL,
                              min_n = 3) {
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+  checkmate::assertClass(sim_result, "sim_result")
+  group_by <- ._resolve_group_by(group_by, sim_result)
   ._check_ci_level(ci_level)
   checkmate::assertInt(min_n, lower = 1)
 
@@ -1072,8 +1138,11 @@ boot_correlations <- function(sim_result,
 #'
 #' @param sim_result A `sim_result` object returned by [llm_simulation()].
 #' @param group_by Names of the columns to count missing answers for, as a
-#'   character vector, e.g. `c("model", "system_prompt")`. Default `NULL`,
-#'   which uses `"model"` plus every factor of the design. `"item"` stands for the column `item_id`.
+#'   character vector, e.g. `c("model", "system_prompt")`. Default `NULL`:
+#'   `model` plus every setting that was varied, i.e. the factors of your
+#'   design and `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). `"item"` stands for the column `item_id`.
 #' @param threshold Share of missing answers above which a group is
 #'   flagged, a number between `0` and `1`. Default `0.1` (more than 10
 #'   percent missing).
@@ -1105,8 +1174,8 @@ missingness_report <- function(sim_result,
                                threshold = 0.1) {
 
   checkmate::assertClass(sim_result, "sim_result")
-  group_by <- ._resolve_item_alias(group_by, sim_result)
-  checkmate::assertCharacter(group_by, null.ok = TRUE, min.len = 1, unique = TRUE, any.missing = FALSE)
+  group_by <- ._resolve_group_by(group_by, sim_result)
+  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   checkmate::assertNumeric(threshold, lower = 0, upper = 1, len = 1)
 
   data <- sim_result[["data"]]
@@ -1115,16 +1184,9 @@ missingness_report <- function(sim_result,
   # schema-derived content columns. NA rates are computed over content columns
   # only, and the default grouping is "model" + the factor columns.
   # Criterion columns (from join_criterion()) are not model output.
-  factor_names <- ._get_factor_col_names(sim_result[["metadata"]], data)
   content_cols <- ._model_output_cols(data, sim_result[["metadata"]])
   if (length(content_cols) == 0) {
     stop("No schema-derived columns found in the result data.")
-  }
-
-  # Default grouping: model + factor columns
-  if (is.null(group_by)) {
-    group_by <- unique(c("model", factor_names))
-    group_by <- group_by[group_by %in% names(data)]
   }
 
   checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE)

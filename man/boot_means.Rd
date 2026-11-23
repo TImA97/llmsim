@@ -7,7 +7,7 @@
 boot_means(
   sim_result,
   llm_col,
-  group_by = c("model"),
+  group_by = NULL,
   n_iter = NULL,
   repetitions = 100,
   seed = NULL
@@ -20,11 +20,14 @@ boot_means(
 \item{llm_col}{Name of the column that holds the model's ratings, as a
 string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 
-\item{group_by}{Names of columns whose values are resampled separately,
-as a character vector. Default \code{"model"}. Conditions (see Details) are
-always resampled separately, so this matters only for further
-columns, e.g. a column you added yourself. \code{"item"} stands for the
-column \code{item_id}.}
+\item{group_by}{Names of columns whose values are resampled separately, as a
+character vector. Default \code{NULL}: \code{model} plus every setting that was
+varied, i.e. the factors of your design and \code{system_prompt} where they
+have more than one value in the data (\code{temperature} only where it differs,
+e.g. between the runs of a combined result). Conditions (see Details) are
+always resampled separately, so this matters only for further columns,
+e.g. a column you added yourself. \code{"item"} stands for the column
+\code{item_id}.}
 
 \item{n_iter}{The numbers of iterations to simulate, as a vector of
 whole numbers. For example, \code{n_iter = c(1, 10)} simulates studies that
@@ -79,8 +82,9 @@ values than the plain mean of all ratings.
 
 \strong{Which ratings are drawn together.} The ratings of an item are drawn
 only from the ratings this item received in one condition. A condition
-is one combination of model, system prompt, temperature and the levels
-of the design's factors (e.g. \code{example}). So ratings of different items,
+is one combination of model, system prompt and the levels of the
+design's factors (e.g. \code{example}), and of temperature where it differs
+between the runs of a combined result. So ratings of different items,
 and ratings from different conditions, are never mixed. In particular,
 an item's mean always comes from the ratings of one model; to average
 over models, leave \code{model} out of \code{group_by} in \code{\link[=boot_correlations]{boot_correlations()}},

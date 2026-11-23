@@ -12,7 +12,8 @@ object).}
 
 \item{group_by}{Names of the data columns to group by, as a character
 vector. One table row is made per combination of their values. Default
-\code{"model"}; e.g. \code{c("model", "temperature")} splits further.
+\code{"model"}; e.g. \code{c("model", "example")} splits further by the factor
+\code{example}.
 \code{"item"} stands for the column \code{item_id}.}
 
 \item{extrapolate}{Numbers to multiply the totals with for the

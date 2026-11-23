@@ -10,8 +10,11 @@ missingness_report(sim_result, group_by = NULL, threshold = 0.1)
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=llm_simulation]{llm_simulation()}}.}
 
 \item{group_by}{Names of the columns to count missing answers for, as a
-character vector, e.g. \code{c("model", "system_prompt")}. Default \code{NULL},
-which uses \code{"model"} plus every factor of the design. \code{"item"} stands for the column \code{item_id}.}
+character vector, e.g. \code{c("model", "system_prompt")}. Default \code{NULL}:
+\code{model} plus every setting that was varied, i.e. the factors of your
+design and \code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). \code{"item"} stands for the column \code{item_id}.}
 
 \item{threshold}{Share of missing answers above which a group is
 flagged, a number between \code{0} and \code{1}. Default \code{0.1} (more than 10

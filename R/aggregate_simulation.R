@@ -13,9 +13,12 @@
 #' @details
 #' **Grouping.** All calls with the same values in the `group_by` columns
 #' form one group, and each group becomes one row. Everything not named in
-#' `group_by` is pooled. With the default `group_by = "item"`, the ratings
-#' of all models, system prompts, factor levels and iterations are pooled
-#' per item. To keep models apart, use `group_by = c("model", "item")`.
+#' `group_by` is pooled. With the default `group_by = NULL`, each item gets
+#' one row per combination of model and varied settings, so only its
+#' iterations are pooled. With `group_by = "item"`, the ratings of all
+#' models, system prompts, factor levels and iterations are
+#' pooled per item; with `group_by = c("model", "item")`, those of all
+#' settings except the model.
 #'
 #' **Standard error and confidence interval.** The standard error (SE)
 #' describes how precisely the group mean is known from the calls you
@@ -50,12 +53,16 @@
 #' Otherwise the function stops with an error.
 #'
 #' @param sim_result A `sim_result` object returned by [llm_simulation()].
-#' @param group_by Names of the columns that define the groups, as a
-#'   character vector. Default `"item"`: one group per item. Items are
-#'   identified by the column `item_id`, their position in the `items` of
-#'   the design (the item texts are in `result$metadata$call_args$items`). Examples: `"model"`, `c("model", "item")`,
-#'   `c("model", "style", "item")`. `NULL` or `""` returns the data
-#'   unchanged, one row per call.
+#' @param group_by Names of the columns that define the groups, as a character
+#'   vector. Default `NULL`: one group per item and combination of `model` and
+#'   every setting that was varied, i.e. the factors of your design and
+#'   `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). `"item"` stands for the column `item_id`, the position of an item
+#'   in the `items` of the design (the item texts are in
+#'   `result$metadata$call_args$items`). Examples: `"model"`, `c("model",
+#'   "item")`, `c("model", "style", "item")`. `""` returns the data unchanged,
+#'   one row per call.
 #' @param cols Names of the columns to summarize, as a character vector,
 #'   e.g. `"rating"`. Default `NULL` uses all numeric fields of your
 #'   `response_schema` (columns added by the package, factor columns and
@@ -97,8 +104,8 @@
 #'   number state of your R session is left unchanged. Only used with
 #'   `boot = TRUE`. Default `NULL` (different draws each time).
 #'
-#' @return With `group_by = NULL` or `""`: the result data, one row per
-#'   call. Otherwise a data frame with one row per group: the `group_by`
+#' @return With `group_by = ""`: the result data, one row per call.
+#'   Otherwise a data frame with one row per group: the `group_by`
 #'   columns plus, for each summarized column `col` (e.g. `rating`):
 #'   * `col_agg`: the result of `fun`, e.g. the mean rating;
 #'   * `col_se`: its standard error;
@@ -118,11 +125,11 @@
 #' @export
 #'
 #' @examples
-#' # Mean rating per item (all models and levels of `example` pooled)
-#' aggregate_simulation(example_sim)
+#' # Mean rating per model, level of `example` and item
+#' head(aggregate_simulation(example_sim))
 #'
-#' # Mean rating per model and item
-#' head(aggregate_simulation(example_sim, group_by = c("model", "item")))
+#' # Mean rating per item, pooled over models and levels of `example`
+#' head(aggregate_simulation(example_sim, group_by = "item"))
 #'
 #' # Mean rating per model; the CI stays within the value range of the
 #' # run (1 to 9). NULL removes the limits.
@@ -136,7 +143,7 @@
 #'                      boot = TRUE, repetitions = 200)
 #'
 aggregate_simulation <- function(sim_result,
-                                 group_by = c("item"),
+                                 group_by = NULL,
                                  cols = NULL,
                                  fun = mean,
                                  na_rm = TRUE,
@@ -155,9 +162,11 @@ aggregate_simulation <- function(sim_result,
 
   data <- sim_result[["data"]]
   # No grouping: the data as it is
-  if (is.null(group_by) || identical(group_by, "")) {
+  if (identical(group_by, "")) {
     return(data)
   }
+  # Default: one group per item and combination of varied settings
+  if (is.null(group_by)) group_by <- c(._varied_setting_cols(sim_result), "item_id")
   ._warn_formula_ci(fun_label, boot, ci_level)
   group_by <- ._check_aggregate_groups(group_by, sim_result)
   fun <- ._ensure_function(fun)
@@ -269,7 +278,8 @@ aggregate_simulation <- function(sim_result,
 #' columns exist. Grouping by item in a combined result needs the same
 #' items in the same order in every run.
 #'
-#' @param group_by The `group_by` argument (not `NULL` or `""`).
+#' @param group_by The `group_by` argument (not `NULL` or `""`, which are
+#'   handled before).
 #' @param sim_result The result.
 #'
 #' @return The prepared `group_by`.

@@ -273,7 +273,7 @@ For each group, returns the mean absolute error (`mae`) and the root mean square
 missingness_report(results, threshold = 0.1)
 ```
 
-Reports the NA rate for schema-derived columns grouped by model and factor columns, flagging combinations where the NA rate exceeds a threshold. The column `n_out_of_range` counts calls whose answer was rejected by a `value_range` (these are also part of `n_na`).
+Reports the NA rate for schema-derived columns grouped by model and every varied setting (factors and system prompts with more than one value), flagging combinations where the NA rate exceeds a threshold. The column `n_out_of_range` counts calls whose answer was rejected by a `value_range` (these are also part of `n_na`).
 
 ### Mean Ratings per Group
 
@@ -281,7 +281,7 @@ Reports the NA rate for schema-derived columns grouped by model and factor colum
 aggregate_simulation(results, group_by = c("model", "item"))
 ```
 
-Returns one row per group with the mean rating, its standard error, confidence interval and the number of ratings. Other summaries (e.g. `fun = median`, with `boot = TRUE` for the uncertainty) are possible.
+Returns one row per group with the mean rating, its standard error, confidence interval and the number of ratings. Other summaries are set with `fun` (e.g. `fun = median`); `boot = TRUE` computes the standard error and confidence interval with the bootstrap.
 
 ### How Many Iterations Are Needed?
 
@@ -290,6 +290,7 @@ stability <- boot_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
+  group_by = "model",
   n_iter = c(1, 2, 3)
 )
 plot_boot_correlations(boot_correlations_result = stability)

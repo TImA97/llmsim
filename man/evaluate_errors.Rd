@@ -4,7 +4,7 @@
 \alias{evaluate_errors}
 \title{Measure how far model ratings are from criterion values}
 \usage{
-evaluate_errors(sim_result, llm_col, criterion_col, group_by = c("model"))
+evaluate_errors(sim_result, llm_col, criterion_col, group_by = NULL)
 }
 \arguments{
 \item{sim_result}{A \code{sim_result} object returned by \code{\link[=join_criterion]{join_criterion()}},
@@ -17,10 +17,13 @@ string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 string, e.g. \code{"gold_rating"}. It must be one of the columns added by
 \code{\link[=join_criterion]{join_criterion()}}.}
 
-\item{group_by}{Names of the columns to report results for, as a
-character vector. You get one row per combination of their values.
-Default \code{"model"}. Use e.g. \code{c("model", "item")} for the errors of each
-model on each item; \code{"item"} stands for the column \code{item_id}.}
+\item{group_by}{Names of the columns to report results for, as a character
+vector. You get one row per combination of their values. Default \code{NULL}:
+\code{model} plus every setting that was varied, i.e. the factors of your
+design and \code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). Give e.g. \code{"model"} to pool all other settings, or \code{c("model", "item")} for the errors of each model on each item; \code{"item"} stands for
+the column \code{item_id}.}
 }
 \value{
 A data frame with one row per \code{group_by} combination and these
@@ -59,10 +62,11 @@ MAE, so an RMSE well above the MAE points to a few large misses.
 
 \strong{Which calls are pooled.} All calls with the same \code{group_by} values
 are pooled, across all iterations, items and any conditions not named
-in \code{group_by}. With the default \code{group_by = "model"}, the MAE of a model
-covers all its system prompts, factor levels and iterations. Add those
-columns to \code{group_by} to see them separately. Calls without a model
-rating or without a criterion value are left out.
+in \code{group_by}. With the default \code{group_by = NULL}, every combination of
+model and varied settings is its own group, so the MAE covers its
+iterations and items. With \code{group_by = "model"}, the MAE of a model
+covers all its system prompts, factor levels and iterations. Calls
+without a model rating or without a criterion value are left out.
 }
 \examples{
 joined <- join_criterion(example_sim, example_criterion,

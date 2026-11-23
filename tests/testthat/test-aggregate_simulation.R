@@ -45,10 +45,10 @@ build_test_sim <- function(n_items = 5, n_models = 2, n_iter = 3, n_factors = 2)
   )
 }
 
-test_that("default aggregation groups by item", {
+test_that("group_by = \"item\" pools everything else per item", {
   sim <- build_test_sim(n_items = 5, n_models = 2, n_iter = 3, n_factors = 2)
 
-  result <- aggregate_simulation(sim)
+  result <- aggregate_simulation(sim, group_by = "item")
 
   expect_equal(nrow(result), 5L)
   expect_true("item_id" %in% names(result))
@@ -120,10 +120,10 @@ test_that("ci_level = NULL skips CI columns", {
   expect_false("rating_ci_lower" %in% names(result))
 })
 
-test_that("group_by = NULL returns raw data", {
+test_that("group_by = \"\" returns raw data", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
-  result <- aggregate_simulation(sim, group_by = NULL)
+  result <- aggregate_simulation(sim, group_by = "")
 
   expect_equal(nrow(result), nrow(sim$data))
   expect_equal(names(result), names(sim$data))
@@ -470,7 +470,7 @@ test_that("combined sim_result excludes factor columns from content", {
 
   combined <- combine_simulations(sim_a, sim_b)
 
-  result <- aggregate_simulation(combined)
+  result <- aggregate_simulation(combined, group_by = "item")
 
   # Factor columns (e.g. 'example') are excluded from aggregated content;
   # only rating_agg (the numeric schema-derived column) should appear alongside item_id.

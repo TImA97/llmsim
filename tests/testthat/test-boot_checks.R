@@ -12,7 +12,7 @@ test_that("n_iter values above a condition's iterations are left out for it only
   j$data <- j$data[!(j$data$model == "llama3.1:8b" & j$data$iteration > 5), ]
   expect_warning(
     r <- llmsim::boot_correlations(j, "rating", "gold_rating", n_iter = c(1, 5, 20),
-                                   repetitions = 10, seed = 1),
+                                   group_by = "model", repetitions = 10, seed = 1),
     "model = llama3.1:8b, example = both_anchors \\(5\\)"
   )
   expect_equal(r$n_iter[r$model == "llama3.1:8b"], c(1, 5))
@@ -40,7 +40,7 @@ test_that("boot_means_result split by a column outside group_by is refused", {
                            n_iter = c(1, 5), repetitions = 5, seed = 1)
   expect_error(
     llmsim::boot_correlations(j, criterion_col = "gold_rating", boot_means_result = bm),
-    "split by half, which is not in group_by.*group_by = c\\(\"model\", \"half\"\\)"
+    "split by half, which is not in group_by.*group_by = c\\(\"model\", \"example\", \"half\"\\)"
   )
   # with the matching group_by each half is correlated over the 20 items
   r <- llmsim::boot_correlations(j, criterion_col = "gold_rating",
@@ -200,7 +200,7 @@ test_that("boot_correlations() reaches 40 iterations for a run extended by 20", 
   j <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
   both <- llmsim::combine_simulations(j, j)
   r <- llmsim::boot_correlations(both, "rating", "gold_rating", n_iter = c(1, 40),
-                                 repetitions = 5, seed = 1)
+                                 group_by = "model", repetitions = 5, seed = 1)
   expect_equal(sort(unique(r$n_iter)), c(1, 40))
   expect_equal(nrow(r), 3 * 2)
 })
@@ -218,7 +218,7 @@ test_that("a condition with fewer iterations than every n_iter is left out with 
   j <- llmsim::join_criterion(s, example_criterion, key_col = "item_text")
   expect_warning(
     bc <- llmsim::boot_correlations(j, "rating", "gold_rating", n_iter = c(10, 20),
-                                    repetitions = 5, seed = 1),
+                                    group_by = "model", repetitions = 5, seed = 1),
     "left out entirely")
   expect_equal(nrow(bc), 3 * 2)
 })

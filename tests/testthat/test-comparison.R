@@ -651,11 +651,12 @@ test_that("boot_correlations errors on combined result with different item sets"
 test_that("evaluate_correlations and boot_correlations share their column names", {
   res <- mock_sim_result_varying()
   joined <- get_joined(res)
-  ev <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
+  ev <- evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
+                              group_by = "model")
   expect_equal(names(ev), c("model", "correlation", "se", "ci_lower", "ci_upper",
                             "avg_ci_lower", "avg_ci_upper", "n"))
   bt <- boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                          n_iter = c(1, 5), repetitions = 20, seed = 42)
+                          group_by = "model", n_iter = c(1, 5), repetitions = 20, seed = 42)
   expect_equal(names(bt), c("model", "n_iter", "correlation", "se", "ci_lower",
                             "ci_upper", "boot_ci_lower", "boot_ci_upper", "n"))
 

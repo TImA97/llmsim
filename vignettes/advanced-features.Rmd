@@ -683,11 +683,12 @@ plot_correlations(
   joined,
   llm_col = "rating",
   criterion_col = "gold_rating",
+  group_by = "model",
   colors = c("gemma3:4b" = "purple", "gemma3:12b" = "purple", "llama3.1:8b" = "orange")
 )
 ```
 
-**Panels.** `facet_by` chooses the columns that split the plot into panels (up to two; two form a grid), and `color_by` the column that sets the color. Here each model gets a panel and the levels of `example` are colored; a logarithmic x axis and a narrower y range make the lines easier to tell apart. The plot functions return `ggplot2` objects, so the panel layout can be changed afterwards, e.g. into one row:
+**Panels.** `facet_by` chooses the columns that split the plot into panels (one column: panels in rows; two: a grid; three or more: panels in rows, each titled with all its values), and `color_by` the column that sets the color; both can only use `group_by` columns. Here `group_by = c("model", "example")` (for this data also the default) gives one line per model and level of `example`; `facet_by = "model"` puts each model in its own panel and `color_by = "example"` colors the levels of `example`. A logarithmic x axis and a narrower y range make the lines easier to tell apart. The plot functions return `ggplot2` objects, so the panel layout can be changed afterwards, e.g. into one row:
 
 ```{r, fig.asp = 0.45}
 plot_boot_correlations(

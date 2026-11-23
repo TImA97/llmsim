@@ -8,7 +8,7 @@ boot_correlations(
   sim_result,
   llm_col = NULL,
   criterion_col,
-  group_by = c("model"),
+  group_by = NULL,
   n_iter = NULL,
   repetitions = NULL,
   ci_level = 0.95,
@@ -27,10 +27,14 @@ string, e.g. \code{"rating"}. Needed unless you supply \code{boot_means_result}.
 \item{criterion_col}{Name of the criterion column to compare with, as a
 string, e.g. \code{"gold_rating"}.}
 
-\item{group_by}{Names of the columns to report results for, as a
-character vector. You get one curve per combination of their values.
-Default \code{"model"}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
-because each correlation is computed across the items.}
+\item{group_by}{Names of the columns to report results for, as a character
+vector. You get one curve per combination of their values. Default \code{NULL}:
+\code{model} plus every setting that was varied, i.e. the factors of your
+design and \code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). Give e.g. \code{"model"} to average the correlations over all other
+settings (see Details). \code{"item"} (the column \code{item_id}) is accepted but
+not useful here, because each correlation is computed across the items.}
 
 \item{n_iter}{The numbers of iterations to simulate, as a vector of
 whole numbers, e.g. \code{c(1, 5, 10, 25)}. Default \code{NULL}: the steps 1,
@@ -102,15 +106,18 @@ true values).
 \strong{How the values are computed.} For each \code{n_iter} value, the simulated
 item means of one repetition are correlated with the criterion across
 items (Pearson correlation). This happens separately for every
-condition: one combination of model, system prompt, temperature and
-factor levels (not including the item, because the correlation is
-computed across items). Runs of a combined result that differ only in
+condition: one combination of model, system prompt and factor levels,
+and of temperature where it differs between the runs of a combined
+result (not including the item, because the correlation is computed
+across items). Runs of a combined result that differ only in
 their iterations are one pool (see \code{\link[=boot_means]{boot_means()}}); other runs are
 separate conditions. Within each repetition, the correlations of the
 conditions in a \code{group_by} combination are averaged (each condition
 counts equally). This gives one correlation per repetition and
-\code{group_by} combination, e.g. with \code{group_by = "model"} and four levels of
-a factor, the average of the model's four correlations. These values
+\code{group_by} combination. With the default \code{group_by = NULL}, each
+combination of model and varied settings is its own group, so nothing
+is averaged; with \code{group_by = "model"} and four levels of a factor, it
+is the average of the model's four correlations. These values
 are then summarized over the repetitions:
 \itemize{
 \item \code{correlation} is their mean.
@@ -123,8 +130,9 @@ is an average over conditions: the interval then refers to a study
 that covers all these conditions with \code{n_iter} iterations each and
 reports the average of their correlations. Such an average varies
 less than the correlation of a single condition, so the interval is
-narrower than for each condition alone; with all conditions in
-\code{group_by}, you get the interval per condition. Only the model's answers are resampled; the
+narrower than for each condition alone; with the default
+\code{group_by = NULL}, you get the interval per condition. Only the
+model's answers are resampled; the
 items stay the same, so the interval reflects the randomness of the
 answers, not the choice of items. It does not get narrower with more
 \code{repetitions}.

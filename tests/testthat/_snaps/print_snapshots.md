@@ -8,8 +8,8 @@
         Models              : model-a, model-b
         Items               : 3
         System Prompts      : 1
-        Factors: 
-            example: 2 levels: none, anchor
+        Factors:
+          example: 2 levels: none, anchor
 
 # print.sim_result output is stable
 
@@ -17,17 +17,16 @@
       print(res)
     Output
       sim_result object
-        Number of conditions: 12
-        Rows:       24
-        Columns:    18
-        Models:     model-a, model-b
-        Items:      3
-        Factors: 
-          example:      2 levels
-        Iterations: 2
-        Failed calls: 1 of 24 (4.2%); see failure_reason, failure_response
-        Missing responses: 4.2%
-        Duration:   <time>
+        Number of conditions : 12
+        Rows                 : 24
+        Columns              : 18
+        Models               : model-a, model-b
+        Items                : 3
+        Factors:
+          example: 2 levels: none, anchor
+        Iterations           : 2
+        Total failed calls   : 1 of 24 (4.2%); see failure_reason, failure_response
+        Duration             : <time>
 
 # summary.sim_result output is stable
 
@@ -36,23 +35,22 @@
     Output
       Summary of simulation
       ---------------------
-        Package:   llmsim <version>
-        R:         <R version>
-        Run:       <time>
-        Duration:  <time>
-        Items:     3
+        Package   : llmsim <version>
+        R         : <R version>
+        Run       : <time>
+        Duration  : <time>
+        Items     : 3
         Iterations: 2
-        Models:    model-a, model-b
-        example:      2 levels
+        Models    : model-a, model-b
+        Factors:
+          example: 2 levels: none, anchor
       
       Missingness report:
-      # A tibble: 4 x 7
-        model   example     n  n_na n_out_of_range na_rate flagged
-        <fct>   <fct>   <int> <int>          <int>   <dbl> <lgl>  
-      1 model-a none        6     1              0   0.167 TRUE   
-      2 model-a anchor      6     0              0   0     FALSE  
-      3 model-b none        6     0              0   0     FALSE  
-      4 model-b anchor      6     0              0   0     FALSE  
+         model example n n_na n_out_of_range na_rate flagged
+       model-a    none 6    1              0   0.167    TRUE
+       model-a  anchor 6    0              0   0.000   FALSE
+       model-b    none 6    0              0   0.000   FALSE
+       model-b  anchor 6    0              0   0.000   FALSE
       
       Summary statistics (across all items):
         column      mean  med   sd   se       95% CI 
@@ -105,14 +103,15 @@
       print(combined)
     Output
       sim_result object
-        Number of conditions: 24
-        Rows:       48
-        Columns:    19
-        Models:     model-a, model-b
-        Simulations: 2
+        Number of conditions : 24
+        Rows                 : 48
+        Columns              : 19
+        Models               : model-a, model-b
+        Simulations          : 2
           sim 1: 3 items, 2 iterations, 24 rows
           sim 2: 3 items, 2 iterations, 24 rows
-        Failed calls: 2 of 48 (4.2%); see failure_reason, failure_response
-        Missing responses: 4.2%
-        Durations:  <time>
+        Factors:
+          example: 2 levels: none, anchor
+        Total failed calls   : 2 of 48 (4.2%); see failure_reason, failure_response
+        Durations            : <time>
 

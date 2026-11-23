@@ -232,19 +232,20 @@ This answers the question: *what do the LLM ratings look like when grouped by it
 
 ```{r}
 # Per-item mean with SE and 95% CI
-aggregate_simulation(results)
+aggregate_simulation(results, group_by = "item")
 
 # Group by model and the example factor
 aggregate_simulation(results, group_by = c("model", "example"))
 
-# A non-mean statistic (use the bootstrap for a valid SE/CI)
-aggregate_simulation(results, fun = median, boot = TRUE)
+# The median, with SE and CI from the bootstrap
+aggregate_simulation(results, group_by = "item", fun = median, boot = TRUE)
 
 # CI without limits
-aggregate_simulation(results, ci_lower_bound = NULL, ci_upper_bound = NULL)
+aggregate_simulation(results, group_by = "item", ci_lower_bound = NULL,
+                     ci_upper_bound = NULL)
 ```
 
-For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. The default `group_by = "item"` groups by item: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. The analytic standard error is only exact for the mean, so set **`boot = TRUE`** for statistics like `median` to estimate the SE and CI from the percentile bootstrap (the function issues a warning otherwise; `repetitions` sets the number of bootstrap draws, default 1000). The CI of a mean or median is kept within the `value_range` of the run (here 1 to 9), and a message says so. **`ci_lower_bound`** and **`ci_upper_bound`** set other limits (numbers) or none (`NULL`).
+For a scalar statistic this returns one row per group with `rating_agg`, `rating_se`, `rating_ci_lower`, `rating_ci_upper`, and `rating_n`. `group_by = "item"` groups by item, pooling the ratings of all models and levels of `example`: `"item"` stands for the column `item_id`, which holds the position of the item in `items`. Without `group_by`, each item gets one row per model and level of `example` (the default of all analysis functions: the model and every setting that was varied). `fun` sets the summary (default `mean`), e.g. `median`. With **`boot = TRUE`**, the SE and CI come from the percentile bootstrap; `repetitions` sets the number of bootstrap draws (default 1000). The CI of a mean or median is kept within the `value_range` of the run (here 1 to 9), and a message says so. **`ci_lower_bound`** and **`ci_upper_bound`** set other limits (numbers) or none (`NULL`).
 
 ## Join Criterion Data
 

@@ -49,7 +49,7 @@ test_that("._check_color_by and ._check_facet_by accept only group_by columns", 
   expect_error(llmsim:::._check_color_by("ex", "model"), "color_by must be one of the group_by")
   expect_null(llmsim:::._check_facet_by(character(0), "model"))
   expect_error(llmsim:::._check_facet_by("ex", "model"), "facet_by columns must be part of group_by: ex")
-  expect_error(llmsim:::._check_facet_by(c("a", "b", "c"), c("a", "b", "c")), "length <= 2")
+  expect_null(llmsim:::._check_facet_by(c("a", "b", "c"), c("a", "b", "c")))
 })
 
 test_that("._as_groups turns numbers into groups and leaves text alone", {

@@ -8,7 +8,7 @@ evaluate_correlations(
   sim_result,
   llm_col,
   criterion_col,
-  group_by = c("model"),
+  group_by = NULL,
   ci_level = 0.95,
   min_n = 3
 )
@@ -24,11 +24,15 @@ string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 string, e.g. \code{"gold_rating"}. It must be one of the columns added by
 \code{\link[=join_criterion]{join_criterion()}}.}
 
-\item{group_by}{Names of the columns to report results for, as a
-character vector. You get one row per combination of their values.
-Default \code{"model"}. Use e.g. \code{c("model", "style")} to see each model
-separately for each level of the factor \code{style}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
-because each correlation is computed across the items.}
+\item{group_by}{Names of the columns to report results for, as a character
+vector. You get one row per combination of their values. Default \code{NULL}:
+\code{model} plus every setting that was varied, i.e. the factors of your
+design and \code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). Give e.g. \code{"model"} to average over all other settings, or
+\code{c("model", "style")} to keep only the factor \code{style} apart. \code{"item"} (the
+column \code{item_id}) is accepted but not useful here, because each
+correlation is computed across the items.}
 
 \item{ci_level}{Confidence level of the intervals, a number between \code{0}
 and \code{1}. Default \code{0.95} (95 percent intervals).}
@@ -77,15 +81,19 @@ true values).
 \details{
 \strong{How the values are computed.} The data are split into the smallest
 units that belong together: one iteration of one condition. A condition
-here is one combination of model, system prompt, temperature and factor
-levels, plus the run (\code{simulation_id}) in a combined result; unlike
+here is one combination of model, system prompt and factor levels (and
+temperature, where it differs between the runs of a combined result),
+plus the run (\code{simulation_id}) in a combined result; unlike
 \code{condition_id}, it does not include the item, because the correlation
 is computed across items. The
 \code{group_by} columns are added to this split as well. Within each unit,
 the model's ratings of all items are correlated with the criterion
 ratings of the same items. The correlations of all units that share
 the same \code{group_by} values are then averaged. With the default
-\code{group_by = "model"}, you get one averaged correlation per model.
+\code{group_by = NULL}, every combination of model and varied settings is
+its own group, so only iterations are averaged. With
+\code{group_by = "model"}, you get one correlation per model, averaged over
+all its system prompts and factor levels.
 
 \strong{Precision of the average (\code{se}, \code{ci_lower}, \code{ci_upper}).} \code{se} is
 the standard error of \code{correlation}: the standard deviation of the
@@ -114,12 +122,13 @@ the whole row is \code{NA}.
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
 
-# One average correlation per model
+# One average correlation per model and level of the factor `example`
+# (the default: model and every varied setting)
 evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
-# One average correlation per model and level of the factor `example`
+# One average correlation per model, averaged over the factor levels
 evaluate_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                     group_by = c("model", "example"))
+                     group_by = "model")
 
 }
 \seealso{

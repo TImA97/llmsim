@@ -451,8 +451,8 @@ test_that("narrowed y_limits keep error bars that reach past them", {
   # llama3.1:8b at n_iter = 1: boot_ci_lower about 0.38
   p <- llmsim::plot_boot_correlations(joined, llm_col = "rating",
                                       criterion_col = "gold_rating",
-                                      n_iter = c(1, 5), repetitions = 50, seed = 1,
-                                      y_limits = c(0.6, 1))
+                                      group_by = "model", n_iter = c(1, 5),
+                                      repetitions = 50, seed = 1, y_limits = c(0.6, 1))
   expect_no_warning(built <- ggplot2::ggplot_build(p))
   layer_types <- vapply(p$layers, function(l) class(l$geom)[1], character(1))
   bars <- built$data[[which(layer_types == "GeomErrorbar")]]

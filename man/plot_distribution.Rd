@@ -22,10 +22,11 @@ field of your \code{response_schema}. Default \code{"rating"}. Missing values
 (\code{NA}, e.g. from failed calls or answers outside a \code{value_range}) are
 left out.}
 
-\item{facet_by}{Names of up to two columns that split the plot into
-panels, as a character vector, e.g. \code{"model"} (one panel per model) or
+\item{facet_by}{Names of the columns that split the plot into panels,
+as a character vector, e.g. \code{"model"} (one panel per model) or
 \code{c("model", "example")} (a grid: models in rows, levels of \code{example}
-in columns). Default \code{NULL} (one panel).}
+in columns). With three or more columns, the panels are arranged in
+rows, each titled with all its values. Default \code{NULL} (one panel).}
 
 \item{geom}{Kind of plot: \code{"histogram"} (default) or \code{"density"}.}
 

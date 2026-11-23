@@ -960,7 +960,8 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'   object).
 #' @param group_by Names of the data columns to group by, as a character
 #'   vector. One table row is made per combination of their values. Default
-#'   `"model"`; e.g. `c("model", "temperature")` splits further.
+#'   `"model"`; e.g. `c("model", "example")` splits further by the factor
+#'   `example`.
 #'   `"item"` stands for the column `item_id`.
 #' @param extrapolate Numbers to multiply the totals with for the
 #'   extrapolation table (see above). Default `c(2, 5, 10)`. Use `NULL` to

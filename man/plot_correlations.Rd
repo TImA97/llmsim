@@ -8,7 +8,7 @@ plot_correlations(
   sim_result,
   llm_col,
   criterion_col = NULL,
-  group_by = c("model"),
+  group_by = NULL,
   facet_by = NULL,
   color_by = NULL,
   colors = NULL,
@@ -38,16 +38,20 @@ string, e.g. \code{"rating"}.}
 string, e.g. \code{"gold_rating"}. Default \code{NULL} uses the first column
 added by \code{\link[=join_criterion]{join_criterion()}} and tells you which one in a message.}
 
-\item{group_by}{Names of one to three columns to compute correlations
-for, as a character vector. You get one point per combination of
-their values. The first column is shown on the x axis. Default
-\code{"model"}. \code{"item"} (the column \code{item_id}) is accepted but not useful here,
-because each correlation is computed across the items.}
+\item{group_by}{Names of the columns to compute correlations for, as a
+character vector. You get one point per combination of their values. The
+first column is shown on the x axis. Default \code{NULL}: \code{model} plus every
+setting that was varied, i.e. the factors of your design and
+\code{system_prompt} where they have more than one value in the data
+(\code{temperature} only where it differs, e.g. between the runs of a combined
+result). \code{"model"} averages over all other settings. \code{"item"} (the column
+\code{item_id}) is accepted but not useful here, because each correlation is
+computed across the items.}
 
-\item{facet_by}{Names of up to two \code{group_by} columns that split the
-plot into panels, e.g. \code{"style"}. With two columns the panels form a
-grid. The x axis column is ignored here. Default \code{NULL} uses all
-\code{group_by} columns except the first.}
+\item{facet_by}{Names of \code{group_by} columns that split the plot into
+panels, e.g. \code{"style"} (see Details for the layout). The x axis column
+is ignored here. Default \code{NULL} uses all \code{group_by} columns except the
+first.}
 
 \item{color_by}{Name of the column that sets the point color, as a
 string. Must be one of the \code{group_by} columns. Default \code{NULL}: \code{model}
@@ -129,18 +133,25 @@ because of the limited number of items.
 }
 
 \strong{Axes, colors and panels.} The first \code{group_by} column is on the x
-axis. \code{color_by} sets the point color. \code{facet_by} splits the plot into
-panels. A \code{group_by} column that is neither on the x axis nor in
-\code{facet_by} shows up as several points at the same x position.
+axis; by default (\code{group_by = NULL}) that is the model, and every
+further setting that was varied makes the panels. \code{color_by} sets the
+point color. \code{facet_by} splits the plot into panels: one column gives
+panels in rows, two a grid (first column in rows, second in columns),
+three or more panels in rows, each titled with all its values. A plot
+with more than 30 panels gives a warning; average over a column by
+leaving it out of \code{group_by}, or plot part of the data. A \code{group_by}
+column that is neither on the x axis nor in \code{facet_by} shows up as
+several points at the same x position.
 }
 \examples{
 joined <- join_criterion(example_sim, example_criterion,
                          key_col = "item_text", add_cols = "gold_rating")
 
+# One point per model, one panel per level of `example` (the default)
 plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 
-# One point per model, one panel per level of `example`
+# One point per model, averaged over the levels of `example`
 plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-                  group_by = c("model", "example"))
+                  group_by = "model")
 
 }

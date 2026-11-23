@@ -31,8 +31,8 @@ test_that("with na_rm = FALSE, SE and interval are NA where the summary is NA", 
   expect_false(is.na(a$rating_se[a$model == "gemma3:12b"]))
 })
 
-test_that("aggregate_simulation(group_by = NULL) gives no interval warning", {
-  expect_no_warning(llmsim::aggregate_simulation(example_sim, group_by = NULL, fun = median))
+test_that("aggregate_simulation(group_by = \"\") gives no interval warning", {
+  expect_no_warning(llmsim::aggregate_simulation(example_sim, group_by = "", fun = median))
 })
 
 test_that("value-range messages show values just outside a bound exactly", {

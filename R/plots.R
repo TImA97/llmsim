@@ -101,17 +101,23 @@
 #' [boot_correlations()]). The error bars run from `boot_ci_lower` to
 #' `boot_ci_upper`: the percentile bootstrap interval in which the point's
 #' value would typically fall in a study with that many iterations per
-#' item. They are not a confidence interval of the point. Columns of the
-#' result that are not in `group_by` (e.g. a factor of your design) are
-#' averaged over, so they never produce extra lines; the interval then
-#' belongs to that average and is narrower than for each condition alone
-#' (see [boot_correlations()]).
+#' item. They are not a confidence interval of the point. By default
+#' (`group_by = NULL`), every combination of model and varied settings gets
+#' its own line. Columns of the result that you leave out of `group_by`
+#' (e.g. a factor of your design) are averaged over, so they never produce
+#' extra lines; the interval then belongs to that average and is narrower
+#' than for each condition alone (see [boot_correlations()]).
 #'
 #' **Colors, lines and panels.** `color_by` sets the line color and
 #' `facet_by` splits the plot into panels. A `group_by` column that is
 #' neither `color_by` nor in `facet_by` gives separate lines in the same
-#' color. By default the first `group_by` column sets the color and the
-#' others make the panels.
+#' color. By default the first `group_by` column (the model) sets the
+#' color and the others make the panels: one column gives panels in rows,
+#' two a grid (first column in rows, second in columns), three or more
+#' panels in rows, each titled with all its values. A plot with more than
+#' 30 panels gives a warning; average over a column by leaving it out of
+#' `group_by`, plot part of the data (see the advanced-features vignette),
+#' or set `color_by` to a factor.
 #'
 #' **x axis.** `x_scale` decides how the numbers of iterations are spaced:
 #' * `"linear"` (default): at their actual values, so 20 is twice as far
@@ -140,18 +146,22 @@
 #'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
 #'   added by [join_criterion()] and tells you which one in a message. Not
 #'   used with `boot_correlations_result`.
-#' @param group_by Names of one to three columns to draw separate lines
-#'   for, as a character vector. Default `"model"`. See Details for how
-#'   they map to colors and panels, e.g. `c("model", "style")` gives one
-#'   colored line per model and one panel per style. With `boot_correlations_result`,
-#'   the default is the grouping of the table (all its columns except the
-#'   output columns such as `n_iter` and `correlation`); a `group_by` you
-#'   give must be that of the [boot_correlations()] call. `"item"` (the
-#'   column `item_id`) is accepted but not useful here, because each
-#'   correlation is computed across the items.
-#' @param facet_by Names of up to two `group_by` columns that split the
-#'   plot into panels, e.g. `"style"`. With two columns the panels form a
-#'   grid. Default `NULL` uses all `group_by` columns except `color_by`.
+#' @param group_by Names of the columns to draw separate lines for, as a
+#'   character vector. Default `NULL`: `model` plus every setting that was
+#'   varied, i.e. the factors of your design and `system_prompt` where they
+#'   have more than one value in the data (`temperature` only where it differs,
+#'   e.g. between the runs of a combined result). See Details for how they map
+#'   to colors and panels, e.g. `c("model", "style")` gives one colored line
+#'   per model and one panel per style; `"model"` averages over all other
+#'   settings. With `boot_correlations_result`, the default is the grouping of
+#'   the table (all its columns except the output columns such as `n_iter` and
+#'   `correlation`); a `group_by` you give must be that of the
+#'   [boot_correlations()] call. `"item"` (the column `item_id`) is accepted
+#'   but not useful here, because each correlation is computed across the
+#'   items.
+#' @param facet_by Names of `group_by` columns that split the plot into
+#'   panels, e.g. `"style"` (see Details for the layout). Default `NULL`
+#'   uses all `group_by` columns except `color_by`.
 #'   Use `character(0)` for a single panel.
 #' @param color_by Name of the `group_by` column that sets the line color,
 #'   as a string. Default `NULL` uses the first `group_by` column.
@@ -223,13 +233,14 @@
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
 #'
-#' # One line per model (few repetitions to keep the example fast)
+#' # One line per model and one panel per level of `example` (the default;
+#' # few repetitions to keep the example fast)
 #' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
 #'                        n_iter = c(1, 2, 5, 10, 20), repetitions = 20)
 #'
-#' # One panel per level of `example`, logarithmic x axis
+#' # One line per model, averaged over the levels of `example`; logarithmic x axis
 #' plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                        group_by = c("model", "example"), x_scale = "log2",
+#'                        group_by = "model", x_scale = "log2",
 #'                        n_iter = c(1, 2, 4, 8, 16), repetitions = 20)
 #'
 #' # Plot a table computed before, so table and plot show the same numbers
@@ -241,7 +252,7 @@ plot_boot_correlations <- function(
     sim_result         = NULL,
     llm_col            = NULL,
     criterion_col      = NULL,
-    group_by           = c("model"),
+    group_by           = NULL,
     n_iter             = NULL,
     repetitions        = 100,
     seed               = NULL,
@@ -275,7 +286,7 @@ plot_boot_correlations <- function(
                               seed = !missing(seed), ci_level = !missing(ci_level),
                               min_n = !missing(min_n)))
     input <- ._check_boot_correlations_table(boot_correlations_result, group_by,
-                                             group_by_given = !missing(group_by))
+                                             group_by_given = !is.null(group_by))
   } else {
     input <- ._boot_correlations_for_plot(sim_result, llm_col, criterion_col, group_by,
                                           n_iter, repetitions, ci_level, seed, min_n)
@@ -291,6 +302,7 @@ plot_boot_correlations <- function(
   facet_by <- ._resolve_item_alias(facet_by, agg_df)
   if (is.null(facet_by)) facet_by <- setdiff(group_by, color_by)
   ._check_facet_by(facet_by, group_by)
+  ._warn_many_panels(agg_df, facet_by)
   agg_df[[color_by]] <- ._as_groups(agg_df[[color_by]])
   agg_df$.line <- ._line_groups(agg_df, setdiff(group_by, facet_by))
 
@@ -368,8 +380,7 @@ plot_boot_correlations <- function(
                             "boot_ci_lower", "boot_ci_upper", "n"))
   if (!group_by_given && length(table_groups) > 0) group_by <- table_groups
   group_by <- ._resolve_item_alias(group_by, table)
-  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
-                             any.missing = FALSE)
+  checkmate::assertCharacter(group_by, min.len = 1, unique = TRUE, any.missing = FALSE)
   required <- c("n_iter", "correlation", "boot_ci_lower", "boot_ci_upper", group_by)
   ._check_columns(required, table, "boot_correlations_result", where = "the table",
                   hint = paste("Pass a table returned by boot_correlations() and use",
@@ -405,10 +416,8 @@ plot_boot_correlations <- function(
          "or pass boot_correlations_result.", call. = FALSE)
   }
   criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+  group_by <- ._resolve_group_by(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE,
-                             any.missing = FALSE)
   table <- boot_correlations(
     sim_result = sim_result,
     llm_col = llm_col,
@@ -439,7 +448,7 @@ plot_boot_correlations <- function(
   invisible(NULL)
 }
 
-#' Check that facet_by holds at most two of the group_by columns
+#' Check that facet_by holds only group_by columns
 #'
 #' @param facet_by,group_by Column names.
 #'
@@ -447,11 +456,32 @@ plot_boot_correlations <- function(
 #'
 #' @noRd
 ._check_facet_by <- function(facet_by, group_by) {
-  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE, any.missing = FALSE)
+  checkmate::assertCharacter(facet_by, unique = TRUE, any.missing = FALSE)
   not_grouped <- setdiff(facet_by, group_by)
   if (length(not_grouped) > 0) {
     stop("facet_by columns must be part of group_by: ",
          paste(not_grouped, collapse = ", "), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Warn when a plot would get very many panels
+#'
+#' @param df The plotted table.
+#' @param facet_by The panel columns.
+#' @param max_panels Number of panels above which to warn.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._warn_many_panels <- function(df, facet_by, max_panels = 30) {
+  if (length(facet_by) == 0) return(invisible(NULL))
+  n_panels <- nrow(unique(df[, facet_by, drop = FALSE]))
+  if (n_panels > max_panels) {
+    warning("The plot has ", n_panels, " panels (one per combination of ",
+            paste(facet_by, collapse = ", "), "). To get fewer, average over a ",
+            "column by leaving it out of group_by, plot part of the data, or ",
+            "put a column on the color with color_by.", call. = FALSE)
   }
   invisible(NULL)
 }
@@ -575,10 +605,15 @@ plot_boot_correlations <- function(
        cap_width = min(errorbar_width * axis_length, 0.9 * unit))
 }
 
-#' Panel layer for one or two facet columns
+#' Panel layer for the facet columns
 #'
-#' @param facet_by Character vector of up to two column names (possibly
-#'   empty).
+#' One column: panels wrapped into rows. Two columns: a grid, the first
+#' column in rows, the second in columns. Three or more: a grid would
+#' repeat the labels of the outer column in every row, so the panels are
+#' wrapped instead, each titled with all its values on one line
+#' ("a: 1, b: 2, c: 3").
+#'
+#' @param facet_by Character vector of column names (possibly empty).
 #' @param labeller ggplot2 labeller for the panel titles. Default
 #'   [ggplot2::label_both()] ("column: value").
 #'
@@ -586,7 +621,13 @@ plot_boot_correlations <- function(
 #'
 #' @noRd
 ._facet_layer <- function(facet_by, labeller = ggplot2::label_both) {
-  if (length(facet_by) == 2) {
+  if (length(facet_by) > 2) {
+    ggplot2::facet_wrap(
+      facet_by,
+      # "column: value" of each column, joined into one title line
+      labeller = function(labels) list(do.call(paste, c(labeller(labels), sep = ", ")))
+    )
+  } else if (length(facet_by) == 2) {
     ggplot2::facet_grid(
       rows     = ggplot2::vars(.data[[facet_by[1]]]),
       cols     = ggplot2::vars(.data[[facet_by[2]]]),
@@ -627,9 +668,15 @@ plot_boot_correlations <- function(
 #' * Horizontal lines mark a correlation of `0` and `1`.
 #'
 #' **Axes, colors and panels.** The first `group_by` column is on the x
-#' axis. `color_by` sets the point color. `facet_by` splits the plot into
-#' panels. A `group_by` column that is neither on the x axis nor in
-#' `facet_by` shows up as several points at the same x position.
+#' axis; by default (`group_by = NULL`) that is the model, and every
+#' further setting that was varied makes the panels. `color_by` sets the
+#' point color. `facet_by` splits the plot into panels: one column gives
+#' panels in rows, two a grid (first column in rows, second in columns),
+#' three or more panels in rows, each titled with all its values. A plot
+#' with more than 30 panels gives a warning; average over a column by
+#' leaving it out of `group_by`, or plot part of the data. A `group_by`
+#' column that is neither on the x axis nor in `facet_by` shows up as
+#' several points at the same x position.
 #'
 #' @param sim_result A `sim_result` object returned by [join_criterion()],
 #'   i.e. a simulation result with criterion columns added.
@@ -638,15 +685,19 @@ plot_boot_correlations <- function(
 #' @param criterion_col Name of the criterion column to compare with, as a
 #'   string, e.g. `"gold_rating"`. Default `NULL` uses the first column
 #'   added by [join_criterion()] and tells you which one in a message.
-#' @param group_by Names of one to three columns to compute correlations
-#'   for, as a character vector. You get one point per combination of
-#'   their values. The first column is shown on the x axis. Default
-#'   `"model"`. `"item"` (the column `item_id`) is accepted but not useful here,
-#'   because each correlation is computed across the items.
-#' @param facet_by Names of up to two `group_by` columns that split the
-#'   plot into panels, e.g. `"style"`. With two columns the panels form a
-#'   grid. The x axis column is ignored here. Default `NULL` uses all
-#'   `group_by` columns except the first.
+#' @param group_by Names of the columns to compute correlations for, as a
+#'   character vector. You get one point per combination of their values. The
+#'   first column is shown on the x axis. Default `NULL`: `model` plus every
+#'   setting that was varied, i.e. the factors of your design and
+#'   `system_prompt` where they have more than one value in the data
+#'   (`temperature` only where it differs, e.g. between the runs of a combined
+#'   result). `"model"` averages over all other settings. `"item"` (the column
+#'   `item_id`) is accepted but not useful here, because each correlation is
+#'   computed across the items.
+#' @param facet_by Names of `group_by` columns that split the plot into
+#'   panels, e.g. `"style"` (see Details for the layout). The x axis column
+#'   is ignored here. Default `NULL` uses all `group_by` columns except the
+#'   first.
 #' @param color_by Name of the column that sets the point color, as a
 #'   string. Must be one of the `group_by` columns. Default `NULL`: `model`
 #'   if it is in `group_by`, otherwise the first `group_by` column (e.g.
@@ -692,17 +743,18 @@ plot_boot_correlations <- function(
 #' joined <- join_criterion(example_sim, example_criterion,
 #'                          key_col = "item_text", add_cols = "gold_rating")
 #'
+#' # One point per model, one panel per level of `example` (the default)
 #' plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating")
 #'
-#' # One point per model, one panel per level of `example`
+#' # One point per model, averaged over the levels of `example`
 #' plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
-#'                   group_by = c("model", "example"))
+#'                   group_by = "model")
 #'
 plot_correlations <- function(
     sim_result,
     llm_col,
     criterion_col = NULL,
-    group_by           = c("model"),
+    group_by           = NULL,
     facet_by           = NULL,
     color_by           = NULL,
     colors             = NULL,
@@ -721,11 +773,11 @@ plot_correlations <- function(
     legend_position    = "bottom"
 ) {
   criterion_col <- ._resolve_criterion_col(sim_result, criterion_col)
-  group_by <- ._resolve_item_alias(group_by, sim_result)
+  checkmate::assertClass(sim_result, "sim_result")
+  group_by <- ._resolve_group_by(group_by, sim_result)
   facet_by <- ._resolve_item_alias(facet_by, sim_result)
   color_by <- ._resolve_item_alias(color_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
-  checkmate::assertCharacter(group_by, min.len = 1, max.len = 3, unique = TRUE, any.missing = FALSE)
 
   # The first group_by column is the x axis; panels come from the others
   x_var <- group_by[1]
@@ -744,6 +796,7 @@ plot_correlations <- function(
     ci_level = ci_level,
     min_n = min_n
   )
+  ._warn_many_panels(cor_df, facet_by)
   cor_df[[color_by]] <- ._as_groups(cor_df[[color_by]])
   # The x axis shows the groups side by side; a numeric column such as
   # temperature becomes categories, so that tiles and error bars, whose
@@ -807,10 +860,11 @@ plot_correlations <- function(
 #'   field of your `response_schema`. Default `"rating"`. Missing values
 #'   (`NA`, e.g. from failed calls or answers outside a `value_range`) are
 #'   left out.
-#' @param facet_by Names of up to two columns that split the plot into
-#'   panels, as a character vector, e.g. `"model"` (one panel per model) or
+#' @param facet_by Names of the columns that split the plot into panels,
+#'   as a character vector, e.g. `"model"` (one panel per model) or
 #'   `c("model", "example")` (a grid: models in rows, levels of `example`
-#'   in columns). Default `NULL` (one panel).
+#'   in columns). With three or more columns, the panels are arranged in
+#'   rows, each titled with all its values. Default `NULL` (one panel).
 #' @param geom Kind of plot: `"histogram"` (default) or `"density"`.
 #' @param bin_width Width of the histogram bars in rating units, e.g. `1`
 #'   for one bar per point of a 1-5 scale. Only used for histograms.
@@ -874,7 +928,7 @@ plot_distribution <- function(sim_result,
   }
 
   facet_by <- ._resolve_item_alias(facet_by, data)
-  checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE,
+  checkmate::assertCharacter(facet_by, unique = TRUE,
                              any.missing = FALSE, null.ok = TRUE)
   ._check_columns(facet_by, data, "facet_by")
 

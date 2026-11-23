@@ -80,9 +80,8 @@ test_that("using item_id directly works", {
 test_that("custom fun works - median", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 3, n_factors = 1)
 
-  expect_warning(
-    result <- aggregate_simulation(sim, fun = median),
-    "Analytical SE/CI assumes fun = mean"
+  expect_no_warning(
+    result <- aggregate_simulation(sim, fun = median)
   )
 
   expect_true("rating_agg" %in% names(result))
@@ -92,9 +91,8 @@ test_that("custom fun works - median", {
 test_that("custom fun works - sd", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_warning(
-    result <- aggregate_simulation(sim, fun = sd),
-    "Analytical SE/CI assumes fun = mean"
+  expect_no_warning(
+    result <- aggregate_simulation(sim, fun = sd)
   )
 
   expect_true("rating_agg" %in% names(result))
@@ -216,13 +214,12 @@ test_that("multi-value fun (quantile) returns separate columns per value", {
 test_that("multi-value fun with unnamed output uses positional suffixes", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_warning(
+  expect_no_warning(
     result <- aggregate_simulation(sim, fun = function(x, na.rm = TRUE) {
       out <- c(quantile(x, 0.25, na.rm = na.rm), quantile(x, 0.75, na.rm = na.rm))
       names(out) <- NULL
       out
-    }),
-    "Analytical SE/CI assumes fun = mean"
+    })
   )
 
   expect_true("rating_agg.1" %in% names(result))
@@ -243,14 +240,13 @@ test_that("multi-value fun with ci_level = NULL returns only agg columns", {
   expect_false("rating_ci_lower.25" %in% names(result))
 })
 
-test_that("multi-value fun with boot = FALSE produces all columns with warning", {
+test_that("multi-value fun with boot = FALSE produces all columns", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_warning(
+  expect_no_warning(
     result <- aggregate_simulation(sim, fun = function(x, na.rm = TRUE) {
       quantile(x, probs = c(0.25, 0.75), na.rm = na.rm)
-    }, boot = FALSE),
-    "Analytical SE/CI assumes fun = mean"
+    }, boot = FALSE)
   )
 
   expect_true("rating_agg.25" %in% names(result))
@@ -381,11 +377,10 @@ test_that("one-sided formula fun works as a scalar function", {
 test_that("one-sided formula fun works as a multi-value function", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_warning(
+  expect_no_warning(
     result <- aggregate_simulation(sim,
                                    fun = ~ quantile(x, probs = c(0.25, 0.75), na.rm = TRUE),
-                                   boot = FALSE),
-    "Analytical SE/CI assumes fun = mean"
+                                   boot = FALSE)
   )
 
   # Multi-value: separate columns per position.
@@ -408,9 +403,8 @@ test_that("fun_name metadata captures mean as 'mean'", {
 test_that("fun_name metadata captures formula deparsed", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
-  expect_warning(
-    result <- aggregate_simulation(sim, fun = ~ median(x)),
-    "Analytical SE/CI assumes fun = mean"
+  expect_no_warning(
+    result <- aggregate_simulation(sim, fun = ~ median(x))
   )
   meta <- attr(result, "aggregate_metadata")
   # fun_name is cleaned: ~ prefix stripped by ._fun_clean_name.

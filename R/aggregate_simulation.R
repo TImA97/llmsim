@@ -28,15 +28,12 @@
 #' them. By default both come from the usual formula: SE is the standard
 #' deviation divided by the square root of the number of values, and the
 #' interval is the result of `fun` plus or minus a t quantile times SE.
-#' This formula fits the mean only. For other summaries, use `boot = TRUE`;
-#' a warning reminds you when `fun` is not `mean`.
 #'
 #' **Bootstrap.** With `boot = TRUE`, the values of a group are resampled
 #' with replacement `repetitions` times and `fun` is applied to each resample.
 #' SE is the standard deviation of these results, and the interval runs
 #' from their lower to their upper percentile (e.g. 2.5th and 97.5th for
-#' `ci_level = 0.95`). This works for any summary, e.g. the median. With
-#' `na_rm = TRUE`, missing values (failed calls) are left out before
+#' `ci_level = 0.95`). With `na_rm = TRUE`, missing values (failed calls) are left out before
 #' resampling, so every resample has as many values as the group has valid
 #' ones. Use `seed` to get the same interval each time.
 #'
@@ -138,7 +135,7 @@
 #'                      ci_lower_bound = NULL, ci_upper_bound = NULL)
 #'
 #' # Share of ratings above 5, as a one-sided formula (data is x; NAs are
-#' # removed before the call); boot = TRUE gives a fitting interval
+#' # removed before the call), with SE and CI from the bootstrap
 #' aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
 #'                      boot = TRUE, repetitions = 200)
 #'
@@ -167,7 +164,6 @@ aggregate_simulation <- function(sim_result,
   }
   # Default: one group per item and combination of varied settings
   if (is.null(group_by)) group_by <- c(._varied_setting_cols(sim_result), "item_id")
-  ._warn_formula_ci(fun_label, boot, ci_level)
   group_by <- ._check_aggregate_groups(group_by, sim_result)
   fun <- ._ensure_function(fun)
   content_cols <- ._content_columns(data, sim_result[["metadata"]], cols)
@@ -244,28 +240,6 @@ aggregate_simulation <- function(sim_result,
     warning(
       "ci_level = NULL with boot = TRUE: bootstrap will be skipped ",
       "(no CI to compute). Set ci_level for a numeric value, or set boot = FALSE.",
-      call. = FALSE
-    )
-  }
-  invisible(NULL)
-}
-
-#' Warn when the formula interval is used for a summary other than the mean
-#'
-#' The usual formula for SE and interval fits the mean only.
-#'
-#' @param fun_label `fun` as written in the call.
-#' @inheritParams aggregate_simulation
-#'
-#' @return `invisible(NULL)`.
-#'
-#' @noRd
-._warn_formula_ci <- function(fun_label, boot, ci_level) {
-  if (!boot && !is.null(ci_level) && !grepl("^(base::)?mean$", fun_label, ignore.case = TRUE)) {
-    warning(
-      "Analytical SE/CI assumes fun = mean. For other functions the ",
-      "reported SE/CI is an approximation. Consider boot = TRUE for ",
-      "a bootstrap-based estimate.",
       call. = FALSE
     )
   }

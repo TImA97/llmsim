@@ -127,15 +127,12 @@ contains the true mean in a share of \code{ci_level} (e.g. 95 percent) of
 them. By default both come from the usual formula: SE is the standard
 deviation divided by the square root of the number of values, and the
 interval is the result of \code{fun} plus or minus a t quantile times SE.
-This formula fits the mean only. For other summaries, use \code{boot = TRUE};
-a warning reminds you when \code{fun} is not \code{mean}.
 
 \strong{Bootstrap.} With \code{boot = TRUE}, the values of a group are resampled
 with replacement \code{repetitions} times and \code{fun} is applied to each resample.
 SE is the standard deviation of these results, and the interval runs
 from their lower to their upper percentile (e.g. 2.5th and 97.5th for
-\code{ci_level = 0.95}). This works for any summary, e.g. the median. With
-\code{na_rm = TRUE}, missing values (failed calls) are left out before
+\code{ci_level = 0.95}). With \code{na_rm = TRUE}, missing values (failed calls) are left out before
 resampling, so every resample has as many values as the group has valid
 ones. Use \code{seed} to get the same interval each time.
 
@@ -165,7 +162,7 @@ aggregate_simulation(example_sim, group_by = "model",
                      ci_lower_bound = NULL, ci_upper_bound = NULL)
 
 # Share of ratings above 5, as a one-sided formula (data is x; NAs are
-# removed before the call); boot = TRUE gives a fitting interval
+# removed before the call), with SE and CI from the bootstrap
 aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
                      boot = TRUE, repetitions = 200)
 

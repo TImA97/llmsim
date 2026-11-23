@@ -286,7 +286,7 @@ aggregate_simulation <- function(sim_result,
 ._content_columns <- function(data, meta, cols) {
   is_numeric_col <- function(col) is.numeric(data[[col]])
   if (is.null(cols)) {
-    factor_cols <- ._get_factor_col_names(meta, data)
+    factor_cols <- ._factor_names(meta)
     missing_factors <- setdiff(factor_cols, names(data))
     if (length(missing_factors) > 0) {
       warning("Factor columns from metadata not found in result data: ",
@@ -533,14 +533,6 @@ aggregate_simulation <- function(sim_result,
   fun(vals)
 }
 
-
-#' Get factor column names from metadata (works for single and combined sim_result)
-#' @noRd
-._get_factor_col_names <- function(meta, data) {
-  runs <- Filter(is.list, ._call_args_by_run(meta$call_args))
-  factor_names <- unique(unlist(lapply(runs, function(run) names(run$factors))))
-  if (is.null(factor_names)) character() else factor_names
-}
 
 
 #' Check if fun returns multiple values (vector output)

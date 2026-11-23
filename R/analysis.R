@@ -41,9 +41,7 @@
 #'
 #' @noRd
 ._condition_cols <- function(sim_result) {
-  runs <- ._call_args_by_run(sim_result[["metadata"]][["call_args"]])
-  factors <- unique(unlist(lapply(runs, function(run) names(run[["factors"]])),
-                           use.names = FALSE))
+  factors <- ._factor_names(sim_result[["metadata"]])
   cols <- c("model", "system_prompt", "temperature", factors, "simulation_id")
   intersect(cols, names(sim_result[["data"]]))
 }

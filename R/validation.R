@@ -209,39 +209,33 @@
   invisible(NULL)
 }
 
-#' Validate inputs to llm_simulation()
+#' Validate the arguments of llm_simulation()
 #'
-#' Performs type checking, reserved-key clash detection, placeholder
-#' coverage validation, and ellmer_params checking before the simulation
-#' loop starts. Parameters are extracted from the sim_design object by
-#' [llm_simulation()] and passed individually. Note: the prompt template
-#' is already resolved by the caller; this function receives the plain-text
-#' template string.
+#' Checks the settings that are arguments of [llm_simulation()] itself:
+#' provider and server address, the number of iterations, the response
+#' schema, seeds, ellmer parameters and the waiting time. The design
+#' fields (template, items, models, system prompts, factors) are not
+#' checked here: every `sim_design` is made by [create_design()], which
+#' validates them (see `._validate_design_inputs()`).
 #'
-#' @param template A resolved prompt template (character scalar).
-#' @param items,factors,models,provider,host_url,system_prompt,
-#'   iterations,response_schema,seeds,ellmer_params See [llm_simulation()].
+#' @param factors,models The design's factors and model names, used to
+#'   check the response schema and the ellmer parameters.
+#' @param provider,host_url,iterations,response_schema,seeds,
+#'   ellmer_params,delay See [llm_simulation()].
 #'
 #' @return `invisible(NULL)` on success; raises an error on invalid input.
 #'
 #' @noRd
-._validate_simulation_inputs <- function(template,
-                                         items,
-                                         factors,
+._validate_simulation_inputs <- function(factors,
                                          models,
                                          provider,
                                          host_url,
-                                         system_prompt,
                                          iterations,
                                          response_schema = NULL,
                                          seeds = NULL,
                                          ellmer_params = NULL,
                                          delay = 0) {
   # --- type / value checks ---
-  checkmate::assertCharacter(template, min.len = 1, any.missing = FALSE)
-  checkmate::assertCharacter(items, min.len = 1, any.missing = FALSE)
-  checkmate::assertList(factors, min.len = 0, names = "unique")
-  checkmate::assertCharacter(models, min.len = 1, any.missing = FALSE)
   checkmate::assertCharacter(provider, len = 1, any.missing = FALSE)
   if (!is.null(host_url)) {
     checkmate::assertCharacter(host_url, min.len = 1, any.missing = FALSE)
@@ -263,7 +257,6 @@
       }
     }
   }
-  checkmate::assertCharacter(system_prompt, min.len = 1, any.missing = FALSE)
   checkmate::assertInt(iterations, lower = 1)
   checkmate::assertNumeric(delay, len = 1, lower = 0, any.missing = FALSE)
 
@@ -274,12 +267,6 @@
   if (!is.null(seeds)) {
     checkmate::assertIntegerish(seeds, any.missing = FALSE, .var.name = "seeds")
   }
-
-  # Reserved-key clash detection
-  ._check_reserved_keys(factors)
-
-  # Placeholder coverage
-  ._check_placeholders(template, factors)
 
   ._validate_ellmer_params(ellmer_params, models)
 

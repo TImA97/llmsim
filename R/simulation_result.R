@@ -45,6 +45,23 @@
   if (._is_run_call_args(call_args)) list(call_args) else call_args
 }
 
+#' Design factor names of all runs of a result
+#'
+#' The names of the design factors from the stored `call_args` of every
+#' run, for single and combined results alike.
+#'
+#' @param meta The `metadata` element of a `sim_result`.
+#'
+#' @return Character vector of factor names; `character()` if none.
+#'
+#' @noRd
+._factor_names <- function(meta) {
+  runs <- Filter(is.list, ._call_args_by_run(meta[["call_args"]]))
+  factor_names <- unique(unlist(lapply(runs, function(run) names(run[["factors"]])),
+                                use.names = FALSE))
+  if (is.null(factor_names)) character() else factor_names
+}
+
 #' Standard error helper
 #' @noRd
 ._se <- function(x, na.rm = TRUE) {
@@ -701,7 +718,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @noRd
 ._model_output_cols <- function(data, meta) {
-  setdiff(names(data), c(._result_meta_cols, ._get_factor_col_names(meta, data),
+  setdiff(names(data), c(._result_meta_cols, ._factor_names(meta),
                          "simulation_id", meta[["criterion_cols"]]))
 }
 
@@ -1303,7 +1320,7 @@ print.cost_summary <- function(x, ...) {
 #'
 #' @noRd
 ._result_factor_levels <- function(data, meta) {
-  names <- intersect(._get_factor_col_names(meta, data), names(data))
+  names <- intersect(._factor_names(meta), names(data))
   stats::setNames(lapply(names, function(nm) {
     col <- data[[nm]]
     if (is.factor(col)) {

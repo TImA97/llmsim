@@ -540,11 +540,10 @@ llm_simulation <- function(design,
   factors     <- design$metadata$factors
   factor_labels <- design$metadata$factor_labels
 
-  # Input validation (includes ellmer_params)
-  ._validate_simulation_inputs(prompt, items, factors,
-                               design$metadata$models, provider,
-                               host_url, design$metadata$system_prompt,
-                               iterations,
+  # Input validation of the llm_simulation() arguments (includes ellmer_params);
+  # the design fields were checked by create_design()
+  ._validate_simulation_inputs(factors, design$metadata$models, provider,
+                               host_url, iterations,
                                response_schema, seeds, ellmer_params,
                                delay)
 

@@ -530,17 +530,8 @@ show_prompts <- function(x, ...) {
 #'
 #' @export
 show_prompts.sim_design <- function(x, ...) {
-  design <- x[["design"]]
-  meta <- x[["metadata"]]
-  items <- meta$items
-  n <- nrow(design)
-  all_prompts <- character(n)
-  for (i in seq_len(n)) {
-    row <- design[i, ]
-    row$item <- items[row$item_id]
-    all_prompts[i] <- ._fill_placeholders(meta$prompt, row)
-  }
-  all_prompts
+  ._generate_all_prompts(x[["metadata"]]$prompt, x[["design"]],
+                         items = x[["metadata"]]$items)
 }
 
 #' Get parts of a study design with `$`

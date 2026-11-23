@@ -1,46 +1,42 @@
-test_that("accepts valid inputs silently", {
-  tmpl <- "Rate {{item}} on {{scale}}."
+# Input checks. Design fields (template, items, models, system prompts,
+# factors) are validated by create_design() through ._validate_design_inputs;
+# ._validate_simulation_inputs only checks the settings that are arguments
+# of llm_simulation().
+
+# ---- design fields (checked by create_design) ----
+
+test_that("accepts valid design inputs silently", {
   expect_silent(
-    llmsim:::._validate_simulation_inputs(
-      template = tmpl,
+    llmsim:::._validate_design_inputs(
+      template = "Rate {{item}} on {{scale}}.",
       items = c("A", "B"),
-      factors = list(scale = c("0-100", "1-10")),
       models = c("llama3"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "You are helpful.",
-      iterations = 1L
+      factors = list(scale = c("0-100", "1-10"))
     )
   )
 })
 
 test_that("accepts empty factors list when only {{item}} placeholder used", {
-  tmpl <- "Rate {{item}}."
   expect_silent(
-    llmsim:::._validate_simulation_inputs(
-      template = tmpl,
+    llmsim:::._validate_design_inputs(
+      template = "Rate {{item}}.",
       items = c("X"),
-      factors = list(),
       models = c("m1"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "Be helpful.",
-      iterations = 1L
+      factors = list()
     )
   )
 })
 
 test_that("rejects empty template", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = character(0),
       items = c("A"),
-      factors = list(),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list()
     ),
     "length >= 1"
   )
@@ -48,15 +44,12 @@ test_that("rejects empty template", {
 
 test_that("rejects empty items", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = character(0),
-      factors = list(),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list()
     ),
     "length >= 1"
   )
@@ -64,15 +57,12 @@ test_that("rejects empty items", {
 
 test_that("rejects items with NA", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = c("A", NA),
-      factors = list(),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list()
     ),
     "missing values"
   )
@@ -80,15 +70,12 @@ test_that("rejects items with NA", {
 
 test_that("rejects factor names that clash with reserved keys", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = c("A"),
-      factors = list(item = c("x")),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list(item = c("x"))
     ),
     "conflict with reserved"
   )
@@ -102,15 +89,12 @@ test_that("rejects factor names that clash with any built-in result column", {
                      "tokens_in", "tokens_out", "cost_usd", "energy_kwh_share",
                      "failure_reason", "simulation_id")) {
     expect_error(
-      llmsim:::._validate_simulation_inputs(
+      llmsim:::._validate_design_inputs(
         template = "Rate {{item}}.",
         items = c("A"),
-        factors = setNames(list(c("x", "y")), bad_name),
         models = c("m"),
-        provider = "ollama",
-        host_url = "http://localhost:11434",
         system_prompt = "p",
-        iterations = 1L
+        factors = setNames(list(c("x", "y")), bad_name)
       ),
       paste0(bad_name, " conflict with reserved")
     )
@@ -119,15 +103,12 @@ test_that("rejects factor names that clash with any built-in result column", {
 
 test_that("error message lists the full reserved set", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = c("A"),
-      factors = list(item_id = c("x", "y")),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list(item_id = c("x", "y"))
     ),
     "Factor names cannot be: item, simulation_id, condition_id, item_text, filled_prompt, iteration, item_id, system_prompt, temperature, model, number_of_retries, iteration_start_time, duration_ms, tokens_in, tokens_out, cost_usd, energy_kwh_share, failure_reason, failure_response, seed"
   )
@@ -161,63 +142,25 @@ test_that("create_design rejects built-in-column factor names end-to-end", {
 
 test_that("rejects unknown placeholders in template", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}} on {{unknown}}.",
       items = c("A"),
-      factors = list(),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list()
     ),
     "not defined in factors"
   )
 })
 
-test_that("rejects iterations less than 1", {
-  expect_error(
-    llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
-      factors = list(),
-      models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
-      system_prompt = "p",
-      iterations = 0L
-    ),
-    "not >= 1"
-  )
-})
-
-test_that("rejects non-integer n_iter", {
-  expect_error(
-    llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
-      factors = list(),
-      models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
-      system_prompt = "p",
-      iterations = 1.5
-    ),
-    "type"
-  )
-})
-
 test_that("rejects unnamed factors list", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = c("A"),
-      factors = list(c("x")),
       models = c("m"),
-      provider = "ollama",
-      host_url = "http://localhost:11434",
       system_prompt = "p",
-      iterations = 1L
+      factors = list(c("x"))
     ),
     "Must have names"
   )
@@ -225,30 +168,64 @@ test_that("rejects unnamed factors list", {
 
 test_that("rejects empty system_prompt", {
   expect_error(
-    llmsim:::._validate_simulation_inputs(
+    llmsim:::._validate_design_inputs(
       template = "Rate {{item}}.",
       items = c("A"),
+      models = c("m"),
+      system_prompt = character(0),
+      factors = list()
+    ),
+    "length >= 1"
+  )
+})
+
+# ---- settings of llm_simulation ----
+
+test_that("accepts valid simulation settings silently", {
+  expect_silent(
+    llmsim:::._validate_simulation_inputs(
+      factors = list(scale = c("0-100", "1-10")),
+      models = c("llama3"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      iterations = 1L
+    )
+  )
+})
+
+test_that("rejects iterations less than 1", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
       factors = list(),
       models = c("m"),
       provider = "ollama",
       host_url = "http://localhost:11434",
-      system_prompt = character(0),
-      iterations = 1L
+      iterations = 0L
     ),
-    "length >= 1"
+    "not >= 1"
+  )
+})
+
+test_that("rejects non-integer iterations", {
+  expect_error(
+    llmsim:::._validate_simulation_inputs(
+      factors = list(),
+      models = c("m"),
+      provider = "ollama",
+      host_url = "http://localhost:11434",
+      iterations = 1.5
+    ),
+    "type"
   )
 })
 
 test_that("rejects non-numeric seeds", {
   expect_error(
     llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
       factors = list(),
       models = c("m"),
       provider = "ollama",
       host_url = "http://localhost:11434",
-      system_prompt = "p",
       iterations = 1L,
       seeds = c("a", "b")
     ),
@@ -259,13 +236,10 @@ test_that("rejects non-numeric seeds", {
 test_that("rejects seeds with NA values", {
   expect_error(
     llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
       factors = list(),
       models = c("m"),
       provider = "ollama",
       host_url = "http://localhost:11434",
-      system_prompt = "p",
       iterations = 1L,
       seeds = c(1, NA)
     ),
@@ -276,13 +250,10 @@ test_that("rejects seeds with NA values", {
 test_that("accepts NULL seeds and response_schema", {
   expect_silent(
     llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
       factors = list(),
       models = c("m"),
       provider = "ollama",
       host_url = "http://localhost:11434",
-      system_prompt = "p",
       iterations = 1L,
       response_schema = NULL,
       seeds = NULL
@@ -357,13 +328,10 @@ test_that("._validate_ellmer_params checks temperature globally and per model", 
 test_that("._validate_simulation_inputs rejects vector temperature end-to-end", {
   expect_error(
     llmsim:::._validate_simulation_inputs(
-      template = "Rate {{item}}.",
-      items = c("A"),
       factors = list(),
       models = c("m"),
       provider = "ollama",
       host_url = "http://localhost:11434",
-      system_prompt = "p",
       iterations = 1L,
       ellmer_params = list(temperature = c(0.1, 0.2))
     ),

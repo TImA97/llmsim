@@ -388,7 +388,6 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     package_version = "plain",
     r_version       = "plain",
     session_info    = function(el) is.list(el) && "platform" %in% names(el),
-    factor_labels   = "plain",
     factor_mappings = function(el) {
       is.list(el) && (length(el) == 0 || all(vapply(el, is.data.frame, logical(1))))
     },

@@ -137,6 +137,19 @@ test_that("._call_args_by_run gives one entry per run for every kind of result",
   expect_length(llmsim:::._call_args_by_run(combined$metadata$call_args), 4)
 })
 
+test_that("._factor_names gives the design factor names of every result", {
+  expect_equal(llmsim:::._factor_names(example_sim$metadata), "example")
+  combined <- llmsim::combine_simulations(example_sim, example_sim)
+  expect_equal(llmsim:::._factor_names(combined$metadata), "example")
+  # a run without factors
+  res <- structure(list(
+    data = data.frame(model = "m", item_id = 1:2, iteration = 1L, rating = 1:2),
+    metadata = list(call_args = list(prompt = "Rate {{item}}.", items = c("a", "b"),
+                                     factors = list(), models = "m"))
+  ), class = "sim_result")
+  expect_identical(llmsim:::._factor_names(res$metadata), character(0))
+})
+
 test_that("run IDs equal to call_args entry names do not confuse the rule", {
   a <- llmsim::combine_simulations(example_sim, example_sim, names = c("prompt", "items"))
   expect_null(names(a$metadata$call_args))

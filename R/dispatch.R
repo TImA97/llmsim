@@ -251,6 +251,126 @@
   invisible(NULL)
 }
 
+#' The server information of all runs as one table
+#'
+#' `metadata$endpoints` is one table for a single run and a list of tables
+#' (one per run) for a combined result.
+#'
+#' @param endpoints `metadata$endpoints`, or `NULL`.
+#' @param run_ids Optional run IDs (`metadata$simulation_ids`), added as
+#'   column `run` for a list of tables.
+#'
+#' @return A data frame with one row per model and run (columns `model`,
+#'   `provider`, `server_version`, `model_digest`, and `run` if given), or
+#'   `NULL` if nothing is recorded.
+#'
+#' @noRd
+._endpoint_table <- function(endpoints, run_ids = NULL) {
+  if (is.null(endpoints)) return(NULL)
+  tables <- if (is.data.frame(endpoints)) list(endpoints) else endpoints
+  rows <- lapply(seq_along(tables), function(i) {
+    t <- tables[[i]]
+    if (!is.data.frame(t) || nrow(t) == 0) return(NULL)
+    for (col in c("provider", "server_version", "model_digest")) {
+      if (!col %in% names(t)) t[[col]] <- NA_character_
+    }
+    t <- t[, c("model", "provider", "server_version", "model_digest")]
+    if (!is.null(run_ids) && length(run_ids) == length(tables)) t$run <- run_ids[[i]]
+    t
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (length(rows) == 0) NULL else do.call(rbind, rows)
+}
+
+#' Changes of server version or model files between earlier and new calls
+#'
+#' Compares, model by model (and provider), the server version and the
+#' model digest of new calls with those of earlier calls. Only values that
+#' both sides recorded are compared; providers that report neither (e.g.
+#' OpenAI, Anthropic) are skipped.
+#'
+#' @param before,after Endpoint tables (see `._endpoint_table()`).
+#'
+#' @return Character vector, one line per kind of change with the models it
+#'   concerns, e.g. `"ollama server version 0.12.9 before, 0.40.16 now:
+#'   llama3.1:8b, gemma3:4b"`; empty if nothing changed or nothing can be
+#'   compared.
+#'
+#' @noRd
+._endpoint_changes <- function(before, after) {
+  if (is.null(before) || is.null(after)) return(character(0))
+  change <- character(0)
+  model <- character(0)
+  for (i in seq_len(nrow(after))) {
+    same_model <- before$model == after$model[i] &
+      (is.na(before$provider) | is.na(after$provider[i]) | before$provider == after$provider[i])
+    for (field in c("server_version", "model_digest")) {
+      now <- after[[field]][i]
+      earlier <- unique(stats::na.omit(before[[field]][same_model]))
+      if (is.na(now) || length(earlier) == 0 || now %in% earlier) next
+      change <- c(change, if (field == "server_version") {
+        sprintf("%s server version %s before, %s now", after$provider[i],
+                paste(earlier, collapse = " and "), now)
+      } else {
+        sprintf("model files differ (digest %s before, %s now)",
+                paste(substr(earlier, 1, 12), collapse = " and "), substr(now, 1, 12))
+      })
+      model <- c(model, after$model[i])
+    }
+  }
+  vapply(unique(change), function(ch) {
+    paste0(ch, ": ", paste(unique(model[change == ch]), collapse = ", "))
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Warn when new calls ran on another server version or other model files
+#'
+#' @param before,after Endpoint tables (see `._endpoint_table()`).
+#' @param what Start of the message, e.g. `"replicate_simulation()"`.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._warn_endpoint_changes <- function(before, after, what) {
+  changes <- ._endpoint_changes(before, after)
+  if (length(changes) > 0) {
+    warning(what, ": the new calls ran on another server version or with other ",
+            "model files than the earlier calls, so their results may differ for ",
+            "reasons outside the design:\n", paste0("  ", changes, collapse = "\n"),
+            call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Server versions per model, as lines for summary()
+#'
+#' Groups the models by provider and server version; models whose provider
+#' reports no version are left out. When one server version holds all models
+#' of the table, they are counted instead of listed.
+#'
+#' @param table Endpoint table (see `._endpoint_table()`).
+#'
+#' @return Character vector such as `"ollama 0.40.16: llama3.1:8b, gemma3:4b"`
+#'   or `"ollama 0.40.16: all 8 models"`.
+#'
+#' @noRd
+._server_lines <- function(table) {
+  if (is.null(table)) return(character(0))
+  all_models <- unique(table$model)
+  table <- table[!is.na(table$server_version), , drop = FALSE]
+  if (nrow(table) == 0) return(character(0))
+  key <- paste(table$provider, table$server_version)
+  vapply(unique(key), function(k) {
+    models <- unique(table$model[key == k])
+    shown <- if (length(all_models) > 1 && setequal(models, all_models)) {
+      paste("all", length(models), "models")
+    } else {
+      paste(models, collapse = ", ")
+    }
+    paste0(k, ": ", shown)
+  }, character(1), USE.NAMES = FALSE)
+}
+
 #' Create an ellmer chat handle for a provider + model combination
 #'
 #' Uses `ellmer::chat()` as the generic interface. The provider and endpoint

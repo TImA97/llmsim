@@ -29,6 +29,11 @@
 #' `metadata$simulation_ids[[2]]` its `simulation_id`. The seeds of all runs
 #' are joined into one vector.
 #'
+#' **Server versions.** If the same model ran on different server versions
+#' or with different model files in the runs (for providers that report
+#' these, such as Ollama), you get a warning: differences between the runs
+#' may then come from the software rather than the design.
+#'
 #' **Shortened factor levels.** Long factor levels are stored as short
 #' labels such as `"style_1"` (see `max_text_length` in [llm_simulation()]).
 #' Each run picks its own labels, so the same label could stand for
@@ -84,13 +89,51 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   ._check_same_columns(sims, tagged$labels, force_join)
   bound <- ._bind_simulation_data(sims, tagged$data_frames)
 
-  structure(
-    list(
-      data = bound$data,
-      metadata = ._combine_metadata(sims, bound$mappings, tagged$run_ids)
-    ),
-    class = "sim_result"
-  )
+  metadata <- ._combine_metadata(sims, bound$mappings, tagged$run_ids)
+  ._warn_server_differences(metadata)
+  structure(list(data = bound$data, metadata = metadata), class = "sim_result")
+}
+
+#' Warn when a model ran on different servers or model files across runs
+#'
+#' The same model in two runs of a combined result should come from the
+#' same server version and the same model files; otherwise differences
+#' between the runs may come from the software rather than the design. Only
+#' values that the provider reports (e.g. Ollama) are compared.
+#'
+#' @param metadata Metadata of the combined result.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._warn_server_differences <- function(metadata) {
+  table <- ._endpoint_table(metadata$endpoints, metadata$simulation_ids)
+  if (is.null(table) || !"run" %in% names(table)) return(invisible(NULL))
+  # One line per kind of difference, with the models it concerns
+  difference <- character(0)
+  model <- character(0)
+  for (key in unique(paste(table$model, table$provider))) {
+    rows <- table[paste(table$model, table$provider) == key, , drop = FALSE]
+    for (field in c("server_version", "model_digest")) {
+      known <- rows[!is.na(rows[[field]]), , drop = FALSE]
+      if (length(unique(known[[field]])) < 2) next
+      shown <- if (field == "model_digest") substr(known[[field]], 1, 12) else known[[field]]
+      difference <- c(difference, paste(
+        if (field == "server_version") paste(rows$provider[1], "server") else "model digest",
+        paste0(shown, " (", known$run, ")", collapse = ", ")))
+      model <- c(model, rows$model[1])
+    }
+  }
+  lines <- vapply(unique(difference), function(d) {
+    paste0(d, ": ", paste(model[difference == d], collapse = ", "))
+  }, character(1), USE.NAMES = FALSE)
+  if (length(lines) > 0) {
+    warning("The combined runs used different server versions or model files for ",
+            "the same model, so differences between the runs may come from the ",
+            "software rather than the design:\n",
+            paste0("  ", lines, collapse = "\n"), call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 #' The inputs of combine_simulations() as a list of results

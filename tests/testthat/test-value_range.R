@@ -369,8 +369,8 @@ test_that("missingness_report counts out-of-range calls separately", {
 
 test_that("print and summary mention rejected values only when there are any", {
   res <- run_vr(c(0L, 1L, 9L, 10L), list(rating = c(1, 9)))
-  expect_output(print(res), "Values outside value_range: 2 of 4 calls")
-  expect_output(summary(res), "Values outside value_range: 2 of 4 calls")
+  expect_output(print(res), "Values outside value_range *: 2 of 4 calls")
+  expect_output(summary(res), "Values outside value_range *: 2 of 4 calls")
 
   plain <- run_vr(c(0L, 1L, 9L, 10L), NULL)
   expect_false(any(grepl("Values outside value_range", capture.output(print(plain)))))

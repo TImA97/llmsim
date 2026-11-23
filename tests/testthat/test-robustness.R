@@ -355,7 +355,7 @@ test_that("summary shows each recorded version once in one line", {
   res$metadata$package_version <- c("0.0.9", "0.1.0")
   res$metadata$ellmer_version <- c("0.4.0", "0.5.0")
   out <- capture.output(summary(res))
-  pkg_lines <- grep("Package:", out, value = TRUE)
+  pkg_lines <- grep("Package +:", out, value = TRUE)
   expect_length(pkg_lines, 1)
   expect_match(pkg_lines, "llmsim 0.0.9, 0.1.0; ellmer 0.4.0, 0.5.0", fixed = TRUE)
 })
@@ -645,9 +645,9 @@ test_that("print reports failed calls and missing responses", {
     "HTTP 401 Unauthorized \\(1x\\)"
   )
   out <- paste(capture.output(print(res)), collapse = "\n")
-  expect_match(out, "Failed calls: 1 of 4 \\(25.0%\\)")
+  expect_match(out, "Failed calls *: 1 of 4 \\(25.0%\\)")
   # Only the rating column counts: 1 of 4 values missing
-  expect_match(out, "Missing responses: 25.0%")
+  expect_match(out, "Missing responses *: 25.0%")
 })
 
 test_that("a model that cannot be used stops the run before a checkpoint is written", {
@@ -691,7 +691,7 @@ test_that("a run in which every call fails can still be inspected and combined",
     "6 of 6 LLM calls failed"
   )
   expect_type(failed$data$rating, "integer")
-  expect_output(print(failed), "Failed calls: 6 of 6")
+  expect_output(print(failed), "Failed calls *: 6 of 6")
   expect_output(summary(failed), "Summary of simulation")
   agg <- suppressWarnings(llmsim::aggregate_simulation(failed, group_by = "model"))
   expect_true(is.na(agg$rating_agg))

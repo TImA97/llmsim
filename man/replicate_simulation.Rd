@@ -70,7 +70,11 @@ The re-run is a new, separate run and returns its own result. It does not
 save checkpoints. Only a single run can be re-run; for a combined result
 (from \code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}) you get an error.
 A warning is given if the result was made with another version of
-llmsim.
+llmsim or ellmer, and, after the re-run, if a model ran on another
+server version or with other model files than in the original run (for
+providers that report these, such as Ollama; see
+\code{metadata$endpoints}). Such differences can change the results even
+when the model and all settings are the same.
 
 Settings that are not arguments here (retries, waiting times, call
 order, energy tracking, shortening of long factor levels) are taken from

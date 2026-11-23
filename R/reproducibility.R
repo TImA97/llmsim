@@ -26,7 +26,11 @@
 #' save checkpoints. Only a single run can be re-run; for a combined result
 #' (from [combine_simulations()] or [extend_simulation()]) you get an error.
 #' A warning is given if the result was made with another version of
-#' llmsim.
+#' llmsim or ellmer, and, after the re-run, if a model ran on another
+#' server version or with other model files than in the original run (for
+#' providers that report these, such as Ollama; see
+#' `metadata$endpoints`). Such differences can change the results even
+#' when the model and all settings are the same.
 #'
 #' @details
 #' Settings that are not arguments here (retries, waiting times, call
@@ -146,8 +150,12 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
     strip_items     = isTRUE(call_args$strip_items) || is.null(call_args$items),
     verbose         = verbose
   )
-  do.call(llm_simulation,
-          c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
+  result <- do.call(llm_simulation,
+                    c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
+  ._warn_endpoint_changes(._endpoint_table(sim_result$metadata$endpoints),
+                          ._endpoint_table(result$metadata$endpoints),
+                          "replicate_simulation()")
+  result
 }
 #' Save a result as a simulation archive
 #'

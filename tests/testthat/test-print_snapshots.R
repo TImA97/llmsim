@@ -2,11 +2,11 @@
 # values vary between runs and are replaced before comparison.
 
 scrub_times <- function(lines) {
-  lines <- sub("(Durations?: +).*", "\\1<time>", lines)
+  lines <- sub("(Durations? *: +).*", "\\1<time>", lines)
   lines <- sub("(Wall-clock time: ).*", "\\1<time>", lines)
-  lines <- sub("(Run: +).*", "\\1<time>", lines)
-  lines <- sub("(R: +).*", "\\1<R version>", lines)
-  sub("(Package: +llmsim ).*", "\\1<version>", lines)
+  lines <- sub("(Run *: +).*", "\\1<time>", lines)
+  lines <- sub("(  R *: +).*", "\\1<R version>", lines)
+  sub("(Package *: +llmsim ).*", "\\1<version>", lines)
 }
 
 snapshot_result <- function() {

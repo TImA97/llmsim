@@ -65,6 +65,11 @@ with one entry per run, in the order of the runs: e.g.
 \code{metadata$simulation_ids[[2]]} its \code{simulation_id}. The seeds of all runs
 are joined into one vector.
 
+\strong{Server versions.} If the same model ran on different server versions
+or with different model files in the runs (for providers that report
+these, such as Ollama), you get a warning: differences between the runs
+may then come from the software rather than the design.
+
 \strong{Shortened factor levels.} Long factor levels are stored as short
 labels such as \code{"style_1"} (see \code{max_text_length} in \code{\link[=llm_simulation]{llm_simulation()}}).
 Each run picks its own labels, so the same label could stand for

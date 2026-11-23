@@ -54,6 +54,12 @@ settings and other \code{...} options) must be the same as in the interrupted
 run. To apply a different \code{value_range} afterwards, use
 \code{\link[=apply_value_range]{apply_value_range()}} on the finished result.
 
+The server version and the model files are also compared, for providers
+that report them (such as Ollama): if a model now runs on another server
+version or with other model files than in the saved part of the run, you
+get a warning, and \code{metadata$endpoints} of the result records both
+versions (e.g. \code{"0.12.9, 0.40.16"}).
+
 Use a fixed folder, not \code{tempfile()}, so that the checkpoint is still
 there if R crashes.
 }

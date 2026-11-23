@@ -386,17 +386,9 @@ print.sim_result <- function(x, ...) {
     0
   }
   n_failed <- sum(!is.na(data$failure_reason))
-  failed_line <- sprintf("  Failed calls: %d of %d (%.1f%%)%s\n", n_failed, n_rows,
-                         if (n_rows > 0) 100 * n_failed / n_rows else 0,
-                         if (n_failed > 0) "; see failure_reason, failure_response" else "")
   # Calls whose answer was rejected by a value_range (during the run or
   # later by apply_value_range()); detected via the failure_reason wording.
   n_out_of_range <- sum(._out_of_range_rows(data))
-  oor_line <- if (n_out_of_range > 0) {
-    sprintf("  Values outside value_range: %d of %d calls (%.1f%%)\n",
-            n_out_of_range, n_rows,
-            if (n_rows > 0) 100 * n_out_of_range / n_rows else 0)
-  }
 
   is_combined <- "simulation_id" %in% names(data)
 
@@ -411,19 +403,28 @@ print.sim_result <- function(x, ...) {
     n_conditions <- length(unique(data$condition_id))
   }
 
-  cat("sim_result object\n")
-  cat(sprintf("  Number of conditions: %d\n", n_conditions))
-  cat(sprintf("  Rows:       %d\n", n_rows))
-  cat(sprintf("  Columns:    %d\n", n_cols))
-  cat(sprintf("  Models:     %s\n", paste(models, collapse = ", ")))
-
   energy <- ._energy_values(data)
   has_energy <- any(is.finite(energy))
+  failed <- sprintf("%d of %d (%.1f%%)%s", n_failed, n_rows,
+                    if (n_rows > 0) 100 * n_failed / n_rows else 0,
+                    if (n_failed > 0) "; see failure_reason, failure_response" else "")
+  out_of_range <- if (n_out_of_range > 0) {
+    sprintf("%d of %d calls (%.1f%%)", n_out_of_range, n_rows,
+            if (n_rows > 0) 100 * n_out_of_range / n_rows else 0)
+  }
+  missing <- sprintf("%.1f%%", na_rate * 100)
+  energy_total <- if (has_energy) sprintf("%.4f kWh", sum(energy, na.rm = TRUE))
+
+  cat("sim_result object\n")
+  ._print_fields(list(
+    "Number of conditions" = n_conditions,
+    "Rows" = n_rows,
+    "Columns" = n_cols,
+    "Models" = paste(models, collapse = ", ")
+  ))
 
   if (is_combined) {
     n_sims <- length(meta$call_args)
-    cat(sprintf("  Simulations: %d\n", n_sims))
-
     # Map each stored call_args entry to its simulation_id explicitly
     # (metadata$simulation_ids is one-to-one with call_args, set by
     # combine_simulations()). If the mapping is missing or incomplete, fall
@@ -433,45 +434,37 @@ print.sim_result <- function(x, ...) {
     if (is.null(sim_ids) || length(sim_ids) != n_sims) {
       sim_ids <- as.list(unique(data$simulation_id))
     }
-    n_lines <- min(n_sims, length(sim_ids))
-    for (i in seq_len(n_lines)) {
+    ._print_fields(list("Simulations" = n_sims))
+    for (i in seq_len(min(n_sims, length(sim_ids)))) {
       ca <- meta$call_args[[i]]
       sim_mask <- data$simulation_id == sim_ids[[i]]
       line <- sprintf("    sim %d: %s items, %d iterations, %d rows",
                       i, ._fmt_n_items(meta, i), ca$iterations, sum(sim_mask))
       if (has_energy && any(is.finite(energy[sim_mask]))) {
-        line <- paste0(line, sprintf(", %.4f kWh",
-                                     sum(energy[sim_mask], na.rm = TRUE)))
+        line <- paste0(line, sprintf(", %.4f kWh", sum(energy[sim_mask], na.rm = TRUE)))
       }
       cat(line, "\n", sep = "")
     }
-    if (has_energy) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(energy, na.rm = TRUE)))
-    }
-    cat(failed_line)
-    if (!is.null(oor_line)) cat(oor_line)
-    cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
-    cat(sprintf("  Durations:  %s seconds\n",
-                paste(sprintf("%.1f", meta$total_seconds), collapse = ", ")))
+    ._print_factor_block(data, meta)
+    ._print_fields(list(
+      "Failed calls" = failed,
+      "Values outside value_range" = out_of_range,
+      "Missing responses" = missing,
+      "Durations" = paste(paste(sprintf("%.1f", unlist(meta$total_seconds)), collapse = ", "),
+                          "seconds"),
+      "Energy" = energy_total
+    ))
   } else {
-    n_items <- ._fmt_n_items(meta)
-    n_iterations <- meta$call_args$iterations
-    cat(sprintf("  Items:      %s\n", n_items))
-    factors <- meta$call_args$factors
-    if (length(factors) > 0) {
-      cat("  Factors: \n")
-      for (i in seq_along(factors)) {
-        cat(sprintf("    %s:      %d levels\n", names(factors)[i], length(factors[[i]])))
-      }
-    }
-    cat(sprintf("  Iterations: %d\n", n_iterations))
-    cat(failed_line)
-    if (!is.null(oor_line)) cat(oor_line)
-    cat(sprintf("  Missing responses: %.1f%%\n", na_rate * 100))
-    cat(sprintf("  Duration:   %.1f seconds\n", meta$total_seconds))
-    if (has_energy) {
-      cat(sprintf("  Energy:     %.4f kWh\n", sum(energy, na.rm = TRUE)))
-    }
+    ._print_fields(list("Items" = ._fmt_n_items(meta)))
+    ._print_factor_block(data, meta)
+    ._print_fields(list(
+      "Iterations" = meta$call_args$iterations,
+      "Failed calls" = failed,
+      "Values outside value_range" = out_of_range,
+      "Missing responses" = missing,
+      "Duration" = sprintf("%.1f seconds", meta$total_seconds),
+      "Energy" = energy_total
+    ))
   }
 
   invisible(x)
@@ -755,22 +748,20 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @noRd
 ._print_run_overview <- function(data, meta) {
-  cat(sprintf("  Package:   %s\n", ._fmt_versions(meta)))
-  cat(sprintf("  R:         %s\n", meta$r_version))
-  cat(sprintf("  Run:       %s to %s\n",
-              format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
-              format(meta$end_time, "%H:%M:%S")))
-  cat(sprintf("  Duration:  %.1f seconds\n", meta$total_seconds))
-  if (any(is.finite(._energy_values(data)))) {
-    cat(sprintf("  Energy:     %.4f kWh\n", sum(._energy_values(data), na.rm = TRUE)))
-  }
-  cat(sprintf("  Items:     %s\n", ._fmt_n_items(meta)))
-  cat(sprintf("  Iterations: %d\n", meta$call_args$iterations))
-  cat(sprintf("  Models:    %s\n", paste(sort(unique(data$model)), collapse = ", ")))
-  factors <- meta$call_args$factors
-  for (fn in names(factors)) {
-    cat(sprintf("  %s:      %d levels\n", fn, length(factors[[fn]])))
-  }
+  energy <- ._energy_values(data)
+  ._print_fields(list(
+    "Package" = ._fmt_versions(meta),
+    "R" = meta$r_version,
+    "Server" = ._server_lines(._endpoint_table(meta$endpoints)),
+    "Run" = sprintf("%s to %s", format(meta$start_time, "%Y-%m-%d %H:%M:%S"),
+                    format(meta$end_time, "%Y-%m-%d %H:%M:%S")),
+    "Duration" = sprintf("%.1f seconds", meta$total_seconds),
+    "Energy" = if (any(is.finite(energy))) sprintf("%.4f kWh", sum(energy, na.rm = TRUE)),
+    "Items" = ._fmt_n_items(meta),
+    "Iterations" = meta$call_args$iterations,
+    "Models" = paste(sort(unique(data$model)), collapse = ", ")
+  ), width = nchar("Iterations"))
+  ._print_factor_block(data, meta)
   invisible(NULL)
 }
 
@@ -785,19 +776,24 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #' @noRd
 ._print_runs_overview <- function(data, meta) {
   n_runs <- length(meta$call_args)
-  cat(sprintf("  Simulations: %d\n", n_runs))
-  cat(sprintf("  Package versions: %s\n", ._fmt_versions(meta)))
-  cat(sprintf("  R versions: %s\n", paste(meta$r_version, collapse = ", ")))
-  for (i in seq_len(n_runs)) {
-    cat(sprintf("  Run %d: %s to %s (%.1f s)\n",
-                i,
-                format(meta$start_time[[i]], "%Y-%m-%d %H:%M:%S"),
-                format(meta$end_time[[i]], "%H:%M:%S"),
-                meta$total_seconds[[i]]))
-  }
-  if (any(is.finite(._energy_values(data)))) {
-    cat(sprintf("  Energy:    %.4f kWh total\n", sum(._energy_values(data), na.rm = TRUE)))
-  }
+  energy <- ._energy_values(data)
+  run_endpoints <- if (is.data.frame(meta$endpoints)) list(meta$endpoints) else meta$endpoints
+  runs <- unlist(lapply(seq_len(n_runs), function(i) {
+    endpoints_i <- if (i <= length(run_endpoints)) run_endpoints[[i]] else NULL
+    c(sprintf("%d: %s to %s (%.1f s)", i,
+              format(meta$start_time[[i]], "%Y-%m-%d %H:%M:%S"),
+              format(meta$end_time[[i]], "%Y-%m-%d %H:%M:%S"),
+              meta$total_seconds[[i]]),
+      paste("   server:", ._server_lines(._endpoint_table(endpoints_i))))
+  }))
+  runs <- runs[runs != "   server: "]
+  ._print_fields(list(
+    "Simulations" = n_runs,
+    "Package versions" = ._fmt_versions(meta),
+    "R versions" = paste(unique(unlist(meta$r_version)), collapse = ", "),
+    "Runs" = runs,
+    "Energy" = if (any(is.finite(energy))) sprintf("%.4f kWh total", sum(energy, na.rm = TRUE))
+  ), width = nchar("Package versions"))
   invisible(NULL)
 }
 
@@ -1296,4 +1292,99 @@ print.cost_summary <- function(x, ...) {
   }
   paste(c(fmt("llmsim", meta$package_version),
           fmt("ellmer", meta$ellmer_version)), collapse = "; ")
+}
+
+
+#' Print label-value lines with the values lined up
+#'
+#' Labels are padded to `width`, so that the values of several blocks of
+#' one output line up. Entries that are `NULL` or empty are left out; an
+#' entry with several values gets one line per value.
+#'
+#' @param fields Named list: label = value(s).
+#' @param width Width of the label column. Default: the longest label of
+#'   `print()` for a result.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._print_fields <- function(fields, width = nchar("Values outside value_range")) {
+  for (label in names(fields)) {
+    value <- fields[[label]]
+    if (length(value) == 0) next
+    cat(sprintf("  %-*s: %s\n", width, label, value[1]))
+    # Further values on lines of their own, below the first
+    for (more in value[-1]) cat(sprintf("  %-*s  %s\n", width, "", more))
+  }
+  invisible(NULL)
+}
+
+#' Levels of the design factors in a result, as they appear in its columns
+#'
+#' The labels or texts of each factor column in design order (the levels of
+#' the R factor), numbers in increasing order. Factors without a column
+#' (e.g. in another run of a combined result) are left out, as are missing
+#' values.
+#'
+#' @param data,meta Data and metadata of the result.
+#'
+#' @return Named list: factor name = character vector of levels.
+#'
+#' @noRd
+._result_factor_levels <- function(data, meta) {
+  names <- intersect(._get_factor_col_names(meta, data), names(data))
+  stats::setNames(lapply(names, function(nm) {
+    col <- data[[nm]]
+    if (is.factor(col)) {
+      lv <- levels(col)
+      lv[lv %in% as.character(col)]
+    } else if (is.numeric(col)) {
+      as.character(sort(unique(col[!is.na(col)])))
+    } else {
+      unique(as.character(col[!is.na(col)]))
+    }
+  }), names)
+}
+
+#' Factor block of print() for a result
+#'
+#' @param data,meta Data and metadata of the result.
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._print_factor_block <- function(data, meta) {
+  levels <- ._result_factor_levels(data, meta)
+  if (length(levels) == 0) return(invisible(NULL))
+  cat("  Factors:\n")
+  for (line in ._factor_lines(levels)) cat(line, "\n", sep = "")
+  invisible(NULL)
+}
+
+#' Lines describing the levels of each factor
+#'
+#' One line per factor, e.g. `"    example: 4 levels: no_example,
+#' lower_anchor, upper_anchor, both_anchors"`, with the factor names padded
+#' so the counts line up. Levels longer than 25 characters are shortened,
+#' and at most `max_labels` levels are shown, followed by `...`; with
+#' `max_labels = 0`, only the number of levels.
+#'
+#' @param levels Named list: factor name = character vector of levels.
+#' @param max_labels Largest number of levels shown per factor.
+#' @param indent Text before each line.
+#'
+#' @return Character vector of lines.
+#'
+#' @noRd
+._factor_lines <- function(levels, max_labels = 10, indent = "    ") {
+  if (length(levels) == 0) return(character(0))
+  shorten <- function(x) ifelse(nchar(x) > 25, paste0(substr(x, 1, 22), "..."), x)
+  name_w <- max(nchar(names(levels)))
+  vapply(names(levels), function(nm) {
+    lv <- as.character(levels[[nm]])
+    count <- sprintf("%s%-*s: %d levels", indent, name_w, nm, length(lv))
+    if (max_labels == 0) return(count)
+    shown <- shorten(utils::head(lv, max_labels))
+    paste0(count, ": ", paste(shown, collapse = ", "), if (length(lv) > max_labels) ", ...")
+  }, character(1), USE.NAMES = FALSE)
 }

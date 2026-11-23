@@ -353,7 +353,7 @@ test_that("print output after chained extend shows correct simulation count", {
   })
 
   output <- capture.output(print(ext2))
-  expect_true(any(grepl("Simulations: 3", output)))
+  expect_true(any(grepl("Simulations *: 3", output)))
 })
 
 test_that("extend_simulation derives next_id from custom-named combined results", {

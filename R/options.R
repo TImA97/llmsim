@@ -25,6 +25,12 @@
 #' run. To apply a different `value_range` afterwards, use
 #' [apply_value_range()] on the finished result.
 #'
+#' The server version and the model files are also compared, for providers
+#' that report them (such as Ollama): if a model now runs on another server
+#' version or with other model files than in the saved part of the run, you
+#' get a warning, and `metadata$endpoints` of the result records both
+#' versions (e.g. `"0.12.9, 0.40.16"`).
+#'
 #' Use a fixed folder, not `tempfile()`, so that the checkpoint is still
 #' there if R crashes.
 #'

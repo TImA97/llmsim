@@ -967,10 +967,10 @@ test_that("print.sim_result reports the true condition count and row count (2.1)
 
   out <- capture.output(print(res))
   txt <- paste(out, collapse = "\n")
-  expect_true(grepl("Number of conditions: 2", txt, fixed = TRUE))
-  expect_true(grepl("Rows:       4", txt, fixed = TRUE))
+  expect_true(grepl("Number of conditions *: 2\n", txt))
+  expect_true(grepl("Rows *: 4\n", txt))
   # The old buggy output (row count under the conditions label) is gone.
-  expect_false(grepl("Number of conditions: 4", txt, fixed = TRUE))
+  expect_false(grepl("Number of conditions *: 4\n", txt))
 })
 
 ## run-control arguments are validated at entry

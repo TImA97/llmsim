@@ -9,9 +9,10 @@
 \arguments{
 \item{x}{A study design, created with \code{\link[=create_design]{create_design()}}.}
 
-\item{max_labels}{How many labels to show per factor at most: a whole
-number. Default \code{10}. If a factor has more levels, the first
-\code{max_labels} are shown, followed by \code{...}.}
+\item{max_labels}{How many levels to show per factor at most: a whole
+number of 0 or more. Default \code{10}. If a factor has more levels, the
+first \code{max_labels} are shown, followed by \code{...}; with \code{0}, only the
+number of levels is shown.}
 
 \item{...}{Not used.}
 }
@@ -21,8 +22,11 @@ The design, invisibly (it is not printed again).
 \description{
 Shows the number of conditions, the models, the number of items and
 system prompts, and the levels of each factor. Factor levels are shown
-by their labels: the names you gave them, or the factor name plus a
-number (e.g. \code{style_1}).
+as they will appear in the result of \code{\link[=llm_simulation]{llm_simulation()}} (with its default
+\code{max_text_length = 20}): their texts if all levels of the factor are at
+most 20 characters long, otherwise their labels (the names you gave them,
+or the factor name plus a number, e.g. \code{example_1}). Levels longer than
+25 characters are shortened.
 }
 \examples{
 design <- create_design(

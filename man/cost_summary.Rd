@@ -44,13 +44,8 @@ how many iterations you can afford.
 \details{
 \strong{Tokens} are the pieces of text a model reads and writes; providers
 charge by them. \code{tokens_in} counts the prompt, \code{tokens_out} the answer.
-Both are the counts the provider reports. Some providers reuse parts of a
-prompt they have already processed (prompt caching) and count only the
-new part; newer Ollama versions, for example, report just a few input
-tokens when the same prompt is sent again. \code{tokens_in} is then much
-smaller than the prompt, and not comparable between runs with different
-server versions. Reasoning models (e.g. \code{gpt-oss}) may also count their
-reasoning in \code{tokens_out}.
+Both are the counts the provider reports. How tokens are counted may change
+with Ollama versions, for example.
 
 \strong{Cost} in US dollars is the price that \code{ellmer} reports for each call.
 It is often missing (\code{NA}), e.g. for local models (Ollama, LM Studio) or

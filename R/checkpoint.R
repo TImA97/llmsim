@@ -46,7 +46,8 @@
     call_args      = call_args,
     energy_blocks  = energy_blocks,
     llmsim_version = versions[["llmsim"]],
-    ellmer_version = versions[["ellmer"]]
+    ellmer_version = versions[["ellmer"]],
+    endpoints      = versions[["endpoints"]]
   )
 
   # Atomic write: save to temp file, then rename

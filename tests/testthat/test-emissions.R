@@ -402,7 +402,7 @@ run_tracked_sim <- function(iterations = 2, block_kwh = 0.0021) {
 test_that("print.sim_result shows an Energy line when energy was tracked", {
   result <- run_tracked_sim()
   out <- capture.output(print(result))
-  expect_true(any(grepl("Energy:", out)))
+  expect_true(any(grepl("Energy *:", out)))
   # one block of 0.0021 kWh covering all 4 calls
   expect_true(any(grepl("0.0021 kWh", out)), info = paste(out, collapse = "\n"))
 })
@@ -423,13 +423,13 @@ test_that("print.sim_result omits the Energy line when energy is all NA", {
     }
   )
   out <- capture.output(print(result))
-  expect_false(any(grepl("Energy:", out)))
+  expect_false(any(grepl("Energy *:", out)))
 })
 
 test_that("summary.sim_result shows an Energy line when energy was tracked", {
   result <- run_tracked_sim()
   out <- capture.output(summary(result))
-  expect_true(any(grepl("Energy:", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("Energy *:", out)), info = paste(out, collapse = "\n"))
 })
 
 test_that("summary.sim_result omits the Energy line when energy is all NA", {
@@ -448,7 +448,7 @@ test_that("summary.sim_result omits the Energy line when energy is all NA", {
     }
   )
   out <- capture.output(summary(result))
-  expect_false(any(grepl("Energy:", out)))
+  expect_false(any(grepl("Energy *:", out)))
 })
 
 test_that("print.sim_result shows per-simulation energy for combined results", {
@@ -459,7 +459,7 @@ test_that("print.sim_result shows per-simulation energy for combined results", {
   # one block per run: sim 1 0.001, sim 2 0.002, total 0.003
   expect_true(any(grepl("sim 1:.*0.0010 kWh", out)), info = paste(out, collapse = "\n"))
   expect_true(any(grepl("sim 2:.*0.0020 kWh", out)), info = paste(out, collapse = "\n"))
-  expect_true(any(grepl("^  Energy:.*0.0030 kWh", out)), info = paste(out, collapse = "\n"))
+  expect_true(any(grepl("^  Energy +:.*0.0030 kWh", out)), info = paste(out, collapse = "\n"))
   # The measured blocks of both runs are kept
   expect_length(combined$metadata$energy_blocks, 2)
   expect_equal(combined$metadata$energy_blocks[[2]]$energy_kwh, 0.002)

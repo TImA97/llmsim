@@ -37,8 +37,8 @@ test_that("._print_slimmed_factors lists slimmed factors, per run when combined"
 
 test_that("._print_run_overview shows the design of a single run", {
   out <- utils::capture.output(llmsim:::._print_run_overview(example_sim$data, example_sim$metadata))
-  expect_true(any(grepl("Iterations: 20", out)))
-  expect_true(any(grepl("example:      4 levels", out, fixed = TRUE)))
+  expect_true(any(grepl("Iterations *: 20", out)))
+  expect_true(any(grepl("example: 4 levels: no_example, lower_anchor", out, fixed = TRUE)))
 })
 
 # --- helpers of cost_summary() ------------------------------------------------
@@ -87,4 +87,42 @@ test_that("cost_summary() prints counts with a comma between thousands", {
   total <- grep("^  Total", out, value = TRUE)
   expect_match(total, " 4,800 ")
   expect_false(grepl("[0-9] [0-9]{3}\\b", total))
+})
+
+test_that("._factor_lines shortens long levels and limits their number", {
+  lv <- list(example = c("none", strrep("a long level text ", 3)), n = as.character(1:12))
+  lines <- llmsim:::._factor_lines(lv, max_labels = 10)
+  expect_equal(lines[1], "    example: 2 levels: none, a long level text a lo...")
+  expect_match(lines[2], "^    n      : 12 levels: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, \\.\\.\\.$")
+  expect_equal(llmsim:::._factor_lines(lv["n"], max_labels = 0), "    n: 12 levels")
+  expect_length(llmsim:::._factor_lines(list()), 0)
+})
+
+test_that("._result_factor_levels shows the levels as in the result's columns", {
+  lv <- llmsim:::._result_factor_levels(example_sim$data, example_sim$metadata)
+  expect_equal(lv$example, c("no_example", "lower_anchor", "upper_anchor", "both_anchors"))
+  d <- example_sim$data
+  d$example <- as.character(d$example)
+  d$example[d$example == "both_anchors"] <- NA
+  expect_equal(llmsim:::._result_factor_levels(d, example_sim$metadata)$example,
+               c("no_example", "lower_anchor", "upper_anchor"))
+})
+
+test_that("print(design) shows texts of short levels and labels of long ones", {
+  d <- create_design("Rate {{item}} {{style}} {{ex}}", "a", "m", "",
+                     factors = list(style = c("formal", "casual"),
+                                    ex = c("", "Examples: a holiday is rated high. ")))
+  out <- utils::capture.output(print(d))
+  expect_true(any(grepl("style: 2 levels: formal, casual", out, fixed = TRUE)))
+  expect_true(any(grepl("ex   : 2 levels: ex_1, ex_2", out, fixed = TRUE)))
+  expect_true(any(grepl("style: 2 levels$", utils::capture.output(print(d, max_labels = 0)))))
+  expect_error(print(d, max_labels = -1))
+})
+
+test_that("summary() shows start and end date of a run that spans several days", {
+  r <- example_sim
+  r$metadata$start_time <- as.POSIXct("2026-11-13 14:04:39", tz = "UTC")
+  r$metadata$end_time <- as.POSIXct("2026-11-15 09:55:42", tz = "UTC")
+  out <- utils::capture.output(summary(r))
+  expect_true(any(grepl("Run *: 2026-11-13 14:04:39 to 2026-11-15 09:55:42", out)))
 })

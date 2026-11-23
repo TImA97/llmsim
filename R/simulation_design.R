@@ -431,13 +431,17 @@ write_design_csv <- function(design, path, include_prompts = TRUE,
 #'
 #' Shows the number of conditions, the models, the number of items and
 #' system prompts, and the levels of each factor. Factor levels are shown
-#' by their labels: the names you gave them, or the factor name plus a
-#' number (e.g. `style_1`).
+#' as they will appear in the result of [llm_simulation()] (with its default
+#' `max_text_length = 20`): their texts if all levels of the factor are at
+#' most 20 characters long, otherwise their labels (the names you gave them,
+#' or the factor name plus a number, e.g. `example_1`). Levels longer than
+#' 25 characters are shortened.
 #'
 #' @param x A study design, created with [create_design()].
-#' @param max_labels How many labels to show per factor at most: a whole
-#'   number. Default `10`. If a factor has more levels, the first
-#'   `max_labels` are shown, followed by `...`.
+#' @param max_labels How many levels to show per factor at most: a whole
+#'   number of 0 or more. Default `10`. If a factor has more levels, the
+#'   first `max_labels` are shown, followed by `...`; with `0`, only the
+#'   number of levels is shown.
 #' @param ... Not used.
 #'
 #' @return The design, invisibly (it is not printed again).
@@ -455,11 +459,11 @@ write_design_csv <- function(design, path, include_prompts = TRUE,
 #'
 #' @export
 print.sim_design <- function(x, max_labels = 10, ...) {
+  checkmate::assertCount(max_labels)
   design <- x[["design"]]
   meta <- x[["metadata"]]
 
   n_rows <- nrow(design)
-  n_cols <- ncol(design)
 
   cat("sim_design object\n")
   summary_lines <- list(
@@ -473,27 +477,21 @@ print.sim_design <- function(x, max_labels = 10, ...) {
       length(meta$system_prompt)
     })
   )
-  # Pad the labels so the values line up, even with long model lists.
-  label_w <- max(vapply(summary_lines, function(l) nchar(l[1]), integer(1)))
-  for (line in summary_lines) {
-    cat(sprintf("  %-*s: %s\n", label_w, line[1], line[2]))
-  }
+  fields <- stats::setNames(lapply(summary_lines, `[`, 2),
+                            vapply(summary_lines, `[`, character(1), 1))
+  ._print_fields(fields, width = nchar("Number of conditions"))
 
-  cat("  Factors: \n")
-  labels <- meta$factor_labels
-  if (length(labels) > 0) {
-    # Pad factor names so the "levels" values line up.
-    name_w <- max(vapply(names(labels), nchar, integer(1)))
-    for (i in seq_along(labels)) {
-      nm <- names(labels)[i]
-      lbls <- labels[[i]]
-      if (length(lbls) <= max_labels) {
-        levels_txt <- paste(lbls, collapse = ", ")
-      } else {
-        levels_txt <- paste0(paste(lbls[1:max_labels], collapse = ", "), "...")
-      }
-      cat(sprintf("      %-*s: %d levels: %s\n", name_w, nm, length(lbls), levels_txt))
-    }
+  # The levels as they will appear in the result: their texts if all are
+  # at most 20 characters long (the default max_text_length of
+  # llm_simulation()), otherwise their labels
+  levels <- lapply(names(meta$factors), function(nm) {
+    lv <- as.character(meta$factors[[nm]])
+    if (any(nchar(lv) > 20)) meta$factor_labels[[nm]] else lv
+  })
+  names(levels) <- names(meta$factors)
+  if (length(levels) > 0) {
+    cat("  Factors:\n")
+    for (line in ._factor_lines(levels, max_labels = max_labels)) cat(line, "\n", sep = "")
   }
 
   invisible(x)

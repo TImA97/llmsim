@@ -83,7 +83,7 @@ test_that("remove_items errors on non-sim_result input", {
 
 test_that("print and summary work on a stripped result", {
   stripped <- remove_items(make_strip_sim(c("Apple", "Banana", "Cherry")))
-  expect_output(print(stripped), "Items: +3")
+  expect_output(print(stripped), "Items *: +3")
   expect_output(summary(stripped), "Summary of simulation")
 })
 

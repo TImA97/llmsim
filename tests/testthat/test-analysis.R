@@ -200,9 +200,9 @@ test_that("summary.sim_result shows simulation conditions for single sim", {
   res <- mock_sim_result()
   out <- capture.output(summary(res))
   out_text <- paste(out, collapse = "\n")
-  expect_true(grepl("Items:", out_text))
-  expect_true(grepl("Iterations:", out_text))
-  expect_true(grepl("Models:", out_text))
+  expect_true(grepl("Items *:", out_text))
+  expect_true(grepl("Iterations *:", out_text))
+  expect_true(grepl("Models *:", out_text))
 })
 
 test_that("._compute_summary_stats returns correct structure", {

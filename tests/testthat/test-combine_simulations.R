@@ -133,7 +133,7 @@ test_that("print.sim_result works on combined result without error", {
   a <- make_mock_sim("m1", 3)
   b <- make_mock_sim("m2", 3)
   combined <- combine_simulations(a, b)
-  expect_output(print(combined), "Simulations: 2")
+  expect_output(print(combined), "Simulations *: 2")
 })
 
 test_that("summary.sim_result works on combined result without error", {
@@ -224,7 +224,7 @@ test_that("print and summary work on triple-combined result", {
   c <- make_mock_sim("m3", 3)
   ab <- combine_simulations(a, b)
   abc <- combine_simulations(ab, c, force_join = TRUE)
-  expect_output(print(abc), "Simulations: 3")
+  expect_output(print(abc), "Simulations *: 3")
   expect_output(summary(abc), "Summary of simulation")
 })
 

@@ -707,6 +707,14 @@ llm_simulation <- function(design,
 
   # Exact model versions where the server reports them (Ollama)
   endpoints <- ._add_model_info(endpoints)
+  # A resume on another server version or with other model files gives a
+  # warning; the result records the versions of both parts of the run
+  if (resuming && !is.null(saved[["endpoints"]]) && result_count < total_calls) {
+    ._warn_endpoint_changes(._endpoint_table(saved[["endpoints"]]),
+                            ._endpoint_table(endpoints), "Resumed run")
+    endpoints <- ._merge_endpoint_versions(saved[["endpoints"]], endpoints)
+  }
+  run_versions$endpoints <- endpoints
 
   # A resumed run keeps the start time of the original run.
   sim_start_time <- if (resuming && !is.null(saved[["call_args"]][["started_at"]])) {
@@ -865,7 +873,7 @@ llm_simulation <- function(design,
 
   # After a resume across versions, all versions that made calls are
   # recorded (checkpoint's first, installed last)
-  if (resuming && !identical(run_versions, current_versions)) {
+  if (resuming && !identical(run_versions[c("llmsim", "ellmer")], current_versions)) {
     result$metadata$package_version <- run_versions$llmsim
     result$metadata$ellmer_version  <- run_versions$ellmer
   }
@@ -1137,6 +1145,30 @@ llm_simulation <- function(design,
          "Start a fresh run in a new checkpoint folder.", call. = FALSE)
   }
   invisible(NULL)
+}
+
+#' Endpoint table of a resumed run with the versions of both parts
+#'
+#' Where the server version or the model digest of a model changed between
+#' the saved and the resumed part of a run, the field holds both values,
+#' e.g. `"0.12.9, 0.40.16"`.
+#'
+#' @param saved,current Endpoint tables of the saved and the resumed part.
+#'
+#' @return `current` with merged `server_version` and `model_digest`.
+#'
+#' @noRd
+._merge_endpoint_versions <- function(saved, current) {
+  if (!is.data.frame(saved)) return(current)
+  for (field in intersect(c("server_version", "model_digest"), names(current))) {
+    if (!field %in% names(saved)) next
+    before <- saved[[field]][match(current$model, saved$model)]
+    both <- !is.na(before) & !is.na(current[[field]]) & before != current[[field]]
+    current[[field]][both] <- paste(before[both], current[[field]][both], sep = ", ")
+    keep <- is.na(current[[field]]) & !is.na(before)
+    current[[field]][keep] <- before[keep]
+  }
+  current
 }
 
 #' Determine the order in which the calls of a simulation are run

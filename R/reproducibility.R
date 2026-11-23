@@ -126,36 +126,18 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
          " Supply the original stimuli via the items argument.", call. = FALSE)
   }
 
-  ## reconstruct sim_design from stored call arguments
-  design <- create_design(
-    prompt        = call_args$prompt,
-    items         = run_items,
-    models        = call_args$models,
-    system_prompt = call_args$system_prompt,
-    factors       = call_args$factors
-  )
+  ## reconstruct sim_design from stored call arguments (explicit items win)
+  design <- ._design_from_call_args(call_args, items = run_items)
 
-  run_args <- list(
-    design          = design,
-    iterations      = iterations,
-    provider        = call_args$provider,
-    host_url        = call_args$host_url,
-    response_schema = call_args$response_schema,
-    # The range in force: set during the run, plus any applied afterwards
-    value_range     = ._merge_value_ranges(call_args$value_range,
-                                           ._value_range_by_run(sim_result$metadata, 1L)[[1]]),
-    seeds           = seeds,
-    max_text_length = call_args$max_text_length,
-    retry           = retry_options(max_retries  = call_args$max_retries,
-                                    backoff_base = call_args$backoff_base,
-                                    backoff_max  = call_args$backoff_max),
-    ellmer_params   = call_args$ellmer_params,
-    delay           = call_args$delay,
-    track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
-    call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
-    strip_items     = isTRUE(call_args$strip_items) || is.null(call_args$items),
-    verbose         = verbose
-  )
+  run_args <- ._rerun_args(call_args, design)
+  # Bracket assignment, so a NULL value stays an explicit argument
+  run_args["iterations"] <- list(iterations)
+  # The range in force: set during the run, plus any applied afterwards
+  run_args["value_range"] <- list(._merge_value_ranges(call_args$value_range,
+                                                       ._value_range_by_run(sim_result$metadata, 1L)[[1]]))
+  run_args["seeds"] <- list(seeds)
+  run_args$strip_items <- isTRUE(call_args$strip_items) || is.null(call_args$items)
+  run_args$verbose     <- verbose
   result <- do.call(llm_simulation,
                     c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
   ._warn_endpoint_changes(._endpoint_table(sim_result$metadata$endpoints),

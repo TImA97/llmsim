@@ -204,14 +204,8 @@ extend_simulation <- function(sim_result,
   # iterations may also be updated
   new_iterations <- if (!is.null(iterations)) iterations else call_args$iterations
 
-  # Reconstruct sim_design
-  design <- create_design(
-    prompt        = call_args$prompt,
-    items         = call_args$items,
-    models        = call_args$models,
-    system_prompt = call_args$system_prompt,
-    factors       = call_args$factors
-  )
+  # Reconstruct sim_design from the (possibly updated) call arguments
+  design <- ._design_from_call_args(call_args)
 
   host_url <- call_args$host_url
   if (is.null(match.call()$host_url) && !is.null(names(host_url))) {
@@ -220,26 +214,14 @@ extend_simulation <- function(sim_result,
   }
 
   # Run new simulation (preserve provider, host_url, retry settings)
-  run_args <- list(
-    design          = design,
-    iterations          = new_iterations,
-    provider        = call_args$provider,
-    host_url        = host_url,
-    response_schema = call_args$response_schema,
-    value_range     = call_args$value_range,
-    seeds           = NULL,
-    max_text_length = call_args$max_text_length,
-    retry           = retry_options(max_retries  = call_args$max_retries,
-                                    backoff_base = call_args$backoff_base,
-                                    backoff_max  = call_args$backoff_max),
-    ellmer_params   = call_args$ellmer_params,
-    delay           = call_args$delay,
-    track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
-    call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
-    strip_items     = strip_items,
-    checkpoint      = checkpoint,
-    verbose         = verbose
-  )
+  run_args <- ._rerun_args(call_args, design)
+  # Bracket assignment, so a NULL value stays an explicit argument
+  run_args["iterations"] <- list(new_iterations)
+  run_args["host_url"] <- list(host_url)
+  run_args["seeds"] <- list(NULL)
+  run_args$strip_items <- strip_items
+  run_args$checkpoint  <- checkpoint
+  run_args$verbose     <- verbose
   new_result <- do.call(llm_simulation,
                         c(run_args, ._merge_chat_args(call_args$chat_args, list(...))))
 

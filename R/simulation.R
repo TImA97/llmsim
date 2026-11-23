@@ -940,6 +940,63 @@ llm_simulation <- function(design,
   c(stored[setdiff(names(stored), names(supplied))], supplied)
 }
 
+#' Rebuild the sim_design from stored call arguments
+#'
+#' The design of a run reconstructed from the `call_args` a result or
+#' checkpoint stores; used by `continue_simulation()`,
+#' `extend_simulation()` and `replicate_simulation()`.
+#'
+#' @param call_args Named list of stored call arguments.
+#' @param items Optional item vector overriding the stored one (for results
+#'   whose items were redacted).
+#'
+#' @return A `sim_design` object.
+#'
+#' @noRd
+._design_from_call_args <- function(call_args, items = NULL) {
+  create_design(
+    prompt        = call_args$prompt,
+    items         = if (is.null(items)) call_args$items else items,
+    models        = call_args$models,
+    system_prompt = call_args$system_prompt,
+    factors       = call_args$factors
+  )
+}
+
+#' The shared llm_simulation() arguments for re-running stored call arguments
+#'
+#' The arguments every re-run takes unchanged from the stored ones
+#' (provider, server address, schema, value range, text shortening, retry,
+#' model settings, delay, energy tracking, call order), with the defaults
+#' for results of older package versions in one place. Each caller adds
+#' its own remaining arguments (design, iterations, seeds, checkpoint,
+#' item removal, messages) and overrides these where it changes them.
+#'
+#' @param call_args Named list of stored call arguments.
+#' @param design The `sim_design` for the new run
+#'   (see `._design_from_call_args()`).
+#'
+#' @return A named list of arguments for `llm_simulation()`.
+#'
+#' @noRd
+._rerun_args <- function(call_args, design) {
+  list(
+    design          = design,
+    provider        = call_args$provider,
+    host_url        = call_args$host_url,
+    response_schema = call_args$response_schema,
+    value_range     = call_args$value_range,
+    max_text_length = call_args$max_text_length,
+    retry           = retry_options(max_retries  = call_args$max_retries,
+                                    backoff_base = call_args$backoff_base,
+                                    backoff_max  = call_args$backoff_max),
+    ellmer_params   = call_args$ellmer_params,
+    delay           = call_args$delay,
+    track_energy    = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
+    call_order      = if (is.null(call_args$call_order)) "grid" else call_args$call_order
+  )
+}
+
 #' Warn when LLM calls failed
 #'
 #' Failed calls are kept in the result (with `NA` responses), so a run can

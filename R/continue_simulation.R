@@ -130,14 +130,8 @@ continue_simulation <- function(checkpoint_dir,
   # Extract stored call arguments
   call_args <- saved$call_args
 
-  # Reconstruct the sim_design using the same pattern as extend_simulation()
-  design <- create_design(
-    prompt        = call_args$prompt,
-    items         = call_args$items,
-    models        = call_args$models,
-    system_prompt = call_args$system_prompt,
-    factors       = call_args$factors
-  )
+  # Reconstruct the sim_design from the stored arguments
+  design <- ._design_from_call_args(call_args)
 
   # Redaction setting: inherit from the checkpoint unless the user overrides.
   strip_items <- if (is.null(strip_items)) isTRUE(call_args$strip_items) else strip_items
@@ -145,10 +139,7 @@ continue_simulation <- function(checkpoint_dir,
   # Run resumed simulation - all original arguments come from the checkpoint
   # The existing llm_simulation() resume logic handles hash validation, seed restore, etc.
   # Filter out llm_simulation() parameters from ... to avoid duplicates
-  llm_params <- c("design", "iterations", "provider", "host_url", "response_schema",
-                  "value_range", "seeds", "checkpoint", "retry", "max_text_length",
-                  "verbose", "show_errors", "ellmer_params", "delay", "track_energy",
-                  "strip_items", "call_order")
+  llm_params <- setdiff(names(formals(llm_simulation)), "...")
   dots <- list(...)
   dropped <- names(dots)[names(dots) %in% llm_params]
   if (length(dropped) > 0) {
@@ -164,29 +155,13 @@ continue_simulation <- function(checkpoint_dir,
   # otherwise be silently forwarded to ellmer::chat()
   ._check_dots(dots, llm_params)
 
-  resumed_args <- c(
-    list(
-      design            = design,
-      iterations        = call_args$iterations,
-      provider          = call_args$provider,
-      host_url          = call_args$host_url,
-      response_schema   = call_args$response_schema,
-      value_range       = call_args$value_range,
-      seeds             = call_args$seeds,
-      checkpoint        = checkpoint,
-      retry             = retry_options(max_retries  = call_args$max_retries,
-                                        backoff_base = call_args$backoff_base,
-                                        backoff_max  = call_args$backoff_max),
-      max_text_length   = call_args$max_text_length,
-      ellmer_params     = call_args$ellmer_params,
-      delay             = call_args$delay,
-      track_energy      = if (is.null(call_args$track_energy)) "auto" else call_args$track_energy,
-      strip_items       = strip_items,
-      call_order        = if (is.null(call_args$call_order)) "grid" else call_args$call_order,
-      verbose           = verbose,
-      show_errors       = show_errors
-    ),
-    dots
-  )
-  do.call(llm_simulation, resumed_args)
+  resumed_args <- ._rerun_args(call_args, design)
+  # Bracket assignment, so a NULL value stays an explicit argument
+  resumed_args["iterations"] <- list(call_args$iterations)
+  resumed_args["seeds"] <- list(call_args$seeds)
+  resumed_args$checkpoint  <- checkpoint
+  resumed_args$strip_items <- strip_items
+  resumed_args$verbose     <- verbose
+  resumed_args$show_errors <- show_errors
+  do.call(llm_simulation, c(resumed_args, dots))
 }

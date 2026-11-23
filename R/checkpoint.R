@@ -90,12 +90,14 @@
 #'
 #' @param checkpoint_dir Directory path containing `checkpoint.rds`.
 #' @param call_args_hash Hash of the current call arguments.
+#' @param call_args The current call arguments, to name the settings that
+#'   differ from the checkpoint's in the error message. Optional.
 #'
 #' @return A list with `results`, `seed_array`, `seed_idx`, `call_args_hash`,
 #'   and `call_args`, or `NULL` if no checkpoint file exists.
 #'
 #' @noRd
-._load_checkpoint <- function(checkpoint_dir, call_args_hash) {
+._load_checkpoint <- function(checkpoint_dir, call_args_hash, call_args = NULL) {
   checkpoint_path <- file.path(checkpoint_dir, "checkpoint.rds")
 
   if (!file.exists(checkpoint_path)) {
@@ -105,9 +107,13 @@
   checkpoint <- readRDS(checkpoint_path)
 
   if (!isTRUE(identical(call_args_hash, checkpoint$call_args_hash))) {
-    stop("Checkpoint exists but call arguments differ.\n",
-         "Set checkpoint_dir = NULL for a fresh run, or choose a different checkpoint path.",
-         call. = FALSE)
+    differing <- ._differing_settings(checkpoint$call_args, call_args)
+    stop("The checkpoint in '", checkpoint_dir, "' belongs to a run with other ",
+         "settings",
+         if (length(differing) > 0) paste0(" (different: ", paste(differing, collapse = ", "), ")"),
+         ", so this run cannot continue it. For a new run, use another folder, e.g. ",
+         "checkpoint = checkpoint_options(dir = \"", checkpoint_dir, "_2\"), or delete ",
+         "checkpoint.rds in this folder.", call. = FALSE)
   }
 
   # Calls run in a fixed order, so the stored rows must be exactly the calls
@@ -120,4 +126,24 @@
   }
 
   checkpoint
+}
+
+
+#' Settings in which a checkpoint's run differs from the current call
+#'
+#' Compares the normalized arguments (see `._hashable_call_args()`) entry
+#' by entry.
+#'
+#' @param saved The `call_args` stored in the checkpoint, or `NULL`.
+#' @param current The current call arguments, or `NULL`.
+#'
+#' @return Character vector of argument names; empty if either is missing.
+#'
+#' @noRd
+._differing_settings <- function(saved, current) {
+  if (is.null(saved) || is.null(current)) return(character(0))
+  saved <- ._hashable_call_args(saved)
+  current <- ._hashable_call_args(current)
+  fields <- union(names(saved), names(current))
+  fields[!vapply(fields, function(f) identical(saved[[f]], current[[f]]), logical(1))]
 }

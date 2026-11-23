@@ -108,7 +108,7 @@ test_that("continue_simulation propagates hash mismatch error", {
 
   expect_error(
     continue_simulation(tmp_dir),
-    "call arguments differ"
+    "belongs to a run with other settings"
   )
 })
 
@@ -700,7 +700,7 @@ test_that("continue_simulation warns on ... typos of llm_simulation() parameters
         invokeRestart("muffleWarning")
       }
     ),
-    "call arguments differ"
+    "belongs to a run with other settings"
   )
   expect_match(paste(typo_msgs, collapse = "\n"),
                "Did you mean 'iterations'")

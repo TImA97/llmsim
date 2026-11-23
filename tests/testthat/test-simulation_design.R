@@ -55,3 +55,17 @@ test_that("item_text and filled_prompt cannot be factor names", {
                  paste0(nm, " conflict with reserved"))
   }
 })
+
+test_that("factors need usable names, at least one level and no NA level", {
+  expect_error(create_design("Rate {{item}} {{my style}}", "a", "m", "",
+                             factors = list(`my style` = "x")),
+               "cannot be used as a \\{\\{placeholder\\}\\}.*'my.style'")
+  expect_error(create_design("Rate {{item}} {{ex}}", "a", "m", "",
+                             factors = list(ex = character(0))),
+               "factor 'ex' has no levels")
+  expect_error(create_design("Rate {{item}} {{ex}}", "a", "m", "",
+                             factors = list(ex = c("x", NA))),
+               "missing \\(NA\\) level")
+  expect_no_error(create_design("Rate {{item}} {{scale_max}} {{ex.v2}}", "a", "m", "",
+                                factors = list(scale_max = c(5, 9), ex.v2 = c("x", "y"))))
+})

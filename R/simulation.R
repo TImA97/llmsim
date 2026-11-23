@@ -633,7 +633,7 @@ llm_simulation <- function(design,
   # Check for existing checkpoint
   resuming <- FALSE
   if (!is.null(checkpoint_dir)) {
-    saved <- ._load_checkpoint(checkpoint_dir, call_args_hash)
+    saved <- ._load_checkpoint(checkpoint_dir, call_args_hash, call_args)
     if (!is.null(saved)) {
       resuming <- TRUE
       # A checkpoint kept with cleanup = FALSE already holds the
@@ -961,22 +961,24 @@ llm_simulation <- function(design,
           "\nSee the failure_reason column for details.", call. = FALSE)
 }
 
-#' Hash the call arguments that determine which LLM calls are made
+#' The call arguments that determine which LLM calls are made
 #'
-#' The hash is stored in each checkpoint, and a run only resumes from a
-#' checkpoint whose hash matches. Settings that only affect pacing or what
-#' is stored afterwards (`delay`, `max_text_length`, `track_energy`,
-#' `strip_items`) and the run's start time are left out, so they can differ
-#' when resuming. The
-#' response schema is hashed through its plain-list description.
+#' Settings that only affect pacing or what is stored afterwards (`delay`,
+#' `max_text_length`, `track_energy`, `strip_items`) and the run's start
+#' time are left out, so they can differ when resuming. Values that
+#' describe the same run are written the same way: the default call order
+#' and `value_range = NULL` as missing entries, value ranges sorted by
+#' name, the response schema as its plain-list description, and whole
+#' numbers as integers or doubles regardless of how they were typed (e.g.
+#' `iterations = 10` and `10L`, `temperature = 1` and `1L`).
 #'
 #' @param call_args Named list of call arguments, as built by
-#'   [llm_simulation()].
+#'   `llm_simulation()`.
 #'
-#' @return Character scalar hash.
+#' @return The normalized named list.
 #'
 #' @noRd
-._hash_call_args <- function(call_args) {
+._hashable_call_args <- function(call_args) {
   hashed <- call_args
   hashed[c("delay", "max_text_length", "track_energy", "strip_items",
            "started_at")] <- NULL
@@ -998,7 +1000,49 @@ llm_simulation <- function(design,
   for (nm in c("seeds", "backoff_base", "backoff_max")) {
     if (is.numeric(hashed[[nm]])) hashed[[nm]] <- as.numeric(hashed[[nm]])
   }
-  digest::digest(hashed)
+  # temperature = 1L and 1 describe the same run; doubles are left as they
+  # are, so the hash of runs with doubles is unchanged
+  if (!is.null(hashed$ellmer_params)) {
+    hashed$ellmer_params <- ._integers_as_doubles(hashed$ellmer_params)
+  }
+  hashed
+}
+
+#' Integers in a (nested) list as doubles
+#'
+#' @param x A list or value.
+#'
+#' @return `x` with every integer vector turned into a double vector.
+#'
+#' @noRd
+._integers_as_doubles <- function(x) {
+  if (is.list(x)) {
+    out <- lapply(x, ._integers_as_doubles)
+    attributes(out) <- attributes(x)
+    return(out)
+  }
+  if (is.integer(x) && !is.factor(x)) {
+    out <- as.numeric(x)
+    names(out) <- names(x)
+    return(out)
+  }
+  x
+}
+
+#' Hash the call arguments that determine which LLM calls are made
+#'
+#' The hash is stored in each checkpoint, and a run only resumes from a
+#' checkpoint whose hash matches (see `._hashable_call_args()` for what is
+#' included).
+#'
+#' @param call_args Named list of call arguments, as built by
+#'   `llm_simulation()`.
+#'
+#' @return Character scalar hash.
+#'
+#' @noRd
+._hash_call_args <- function(call_args) {
+  digest::digest(._hashable_call_args(call_args))
 }
 
 #' Apply inter-call delay
@@ -1317,7 +1361,10 @@ llm_simulation <- function(design,
     if (saved) {
       message("\n", result_count, " of ", total_calls,
               " calls saved to checkpoint '", checkpoint_dir, "'. ",
-              "Resume with continue_simulation(\"", checkpoint_dir, "\").")
+              "To resume, run the same call again with this checkpoint folder: ",
+              "llm_simulation(), extend_simulation() or replicate_simulation() ",
+              "continue where they stopped. A run of llm_simulation() can also ",
+              "be resumed with continue_simulation(\"", checkpoint_dir, "\").")
     }
   }
 
@@ -1395,8 +1442,10 @@ llm_simulation <- function(design,
           }
         }
 
+        # The row is stored before the count is increased, so an interrupt
+        # between the two lines never leaves a count without its row
+        all_results[[result_count + 1]] <- row_df
         result_count <- result_count + 1
-        all_results[[result_count]] <- row_df
 
         # Inter-call delay (0 by default, i.e. no-op)
         ._apply_delay(delay)

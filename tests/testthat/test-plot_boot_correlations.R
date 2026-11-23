@@ -197,7 +197,7 @@ test_that("colors length mismatch warns", {
   expect_warning(plot_boot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                   n_iter = c(1, 5), repetitions = 5, seed = 42,
                                   colors = c("red", "blue", "green")),
-                 "does not match number of groups")
+                 "3 colors given for \\d groups; the last \\d are not used")
 })
 
 

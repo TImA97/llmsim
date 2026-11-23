@@ -527,7 +527,7 @@ boot_means <- function(sim_result,
   default_n_iter <- is.null(n_iter)
   if (default_n_iter) n_iter <- ._default_n_iter(max(iterations))
   n_iter <- ._drop_large_n_iter(n_iter, max(iterations))
-  ._report_short_conditions(iterations, max(n_iter), data, cond_cols,
+  ._report_short_conditions(iterations, n_iter, data, cond_cols,
                             as_warning = !default_n_iter)
 
   # Failed calls are left out before drawing
@@ -537,10 +537,12 @@ boot_means <- function(sim_result,
 
   # Simulated item means of one condition, with its condition columns
   resample_condition <- function(key) {
+    sizes <- n_iter[n_iter <= iterations[[key]]]
+    # A condition with fewer iterations than every n_iter is left out
+    if (length(sizes) == 0) return(NULL)
     rows <- conditions[[key]]
     ratings <- split(data[[llm_col]][rows], data$item_id[rows])
-    means <- ._resample_item_means(ratings, n_iter[n_iter <= iterations[[key]]],
-                                   repetitions)
+    means <- ._resample_item_means(ratings, sizes, repetitions)
     cbind(data[rep(rows[1], nrow(means)), cond_cols, drop = FALSE], means,
           row.names = NULL)
   }
@@ -597,19 +599,21 @@ boot_means <- function(sim_result,
 #' Report conditions with fewer iterations than the largest n_iter
 #'
 #' Such conditions leave out the larger `n_iter` values (see
-#' [boot_means()]). One warning, or one message for the default `n_iter`,
-#' names the first five of them with their number of iterations.
+#' `boot_means()`); a condition with fewer iterations than every `n_iter`
+#' is left out entirely. One warning, or one message for the default
+#' `n_iter`, names the first five of them with their number of iterations.
 #'
 #' @param iterations Iterations per condition, from
 #'   `._iterations_per_condition()`.
-#' @param largest The largest `n_iter` value in use.
+#' @param n_iter The `n_iter` values in use.
 #' @param data,cond_cols Result data and condition columns, for the labels.
 #' @param as_warning `TRUE` for a warning, `FALSE` for a message.
 #'
 #' @return `invisible(NULL)`.
 #'
 #' @noRd
-._report_short_conditions <- function(iterations, largest, data, cond_cols, as_warning) {
+._report_short_conditions <- function(iterations, n_iter, data, cond_cols, as_warning) {
+  largest <- max(n_iter)
   short <- names(iterations)[iterations < largest]
   if (length(short) == 0) return(invisible(NULL))
 
@@ -617,8 +621,12 @@ boot_means <- function(sim_result,
   listed <- paste0(._condition_labels(data, cond_cols, first_rows),
                    " (", iterations[short], ")")
   more <- length(listed) - 5
+  n_left_out <- sum(iterations[short] < min(n_iter))
   text <- paste0("Some conditions have fewer iterations than the largest n_iter (",
                  largest, "); larger n_iter values are left out for them. ",
+                 if (n_left_out > 0) paste0(n_left_out, " condition(s) have fewer ",
+                                            "iterations than every n_iter and are ",
+                                            "left out entirely. "),
                  "Iterations per condition: ",
                  paste(utils::head(listed, 5), collapse = "; "),
                  if (more > 0) paste0("; and ", more, " more"), ".")

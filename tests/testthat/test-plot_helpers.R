@@ -52,12 +52,12 @@ test_that("._check_color_by and ._check_facet_by accept only group_by columns", 
   expect_error(llmsim:::._check_facet_by(c("a", "b", "c"), c("a", "b", "c")), "length <= 2")
 })
 
-test_that("._as_color_groups turns numbers into groups and leaves text alone", {
-  expect_equal(levels(llmsim:::._as_color_groups(c(10, 2, 2))), c("2", "10"))
-  expect_s3_class(llmsim:::._as_color_groups(c(TRUE, FALSE)), "factor")
-  expect_identical(llmsim:::._as_color_groups(c("b", "a")), c("b", "a"))
+test_that("._as_groups turns numbers into groups and leaves text alone", {
+  expect_equal(levels(llmsim:::._as_groups(c(10, 2, 2))), c("2", "10"))
+  expect_s3_class(llmsim:::._as_groups(c(TRUE, FALSE)), "factor")
+  expect_identical(llmsim:::._as_groups(c("b", "a")), c("b", "a"))
   f <- factor(c("z", "a"), levels = c("z", "a"))
-  expect_identical(llmsim:::._as_color_groups(f), f)
+  expect_identical(llmsim:::._as_groups(f), f)
 })
 
 test_that("a numeric color_by column works in both correlation plots", {
@@ -73,4 +73,41 @@ test_that("a numeric color_by column works in both correlation plots", {
   cor <- llmsim::plot_correlations(joined, llm_col = "rating", criterion_col = "gold_rating",
                                    group_by = c("model", "item"), color_by = "item")
   expect_equal(length(unique(ggplot2::ggplot_build(cor)$data[[4]]$colour)), 20)
+})
+
+test_that("plot_correlations() averages over models when model is not in group_by", {
+  joined <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  p <- llmsim::plot_correlations(joined, "rating", "gold_rating", group_by = "example")
+  expect_equal(ggplot2::get_labs(p)$colour, "example")
+  expect_equal(nrow(ggplot2::ggplot_build(p)$data[[4]]), 4)
+  # with model in group_by, model keeps the color
+  p2 <- llmsim::plot_correlations(joined, "rating", "gold_rating", group_by = c("example", "model"))
+  expect_equal(ggplot2::get_labs(p2)$colour, "model")
+})
+
+test_that("a numeric x column gives one position per value", {
+  joined <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  joined$data$temperature <- ifelse(joined$data$iteration <= 10, 0.2, 0.3)
+  b <- ggplot2::ggplot_build(llmsim::plot_correlations(joined, "rating", "gold_rating",
+                                                       group_by = c("temperature", "model")))
+  tiles <- b$data[[1]]
+  expect_equal(sort(unique(tiles$x)), c(1, 2))
+  expect_true(all(tiles$xmax[tiles$x == 1] < tiles$xmin[tiles$x == 2]))
+})
+
+test_that("too few colors stop with a clear error, too many warn", {
+  joined <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text")
+  expect_error(llmsim::plot_correlations(joined, "rating", "gold_rating", colors = c("red", "blue")),
+               "2 colors given for 3 groups \\(gemma3:4b, gemma3:12b, llama3.1:8b\\)")
+  expect_warning(llmsim::plot_correlations(joined, "rating", "gold_rating",
+                                           colors = c("red", "blue", "green", "black")),
+                 "the last 1 are not used")
+  expect_no_warning(llmsim::plot_correlations(joined, "rating", "gold_rating", colors = "black"))
+})
+
+test_that("plot_distribution() refuses a text column up front", {
+  e <- example_sim
+  e$data$label <- "a"
+  expect_error(llmsim::plot_distribution(e, llm_col = "label"),
+               "llm_col 'label' must hold numbers")
 })

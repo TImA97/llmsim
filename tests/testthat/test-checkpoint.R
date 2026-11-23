@@ -126,7 +126,7 @@ test_that("load stops when hash differs", {
 
   expect_error(
     llmsim:::._load_checkpoint(tmp_dir, "different_hash"),
-    "call arguments differ"
+    "belongs to a run with other settings"
   )
 })
 

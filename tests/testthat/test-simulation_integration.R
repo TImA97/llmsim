@@ -828,7 +828,7 @@ test_that("checkpoint resume errors on mismatched call_args", {
         )
       }
     ),
-    "call.*argument"
+    "belongs to a run with other settings \\(different: items"
   )
 
   on.exit(unlink(ckpt_dir, recursive = TRUE), add = TRUE)

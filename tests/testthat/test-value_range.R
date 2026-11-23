@@ -251,7 +251,7 @@ test_that("changing value_range on resume is refused, keeping it resumes", {
 
   # stricter range: refused, the calls of the interrupted run must match
   expect_error(run_vr(vals, list(rating = c(1, 5)), checkpoint = checkpoint_options(dir = tdir)),
-               "call arguments differ")
+               "belongs to a run with other settings")
 })
 
 test_that("continue_simulation reuses the stored value_range", {

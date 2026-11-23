@@ -81,3 +81,10 @@ test_that("._extrapolate_costs scales totals and fills in missing costs", {
   expect_true(all(is.na(ex$total_tokens_out)))
   expect_equal(ex$mean_duration_s, c(2, 2))
 })
+
+test_that("cost_summary() prints counts with a comma between thousands", {
+  out <- utils::capture.output(print(llmsim::cost_summary(example_sim, extrapolate = NULL)))
+  total <- grep("^  Total", out, value = TRUE)
+  expect_match(total, " 4,800 ")
+  expect_false(grepl("[0-9] [0-9]{3}\\b", total))
+})

@@ -10,7 +10,7 @@ plot_correlations(
   criterion_col = NULL,
   group_by = c("model"),
   facet_by = NULL,
-  color_by = "model",
+  color_by = NULL,
   colors = NULL,
   ci_level = 0.95,
   min_n = 3,
@@ -50,7 +50,10 @@ grid. The x axis column is ignored here. Default \code{NULL} uses all
 \code{group_by} columns except the first.}
 
 \item{color_by}{Name of the column that sets the point color, as a
-string. Must be one of the \code{group_by} columns. Default \code{"model"}.}
+string. Must be one of the \code{group_by} columns. Default \code{NULL}: \code{model}
+if it is in \code{group_by}, otherwise the first \code{group_by} column (e.g.
+with \code{group_by = "example"}, the correlations are averaged over the
+models and colored by \code{example}).}
 
 \item{colors}{Colors of the points, as a character vector with one color
 per value of \code{color_by}, e.g. \code{c("darkblue", "orange")}, in the order

@@ -204,3 +204,21 @@ test_that("boot_correlations() reaches 40 iterations for a run extended by 20", 
   expect_equal(sort(unique(r$n_iter)), c(1, 40))
   expect_equal(nrow(r), 3 * 2)
 })
+
+test_that("a condition with fewer iterations than every n_iter is left out with a warning", {
+  s <- example_sim
+  drop <- s$data$model == "gemma3:4b" & s$data$example == "no_example" & s$data$iteration > 5
+  s$data <- s$data[!drop, ]
+  expect_warning(
+    r <- llmsim::boot_means(s, "rating", n_iter = c(10, 20), repetitions = 2, seed = 1),
+    "1 condition\\(s\\) have fewer iterations than every n_iter and are left out entirely")
+  expect_equal(nrow(unique(r[, c("model", "example")])), 11)
+  expect_false(any(r$model == "gemma3:4b" & r$example == "no_example"))
+  # boot_correlations() works on the same result
+  j <- llmsim::join_criterion(s, example_criterion, key_col = "item_text")
+  expect_warning(
+    bc <- llmsim::boot_correlations(j, "rating", "gold_rating", n_iter = c(10, 20),
+                                    repetitions = 5, seed = 1),
+    "left out entirely")
+  expect_equal(nrow(bc), 3 * 2)
+})

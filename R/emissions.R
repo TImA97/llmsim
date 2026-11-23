@@ -36,14 +36,15 @@
 #'
 #' Returns FALSE when `reticulate` is missing, the Python `codecarbon` package
 #' cannot be imported, or the `LLMSIM_DISABLE_ENERGY` environment variable is
-#' set (the test suite uses this to avoid spinning up a Python interpreter).
+#' set to `true`, `1` or `yes` (the test suite uses this to avoid spinning up
+#' a Python interpreter).
 #' The result is cached for the session.
 #'
 #' @return Logical scalar: TRUE if energy tracking can be performed.
 #'
 #' @noRd
 ._emissions_available <- function() {
-  if (identical(Sys.getenv("LLMSIM_DISABLE_ENERGY"), "true")) {
+  if (tolower(Sys.getenv("LLMSIM_DISABLE_ENERGY")) %in% c("true", "1", "yes")) {
     return(FALSE)
   }
   if (!is.null(._emissions_cache$available)) {

@@ -190,6 +190,25 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   ._check_reserved_keys(factors)
   ._check_placeholders(template, factors)
 
+  # Every factor needs at least one level, none of them missing, and a name
+  # that works as a {{placeholder}} (a syntactic R name such as example or
+  # scale_max; spaces and dashes are not possible)
+  for (nm in names(factors)) {
+    if (!identical(make.names(nm), nm)) {
+      stop("The factor name '", nm, "' cannot be used as a {{placeholder}}: use ",
+           "letters, digits, '.' and '_' only, starting with a letter, e.g. '",
+           make.names(nm), "'.", call. = FALSE)
+    }
+    if (length(factors[[nm]]) == 0) {
+      stop("The factor '", nm, "' has no levels. Give at least one level.",
+           call. = FALSE)
+    }
+    if (anyNA(factors[[nm]])) {
+      stop("The factor '", nm, "' has a missing (NA) level. Use \"\" for an empty ",
+           "level, e.g. a condition without example.", call. = FALSE)
+    }
+  }
+
   # Level names become the labels of long levels in the result, so they
   # must tell the levels apart: all levels named, uniquely, or none
   for (nm in names(factors)) {

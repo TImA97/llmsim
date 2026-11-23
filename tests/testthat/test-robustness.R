@@ -1021,3 +1021,57 @@ test_that("continue_simulation() keeps nested api_args settings", {
   llmsim::continue_simulation(dir, verbose = FALSE)
   expect_true(all(vapply(seen, function(a) identical(a$max_completion_tokens, 50), logical(1))))
 })
+
+test_that("the checkpoint hash of an existing run does not change", {
+  # A changed hash would stop every existing checkpoint from resuming
+  ca <- list(prompt = "Rate {{item}} {{style}}.", items = c("a", "b"),
+             factors = list(style = c("formal", "casual")), models = "m1",
+             provider = "ollama", host_url = "http://localhost:11434", system_prompt = "",
+             iterations = 2L,
+             response_schema = ellmer::type_object(rating = ellmer::type_integer("Rating")),
+             seeds = 1:8, max_retries = 3L, backoff_base = 5, backoff_max = 60,
+             ellmer_params = list(temperature = 1))
+  expect_equal(llmsim:::._hash_call_args(ca), "8bab7f4418a3966d89a02b5ba004532f")
+})
+
+test_that("integer and double model settings give the same hash", {
+  ca <- example_sim$metadata$call_args
+  as_int <- modifyList(ca, list(ellmer_params = list(temperature = 1L, `gemma3:4b` = list(top_k = 40L))))
+  as_dbl <- modifyList(ca, list(ellmer_params = list(temperature = 1, `gemma3:4b` = list(top_k = 40))))
+  expect_equal(llmsim:::._hash_call_args(as_int), llmsim:::._hash_call_args(as_dbl))
+})
+
+test_that("a checkpoint of another run names the settings that differ", {
+  ca <- example_sim$metadata$call_args
+  changed <- modifyList(ca, list(iterations = 5, ellmer_params = list(temperature = 0.5)))
+  expect_equal(llmsim:::._differing_settings(ca, changed), c("iterations", "ellmer_params"))
+  expect_equal(llmsim:::._differing_settings(ca, ca), character(0))
+  expect_equal(llmsim:::._differing_settings(NULL, ca), character(0))
+})
+
+test_that("the message after an interruption names every way to resume", {
+  dir <- withr::local_tempdir()
+  n <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1
+      if (n == 2) stop("server gone")
+      list(parsed = list(rating = 1L), metadata = ok_meta)
+    },
+    .package = "llmsim"
+  )
+  expect_message(
+    expect_error(llmsim::llm_simulation(small_design(), iterations = 1, verbose = FALSE,
+                                        response_schema = rating_schema,
+                                        checkpoint = checkpoint_options(dir = dir)),
+                 "server gone"),
+    "run the same call again.*extend_simulation\\(\\) or replicate_simulation\\(\\).*continue_simulation")
+})
+
+test_that("LLMSIM_DISABLE_ENERGY accepts true, 1 and yes", {
+  for (value in c("true", "1", "yes", "TRUE")) {
+    withr::with_envvar(c(LLMSIM_DISABLE_ENERGY = value),
+                       expect_false(llmsim:::._emissions_available()))
+  }
+})

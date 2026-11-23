@@ -38,10 +38,16 @@
               ". These are drawn in gray.", call. = FALSE)
     }
   }
-  if (!is.null(colors) && length(colors) > 1 && is.null(names(colors)) &&
-      length(colors) != n_colors) {
-    warning("length(colors) = ", length(colors), " does not match number of groups (",
-            n_colors, "). Colors may be recycled or mismatched.")
+  if (!is.null(colors) && length(colors) > 1 && is.null(names(colors))) {
+    if (length(colors) < n_colors) {
+      stop(length(colors), " colors given for ", n_colors, " groups (",
+           paste(group_values, collapse = ", "), "). Give one color per group, ",
+           "a single color for all, or colors named by group.", call. = FALSE)
+    }
+    if (length(colors) > n_colors) {
+      warning(length(colors), " colors given for ", n_colors, " groups; the last ",
+              length(colors) - n_colors, " are not used.", call. = FALSE)
+    }
   }
 
   if (is_fill) {
@@ -285,7 +291,7 @@ plot_boot_correlations <- function(
   facet_by <- ._resolve_item_alias(facet_by, agg_df)
   if (is.null(facet_by)) facet_by <- setdiff(group_by, color_by)
   ._check_facet_by(facet_by, group_by)
-  agg_df[[color_by]] <- ._as_color_groups(agg_df[[color_by]])
+  agg_df[[color_by]] <- ._as_groups(agg_df[[color_by]])
   agg_df$.line <- ._line_groups(agg_df, setdiff(group_by, facet_by))
 
   x_axis <- ._iteration_x_axis(agg_df$n_iter, x_scale, x_label, dodge_width, errorbar_width)
@@ -467,20 +473,22 @@ plot_boot_correlations <- function(
   }
 }
 
-#' Values of color_by as groups for the color scale
+#' A column as groups for colors or the x axis of a plot
 #'
-#' The color scale gives each value its own color, which needs groups, not
-#' numbers: a numeric column such as `item_id` would otherwise be treated as
-#' continuous by ggplot2 and fail on the discrete scale. Numbers and
-#' logical values become a factor with their values in increasing order;
-#' text and factors are returned unchanged.
+#' Colors and the x axis of the correlation plots show groups, one color or
+#' one position per value. A numeric column such as `item_id` or
+#' `temperature` would otherwise be treated as continuous by ggplot2: it
+#' fails on the discrete color scale, and on the x axis the tiles and error
+#' bars, whose widths are given in groups, overlap. Numbers and logical
+#' values become a factor with their values in increasing order; text and
+#' factors are returned unchanged.
 #'
-#' @param x The `color_by` column.
+#' @param x The column, e.g. the `color_by` column.
 #'
 #' @return `x`, as a factor if it was numeric or logical.
 #'
 #' @noRd
-._as_color_groups <- function(x) {
+._as_groups <- function(x) {
   if (is.numeric(x) || is.logical(x)) factor(x) else x
 }
 
@@ -640,7 +648,10 @@ plot_boot_correlations <- function(
 #'   grid. The x axis column is ignored here. Default `NULL` uses all
 #'   `group_by` columns except the first.
 #' @param color_by Name of the column that sets the point color, as a
-#'   string. Must be one of the `group_by` columns. Default `"model"`.
+#'   string. Must be one of the `group_by` columns. Default `NULL`: `model`
+#'   if it is in `group_by`, otherwise the first `group_by` column (e.g.
+#'   with `group_by = "example"`, the correlations are averaged over the
+#'   models and colored by `example`).
 #' @param colors Colors of the points, as a character vector with one color
 #'   per value of `color_by`, e.g. `c("darkblue", "orange")`, in the order
 #'   of the values (the order of the factor levels, or alphabetical for
@@ -693,7 +704,7 @@ plot_correlations <- function(
     criterion_col = NULL,
     group_by           = c("model"),
     facet_by           = NULL,
-    color_by           = "model",
+    color_by           = NULL,
     colors             = NULL,
     ci_level           = 0.95,
     min_n              = 3,
@@ -721,6 +732,8 @@ plot_correlations <- function(
   if (is.null(facet_by)) facet_by <- setdiff(group_by, x_var)
   ._check_facet_by(facet_by, group_by)
   facet_by <- setdiff(facet_by, x_var)
+  if (is.null(color_by)) color_by <- if ("model" %in% group_by) "model" else group_by[1]
+  checkmate::assertString(color_by)
   ._check_color_by(color_by, group_by)
 
   cor_df <- evaluate_correlations(
@@ -731,7 +744,11 @@ plot_correlations <- function(
     ci_level = ci_level,
     min_n = min_n
   )
-  cor_df[[color_by]] <- ._as_color_groups(cor_df[[color_by]])
+  cor_df[[color_by]] <- ._as_groups(cor_df[[color_by]])
+  # The x axis shows the groups side by side; a numeric column such as
+  # temperature becomes categories, so that tiles and error bars, whose
+  # widths are given in categories, do not overlap
+  cor_df[[x_var]] <- ._as_groups(cor_df[[x_var]])
 
   ggplot2::ggplot(
     cor_df,
@@ -850,6 +867,11 @@ plot_distribution <- function(sim_result,
   data <- sim_result[["data"]]
 
   ._check_columns(llm_col, data, "llm_col")
+  if (!is.numeric(data[[llm_col]])) {
+    stop("llm_col '", llm_col, "' must hold numbers to plot their distribution, ",
+         "but it is of type ", class(data[[llm_col]])[1], ". For text answers, ",
+         "count them instead, e.g. with table().", call. = FALSE)
+  }
 
   facet_by <- ._resolve_item_alias(facet_by, data)
   checkmate::assertCharacter(facet_by, max.len = 2, unique = TRUE,

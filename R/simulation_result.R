@@ -967,6 +967,8 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' **Tokens** are the pieces of text a model reads and writes; providers
 #' charge by them. `tokens_in` counts the prompt, `tokens_out` the answer.
+#' Both are the counts the provider reports. How tokens are counted may change
+#' with Ollama versions, for example.
 #'
 #' **Cost** in US dollars is the price that `ellmer` reports for each call.
 #' It is often missing (`NA`), e.g. for local models (Ollama, LM Studio) or
@@ -1222,7 +1224,10 @@ cost_summary <- function(sim_result,
 #'
 #' @export
 print.cost_summary <- function(x, ...) {
-  fmt_num <- scales::number_format()
+  # Counts with a comma between thousands, e.g. 38,400
+  fmt_count <- function(v) {
+    ifelse(is.na(v), "NA", formatC(v, format = "f", digits = 0, big.mark = ","))
+  }
 
   header <- c("group", "n_calls", "n_with_cost", "tokens_in", "tokens_out",
               "total_cost", "mean_cost", "total_energy",
@@ -1231,10 +1236,10 @@ print.cost_summary <- function(x, ...) {
   display_df <- function(df, label_col) {
     data.frame(
       label = as.character(df[[label_col]]),
-      n_calls = df$n,
-      n_with_cost = df$n_with_cost,
-      tokens_in = ifelse(is.na(df$total_tokens_in), "NA", fmt_num(df$total_tokens_in)),
-      tokens_out = ifelse(is.na(df$total_tokens_out), "NA", fmt_num(df$total_tokens_out)),
+      n_calls = fmt_count(df$n),
+      n_with_cost = fmt_count(df$n_with_cost),
+      tokens_in = fmt_count(df$total_tokens_in),
+      tokens_out = fmt_count(df$total_tokens_out),
       total_cost = ifelse(is.na(df$total_cost_usd), "NA", sprintf("$%.4f", df$total_cost_usd)),
       mean_cost = ifelse(is.na(df$mean_cost_usd), "NA", sprintf("$%.4f", df$mean_cost_usd)),
       total_energy = ifelse(is.na(df$total_energy_kwh), "NA", sprintf("%.4fkWh", df$total_energy_kwh)),

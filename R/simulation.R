@@ -653,11 +653,11 @@ llm_simulation <- function(design,
       stop("The checkpoint in '", checkpoint_dir, "' holds ", length(all_seeds),
            " seeds for a run of ", total_calls, " calls.", call. = FALSE)
     }
-    seed_idx <- saved$seed_idx
+    first_task <- saved$seed_idx  # checkpoint field keeps its historical name
     result_count <- nrow(saved$results)
   } else {
     all_seeds <- ._generate_seeds(total_calls, seeds)
-    seed_idx <- 1
+    first_task <- 1
     result_count <- 0
   }
 
@@ -699,8 +699,6 @@ llm_simulation <- function(design,
   # continues in the same order.
   run_order <- ._call_order(tasks, all_seeds, call_order)
   if (resuming) ._check_saved_calls(saved$results, tasks, run_order, checkpoint_dir)
-
-  checkpoint_counter <- 0
 
   # Exact model versions where the server reports them (Ollama)
   endpoints <- ._add_model_info(endpoints)
@@ -776,11 +774,10 @@ llm_simulation <- function(design,
     response_schema = response_schema,
     value_range = value_range,
     all_seeds = all_seeds,
-    seed_idx = seed_idx,
+    first_task = first_task,
     result_count = result_count,
     resume_results = if (resuming) saved$results else NULL,
     resume_energy_blocks = if (resuming) saved[["energy_blocks"]] else NULL,
-    checkpoint_counter = checkpoint_counter,
     checkpoint_dir = checkpoint_dir,
     checkpoint_interval = checkpoint_interval,
     call_args_hash = call_args_hash,
@@ -1241,7 +1238,7 @@ llm_simulation <- function(design,
 #' Run all LLM calls of a simulation
 #'
 #' Runs the calls in the order of the rows of `tasks`, skipping those
-#' already completed in a checkpoint (`seed_idx`), and returns one result
+#' already completed in a checkpoint (`first_task`), and returns one result
 #' row per call in that order. Checkpoints are written every
 #' `checkpoint_interval` calls, on error or interrupt, and at the end.
 #'
@@ -1251,7 +1248,9 @@ llm_simulation <- function(design,
 #' @param per_model_progress Logical: show one progress bar per model (calls
 #'   of a model run consecutively) instead of one bar for all calls.
 #' @param all_seeds Seeds in grid order; stored unchanged in checkpoints.
-#' @param seed_idx Position in `tasks` of the first call still to run.
+#' @param first_task Position in `tasks` of the first call still to run
+#'   (`total_calls + 1` when nothing is left). Checkpoints keep this
+#'   position under the historical field name `seed_idx`.
 #' @param result_count Number of calls already completed.
 #' @param resume_results Data frame of completed calls from a checkpoint.
 #' @param versions Named list of llmsim/ellmer versions to record in
@@ -1262,11 +1261,10 @@ llm_simulation <- function(design,
 #'
 #' @noRd
 ._run_simulation_loop <- function(tasks, items, prompt, provider, host_url,
-                                  response_schema, all_seeds, seed_idx,
+                                  response_schema, all_seeds, first_task,
                                   value_range = NULL,
                                   result_count,
                                   resume_results = NULL,
-                                  checkpoint_counter,
                                   checkpoint_dir, checkpoint_interval,
                                   call_args_hash,
                                   call_args,
@@ -1299,6 +1297,8 @@ llm_simulation <- function(design,
   # only bind the rows added since the previous save.
   bound_df <- NULL
   bound_n <- 0L
+  # Calls completed since the last periodic checkpoint save
+  checkpoint_counter <- 0
   completed_results <- function() {
     if (result_count > bound_n) {
       bound_df <<- dplyr::bind_rows(bound_df,
@@ -1360,13 +1360,14 @@ llm_simulation <- function(design,
   group_done <- 0
   group_done_at_start <- 0
   group_start_time <- Sys.time()
-  # pb is the size of the progress group while a bar is shown, else NULL
-  pb <- NULL
+  # bar_size: size of the progress group while its bar is shown, NULL when
+  # no bar is active
+  bar_size <- NULL
 
   close_progress <- function() {
-    if (!is.null(pb)) {
+    if (!is.null(bar_size)) {
       cat("\n")
-      pb <<- NULL
+      bar_size <<- NULL
     }
   }
 
@@ -1400,7 +1401,7 @@ llm_simulation <- function(design,
   withCallingHandlers(
     {
       for (t in seq_len(total_calls)) {
-        if (t < seed_idx) next
+        if (t < first_task) next
 
         # Start a new progress bar when the progress group changes
         if (verbose && !identical(progress_group[t], current_group)) {
@@ -1420,8 +1421,8 @@ llm_simulation <- function(design,
             cat(sprintf("\nAll %d calls (%d model%s, random order)\n", total_calls,
                         n_models, if (n_models == 1) "" else "s"))
           }
-          pb <- group_sizes[[g_idx]]
-          ._draw_progress(group_done, pb)
+          bar_size <- group_sizes[[g_idx]]
+          ._draw_progress(group_done, bar_size)
         }
 
         if (!is.null(tracker) && is.null(block_task)) {
@@ -1438,7 +1439,6 @@ llm_simulation <- function(design,
 
         row_df <- ._run_single_call(
           condition = task,
-          item_id   = task$item_id,
           filled_prompt = filled_prompt,
           response_schema = response_schema,
           value_range = value_range,
@@ -1450,7 +1450,7 @@ llm_simulation <- function(design,
           backoff_max = backoff_max,
           ellmer_params = ellmer_params,
           show_errors = show_errors,
-          retry_setup = t > seed_idx,
+          retry_setup = t > first_task,
           ...
         )
 
@@ -1485,11 +1485,11 @@ llm_simulation <- function(design,
           run_now <- group_done - group_done_at_start
           remaining <- if (run_now > 1) {
             elapsed <- as.numeric(difftime(Sys.time(), group_start_time, units = "secs"))
-            elapsed / run_now * (pb - group_done)
+            elapsed / run_now * (bar_size - group_done)
           } else {
             NA_real_
           }
-          ._draw_progress(group_done, pb, remaining)
+          ._draw_progress(group_done, bar_size, remaining)
         }
 
         # Periodic checkpoint save; the energy block ends before it
@@ -1540,8 +1540,6 @@ llm_simulation <- function(design,
 #'   with `model`, `system_prompt`, `item_id`, `iteration`,
 #'   `condition_id` and the factor columns); its columns become the
 #'   leading columns of the result row.
-#' @param item_id Position of the stimulus item in `items`; currently
-#'   unused (the row takes `condition$item_id`).
 #' @param filled_prompt The prompt template with all placeholders filled.
 #' @param response_schema,value_range,provider,host_url,ellmer_params,
 #'   show_errors As in [llm_simulation()].
@@ -1549,9 +1547,8 @@ llm_simulation <- function(design,
 #' @param max_retries,backoff_base,backoff_max Retry settings, as in
 #'   [retry_options()].
 #' @param retry_setup `TRUE` for every call except the first this session
-#'   attempts (after a resume, the first call re-run from the checkpoint):
-#'   chat creation is then retried like the call itself, while a failure
-#'   of the very first call stops the run as a configuration error.
+#'   attempts: chat creation is then retried like the call itself, while a
+#'   failure of the very first call stops the run as a configuration error.
 #' @param ... Passed to `._create_chat_handle()` (chat arguments).
 #'
 #' @return A one-row data frame: the condition columns, the call metadata
@@ -1563,7 +1560,7 @@ llm_simulation <- function(design,
 #'   removes it, so it never becomes a column.
 #'
 #' @noRd
-._run_single_call <- function(condition, item_id, filled_prompt,
+._run_single_call <- function(condition, filled_prompt,
                               response_schema, value_range = NULL, seed,
                               provider, host_url,
                               max_retries, backoff_base, backoff_max,
@@ -1588,10 +1585,10 @@ llm_simulation <- function(design,
     )
   }
   # Creating a chat can contact the server (e.g. Ollama checks that the
-  # model is installed). Once calls have succeeded in this session, a
+  # model is installed). Once this session has attempted any call, a
   # failure here is most likely temporary (server restarting), so it is
-  # retried; before that it points to a configuration error and stops the
-  # run right away.
+  # retried; for the first call of the session it points to a
+  # configuration error and stops the run right away.
   chat_handle <- if (retry_setup) {
     ._retry_on_error(create_chat, max_retries, backoff_base, backoff_max)
   } else {

@@ -257,6 +257,121 @@ test_that("resume preserves previously completed results in final output", {
   expect_setequal(result$data$rating, c(4L, 5L))
 })
 
+test_that("a checkpoint with the historical field name seed_idx resumes correctly", {
+  design <- llmsim::create_design(
+    prompt = "Rate {{item}}",
+    items = c("A", "B"),
+    factors = list(),
+    models = "llama3",
+    system_prompt = "You are a rater."
+  )
+
+  response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer("Rating")
+  )
+
+  # The call arguments stored in the checkpoint (their hash must match the
+  # resumed run's)
+  call_args <- list(
+    prompt          = design$metadata$prompt,
+    items           = design$metadata$items,
+    factors         = design$metadata$factors,
+    models          = design$metadata$models,
+    provider        = "ollama",
+    host_url        = "http://localhost:11434",
+    system_prompt   = design$metadata$system_prompt,
+    iterations      = 1,
+    response_schema = response_schema,
+    seeds           = c(100L, 200L),
+    max_text_length = 20,
+    max_retries     = 0,
+    backoff_base    = 5,
+    backoff_max     = 60,
+    ellmer_params   = NULL,
+    delay           = 0
+  )
+
+  tmp_dir <- tempfile("ckpt_prerename")
+  on.exit(unlink(tmp_dir, recursive = TRUE))
+  dir.create(tmp_dir, recursive = TRUE)
+
+  completed <- data.frame(
+    model                = "llama3",
+    system_prompt        = "You are a rater.",
+    item_id              = 1L,
+    iteration            = 1L,
+    temperature          = NA_real_,
+    condition_id         = 1L,
+    number_of_retries    = 0L,
+    iteration_start_time = as.POSIXct("2026-01-01 00:00:00", tz = "UTC"),
+    duration_ms          = 50,
+    tokens_in            = 20L,
+    tokens_out           = 8L,
+    cost_usd             = 0.0005,
+    energy_kwh_share     = NA_real_,
+    failure_reason       = NA_character_,
+    failure_response     = NA_character_,
+    seed                 = 100L,
+    rating               = 4L,
+    stringsAsFactors     = FALSE
+  )
+
+  # The checkpoint stores the resume position in the field `seed_idx`;
+  # energy_blocks and endpoints are absent here
+  saveRDS(
+    list(
+      results        = completed,
+      seed_array     = c(100L, 200L),
+      seed_idx       = 2,
+      call_args_hash = llmsim:::._hash_call_args(call_args),
+      call_args      = call_args
+    ),
+    file.path(tmp_dir, "checkpoint.rds")
+  )
+
+  # Mock dispatch: count the new calls
+  n_calls <- 0L
+  mock_dispatch <- function(chat_handle, prompt, response_schema) {
+    n_calls <<- n_calls + 1L
+    list(
+      parsed = list(rating = 5L),
+      metadata = list(
+        duration_ms = 60L, tokens_in = 22L, tokens_out = 6L,
+        cost_usd = 0.0003, failure_reason = NA
+      )
+    )
+  }
+
+  orig_dispatch <- llmsim:::._dispatch_llm
+  orig_chat <- llmsim:::._create_chat_handle
+  assignInNamespace("._dispatch_llm", mock_dispatch, ns = "llmsim")
+  assignInNamespace("._create_chat_handle",
+                    function(...) function(messages) NULL, ns = "llmsim")
+  on.exit({
+    assignInNamespace("._dispatch_llm", orig_dispatch, ns = "llmsim")
+    assignInNamespace("._create_chat_handle", orig_chat, ns = "llmsim")
+  }, add = TRUE)
+
+  result <- suppressWarnings(llmsim::llm_simulation(
+    design = design,
+    iterations = 1,
+    provider = "ollama",
+    host_url = "http://localhost:11434",
+    response_schema = response_schema,
+    seeds = c(100L, 200L),
+    verbose = FALSE,
+    checkpoint = checkpoint_options(dir = tmp_dir, interval = 10, cleanup = FALSE),
+    retry = retry_options(max_retries = 0)
+  ))
+
+  # Only the one call that was still missing ran
+  expect_equal(n_calls, 1L)
+  # The saved row and the new row are both in the result
+  expect_equal(nrow(result$data), 2L)
+  expect_setequal(result$data$item_id, c(1L, 2L))
+  expect_setequal(result$data$rating, c(4L, 5L))
+})
+
 test_that("checkpoint_dir = NULL performs no checkpointing", {
   save_counter <- 0
   orig_save <- llmsim:::._save_checkpoint

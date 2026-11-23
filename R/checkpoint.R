@@ -7,7 +7,10 @@
 #'
 #' @param result_df The current results data frame.
 #' @param seed_array The full seed array generated at the start of the simulation.
-#' @param seed_idx The index of the next seed to use (one past the last completed call).
+#' @param seed_idx Position in the run order of the first call not yet
+#'   saved (one past the last completed call). The checkpoint field keeps
+#'   this historical name; in the run loop the value is called
+#'   `first_task` (see `._run_simulation_loop()`).
 #' @param call_args_hash A character string hash of the original call arguments
 #'   for consistency checking on resume.
 #' @param checkpoint_dir Directory path for the checkpoint file.  If `NULL`,

@@ -26,9 +26,9 @@ versions (\code{metadata$endpoints}), the measured energy
 }
 \source{
 Created with the script \code{data-raw/example_llm_sim_data.R} in the
-package repository on 2026-10-22, with llmsim 0.0.0.9000, ellmer 0.4.0,
-R 4.6.0 and Ollama, using \code{set.seed(2026)} before the run. The design
-of the prompt and the factor follows Martínez et al. (2024); the
+package repository on 2026-12-02, with llmsim 0.1.0, ellmer 0.5.0,
+R 4.6.2 and Ollama 0.40.16, using \code{set.seed(2026)} before the run. The
+design of the prompt and the factor follows Martínez et al. (2024); the
 expressions are an illustrative set, not the stimuli of that study.
 }
 \usage{
@@ -48,9 +48,10 @@ Use it together with \link{example_criterion}, e.g. with \code{\link[=join_crite
 }
 \details{
 \strong{Rejected answers.} The run used \code{value_range = list(rating = c(1, 9))}.
-Four answers were outside this range (-2, -3, -6 and -9); their \code{rating}
-is \code{NA}, \code{failure_reason} records the value and \code{failure_response} the
-model's complete answer. No call failed for technical reasons.
+Three answers of \verb{llama3.1:8b} were outside this range (-5, -8 and -9);
+their \code{rating} is \code{NA}, \code{failure_reason} records the value and
+\code{failure_response} the model's complete answer. No call failed for
+technical reasons.
 
 \strong{Models.} \verb{gemma3:4b}, \verb{gemma3:12b} and \verb{llama3.1:8b}, run with Ollama
 on a local computer, all with 4-bit quantization (Q4_K_M), temperature

@@ -34,18 +34,19 @@
 #'
 #' @details
 #' **Rejected answers.** The run used `value_range = list(rating = c(1, 9))`.
-#' Four answers were outside this range (-2, -3, -6 and -9); their `rating`
-#' is `NA`, `failure_reason` records the value and `failure_response` the
-#' model's complete answer. No call failed for technical reasons.
+#' Three answers of `llama3.1:8b` were outside this range (-5, -8 and -9);
+#' their `rating` is `NA`, `failure_reason` records the value and
+#' `failure_response` the model's complete answer. No call failed for
+#' technical reasons.
 #'
 #' **Models.** `gemma3:4b`, `gemma3:12b` and `llama3.1:8b`, run with Ollama
 #' on a local computer, all with 4-bit quantization (Q4_K_M), temperature
 #' 1. The exact versions (digests) are in `example_sim$metadata$endpoints`.
 #'
 #' @source Created with the script `data-raw/example_llm_sim_data.R` in the
-#'   package repository on 2026-10-22, with llmsim 0.0.0.9000, ellmer 0.4.0,
-#'   R 4.6.0 and Ollama, using `set.seed(2026)` before the run. The design
-#'   of the prompt and the factor follows Martínez et al. (2024); the
+#'   package repository on 2026-12-02, with llmsim 0.1.0, ellmer 0.5.0,
+#'   R 4.6.2 and Ollama 0.40.16, using `set.seed(2026)` before the run. The
+#'   design of the prompt and the factor follows Martínez et al. (2024); the
 #'   expressions are an illustrative set, not the stimuli of that study.
 #'
 #' @references Martínez, G., Molero, J. D., González, S., Conde, J.,

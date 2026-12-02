@@ -503,6 +503,11 @@ test_that("seed support is looked up from the most specific provider class", {
   # The most specific class with an entry decides
   expect_false(llmsim:::._seed_supported(
     fake_chat(c("ellmer::ProviderDeepSeek", "ellmer::ProviderOpenAICompatible"))))
+  # Google's provider classes from ellmer 0.5.1 on (Gemini and Vertex)
+  expect_true(llmsim:::._seed_supported(fake_chat(c(
+    "ellmer::ProviderGoogleInteractions", "ellmer::ProviderGoogle", "ellmer::Provider"))))
+  expect_true(llmsim:::._seed_supported(fake_chat(c(
+    "ellmer::ProviderGoogleGenerateContent", "ellmer::ProviderGoogle", "ellmer::Provider"))))
   # Providers the table does not know, or a provider that cannot be read:
   # unknown, so the seed is sent
   expect_identical(llmsim:::._seed_supported(fake_chat("some::OtherProvider")), NA)

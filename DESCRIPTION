@@ -12,13 +12,13 @@ Description: Run reproducible simulation studies with large language models
     compared with a criterion, such as human ratings or known true values,
     through correlations, error metrics and resampling curves that show how
     many repetitions a study needs. Optional energy tracking uses the
-    Python package 'codecarbon'.
+    'Python' package 'codecarbon'.
 License: MIT + file LICENSE
 URL: https://github.com/TImA97/llmsim
 BugReports: https://github.com/TImA97/llmsim/issues
 Encoding: UTF-8
 Language: en-US
-SystemRequirements: Python with the 'codecarbon' package (optional, for
+SystemRequirements: 'Python' with the 'codecarbon' package (optional, for
     energy tracking)
 VignetteBuilder: knitr
 Roxygen: list(markdown = TRUE)

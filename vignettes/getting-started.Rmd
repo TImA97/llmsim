@@ -212,7 +212,7 @@ failed <- results$data[!is.na(results$data$failure_reason), ]
 head(failed[, c("model", "failure_reason", "failure_response")])
 ```
 
-In the example run, no call failed for technical reasons, but `llama3.1:8b` answered four times with a negative number (e.g. `-6`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `failure_response` shows the model's answer as it arrived.
+In the example run, no call failed for technical reasons, but `llama3.1:8b` answered three times with a negative number (e.g. `-9`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `failure_response` shows the model's answer as it arrived.
 
 To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.
 
@@ -299,7 +299,7 @@ correlations <- evaluate_correlations(
 correlations
 ```
 
-Each row shows, for one combination of model and `example` level, the mean correlation (`correlation`), its standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`), the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`; it shows how precise one study with one answer per item would be), and the number of items (`n`). A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .8 to .9), those of `llama3.1:8b` clearly less (about .5).
+Each row shows, for one combination of model and `example` level, the mean correlation (`correlation`), its standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`), the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`; it shows how precise one study with one answer per item would be), and the number of items (`n`). A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .85 to .9), those of `llama3.1:8b` clearly less (about .7).
 
 ## Compute Errors
 
@@ -362,7 +362,7 @@ When `boot_means_result` is provided, `boot_correlations()` derives `n_iter` and
 
 ### Distribution of Ratings
 
-Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes. `geom = "density"` draws a smoothed curve instead of bars; `bin_width` only applies to histograms. The x axis covers the `value_range` of the run (here 1 to 9), so ratings that no model gave show up as gaps; `x_limits = NULL` lets ggplot2 choose the axis from the data instead. In the example run, the models use the scale differently: `gemma3:4b` mostly answers 3 or 6, while `llama3.1:8b` rarely uses the low end of the scale.
+Visualizes the spread of LLM ratings. Use this to check whether the model is using the full rating scale or clustering at extremes. `geom = "density"` draws a smoothed curve instead of bars; `bin_width` only applies to histograms. The x axis covers the `value_range` of the run (here 1 to 9), so ratings that no model gave show up as gaps; `x_limits = NULL` lets ggplot2 choose the axis from the data instead. In the example run, the models use the scale differently: `gemma3:4b` mostly answers 3, 6 or 7, while `llama3.1:8b` rarely uses the low end of the scale.
 
 ```{r}
 plot_distribution(

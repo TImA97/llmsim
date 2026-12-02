@@ -2,3 +2,93 @@ url: ~
 template:
   bootstrap: 5
 
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+    right: [search, github]
+  components:
+    intro:
+      text: Get started
+      href: articles/getting-started.html
+
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - getting-started
+  - advanced-features
+
+reference:
+- title: Design a study
+  desc: >
+    Combine a prompt template, items, models, system prompts and factors into
+    a design, and look at the prompts before anything is run.
+  contents:
+  - create_design
+  - show_prompts
+  - expand_design
+  - write_design_csv
+  - print.sim_design
+  - $.sim_design
+
+- title: Run a simulation
+  desc: Send every combination of the design to the models.
+  contents:
+  - llm_simulation
+  - checkpoint_options
+  - retry_options
+  - print_options
+
+- title: Continue, extend and combine
+  desc: >
+    Resume an interrupted run, add iterations, models or conditions, repeat a
+    run, or merge several results.
+  contents:
+  - continue_simulation
+  - extend_simulation
+  - replicate_simulation
+  - combine_simulations
+
+- title: Simulation archives
+  desc: Store a result with everything needed to reproduce it.
+  contents:
+  - archive_simulation
+  - read_simulation_archive
+
+- title: Inspect results
+  desc: Print, summarize and clean a result, and check failures and costs.
+  contents:
+  - print.sim_result
+  - summary.sim_result
+  - $.sim_result
+  - missingness_report
+  - apply_value_range
+  - remove_items
+  - cost_summary
+  - print.cost_summary
+
+- title: Analyze results
+  desc: Aggregate ratings and compare them with a criterion.
+  contents:
+  - aggregate_simulation
+  - join_criterion
+  - evaluate_correlations
+  - evaluate_errors
+  - boot_means
+  - boot_correlations
+
+- title: Plots
+  contents:
+  - plot_distribution
+  - plot_correlations
+  - plot_boot_correlations
+  - theme_simulation
+
+- title: Example data
+  contents:
+  - example_sim
+  - example_criterion
+
+- title: Package overview
+  contents:
+  - llmsim-package

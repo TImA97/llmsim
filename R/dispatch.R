@@ -430,24 +430,28 @@
 #' itself: `TRUE` if `seed` is among the parameters it sends, `FALSE` if
 #' ellmer drops the seed with a warning. Providers built on one of these
 #' (e.g. Groq, vLLM and Azure OpenAI on `ProviderOpenAICompatible`) inherit
-#' its entry. Taken from ellmer 0.5.0; check it after ellmer updates (see
-#' the release checklist in `package_todo.md`).
+#' its entry. Taken from ellmer 0.5.0 and 0.5.2; ellmer 0.5.1 replaced
+#' `ProviderGoogleGemini` by `ProviderGoogleInteractions` (Gemini) and
+#' `ProviderGoogleGenerateContent` (Vertex), so all three are listed. Check
+#' it after ellmer updates (see the release checklist in `package_todo.md`).
 #'
 #' @noRd
 ._seed_table <- c(
-  "ellmer::ProviderOllama"           = TRUE,
-  "ellmer::ProviderLMStudio"         = TRUE,
-  "ellmer::ProviderOpenAICompatible" = TRUE,
-  "ellmer::ProviderGoogleGemini"     = TRUE,
-  "ellmer::ProviderMistral"          = TRUE,
-  "ellmer::ProviderOpenRouter"       = TRUE,
-  "ellmer::ProviderOpenAI"           = FALSE,
-  "ellmer::ProviderAnthropic"        = FALSE,
-  "ellmer::ProviderDeepSeek"         = FALSE,
-  "ellmer::ProviderAWSBedrock"       = FALSE,
-  "ellmer::ProviderDatabricks"       = FALSE,
-  "ellmer::ProviderSnowflakeCortex"  = FALSE,
-  "ellmer::ProviderPerplexity"       = FALSE
+  "ellmer::ProviderOllama"                = TRUE,
+  "ellmer::ProviderLMStudio"              = TRUE,
+  "ellmer::ProviderOpenAICompatible"      = TRUE,
+  "ellmer::ProviderGoogleGemini"          = TRUE,
+  "ellmer::ProviderGoogleInteractions"    = TRUE,
+  "ellmer::ProviderGoogleGenerateContent" = TRUE,
+  "ellmer::ProviderMistral"               = TRUE,
+  "ellmer::ProviderOpenRouter"            = TRUE,
+  "ellmer::ProviderOpenAI"                = FALSE,
+  "ellmer::ProviderAnthropic"             = FALSE,
+  "ellmer::ProviderDeepSeek"              = FALSE,
+  "ellmer::ProviderAWSBedrock"            = FALSE,
+  "ellmer::ProviderDatabricks"            = FALSE,
+  "ellmer::ProviderSnowflakeCortex"       = FALSE,
+  "ellmer::ProviderPerplexity"            = FALSE
 )
 
 #' Check whether a chat's provider passes a seed on

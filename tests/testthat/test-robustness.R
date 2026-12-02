@@ -491,6 +491,37 @@ test_that("seed support is detected from the ellmer provider", {
   expect_true(llmsim:::._seed_supported(compatible))
 })
 
+test_that("seed support is looked up from the most specific provider class", {
+  # A chat whose provider has the given class vector
+  fake_chat <- function(classes) {
+    provider <- structure(list(), class = classes)
+    list(get_provider = function() provider)
+  }
+  # Providers built on an OpenAI-compatible provider inherit its entry
+  expect_true(llmsim:::._seed_supported(
+    fake_chat(c("ellmer::ProviderGroq", "ellmer::ProviderOpenAICompatible"))))
+  # The most specific class with an entry decides
+  expect_false(llmsim:::._seed_supported(
+    fake_chat(c("ellmer::ProviderDeepSeek", "ellmer::ProviderOpenAICompatible"))))
+  # Providers the table does not know, or a provider that cannot be read:
+  # unknown, so the seed is sent
+  expect_identical(llmsim:::._seed_supported(fake_chat("some::OtherProvider")), NA)
+  expect_identical(llmsim:::._seed_supported(
+    list(get_provider = function() stop("no provider"))), NA)
+})
+
+test_that("real ellmer chats get the seed support of their provider", {
+  withr::local_envvar(OPENAI_API_KEY = "test-key", ANTHROPIC_API_KEY = "test-key",
+                      GROQ_API_KEY = "test-key", MISTRAL_API_KEY = "test-key",
+                      VLLM_API_KEY = "test-key")
+  expect_false(llmsim:::._seed_supported(ellmer::chat_openai(model = "m")))
+  expect_false(llmsim:::._seed_supported(ellmer::chat_anthropic(model = "m")))
+  expect_true(llmsim:::._seed_supported(ellmer::chat_groq(model = "m")))
+  expect_true(llmsim:::._seed_supported(ellmer::chat_mistral(model = "m")))
+  expect_true(llmsim:::._seed_supported(
+    ellmer::chat_vllm(base_url = "http://localhost:1", model = "m")))
+})
+
 # --- stored chat options ----------------------------------------------------
 
 test_that("non-secret ... options are stored, hashed and reused on resume", {

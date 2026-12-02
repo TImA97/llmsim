@@ -424,30 +424,49 @@
   chat
 }
 
-#' Check whether a chat's provider accepts a seed
+#' Which ellmer providers pass a seed on to the model
 #'
-#' Asks ellmer how it would translate a `seed` parameter for this provider;
-#' ellmer warns about parameters the provider does not support.
+#' One entry per ellmer provider class that translates the model parameters
+#' itself: `TRUE` if `seed` is among the parameters it sends, `FALSE` if
+#' ellmer drops the seed with a warning. Providers built on one of these
+#' (e.g. Groq, vLLM and Azure OpenAI on `ProviderOpenAICompatible`) inherit
+#' its entry. Taken from ellmer 0.5.0; check it after ellmer updates (see
+#' the release checklist in `package_todo.md`).
+#'
+#' @noRd
+._seed_table <- c(
+  "ellmer::ProviderOllama"           = TRUE,
+  "ellmer::ProviderLMStudio"         = TRUE,
+  "ellmer::ProviderOpenAICompatible" = TRUE,
+  "ellmer::ProviderGoogleGemini"     = TRUE,
+  "ellmer::ProviderMistral"          = TRUE,
+  "ellmer::ProviderOpenRouter"       = TRUE,
+  "ellmer::ProviderOpenAI"           = FALSE,
+  "ellmer::ProviderAnthropic"        = FALSE,
+  "ellmer::ProviderDeepSeek"         = FALSE,
+  "ellmer::ProviderAWSBedrock"       = FALSE,
+  "ellmer::ProviderDatabricks"       = FALSE,
+  "ellmer::ProviderSnowflakeCortex"  = FALSE,
+  "ellmer::ProviderPerplexity"       = FALSE
+)
+
+#' Check whether a chat's provider passes a seed on
+#'
+#' Looks up the provider's class in `._seed_table`, from the most specific
+#' class to its parents (the first class with an entry decides, as in
+#' ellmer's own dispatch).
 #'
 #' @param chat An ellmer Chat object.
 #'
-#' @return `TRUE` or `FALSE`, or `NA` if this cannot be determined.
+#' @return `TRUE` or `FALSE`, or `NA` for a provider the table does not
+#'   know (the seed is then sent).
 #'
 #' @noRd
 ._seed_supported <- function(chat) {
-  tryCatch({
-    provider <- chat$get_provider()
-    chat_params <- utils::getFromNamespace("chat_params", "ellmer")
-    unsupported <- FALSE
-    withCallingHandlers(
-      chat_params(provider, ellmer::params(seed = 1L)),
-      warning = function(w) {
-        if (grepl("seed", conditionMessage(w), fixed = TRUE)) unsupported <<- TRUE
-        invokeRestart("muffleWarning")
-      }
-    )
-    !unsupported
-  }, error = function(e) NA)
+  provider_classes <- tryCatch(class(chat$get_provider()), error = function(e) character())
+  known <- intersect(provider_classes, names(._seed_table))
+  if (length(known) == 0) return(NA)
+  unname(._seed_table[[known[1]]])
 }
 
 #' Dispatch a prompt to an LLM and return a standardized result

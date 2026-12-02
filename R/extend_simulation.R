@@ -100,6 +100,12 @@
 #'
 #' @examples
 #' \dontrun{
+#' design <- create_design(
+#'   prompt = "Rate {{item}} on a scale of 1-5.",
+#'   items = c("Item A", "Item B", "Item C"),
+#'   models = "llama3.1:8b",
+#'   system_prompt = "You are a helpful rater."
+#' )
 #' result <- llm_simulation(design, iterations = 2, provider = "ollama",
 #'     response_schema = ellmer::type_object(rating = ellmer::type_integer()))
 #'

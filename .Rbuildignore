@@ -6,3 +6,7 @@
 ^\.github$
 ^data-raw$
 ^checkpoints$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^cran-comments\.md$

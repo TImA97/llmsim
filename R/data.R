@@ -45,7 +45,8 @@
 #' @source Created with the script `data-raw/example_llm_sim_data.R` in the
 #'   package repository on 2026-10-22, with llmsim 0.0.0.9000, ellmer 0.4.0,
 #'   R 4.6.0 and Ollama, using `set.seed(2026)` before the run. The design
-#'   of the prompt and the factor follows Martínez et al. (2024).
+#'   of the prompt and the factor follows Martínez et al. (2024); the
+#'   expressions are an illustrative set, not the stimuli of that study.
 #'
 #' @references Martínez, G., Molero, J. D., González, S., Conde, J.,
 #'   Brysbaert, M., & Reviriego, P. (2024). Using large language models to

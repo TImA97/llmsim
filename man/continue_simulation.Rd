@@ -88,9 +88,17 @@ the run was stopped.
 }
 \examples{
 \dontrun{
+design <- create_design(
+  prompt = "Rate {{item}} on a scale of 1-5.",
+  items = c("Item A", "Item B", "Item C"),
+  models = "llama3.1:8b",
+  system_prompt = "You are a helpful rater."
+)
+
 # Start a run that saves its progress in the folder "my_checkpoints"
 result <- llm_simulation(design, iterations = 100, provider = "ollama",
-                         checkpoint = checkpoint_options(dir = "my_checkpoints"))
+    response_schema = ellmer::type_object(rating = ellmer::type_integer()),
+    checkpoint = checkpoint_options(dir = "my_checkpoints"))
 
 # If the run is interrupted, continue it later from that folder:
 result <- continue_simulation("my_checkpoints")

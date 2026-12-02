@@ -28,7 +28,8 @@ versions (\code{metadata$endpoints}), the measured energy
 Created with the script \code{data-raw/example_llm_sim_data.R} in the
 package repository on 2026-10-22, with llmsim 0.0.0.9000, ellmer 0.4.0,
 R 4.6.0 and Ollama, using \code{set.seed(2026)} before the run. The design
-of the prompt and the factor follows Martínez et al. (2024).
+of the prompt and the factor follows Martínez et al. (2024); the
+expressions are an illustrative set, not the stimuli of that study.
 }
 \usage{
 example_sim

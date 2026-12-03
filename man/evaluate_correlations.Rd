@@ -100,7 +100,7 @@ all its system prompts and factor levels.
 \strong{Precision of the average (\code{se}, \code{ci_lower}, \code{ci_upper}).} \code{se} is
 the standard error of \code{correlation}: the standard deviation of the
 single correlations divided by the square root of their number. It
-shows how precisely the average is known from the iterations you ran
+shows how precisely the average is estimated from the iterations you ran
 and shrinks as you run more iterations. \code{ci_lower} and \code{ci_upper} are a
 confidence interval for \code{correlation}: \code{correlation} plus or minus a
 normal quantile times \code{se}, kept between \code{-1} and \code{1}.

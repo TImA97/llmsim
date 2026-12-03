@@ -124,8 +124,8 @@ are computed. Run \code{\link[=join_criterion]{join_criterion()}} first.
 \item Each point is the average correlation (column \code{correlation} of
 \code{\link[=evaluate_correlations]{evaluate_correlations()}}).
 \item The error bar around a point shows how precisely this average is
-known: its confidence interval based on the standard error (columns
-\code{ci_lower} to \code{ci_upper}). It gets shorter with more iterations.
+estimated: its confidence interval based on the standard error (columns
+\code{ci_lower} to \code{ci_upper}). It gets narrower with more iterations.
 \item The gray tile behind a point shows the average confidence interval
 of a single correlation (columns \code{avg_ci_lower} to \code{avg_ci_upper}). It
 shows how uncertain the correlation of one iteration is, mainly

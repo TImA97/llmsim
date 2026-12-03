@@ -78,7 +78,9 @@ checkpoint_options <- function(dir = NULL, interval = 50, cleanup = TRUE) {
 #' HTTP status 429), timeouts, server errors (status 5xx), overloaded
 #' servers and failed connections. Other errors, such as a wrong API key, an
 #' unknown model name or an invalid request, fail at once, because trying
-#' again would not help.
+#' again would not help. The same holds for an account without credit, which
+#' OpenAI also reports with status 429 (error code `insufficient_quota`); it
+#' stops the run (see [llm_simulation()]).
 #'
 #' A call that still fails after all retries is kept as a row with its
 #' error in `failure_reason`. The column `number_of_retries` shows how many

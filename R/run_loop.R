@@ -387,8 +387,17 @@
         # so the run stops here. Later failures of the model are kept as
         # rows and the run continues.
         status <- attr(row_df, "http_status")
+        out_of_credit <- isTRUE(attr(row_df, "out_of_credit"))
         attr(row_df, "http_status") <- NULL
+        attr(row_df, "out_of_credit") <- NULL
         model_name <- as.character(task$model)
+        # An account without credit fails every further call as well, at
+        # any point of the run, so the run stops here too.
+        if (out_of_credit) {
+          stop("The account used for model \"", model_name, "\" has no credit ",
+               "left (HTTP ", status, "), so the run was stopped:\n",
+               row_df$failure_reason[1], call. = FALSE)
+        }
         if (!model_name %in% models_called) {
           models_called <- c(models_called, model_name)
           if (isTRUE(status %in% c(401, 403, 404))) {
@@ -482,9 +491,11 @@
 #'   (`temperature`, timing, tokens, cost, `failure_reason`,
 #'   `failure_response`, `number_of_retries`, `seed`,
 #'   `energy_kwh_share`) and one column per schema field. For a failed
-#'   call, `attr(row, "http_status")` carries the HTTP status so the run
-#'   loop can tell configuration errors from other failures; the loop
-#'   removes it, so it never becomes a column.
+#'   call, `attr(row, "http_status")` carries the HTTP status and
+#'   `attr(row, "out_of_credit")` whether the account has no credit left
+#'   (`._is_out_of_credit()`), so the run loop can tell configuration and
+#'   account errors from other failures; the loop removes both, so they
+#'   never become columns.
 #'
 #' @noRd
 ._run_single_call <- function(condition, filled_prompt,
@@ -589,6 +600,7 @@
   # (wrong key, unknown model) from other failures; it is not a column.
   status <- llm_result$metadata$http_status
   attr(row, "http_status") <- if (is.null(status)) NA_real_ else status
+  attr(row, "out_of_credit") <- isTRUE(llm_result$metadata$out_of_credit)
   row
 }
 

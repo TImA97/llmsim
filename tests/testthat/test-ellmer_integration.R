@@ -26,6 +26,10 @@ local_fake_server <- function(respond, env = parent.frame()) {
   }, env = env)
   # ellmer retries transient errors itself; keep that out of these tests
   withr::local_options(ellmer_max_tries = 1, .local_envir = env)
+  # ellmer skips a test when no key is set, so a dummy key keeps these tests
+  # running on machines without one (e.g. GitHub Actions); no request leaves
+  # the mock
+  withr::local_envvar(OPENAI_API_KEY = "test-key", .local_envir = env)
   function() requests
 }
 
@@ -94,6 +98,30 @@ test_that("each call starts a fresh conversation", {
   n_messages <- vapply(requests(), function(b) length(b$messages), integer(1))
   # system prompt + one user message, never earlier turns
   expect_true(all(n_messages == 2))
+})
+
+test_that("an empty system prompt is sent as an empty system message", {
+  requests <- local_fake_server(function(body, n) {
+    completion('{"rating": 7, "label": "positive"}')
+  })
+  no_system <- llmsim::create_design(
+    prompt = "Rate {{item}}.", items = "gift card",
+    models = "model-a", system_prompt = ""
+  )
+  res <- llmsim::llm_simulation(
+    no_system, iterations = 1, verbose = FALSE,
+    provider = "openai_compatible", host_url = "http://fake-server/v1",
+    response_schema = schema, track_energy = "off"
+  )
+  # The example data and earlier results were made this way; changing it
+  # would change the model's input for some chat templates
+  messages <- requests()[[1]]$messages
+  expect_length(messages, 2)
+  expect_equal(messages[[1]]$role, "system")
+  expect_equal(messages[[1]]$content, "")
+  expect_equal(messages[[2]]$role, "user")
+  # The result still records the (empty) system prompt of the design
+  expect_equal(as.character(res$data$system_prompt), "")
 })
 
 test_that("transient HTTP errors are retried and permanent ones are not", {
@@ -201,6 +229,69 @@ test_that("a 401 at a model's first call stops the run through ellmer", {
   )
   # both calls of model-a, then the first call of model-b
   expect_length(requests(), 3)
+})
+
+test_that("an empty OpenAI account stops the run without retries through ellmer", {
+  dir <- withr::local_tempdir()
+  requests <- local_fake_server(function(body, n) {
+    if (n == 2) {
+      httr2::response(status_code = 429,
+                      body = charToRaw(paste0(
+                        '{"error": {"message": "You exceeded your current quota, please ',
+                        'check your plan and billing details. For more information, read ',
+                        'the docs.", "type": "insufficient_quota", "code": "insufficient_quota"}}')),
+                      headers = list("Content-Type" = "application/json"))
+    } else {
+      completion('{"rating": 5, "label": "positive"}')
+    }
+  })
+  expect_error(suppressMessages(
+    llmsim::llm_simulation(
+      design, iterations = 1, verbose = FALSE,
+      provider = "openai_compatible", host_url = "http://fake-server/v1",
+      response_schema = schema, track_energy = "off",
+      checkpoint = checkpoint_options(dir = dir),
+      retry = retry_options(max_retries = 3, backoff_base = 0, backoff_max = 0))),
+    "model \"model-a\" has no credit left \\(HTTP 429\\)"
+  )
+  # The quota error is not retried, and the run stops at it
+  expect_length(requests(), 2)
+  expect_equal(nrow(readRDS(file.path(dir, "checkpoint.rds"))$results), 1)
+})
+
+test_that("a rate-limit 429 is still retried through ellmer", {
+  requests <- local_fake_server(function(body, n) {
+    if (n == 1) {
+      httr2::response(status_code = 429,
+                      body = charToRaw('{"error": {"message": "Rate limit reached.", "code": "rate_limit_exceeded"}}'),
+                      headers = list("Content-Type" = "application/json"))
+    } else {
+      completion('{"rating": 5, "label": "positive"}')
+    }
+  })
+  res <- llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE,
+    provider = "openai_compatible", host_url = "http://fake-server/v1",
+    response_schema = schema, track_energy = "off",
+    retry = retry_options(max_retries = 2, backoff_base = 0, backoff_max = 0))
+  expect_equal(res$data$number_of_retries, c(1, 0, 0, 0))
+  expect_true(all(is.na(res$data$failure_reason)))
+})
+
+test_that("the warning after a run shows the provider's explanation of HTTP errors", {
+  local_fake_server(function(body, n) {
+    httr2::response(status_code = 400,
+                    body = charToRaw('{"error": {"message": "Invalid schema. See the docs."}}'),
+                    headers = list("Content-Type" = "application/json"))
+  })
+  expect_warning(
+    llmsim::llm_simulation(
+      design, iterations = 1, verbose = FALSE,
+      provider = "openai_compatible", host_url = "http://fake-server/v1",
+      response_schema = schema, track_energy = "off",
+      retry = retry_options(max_retries = 0)),
+    "HTTP 400 Bad Request. Invalid schema. \\(4x\\)"
+  )
 })
 
 # --- LM Studio through ellmer's own chat_lmstudio() ------------------------

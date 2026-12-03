@@ -36,7 +36,11 @@
 #'   them. Placeholders are not filled in system prompts. Long system
 #'   prompts are shortened to labels in the result (see `max_text_length`
 #'   in [llm_simulation()]); naming them gives readable labels, e.g.
-#'   `c(neutral = "", expert = "You are an experienced rater ...")`.
+#'   `c(neutral = "", expert = "You are an experienced rater ...")`. An
+#'   empty system prompt (`""`) is sent as an empty system message; whether
+#'   that changes the model's input depends on the model's chat template
+#'   (e.g. in 'Ollama', some templates leave an empty system message out,
+#'   others turn it into an empty turn).
 #' @param factors The experimental factors, as a named list. Default
 #'   `list()` (no factors). Each name is a placeholder in the prompt, and
 #'   each value is a vector with the levels (versions) of that factor, e.g.

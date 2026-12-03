@@ -122,6 +122,26 @@ test_that("non-lmstudio providers pass through unchanged", {
   expect_equal(handle$base_url, "http://localhost:11434")
 })
 
+test_that("an empty system prompt is passed on unchanged", {
+  seen <- list()
+  testthat::local_mocked_bindings(
+    chat = function(name, system_prompt = NULL, params, ...) {
+      seen[[length(seen) + 1]] <<- list(system_prompt = system_prompt)
+      structure(list(name = name), class = "mock_chat")
+    },
+    .package = "ellmer"
+  )
+  for (sp in c("", "  ", "You are a rater.")) {
+    llmsim:::._create_chat_handle(provider = "ollama", model = "gemma3:4b",
+                                  host_url = NULL, system_prompt = sp, seed = 1)
+  }
+  # Results made with an empty system prompt stay reproducible only if
+  # it keeps being sent as it is
+  expect_equal(seen[[1]]$system_prompt, "")
+  expect_equal(seen[[2]]$system_prompt, "  ")
+  expect_equal(seen[[3]]$system_prompt, "You are a rater.")
+})
+
 test_that("._create_chat_handle omits base_url when host_url is NULL", {
   testthat::local_mocked_bindings(
     chat = function(name, system_prompt = NULL, params = NULL,
@@ -418,4 +438,46 @@ test_that("a 401/403/404 at a model's first call stops the run, later ones do no
                                                  response_schema = schema))
   expect_equal(nrow(res$data), 4)
   expect_false("http_status" %in% names(res$data))
+})
+
+test_that("an account without credit stops the run at any call", {
+  ok <- list(parsed = list(rating = 1L),
+             metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                             cost_usd = 0, failure_reason = NA))
+  no_credit <- list(parsed = NULL,
+                    metadata = list(duration_ms = NA, tokens_in = NA, tokens_out = NA,
+                                    cost_usd = NA, retryable = FALSE, http_status = 429,
+                                    out_of_credit = TRUE,
+                                    failure_reason = "HTTP 429 Too Many Requests.\nYou exceeded your current quota."))
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  d <- llmsim::create_design("Rate {{item}}.", items = c("a", "b"),
+                             models = "m", system_prompt = "")
+  dir <- withr::local_tempdir()
+
+  # Third call: not the model's first call, the run still stops
+  n <- 0L
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, ...) list(model = model),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1L
+      if (n == 3L) no_credit else ok
+    },
+    .package = "llmsim"
+  )
+  expect_error(suppressMessages(
+    llmsim::llm_simulation(d, iterations = 2, verbose = FALSE, response_schema = schema,
+                           checkpoint = checkpoint_options(dir = dir))),
+    "account used for model \"m\" has no credit left \\(HTTP 429\\).*exceeded your current quota")
+  expect_equal(n, 3L)
+  # The calls before are saved; the failed call is run again on resume
+  expect_equal(nrow(readRDS(file.path(dir, "checkpoint.rds"))$results), 2)
+
+  # After adding credit, the run continues from the checkpoint
+  local_mocked_bindings(
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) ok,
+    .package = "llmsim"
+  )
+  res <- suppressMessages(llmsim::continue_simulation(dir, verbose = FALSE))
+  expect_equal(nrow(res$data), 4)
+  expect_true(all(is.na(res$data$failure_reason)))
 })

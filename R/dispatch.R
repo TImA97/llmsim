@@ -386,7 +386,8 @@
 #'   provider (`"openai/gpt-4.1-nano"`).
 #' @param host_url `NULL`, a single endpoint URL, or a named vector of URLs
 #'   per model (see `._resolve_endpoint()`).
-#' @param system_prompt Character vector of system instructions.
+#' @param system_prompt Character vector of system instructions. An empty
+#'   one (`""`) is passed on as it is, so an empty system message is sent.
 #' @param seed Numeric scalar for reproducible sampling.
 #' @param ellmer_params Optional list of further `ellmer::params()` values.
 #' @param ... Passed on to `ellmer::chat()`.
@@ -543,7 +544,8 @@
         failure_reason = conditionMessage(e),
         failure_response  = ._last_response_text(chat_handle),
         retryable     = ._is_retryable_condition(e),
-        http_status   = if (inherits(e, "httr2_http") && is.numeric(e$status)) e$status else NA_real_
+        http_status   = if (inherits(e, "httr2_http") && is.numeric(e$status)) e$status else NA_real_,
+        out_of_credit = ._is_out_of_credit(e)
       )
     )
   })
@@ -586,9 +588,11 @@
 #' HTTP errors raised by httr2 (which ellmer uses) carry a status code:
 #' 408 (timeout), 425, 429 (rate limit), 5xx (server errors) and 529
 #' (overloaded) are retryable; all other status codes (e.g. 400 bad request,
-#' 401 unauthorized, 404 unknown model) are not. Failures to reach the
-#' server at all (`httr2_failure`) are retryable. For any other error the
-#' message is classified by `._is_retryable_error()`.
+#' 401 unauthorized, 404 unknown model) are not. An account without credit
+#' (`._is_out_of_credit()`) is not retryable either, although OpenAI reports
+#' it as 429. Failures to reach the server at all (`httr2_failure`) are
+#' retryable. For any other error the message is classified by
+#' `._is_retryable_error()`.
 #'
 #' @param e A condition object.
 #'
@@ -596,6 +600,9 @@
 #'
 #' @noRd
 ._is_retryable_condition <- function(e) {
+  if (._is_out_of_credit(e)) {
+    return(FALSE)
+  }
   if (inherits(e, "httr2_http") && is.numeric(e$status)) {
     return(e$status %in% c(408, 425, 429, 529) || e$status >= 500)
   }
@@ -603,6 +610,50 @@
     return(TRUE)
   }
   ._is_retryable_error(conditionMessage(e))
+}
+
+#' Whether an HTTP error says that the account has no credit left
+#'
+#' An account without credit does not recover during a run, so such a call
+#' is not retried and the run loop stops (`._run_simulation_loop()`).
+#' Recognized: HTTP 402 (payment required) and HTTP 429 whose body has the
+#' error code or type `insufficient_quota` (how OpenAI reports an empty
+#' account). Every other 429 is a rate limit and stays retryable.
+#'
+#' @param e A condition object.
+#'
+#' @return Logical scalar.
+#'
+#' @noRd
+._is_out_of_credit <- function(e) {
+  if (!inherits(e, "httr2_http") || !is.numeric(e$status)) {
+    return(FALSE)
+  }
+  if (e$status == 402) {
+    return(TRUE)
+  }
+  e$status == 429 && "insufficient_quota" %in% ._http_error_codes(e)
+}
+
+#' Error code and type from the JSON body of an HTTP error
+#'
+#' Providers with an OpenAI-style API answer errors with
+#' `{"error": {"code": ..., "type": ...}}`.
+#'
+#' @param e An `httr2_http` condition; its response is in `e$resp`.
+#'
+#' @return Character vector with the code and type found (empty if the body
+#'   is missing or not of this form).
+#'
+#' @noRd
+._http_error_codes <- function(e) {
+  body <- tryCatch(
+    jsonlite::fromJSON(rawToChar(e$resp$body), simplifyVector = FALSE),
+    error = function(err) NULL
+  )
+  error_info <- if (is.list(body) && is.list(body$error)) body$error else list()
+  codes <- c(error_info$code, error_info$type)
+  as.character(codes[vapply(codes, function(x) is.character(x) && length(x) == 1, logical(1))])
 }
 
 

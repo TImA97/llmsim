@@ -30,7 +30,9 @@ Only temporary problems are retried: too many requests (rate limits,
 HTTP status 429), timeouts, server errors (status 5xx), overloaded
 servers and failed connections. Other errors, such as a wrong API key, an
 unknown model name or an invalid request, fail at once, because trying
-again would not help.
+again would not help. The same holds for an account without credit, which
+OpenAI also reports with status 429 (error code \code{insufficient_quota}); it
+stops the run (see \code{\link[=llm_simulation]{llm_simulation()}}).
 
 A call that still fails after all retries is kept as a row with its
 error in \code{failure_reason}. The column \code{number_of_retries} shows how many

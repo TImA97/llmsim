@@ -37,7 +37,11 @@ prompts are treated like a factor: every condition is run with each of
 them. Placeholders are not filled in system prompts. Long system
 prompts are shortened to labels in the result (see \code{max_text_length}
 in \code{\link[=llm_simulation]{llm_simulation()}}); naming them gives readable labels, e.g.
-\code{c(neutral = "", expert = "You are an experienced rater ...")}.}
+\code{c(neutral = "", expert = "You are an experienced rater ...")}. An
+empty system prompt (\code{""}) is sent as an empty system message; whether
+that changes the model's input depends on the model's chat template
+(e.g. in 'Ollama', some templates leave an empty system message out,
+others turn it into an empty turn).}
 
 \item{factors}{The experimental factors, as a named list. Default
 \code{list()} (no factors). Each name is a placeholder in the prompt, and

@@ -393,8 +393,11 @@ first call. If the first call of a model is rejected with HTTP status 401
 (wrong or missing key), 403 (no access) or 404 (unknown model or
 address), the run stops there. Calls made before are saved when a
 checkpoint folder is set; after fixing a key, continue with
-\code{\link[=continue_simulation]{continue_simulation()}}. Other failures, and any failure after a model's
-first call, do not stop the run; they are recorded in \code{failure_reason}.
+\code{\link[=continue_simulation]{continue_simulation()}}. An account without credit (HTTP 402, or HTTP
+429 with the error code \code{insufficient_quota}, as OpenAI reports it) stops
+the run at any call, without retries; after adding credit, continue the
+same way. Other failures, and any other failure after a model's first
+call, do not stop the run; they are recorded in \code{failure_reason}.
 }
 
 \section{Prompt templates}{

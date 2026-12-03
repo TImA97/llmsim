@@ -98,3 +98,22 @@ test_that("archives keep system prompt names and head each run's session info", 
   expect_equal(grep("^== Run", info, value = TRUE),
                c("== Run 1 (first) ==", "== Run 2 (second) =="))
 })
+
+test_that("failure reasons are shortened to one line for the warning", {
+  short <- llmsim:::._short_failure_reason
+  # HTTP errors: status line plus the first sentence of ellmer's detail line
+  expect_equal(
+    short("HTTP 429 Too Many Requests.\n\u2139 You exceeded your current quota, please check your plan. For more information, read the docs."),
+    "HTTP 429 Too Many Requests. You exceeded your current quota, please check your plan.")
+  # ASCII bullets, as 'cli' writes them without UTF-8
+  expect_equal(short("HTTP 400 Bad Request.\ni Invalid request"),
+               "HTTP 400 Bad Request. Invalid request")
+  expect_equal(short("HTTP 503 Service Unavailable."), "HTTP 503 Service Unavailable.")
+  # Other messages keep only their first line
+  expect_equal(short("rating: could not convert 'seven'\nmore text"),
+               "rating: could not convert 'seven'")
+  # Long messages are cut
+  long <- short(strrep("x", 200))
+  expect_equal(nchar(long), 160)
+  expect_match(long, "\\.\\.\\.$")
+})

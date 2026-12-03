@@ -97,11 +97,12 @@ test_that("max_retries is respected", {
   expect_equal(res0$metadata$number_of_retries, 0)
 })
 
-http_error <- function(status) {
+http_error <- function(status, body = NULL) {
+  resp <- if (!is.null(body)) list(body = charToRaw(body))
   structure(
     class = c(paste0("httr2_http_", status), "httr2_http", "httr2_error",
               "rlang_error", "error", "condition"),
-    list(message = paste("HTTP", status), call = NULL, status = status)
+    list(message = paste("HTTP", status), call = NULL, status = status, resp = resp)
   )
 }
 
@@ -119,6 +120,61 @@ test_that("HTTP errors are classified by status code", {
   expect_true(llmsim:::._is_retryable_condition(simpleError("HTTP 503 Service Unavailable")))
   expect_true(llmsim:::._is_retryable_condition(simpleError("529 Overloaded")))
   expect_false(llmsim:::._is_retryable_condition(simpleError("content_too_long")))
+})
+
+test_that("an account without credit is recognized and not retried", {
+  quota <- '{"error": {"message": "You exceeded your current quota.", "type": "insufficient_quota", "code": "insufficient_quota"}}'
+  rate_limit <- '{"error": {"message": "Rate limit reached.", "type": "requests", "code": "rate_limit_exceeded"}}'
+
+  # OpenAI reports an empty account as 429 with code insufficient_quota
+  expect_true(llmsim:::._is_out_of_credit(http_error(429, quota)))
+  expect_false(llmsim:::._is_retryable_condition(http_error(429, quota)))
+  # 402 Payment Required
+  expect_true(llmsim:::._is_out_of_credit(http_error(402)))
+  expect_false(llmsim:::._is_retryable_condition(http_error(402)))
+
+  # Every other 429 is a rate limit and is retried
+  for (e in list(http_error(429, rate_limit), http_error(429, "not json"), http_error(429))) {
+    expect_false(llmsim:::._is_out_of_credit(e))
+    expect_true(llmsim:::._is_retryable_condition(e))
+  }
+  # Other statuses and non-HTTP errors
+  expect_false(llmsim:::._is_out_of_credit(http_error(400, quota)))
+  expect_false(llmsim:::._is_out_of_credit(simpleError("insufficient_quota")))
+})
+
+test_that("error code and type are read from an OpenAI-style error body", {
+  expect_equal(
+    llmsim:::._http_error_codes(http_error(429, '{"error": {"code": "a", "type": "b"}}')),
+    c("a", "b"))
+  # Missing parts, null values, other shapes and no body give no codes
+  expect_equal(llmsim:::._http_error_codes(http_error(429, '{"error": {"type": "b"}}')), "b")
+  expect_equal(llmsim:::._http_error_codes(http_error(429, '{"error": {"code": null, "type": "b"}}')), "b")
+  expect_equal(llmsim:::._http_error_codes(http_error(429, '{"error": "text"}')), character(0))
+  expect_equal(llmsim:::._http_error_codes(http_error(429, "<html>")), character(0))
+  expect_equal(llmsim:::._http_error_codes(http_error(429)), character(0))
+})
+
+test_that("an account without credit fails at once, without retries", {
+  quota <- '{"error": {"code": "insufficient_quota"}}'
+  calls <- 0L
+  handle <- list(clone = function() handle)
+  local_mocked_bindings(
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      calls <<- calls + 1L
+      e <- http_error(429, quota)
+      list(parsed = NULL,
+           metadata = list(failure_reason = "HTTP 429",
+                           retryable = llmsim:::._is_retryable_condition(e),
+                           out_of_credit = llmsim:::._is_out_of_credit(e)))
+    },
+    .package = "llmsim"
+  )
+  res <- llmsim:::._dispatch_with_retry(handle, "p", NULL, max_retries = 3,
+                                        backoff_base = 0, backoff_max = 0)
+  expect_equal(calls, 1L)
+  expect_equal(res$metadata$number_of_retries, 0)
+  expect_true(res$metadata$out_of_credit)
 })
 
 test_that("each retry uses a fresh copy of the chat", {

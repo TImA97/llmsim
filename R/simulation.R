@@ -400,8 +400,11 @@
 #' (wrong or missing key), 403 (no access) or 404 (unknown model or
 #' address), the run stops there. Calls made before are saved when a
 #' checkpoint folder is set; after fixing a key, continue with
-#' [continue_simulation()]. Other failures, and any failure after a model's
-#' first call, do not stop the run; they are recorded in `failure_reason`.
+#' [continue_simulation()]. An account without credit (HTTP 402, or HTTP
+#' 429 with the error code `insufficient_quota`, as OpenAI reports it) stops
+#' the run at any call, without retries; after adding credit, continue the
+#' same way. Other failures, and any other failure after a model's first
+#' call, do not stop the run; they are recorded in `failure_reason`.
 #'
 #' @section Prompt templates:
 #' Prompt templates use `{{placeholder}}` markers. The placeholder
@@ -997,6 +1000,34 @@ llm_simulation <- function(design,
   )
 }
 
+#' One-line version of a failure reason, for the warning after a run
+#'
+#' Keeps the first line of the message. For HTTP errors that line is only
+#' the status (e.g. `"HTTP 429 Too Many Requests."`), and 'ellmer' gives the
+#' provider's explanation on the next line, after a bullet symbol; its first
+#' sentence is added, so the warning tells a rate limit from an empty
+#' account. The result is cut to 160 characters.
+#'
+#' @param reason Character scalar, a `failure_reason`.
+#'
+#' @return Character scalar.
+#'
+#' @noRd
+._short_failure_reason <- function(reason) {
+  lines <- strsplit(reason, "\n", fixed = FALSE)[[1]]
+  short <- lines[1]
+  if (grepl("^HTTP [0-9]{3}", short) && length(lines) > 1) {
+    # Drop the bullet symbol ('cli' bullets, or their ASCII forms), keep
+    # the first sentence
+    detail <- trimws(sub("^\\s*([\u2139\u2716\u2714\u2022\u2192!*>]|[ixv](?=\\s))\\s*", "",
+                         lines[2], perl = TRUE))
+    detail <- sub("^(.*?[.!?])\\s.*$", "\\1", detail, perl = TRUE)
+    if (nzchar(detail)) short <- paste(short, detail)
+  }
+  if (nchar(short) > 160) short <- paste0(substr(short, 1, 157), "...")
+  short
+}
+
 #' Warn when LLM calls failed
 #'
 #' Failed calls are kept in the result (with `NA` responses), so a run can
@@ -1011,8 +1042,8 @@ llm_simulation <- function(design,
 ._warn_failed_calls <- function(result_df) {
   reasons <- result_df$failure_reason[!is.na(result_df$failure_reason)]
   if (length(reasons) == 0) return(invisible(NULL))
-  # First line of each message, shortened, so similar errors group together
-  short <- substr(sub("\n.*$", "", reasons), 1, 120)
+  # One short line per message, so similar errors group together
+  short <- vapply(reasons, ._short_failure_reason, character(1), USE.NAMES = FALSE)
   top <- sort(table(short), decreasing = TRUE)[seq_len(min(3, length(unique(short))))]
   warning(length(reasons), " of ", nrow(result_df), " LLM calls failed or ",
           "returned invalid values. Most common reasons:\n",

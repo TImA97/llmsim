@@ -1,0 +1,26 @@
+citHeader("To cite llmsim in publications, please cite the package version you used and the preprint that describes the simulation-based workflow it implements:")
+
+bibentry(
+  bibtype = "Manual",
+  title   = "{llmsim}: Simulation Studies with Large Language Models",
+  author  = person("Tim", "Angelike"),
+  year    = "2026",
+  note    = paste("R package version", meta$Version),
+  url     = "https://CRAN.R-project.org/package=llmsim",
+  doi     = "10.32614/CRAN.package.llmsim"
+)
+
+bibentry(
+  bibtype = "Misc",
+  title   = "Evaluating Ratings from Large Language Models: A Simulation-Based Workflow",
+  author  = c(person("Tim", "Angelike"), person("Daniel", "Heck")),
+  year    = "2026",
+  howpublished = "PsyArXiv",
+  doi     = "10.31234/osf.io/xphm9_v2",
+  url     = "https://osf.io/preprints/psyarxiv/xphm9_v2",
+  textVersion = paste(
+    "Angelike, T., & Heck, D. (2026).",
+    "Evaluating ratings from large language models: A simulation-based workflow.",
+    "PsyArXiv. https://doi.org/10.31234/osf.io/xphm9_v2"
+  )
+)

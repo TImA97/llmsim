@@ -133,3 +133,94 @@ test_that("replicate_simulation() warns when the replication runs on another ser
     "replicate_simulation\\(\\): .*0.12.9 before, 0.40.16 now: gemma3:4b, gemma3:12b, llama3.1:8b",
     seen)))
 })
+
+test_that("._merge_endpoint_versions adds a version only once and only for models that ran", {
+  saved <- endpoints_of(c("a", "b"), versions = c("0.12.9, 0.40.16", "0.12.9"))
+  current <- endpoints_of(c("a", "b"), versions = "0.40.16")
+  # "a" resumed again on 0.40.16: nothing new; "b" had no calls left
+  merged <- llmsim:::._merge_endpoint_versions(saved, current, models = "a")
+  expect_equal(merged$server_version, c("0.12.9, 0.40.16", "0.12.9"))
+  # A third version is appended
+  current$server_version <- "0.41.0"
+  merged <- llmsim:::._merge_endpoint_versions(saved, current, models = c("a", "b"))
+  expect_equal(merged$server_version, c("0.12.9, 0.40.16, 0.41.0", "0.12.9, 0.41.0"))
+})
+
+test_that("._endpoint_changes reads merged versions as several values", {
+  before <- endpoints_of("a", versions = "0.12.9, 0.40.16")
+  expect_length(llmsim:::._endpoint_changes(before, endpoints_of("a", versions = "0.40.16")), 0)
+  expect_match(llmsim:::._endpoint_changes(before, endpoints_of("a", versions = "0.41.0")),
+               "0.12.9 and 0.40.16 before, 0.41.0 now: a")
+})
+
+test_that("resuming warns only for models with calls left, and only once per version", {
+  dir <- withr::local_tempdir()
+  version <- "0.12.9"
+  n <- 0
+  stop_at <- 3
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._add_model_info = function(endpoints) {
+      endpoints$server_version <- version
+      endpoints$model_digest <- "same"
+      endpoints
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1
+      if (n == stop_at) stop("server gone")
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = 0, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  # m1 has two calls and finishes before the interrupt; m2 is cut off
+  design <- llmsim::create_design("Rate {{item}}.", items = c("a", "b"),
+                                  models = c("m1", "m2"), system_prompt = "")
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  expect_error(suppressMessages(llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, response_schema = schema,
+    checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))), "server gone")
+
+  version <- "0.40.16"
+  stop_at <- 4
+  expect_warning(expect_error(suppressMessages(llmsim::continue_simulation(dir, verbose = FALSE)),
+                              "server gone"),
+                 "0.12.9 before, 0.40.16 now: m2$")
+  # Same server again: no further warning, no duplicated version
+  stop_at <- Inf
+  expect_no_warning(res <- suppressMessages(llmsim::continue_simulation(dir, verbose = FALSE)))
+  expect_equal(res$metadata$endpoints$server_version, c("0.12.9", "0.12.9, 0.40.16"))
+})
+
+test_that("rebuilding a result from a finished checkpoint keeps the recorded versions", {
+  dir <- withr::local_tempdir()
+  version <- "0.12.9"
+  calls <- 0
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._add_model_info = function(endpoints) {
+      endpoints$server_version <- version
+      endpoints
+    },
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      calls <<- calls + 1
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = 0, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  design <- llmsim::create_design("Rate {{item}}.", items = c("a", "b"),
+                                  models = "m1", system_prompt = "")
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  run <- function() llmsim::llm_simulation(
+    design, iterations = 1, verbose = FALSE, response_schema = schema,
+    checkpoint = checkpoint_options(dir = dir, cleanup = FALSE))
+  suppressMessages(run())
+  version <- "0.40.16"
+  res <- suppressMessages(run())
+  expect_equal(calls, 2)
+  expect_equal(res$metadata$endpoints$server_version, "0.12.9")
+  expect_equal(readRDS(file.path(dir, "checkpoint.rds"))$endpoints$server_version, "0.12.9")
+})

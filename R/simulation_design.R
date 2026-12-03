@@ -21,7 +21,9 @@
 #'   **Placeholders.** `{{item}}` is replaced by each item. `{{model}}` and
 #'   `{{system_prompt}}` are replaced by the model name and system prompt of
 #'   the condition. Every other placeholder, e.g. `{{style}}`, needs a factor
-#'   of the same name in `factors`.
+#'   of the same name in `factors`. Single braces are sent as they are (e.g.
+#'   a JSON example such as `{"rating": 5}`); for literal double braces,
+#'   write four: `{{{{x}}}}` reaches the model as `{{x}}`.
 #' @param items The stimuli to be rated, as a vector of text, e.g.
 #'   `c("a sunny day", "a traffic jam")`. Each item is put into the prompt
 #'   in place of `{{item}}`.
@@ -72,16 +74,22 @@
 #'     factors and the labels of the factor levels.
 #'
 #' @section Checks:
-#' `create_design()` stops with an error if the prompt uses a placeholder
-#' that is not defined. It warns if the prompt has no `{{item}}` (all items
-#' would get the same prompt), if a factor is not used in the prompt (its
-#' levels would give identical prompts), if a system prompt contains
-#' `{{...}}`, if items, models or system prompts contain duplicates, and
-#' if a filled prompt contains two or more spaces in a row (this often
-#' comes from an empty factor level, e.g. `"Rate {{example}} this"` with
-#' `example = ""`; put the space into the level instead:
-#' `"Rate {{example}}this"` with `example = c("", "carefully ")`). Line
-#' breaks are not counted.
+#' `create_design()` stops with an error only if the prompt uses a
+#' placeholder that is not defined (or the inputs are invalid, e.g. a factor
+#' with duplicated levels).
+#'
+#' It gives a warning, and still returns the design, if
+#' - the prompt has no `{{item}}` (all items would get the same prompt);
+#' - a factor is not used in the prompt (its levels would give identical
+#'   prompts);
+#' - a system prompt contains `{{...}}` (placeholders are not filled there);
+#' - items, models or system prompts contain duplicates;
+#' - a filled prompt contains two or more spaces in a row. This often comes
+#'   from an empty factor level, e.g. `"Rate {{example}} this"` with
+#'   `example = ""`; put the space into the level instead:
+#'   `"Rate {{example}}this"` with `example = c("", "carefully ")`. Only
+#'   spaces between two words count: line breaks, indentation at the start
+#'   of a line and spaces at the end of a line do not.
 #'
 #' @examples
 #' design <- create_design(
@@ -110,8 +118,9 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
 #'
 #' Two or more spaces or tabs in a row in a filled prompt usually come from
 #' an empty factor level or a level that starts or ends with a space (e.g.
-#' `"Rate {{example}} this item"` with `example = ""`). Line breaks are not
-#' counted, so paragraphs in a template are fine. Each combination of item
+#' `"Rate {{example}} this item"` with `example = ""`). Only runs between
+#' two other characters on the same line count, so paragraphs, indented
+#' lines (e.g. a JSON example) and spaces at the end of a line are fine. Each combination of item
 #' and factor levels is filled once; models and system prompts only when
 #' the prompt contains `{{model}}` or `{{system_prompt}}`.
 #'
@@ -130,13 +139,15 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
   cols <- intersect(c("item_id", names(meta$factors), used), names(grid))
   combos <- unique(grid[, cols, drop = FALSE])
   prompts <- ._generate_all_prompts(meta$prompt, combos, items = meta$items)
-  pattern <- "[ \t]{2,}"
-  bad <- grepl(pattern, prompts)
+  # Runs between two other characters only: not indentation at the start
+  # of a line, not spaces before a line break
+  pattern <- "(?<=\\S)[ \t]{2,}(?=\\S)"
+  bad <- grepl(pattern, prompts, perl = TRUE)
   if (!any(bad)) return(invisible(NULL))
 
   # Text around the first run of spaces, with the spaces kept
   first <- prompts[which(bad)[1]]
-  pos <- regexpr(pattern, first)
+  pos <- regexpr(pattern, first, perl = TRUE)
   from <- max(1L, pos - 25L)
   to <- min(nchar(first), pos + attr(pos, "match.length") + 25L)
   excerpt <- gsub("\n", " ", substr(first, from, to))
@@ -266,7 +277,11 @@ create_design <- function(prompt, items, models, system_prompt, factors = list()
     if (anyDuplicated(values)) {
       warning(arg, " contains duplicated values: ",
               paste(unique(values[duplicated(values)]), collapse = ", "),
-              ". Each duplicate is run as a separate entry.", call. = FALSE)
+              ". Each duplicate is run as a separate entry",
+              if (arg != "items") paste0(", but in the result its rows cannot be ",
+                                         "told apart from those of the first one ",
+                                         "(they share its label)"),
+              ".", call. = FALSE)
     }
   }
 
@@ -721,6 +736,11 @@ show_prompts.sim_design <- function(x, ...) {
       any(nchar(system_prompt, type = "chars") > max_text_length)) {
     texts <- unname(system_prompt)
     ids <- ._system_prompt_labels(system_prompt)
+    # Rows only carry the text, so duplicated system prompts share the
+    # label of their first occurrence (as unshortened ones share their text)
+    first <- !duplicated(texts)
+    texts <- texts[first]
+    ids <- ids[first]
     result_df$system_prompt <- ids[match(result_df$system_prompt, texts)]
     mappings$system_prompt <- data.frame(id = ids, level = texts,
                                          stringsAsFactors = FALSE)

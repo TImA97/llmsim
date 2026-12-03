@@ -529,3 +529,16 @@ test_that("archive_simulation warns per redacted run on a combined result", {
   both <- combine_simulations(a, remove_items(b), names = c("A", "B"))
   expect_warning(llmsim::archive_simulation(both, tar_path), "2 of 2")
 })
+
+test_that("answers quoted in failure_reason are removed with the items", {
+  res <- example_sim
+  res$data$failure_reason[1:2] <- c(
+    "Field 'rating': could not convert 'I rate the gift card high' to integer",
+    "Field 'label': 'gift card' is not one of the allowed values (a, b)")
+  stripped <- llmsim::remove_items(res)
+  expect_equal(stripped$data$failure_reason[1:2], c(
+    "Field 'rating': could not convert (answer removed) to integer",
+    "Field 'label': (answer removed) is not one of the allowed values (a, b)"))
+  # Other reasons are kept
+  expect_equal(stripped$data$failure_reason[-(1:2)], res$data$failure_reason[-(1:2)])
+})

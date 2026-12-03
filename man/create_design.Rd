@@ -19,7 +19,9 @@ placeholders in double curly braces, e.g.
 \strong{Placeholders.} \code{{{item}}} is replaced by each item. \code{{{model}}} and
 \code{{{system_prompt}}} are replaced by the model name and system prompt of
 the condition. Every other placeholder, e.g. \code{{{style}}}, needs a factor
-of the same name in \code{factors}.}
+of the same name in \code{factors}. Single braces are sent as they are (e.g.
+a JSON example such as \code{{"rating": 5}}); for literal double braces,
+write four: \code{{{{{x}}}}} reaches the model as \code{{{x}}}.}
 
 \item{items}{The stimuli to be rated, as a vector of text, e.g.
 \code{c("a sunny day", "a traffic jam")}. Each item is put into the prompt
@@ -91,16 +93,24 @@ stored in \code{design$design}. Check the design with \code{print()},
 }
 \section{Checks}{
 
-\code{create_design()} stops with an error if the prompt uses a placeholder
-that is not defined. It warns if the prompt has no \code{{{item}}} (all items
-would get the same prompt), if a factor is not used in the prompt (its
-levels would give identical prompts), if a system prompt contains
-\code{{{...}}}, if items, models or system prompts contain duplicates, and
-if a filled prompt contains two or more spaces in a row (this often
-comes from an empty factor level, e.g. \code{"Rate {{example}} this"} with
+\code{create_design()} stops with an error only if the prompt uses a
+placeholder that is not defined (or the inputs are invalid, e.g. a factor
+with duplicated levels).
+
+It gives a warning, and still returns the design, if
+\itemize{
+\item the prompt has no \code{{{item}}} (all items would get the same prompt);
+\item a factor is not used in the prompt (its levels would give identical
+prompts);
+\item a system prompt contains \code{{{...}}} (placeholders are not filled there);
+\item items, models or system prompts contain duplicates;
+\item a filled prompt contains two or more spaces in a row. This often comes
+from an empty factor level, e.g. \code{"Rate {{example}} this"} with
 \code{example = ""}; put the space into the level instead:
-\code{"Rate {{example}}this"} with \code{example = c("", "carefully ")}). Line
-breaks are not counted.
+\code{"Rate {{example}}this"} with \code{example = c("", "carefully ")}. Only
+spaces between two words count: line breaks, indentation at the start
+of a line and spaces at the end of a line do not.
+}
 }
 
 \examples{

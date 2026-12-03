@@ -111,3 +111,34 @@ test_that("plot_distribution() refuses a text column up front", {
   expect_error(llmsim::plot_distribution(e, llm_col = "label"),
                "llm_col 'label' must hold numbers")
 })
+
+test_that("NA in a line column is a line of its own", {
+  df <- data.frame(model = c("a", "a", "b", "b"), temperature = c(1, NA, 1, NA))
+  groups <- llmsim:::._line_groups(df, c("model", "temperature"))
+  expect_equal(length(unique(groups)), 4)
+  expect_false(anyNA(groups))
+})
+
+test_that("NA becomes the group \"NA\" for colors and axes", {
+  expect_equal(levels(llmsim:::._as_groups(c(1, NA, 0.5))), c("0.5", "1", "NA"))
+  expect_equal(llmsim:::._as_groups(c("x", NA)), c("x", "NA"))
+  expect_equal(levels(llmsim:::._as_groups(factor(c("b", NA, "a"), levels = c("b", "a")))),
+               c("b", "a", "NA"))
+  # Without NA nothing changes
+  expect_equal(levels(llmsim:::._as_groups(c(2, 1))), c("1", "2"))
+  expect_equal(llmsim:::._as_groups(c("x", "y")), c("x", "y"))
+})
+
+test_that("the NA group can be given a color by name", {
+  j <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text",
+                              add_cols = "gold_rating")
+  j$data$temperature <- ifelse(as.character(j$data$model) == "gemma3:4b", NA, 1)
+  p <- llmsim::plot_correlations(j, "rating", "gold_rating",
+                                 group_by = c("model", "temperature"),
+                                 color_by = "temperature", facet_by = character(0),
+                                 colors = c("1" = "red", "NA" = "blue"))
+  layers <- ggplot2::ggplot_build(p)$data
+  cols <- unique(unlist(lapply(layers, function(d) d$colour)))
+  expect_true(all(c("red", "blue") %in% cols))
+  expect_false("grey50" %in% cols)
+})

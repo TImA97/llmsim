@@ -582,3 +582,7 @@ The endpoint used for each model is stored in `results$metadata$endpoints`.
 - Per-call seeds (where the provider supports them), randomized call order, and checkpointing with resume after errors or interrupts
 - Retry logic with exponential backoff for transient errors
 - simulation archives for sharing and re-running studies
+
+## Citation
+
+If you use llmsim in published work, please cite it: `citation("llmsim")` gives the reference for the version you have installed. llmsim sends the prompts through 'ellmer'; when you report results, consider citing it as well (`citation("ellmer")`). The versions a result was made with are stored in it (`results$metadata$package_version` and `results$metadata$ellmer_version`).

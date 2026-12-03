@@ -306,7 +306,9 @@
       (is.na(before$provider) | is.na(after$provider[i]) | before$provider == after$provider[i])
     for (field in c("server_version", "model_digest")) {
       now <- after[[field]][i]
-      earlier <- unique(stats::na.omit(before[[field]][same_model]))
+      # A resumed run records several values as "a, b"
+      earlier <- unique(unlist(strsplit(stats::na.omit(before[[field]][same_model]),
+                                        ", ", fixed = TRUE)))
       if (is.na(now) || length(earlier) == 0 || now %in% earlier) next
       change <- c(change, if (field == "server_version") {
         sprintf("%s server version %s before, %s now", after$provider[i],

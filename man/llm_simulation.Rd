@@ -139,11 +139,15 @@ answers. The other fields of the same call are kept. There are no
 retries: with the same seed a retry would usually give the same answer
 again, and a new seed would break reproducibility.
 
-\strong{Tip.} The check does not tell the model anything: state the range
-in the prompt or in the schema description as well (e.g.
-\code{type_integer("Rating from 1 to 9")}). A message points out bounds
-that appear neither in the prompt (template, factor levels, system
-prompts) nor in the field description (shown with \code{verbose = TRUE}).
+\strong{Tip.} The range is only checked after the answer arrives; the model
+is not told about it. State the range in the prompt or in the field
+description as well (e.g. \code{type_integer("Rating from 1 to 9")}).
+With \code{verbose = TRUE} (default), a message before the first call names
+every bound that appears neither in the prompt (template, factor
+levels, system prompts) nor in the field description; the run goes on.
+This is a plain search for the number: a bound written as a word
+(\code{"nine"}) is not found, and the number used elsewhere (\code{"9 words"})
+counts as stated.
 To check a result you already have, use \code{\link[=apply_value_range]{apply_value_range()}}.}
 
 \item{seeds}{The random seeds, as a vector of whole numbers with one seed
@@ -290,7 +294,7 @@ computer (Ollama, LM Studio), where switching between models is slow.
 \item \code{"random"}: all calls are shuffled. Recommended for cloud providers.
 }
 
-\strong{Why shuffle?} Things can change slowly during a run, e.g. server
+\strong{Why shuffle?} Computational costs can change slowly during a run, e.g. server
 load, rate limits or a provider updating its model. In a fixed order
 such changes can line up with particular conditions and look like an
 effect of the condition. Shuffling spreads them across all conditions.

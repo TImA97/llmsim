@@ -80,9 +80,9 @@ test_that("using item_id directly works", {
 test_that("custom fun works - median", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 3, n_factors = 1)
 
-  expect_no_warning(
-    result <- aggregate_simulation(sim, fun = median)
-  )
+  expect_warning(
+    result <- aggregate_simulation(sim, fun = median),
+    "formula for the mean")
 
   expect_true("rating_agg" %in% names(result))
   expect_true(all(is.finite(result$rating_agg)))
@@ -91,9 +91,9 @@ test_that("custom fun works - median", {
 test_that("custom fun works - sd", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_no_warning(
-    result <- aggregate_simulation(sim, fun = sd)
-  )
+  expect_warning(
+    result <- aggregate_simulation(sim, fun = sd),
+    "formula for the mean")
 
   expect_true("rating_agg" %in% names(result))
 })
@@ -214,13 +214,13 @@ test_that("multi-value fun (quantile) returns separate columns per value", {
 test_that("multi-value fun with unnamed output uses positional suffixes", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_no_warning(
+  expect_warning(
     result <- aggregate_simulation(sim, fun = function(x, na.rm = TRUE) {
       out <- c(quantile(x, 0.25, na.rm = na.rm), quantile(x, 0.75, na.rm = na.rm))
       names(out) <- NULL
       out
-    })
-  )
+    }),
+    "formula for the mean")
 
   expect_true("rating_agg.1" %in% names(result))
   expect_true("rating_agg.2" %in% names(result))
@@ -243,11 +243,11 @@ test_that("multi-value fun with ci_level = NULL returns only agg columns", {
 test_that("multi-value fun with boot = FALSE produces all columns", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_no_warning(
+  expect_warning(
     result <- aggregate_simulation(sim, fun = function(x, na.rm = TRUE) {
       quantile(x, probs = c(0.25, 0.75), na.rm = na.rm)
-    }, boot = FALSE)
-  )
+    }, boot = FALSE),
+    "formula for the mean")
 
   expect_true("rating_agg.25" %in% names(result))
   expect_true("rating_agg.75" %in% names(result))
@@ -377,11 +377,11 @@ test_that("one-sided formula fun works as a scalar function", {
 test_that("one-sided formula fun works as a multi-value function", {
   sim <- build_test_sim(n_items = 5, n_models = 1, n_iter = 5, n_factors = 1)
 
-  expect_no_warning(
+  expect_warning(
     result <- aggregate_simulation(sim,
                                    fun = ~ quantile(x, probs = c(0.25, 0.75), na.rm = TRUE),
-                                   boot = FALSE)
-  )
+                                   boot = FALSE),
+    "formula for the mean")
 
   # Multi-value: separate columns per position.
   expect_true("rating_agg.25" %in% names(result))
@@ -403,9 +403,9 @@ test_that("fun_name metadata captures mean as 'mean'", {
 test_that("fun_name metadata captures formula deparsed", {
   sim <- build_test_sim(n_items = 3, n_models = 1, n_iter = 2, n_factors = 1)
 
-  expect_no_warning(
-    result <- aggregate_simulation(sim, fun = ~ median(x))
-  )
+  expect_warning(
+    result <- aggregate_simulation(sim, fun = ~ median(x)),
+    "formula for the mean")
   meta <- attr(result, "aggregate_metadata")
   # fun_name is cleaned: ~ prefix stripped by ._fun_clean_name.
   expect_equal(meta$fun_name, "median(x)")
@@ -568,4 +568,42 @@ test_that("aggregate_simulation by item on differing-item-set combine errors", {
     aggregate_simulation(combine_simulations(sim_a, sim_c)),
     "data.frame"
   )
+})
+
+test_that("na_rm = FALSE gives NA for SE and interval with the bootstrap as well", {
+  s <- example_sim
+  s$data$rating[1] <- NA
+  res <- aggregate_simulation(s, group_by = "model", na_rm = FALSE, boot = TRUE,
+                              repetitions = 50, seed = 1,
+                              ci_lower_bound = NULL, ci_upper_bound = NULL)
+  na_model <- as.character(s$data$model[1])
+  row <- res[as.character(res$model) == na_model, ]
+  expect_true(is.na(row$rating_agg))
+  expect_true(is.na(row$rating_se))
+  expect_true(is.na(row$rating_ci_lower))
+  # Groups without missing values still get an interval
+  complete <- names(which(!tapply(s$data$rating, as.character(s$data$model), anyNA)))
+  expect_false(anyNA(res$rating_se[as.character(res$model) %in% complete]))
+  expect_true(length(complete) > 0)
+})
+
+test_that("a multi-value fun is recognized when it returns NA for some values", {
+  s <- example_sim
+  # mean(x[x > 9]) is NaN: no rating is above 9
+  res <- suppressWarnings(aggregate_simulation(
+    s, group_by = "model", fun = ~ c(all = mean(x), above_9 = mean(x[x > 9]))))
+  expect_true(all(c("rating_agg.all", "rating_agg.above_9") %in% names(res)))
+  expect_true(all(is.nan(res$rating_agg.above_9)))
+})
+
+test_that("yes/no fields are summarized as the share of TRUE", {
+  s <- example_sim
+  s$data$high <- s$data$rating > 5
+  s$metadata$call_args$response_schema <- ellmer::type_object(
+    rating = ellmer::type_integer(), high = ellmer::type_boolean())
+  res <- aggregate_simulation(s, group_by = "model", ci_lower_bound = NULL, ci_upper_bound = NULL)
+  expect_true("high_agg" %in% names(res))
+  m <- as.character(res$model[1])
+  vals <- s$data$high[as.character(s$data$model) == m]
+  expect_equal(res$high_agg[1], mean(vals, na.rm = TRUE))
 })

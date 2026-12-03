@@ -25,10 +25,12 @@
 #' as many calls, e.g. 50 instead of 10 iterations.
 #'
 #' @details
-#' Projected costs are the mean cost of the calls that have a cost, times
-#' the projected number of calls. Calls without a reported cost therefore
-#' count as average calls. Tokens, duration and energy are the observed
-#' totals times the factor.
+#' Projected costs are computed per model: the mean cost of the model's
+#' calls that have a cost, times its projected number of calls. A model's
+#' calls without a reported cost therefore count as its average calls, and
+#' models without any cost (e.g. local models, which are free) add
+#' nothing. Tokens, duration and energy are the observed totals times the
+#' factor.
 #'
 #' @param sim_result A result from [llm_simulation()] (a `sim_result`
 #'   object).
@@ -84,7 +86,8 @@ cost_summary <- function(sim_result,
 
   result <- list(summary = do.call(rbind, c(group_rows, list(total_row))))
   if (!is.null(extrapolate)) {
-    result$extrapolation <- ._extrapolate_costs(total_row, extrapolate)
+    result$extrapolation <- ._extrapolate_costs(total_row, extrapolate,
+                                                ._projected_cost(data))
   }
   result$wall_clock <- sim_result[["metadata"]]$total_seconds
   class(result) <- "cost_summary"
@@ -147,17 +150,17 @@ cost_summary <- function(sim_result,
 
 #' Costs of a run that is a multiple of the given one
 #'
-#' Scales the Total row by each factor. Calls without a reported cost are
-#' assumed to cost as much as the average call with a cost; means stay as
-#' they are.
+#' Scales the Total row by each factor; the cost is `cost_base` (see
+#' `._projected_cost()`) times the factor. Means stay as they are.
 #'
 #' @param total_row The Total row from `._cost_row()`.
 #' @param factors Multiples, e.g. `c(2, 5, 10)`.
+#' @param cost_base Projected cost of a run of the given size.
 #'
 #' @return Data frame with one row per factor, named e.g. `"2x"`.
 #'
 #' @noRd
-._extrapolate_costs <- function(total_row, factors) {
+._extrapolate_costs <- function(total_row, factors, cost_base = total_row$mean_cost_usd * total_row$n) {
   rows <- lapply(factors, function(fac) {
     scaled <- function(x) if (!is.na(x)) x * fac else NA_real_
     data.frame(
@@ -166,7 +169,7 @@ cost_summary <- function(sim_result,
       n_with_cost = scaled(total_row$n_with_cost),
       total_tokens_in = scaled(total_row$total_tokens_in),
       total_tokens_out = scaled(total_row$total_tokens_out),
-      total_cost_usd = scaled(total_row$mean_cost_usd * total_row$n),
+      total_cost_usd = scaled(cost_base),
       mean_cost_usd = total_row$mean_cost_usd,
       total_energy_kwh = scaled(total_row$total_energy_kwh),
       total_duration_s = scaled(total_row$total_duration_s),
@@ -177,11 +180,52 @@ cost_summary <- function(sim_result,
   do.call(rbind, rows)
 }
 
+#' Format costs or energy for the tables
+#'
+#' Four decimals, as long as that shows the value: amounts below 0.001
+#' (e.g. the cost of one call of a cheap model, about 0.00002 USD) are
+#' given with three significant digits instead of as `0.0000`.
+#'
+#' @param x Numeric vector.
+#' @param prefix,suffix Text put before or after each value, e.g. `"$"`.
+#'
+#' @return Character vector; `"NA"` for missing values.
+#'
+#' @noRd
+._fmt_amount <- function(x, prefix = "", suffix = "") {
+  vapply(x, function(v) {
+    if (is.na(v)) return("NA")
+    num <- if (v == 0 || abs(v) >= 0.001) sprintf("%.4f", v) else
+      format(signif(v, 3), scientific = FALSE, trim = TRUE)
+    paste0(prefix, num, suffix)
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Cost of a run of the given size, with missing costs filled in per model
+#'
+#' Per model, the mean cost of its calls with a cost times its number of
+#' calls: calls without a reported cost count as the model's average call.
+#' Models without any cost (e.g. local models, which are free) add nothing.
+#'
+#' @param data Result data with `model` and `cost_usd`.
+#'
+#' @return Numeric scalar; `NA` if no call has a cost.
+#'
+#' @noRd
+._projected_cost <- function(data) {
+  if (!"cost_usd" %in% names(data) || all(is.na(data$cost_usd))) return(NA_real_)
+  model <- if ("model" %in% names(data)) as.character(data$model) else rep("all", nrow(data))
+  per_model <- vapply(split(data$cost_usd, model), function(cost) {
+    if (all(is.na(cost))) 0 else mean(cost, na.rm = TRUE) * length(cost)
+  }, numeric(1))
+  sum(per_model)
+}
+
 #' Render a data frame as an aligned fixed-width text table
 #'
 #' The first column is treated as a label column: its display width is
 #' clamped to `[min_label_width, max_label_width]`, and values longer than
-#' `max_label_width` are truncated with a trailing ellipsis. All other
+#' `max_label_width` are truncated with a trailing `...`. All other
 #' columns are sized to their widest entry (header or value) and
 #' right-aligned; the label column is left-aligned.
 #'
@@ -204,12 +248,13 @@ cost_summary <- function(sim_result,
     stop("header length must match the number of columns", call. = FALSE)
   }
 
-  # Truncate row labels so they fit the cap (the ellipsis counts toward it)
+  # Truncate row labels so they fit the cap (the "..." counts toward it;
+  # ASCII, so the table stays aligned outside UTF-8 locales)
   lab <- as.character(x[[1]])
   lab[is.na(lab)] <- "NA"
   long <- nchar(lab) > max_label_width
   if (any(long)) {
-    lab[long] <- paste0(substr(lab[long], 1, max_label_width - 1), "\u2026")
+    lab[long] <- paste0(substr(lab[long], 1, max_label_width - 3), "...")
   }
 
   widths <- pmax(nchar(header),
@@ -281,9 +326,9 @@ print.cost_summary <- function(x, ...) {
       n_with_cost = fmt_count(df$n_with_cost),
       tokens_in = fmt_count(df$total_tokens_in),
       tokens_out = fmt_count(df$total_tokens_out),
-      total_cost = ifelse(is.na(df$total_cost_usd), "NA", sprintf("$%.4f", df$total_cost_usd)),
-      mean_cost = ifelse(is.na(df$mean_cost_usd), "NA", sprintf("$%.4f", df$mean_cost_usd)),
-      total_energy = ifelse(is.na(df$total_energy_kwh), "NA", sprintf("%.4fkWh", df$total_energy_kwh)),
+      total_cost = ._fmt_amount(df$total_cost_usd, prefix = "$"),
+      mean_cost = ._fmt_amount(df$mean_cost_usd, prefix = "$"),
+      total_energy = ._fmt_amount(df$total_energy_kwh, suffix = "kWh"),
       total_dur = ifelse(is.na(df$total_duration_s), "NA", sprintf("%.1fs", df$total_duration_s)),
       mean_dur = ifelse(is.na(df$mean_duration_s), "NA", sprintf("%.1fs", df$mean_duration_s)),
       stringsAsFactors = FALSE

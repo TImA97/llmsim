@@ -1,9 +1,15 @@
-# Factor names must not collide with any built-in grid or result column:
-# a collision would make expand.grid()/bind_rows() silently overwrite or
-# rename managed columns (e.g. a factor named `item_id` destroys the
-# integer item index column, `condition_id` disappears, and `iteration` /
-# `seed` / `number_of_retries` get dplyr `...N` suffixes). `._result_meta_cols`
-# is defined in simulation_result.R and lists all managed result columns.
+#' Names that factors and schema fields may not use
+#'
+#' Factor names must not collide with any built-in grid or result column: a
+#' collision would make `expand.grid()` / `bind_rows()` silently overwrite or
+#' rename managed columns (e.g. a factor named `item_id` destroys the integer
+#' item index column, `condition_id` disappears, and `iteration` / `seed` /
+#' `number_of_retries` get dplyr `...N` suffixes). `._result_meta_cols`
+#' (defined in `simulation_result.R`) lists all managed result columns.
+#'
+#' @format Character vector of column names.
+#'
+#' @noRd
 ._reserved_keys <- unique(c("item", "simulation_id", "condition_id",
                             # columns added by expand_design() and join_criterion()
                             "item_text", "filled_prompt",

@@ -73,7 +73,7 @@
     iterations = meta$call_args$iterations,
     energy_values = energy,
     energy_total = if (any(is.finite(energy)))
-      sprintf("%.4f kWh", sum(energy, na.rm = TRUE))
+      ._fmt_amount(sum(energy, na.rm = TRUE), suffix = " kWh")
   )
 }
 
@@ -181,7 +181,7 @@ print.sim_result <- function(x, ...) {
       line <- sprintf("    sim %d: %s items, %d iterations, %d rows",
                       i, ._fmt_n_items(meta, i), ca$iterations, sum(sim_mask))
       if (has_energy && any(is.finite(energy[sim_mask]))) {
-        line <- paste0(line, sprintf(", %.4f kWh", sum(energy[sim_mask], na.rm = TRUE)))
+        line <- paste0(line, ", ", ._fmt_amount(sum(energy[sim_mask], na.rm = TRUE), suffix = " kWh"))
       }
       cat(line, "\n", sep = "")
     }
@@ -512,7 +512,7 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
     "Package versions" = ._fmt_versions(meta),
     "R versions" = paste(unique(unlist(meta$r_version)), collapse = ", "),
     "Runs" = runs,
-    "Energy" = if (any(is.finite(energy))) sprintf("%.4f kWh total", sum(energy, na.rm = TRUE))
+    "Energy" = if (any(is.finite(energy))) ._fmt_amount(sum(energy, na.rm = TRUE), suffix = " kWh total")
   ), width = nchar("Package versions"))
   invisible(NULL)
 }
@@ -622,20 +622,28 @@ summary.sim_result <- function(object, remove_outliers = FALSE, n_sd = 10, ...) 
 #'
 #' @noRd
 ._print_slimmed_factors <- function(meta, is_combined) {
+  # Every factor has a mapping; only those whose labels differ from their
+  # texts were actually shortened
+  shortened <- function(fm) {
+    Filter(function(m) is.data.frame(m) && any(m$id != m$level), fm)
+  }
   print_mappings <- function(fm) {
     for (fn in names(fm)) cat(sprintf("  %-20s %d levels\n", fn, nrow(fm[[fn]])))
   }
   if (is_combined) {
     for (i in seq_along(meta$factor_mappings)) {
-      fm <- meta$factor_mappings[[i]]
+      fm <- shortened(meta$factor_mappings[[i]])
       if (length(fm) > 0) {
         cat(sprintf("\nSlimmed factors (sim %d):\n", i))
         print_mappings(fm)
       }
     }
-  } else if (length(meta$factor_mappings) > 0) {
-    cat("\nSlimmed factors (text that was abbreviated to shorter labels):\n")
-    print_mappings(meta$factor_mappings)
+  } else {
+    fm <- shortened(meta$factor_mappings)
+    if (length(fm) > 0) {
+      cat("\nSlimmed factors (text that was abbreviated to shorter labels):\n")
+      print_mappings(fm)
+    }
   }
   invisible(NULL)
 }

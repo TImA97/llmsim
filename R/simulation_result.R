@@ -206,6 +206,16 @@
   if ("failure_response" %in% names(sim_result$data)) {
     sim_result$data$failure_response <- NA_character_
   }
+  # So can the answer quoted in a failure_reason about a value that could
+  # not be used (e.g. "could not convert 'I rate this item high' to integer")
+  if ("failure_reason" %in% names(sim_result$data)) {
+    reason <- sim_result$data$failure_reason
+    reason <- gsub("could not convert '.*?' to ", "could not convert (answer removed) to ",
+                   reason, perl = TRUE)
+    reason <- gsub("(Field '[^']*': )'.*?' is not one of the allowed values",
+                   "\\1(answer removed) is not one of the allowed values", reason, perl = TRUE)
+    sim_result$data$failure_reason <- reason
+  }
 
   invisible(sim_result)
 }
@@ -239,8 +249,12 @@
 #' @details
 #' **What is removed.** The item vector in the stored settings
 #' (`metadata$call_args$items` becomes `NULL`), any copy of the items inside
-#' the stored function call (`metadata$call`), and the `failure_response`
-#' column, because a model's answer can repeat the item text. The number of
+#' the stored function call (`metadata$call`), the `failure_response`
+#' column, because a model's answer can repeat the item text, and the
+#' answers quoted in `failure_reason` (e.g. a value that could not be
+#' converted to a number). Text fields of your `response_schema` are the
+#' model's answers and are kept; if the model may repeat the item there,
+#' remove or edit those columns yourself. The number of
 #' items is kept in `metadata$n_items`, so [print()][print.sim_result] and
 #' [summary()][summary.sim_result] can still show it.
 #'

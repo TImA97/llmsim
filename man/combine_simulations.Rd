@@ -9,7 +9,9 @@ combine_simulations(..., force_join = FALSE, names = NULL)
 \arguments{
 \item{...}{The results to combine: either separate \code{sim_result} objects,
 e.g. \code{combine_simulations(a, b)}, or one list of them, e.g.
-\code{combine_simulations(list(a, b))}. At least two are needed.}
+\code{combine_simulations(list(a, b))}. At least two are needed. Names given
+here, e.g. \code{combine_simulations(pilot = a, main = b)}, are used as IDs
+like \code{names} (which takes precedence).}
 
 \item{force_join}{\code{TRUE} or \code{FALSE}. If \code{FALSE} (default), results with
 different columns give an error. If \code{TRUE}, all columns are kept and

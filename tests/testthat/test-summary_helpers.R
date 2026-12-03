@@ -148,3 +148,16 @@ test_that("summary() shows start and end date of a run that spans several days",
   out <- utils::capture.output(summary(r))
   expect_true(any(grepl("Run *: 2026-11-13 14:04:39 to 2026-11-15 09:55:42", out)))
 })
+
+test_that("summary() lists only factors whose levels were shortened", {
+  meta <- list(factor_mappings = list(
+    dose = data.frame(id = c("10", "2"), level = c("10", "2")),
+    example = data.frame(id = c("ex_1", "ex_2"), level = c(strrep("a", 30), strrep("b", 30)))
+  ))
+  out <- utils::capture.output(llmsim:::._print_slimmed_factors(meta, is_combined = FALSE))
+  expect_true(any(grepl("example", out)))
+  expect_false(any(grepl("dose", out)))
+  # Nothing shortened: no section
+  meta$factor_mappings$example <- NULL
+  expect_length(utils::capture.output(llmsim:::._print_slimmed_factors(meta, FALSE)), 0)
+})

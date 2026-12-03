@@ -26,16 +26,18 @@ vector. Default \code{NULL}: one group per item and combination of \code{model} 
 every setting that was varied, i.e. the factors of your design and
 \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). \code{"item"} stands for the column \code{item_id}, the position of an item
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). \code{"item"} stands for the column \code{item_id}, the position of an item
 in the \code{items} of the design (the item texts are in
 \code{result$metadata$call_args$items}). Examples: \code{"model"}, \code{c("model", "item")}, \code{c("model", "style", "item")}. \code{""} returns the data unchanged,
 one row per call.}
 
 \item{cols}{Names of the columns to summarize, as a character vector,
-e.g. \code{"rating"}. Default \code{NULL} uses all numeric fields of your
-\code{response_schema} (columns added by the package, factor columns and
-criterion columns from \code{\link[=join_criterion]{join_criterion()}} are skipped). Columns that
-are not numeric are dropped with a warning.}
+e.g. \code{"rating"}. Default \code{NULL} uses all numeric and yes/no (logical)
+fields of your \code{response_schema} (columns added by the package, factor
+columns and criterion columns from \code{\link[=join_criterion]{join_criterion()}} are skipped); for
+a yes/no field, the mean is the share of \code{TRUE}. Other columns are
+dropped with a warning.}
 
 \item{fun}{The summary to compute per group. Default \code{mean}. Give a
 function that takes the group's values, e.g. \code{median}, \code{sd} or
@@ -87,7 +89,8 @@ Otherwise a data frame with one row per group: the \code{group_by}
 columns plus, for each summarized column \code{col} (e.g. \code{rating}):
 \itemize{
 \item \code{col_agg}: the result of \code{fun}, e.g. the mean rating;
-\item \code{col_se}: its standard error;
+\item \code{col_se}: its standard error (by the formula for the mean unless
+\code{boot = TRUE}; see Details);
 \item \code{col_ci_lower}, \code{col_ci_upper}: the confidence interval;
 \item \code{col_n}: the number of non-missing values in the group.
 }
@@ -120,13 +123,27 @@ pooled per item; with \code{group_by = c("model", "item")}, those of all
 settings except the model.
 
 \strong{Standard error and confidence interval.} The standard error (SE)
-describes how precisely the group mean is known from the calls you
+describes how precisely the group mean is estimated from the calls you
 made; it gets smaller with more calls. The confidence interval is a
 range around the mean built so that, over many repeated studies, it
 contains the true mean in a share of \code{ci_level} (e.g. 95 percent) of
-them. By default both come from the usual formula: SE is the standard
-deviation divided by the square root of the number of values, and the
-interval is the result of \code{fun} plus or minus a t quantile times SE.
+them. By default both come from the formula for the mean. With \code{x} the
+non-missing values of a column in a group and \code{n} their number:
+\itemize{
+\item SE = \code{sd(x) / sqrt(n)}, the standard error of the mean of \code{x};
+\item interval = \code{fun(x)} plus or minus \code{qt((1 + ci_level) / 2, n - 1)}
+times SE, i.e. the t interval of a mean, centered on the result of
+\code{fun}.
+}
+
+Both always describe the variability of the mean, whatever \code{fun} is. For
+\code{fun = mean} they are the usual standard error and t interval. For any
+other \code{fun} (median, a share such as \code{~ mean(x > 5)}, a standard
+deviation, quantiles, ...) the precision of that statistic differs from
+that of the mean (for a share of yes/no answers, for example, the
+correct SE is \code{sqrt(p * (1 - p) / n)}, not the SE of the ratings), so the
+formula values are not its SE and interval, and a warning says so. Use
+\code{boot = TRUE} to get an SE and interval of the statistic itself.
 
 \strong{Bootstrap.} With \code{boot = TRUE}, the values of a group are resampled
 with replacement \code{repetitions} times and \code{fun} is applied to each resample.

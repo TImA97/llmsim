@@ -43,7 +43,9 @@
 #'
 #' @param ... The results to combine: either separate `sim_result` objects,
 #'   e.g. `combine_simulations(a, b)`, or one list of them, e.g.
-#'   `combine_simulations(list(a, b))`. At least two are needed.
+#'   `combine_simulations(list(a, b))`. At least two are needed. Names given
+#'   here, e.g. `combine_simulations(pilot = a, main = b)`, are used as IDs
+#'   like `names` (which takes precedence).
 #' @param force_join `TRUE` or `FALSE`. If `FALSE` (default), results with
 #'   different columns give an error. If `TRUE`, all columns are kept and
 #'   missing values are filled with `NA`. The `simulation_id` column does
@@ -78,11 +80,19 @@
 #'
 combine_simulations <- function(..., force_join = FALSE, names = NULL) {
   sims <- ._as_sim_result_list(list(...))
+  # Names of the inputs, e.g. combine_simulations(pilot = a, main = b), are
+  # only used as IDs; kept on the list, they would end up in the metadata
+  input_names <- names(sims)
+  sims <- unname(sims)
 
   # Inputs from an earlier combine_simulations() or extend_simulation()
   # already carry a simulation_id; only the others get a new one
   has_sim_id <- vapply(sims, function(s) "simulation_id" %in% names(s[["data"]]),
                        logical(1))
+  if (is.null(names) && !is.null(input_names) && any(!has_sim_id) &&
+      all(nzchar(input_names[!has_sim_id]))) {
+    names <- input_names[!has_sim_id]
+  }
   names <- ._new_simulation_ids(sims[has_sim_id], sum(!has_sim_id), names)
   tagged <- ._tag_simulation_ids(sims, has_sim_id, names)
 
@@ -346,9 +356,46 @@ combine_simulations <- function(..., force_join = FALSE, names = NULL) {
     d[] <- lapply(d, function(x) if (is.factor(x)) as.character(x) else x)
     d
   }
-  data <- dplyr::bind_rows(lapply(harmonized$data_frames, as_text))
+  frames <- lapply(harmonized$data_frames, as_text)
+  data <- tryCatch(dplyr::bind_rows(frames), error = function(e) {
+    stop(._incompatible_columns_message(frames, sims), call. = FALSE)
+  })
   list(data = ._restore_factor_columns(data, input_levels, harmonized$shared),
        mappings = harmonized$mappings)
+}
+
+#' Error message for columns whose types cannot be combined
+#'
+#' `dplyr::bind_rows()` cannot bind, for example, a numeric column of one
+#' run with a text column of the same name in another. This names those
+#' columns and their type in every run.
+#'
+#' @param frames Data of the runs, factor columns already turned into text.
+#' @param sims The `sim_result` objects (for the run IDs).
+#'
+#' @return Character scalar.
+#'
+#' @noRd
+._incompatible_columns_message <- function(frames, sims) {
+  kind <- function(x) {
+    if (is.numeric(x)) "number" else if (is.logical(x)) "TRUE/FALSE"
+    else if (is.character(x)) "text" else class(x)[1]
+  }
+  run_ids <- vapply(frames, function(d) {
+    if ("simulation_id" %in% names(d)) as.character(d$simulation_id[1]) else "?"
+  }, character(1))
+  cols <- unique(unlist(lapply(frames, names)))
+  lines <- character(0)
+  for (col in cols) {
+    has <- vapply(frames, function(d) col %in% names(d), logical(1))
+    kinds <- vapply(frames[has], function(d) kind(d[[col]]), character(1))
+    if (length(unique(kinds)) > 1) {
+      lines <- c(lines, paste0(col, ": ", paste0(kinds, " (", run_ids[has], ")", collapse = ", ")))
+    }
+  }
+  paste0("The results cannot be combined: these columns hold different kinds ",
+         "of values in different runs:\n", paste0("  ", lines, collapse = "\n"),
+         "\nRename the column in one of the results, or convert it.")
 }
 
 #' How each metadata field is merged by combine_simulations()

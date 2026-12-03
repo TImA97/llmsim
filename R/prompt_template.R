@@ -31,7 +31,9 @@
 #'
 #' Returns the unique identifier names inside `{{...}}` markers.
 #' Whitespace around the name is trimmed, so `{{ item }}` is recognized
-#' as the placeholder `item`.
+#' as the placeholder `item`. `{{{{` and `}}}}` are left out: they are how
+#' 'ellmer' (via 'glue') writes literal double braces, so `{{{{x}}}}`
+#' reaches the model as the text `{{x}}` and is no placeholder.
 #'
 #' @param template A single character string containing `{{placeholder}}` markers.
 #'
@@ -39,6 +41,7 @@
 #'
 #' @noRd
 ._extract_placeholders <- function(template) {
+  template <- gsub("\\{\\{\\{\\{|\\}\\}\\}\\}", "", template)
   full <- unique(regmatches(template, gregexpr("\\{\\{([^}]+)\\}\\}", template))[[1]])
   unique(trimws(gsub("\\{\\{(.+)\\}\\}", "\\1", full)))
 }
@@ -46,8 +49,9 @@
 #' Fill placeholders in a prompt template
 #'
 #' Replaces `{{item}}` with the stimulus text and all other placeholders
-#' with values from a condition row. Uses `ellmer::interpolate()` for
-#' safe, glue-based substitution.
+#' with values from a condition row, with 'glue' and the delimiters of
+#' `ellmer::interpolate()`. Unlike `ellmer::interpolate()`, the template is
+#' not trimmed: indentation and line breaks reach the model as written.
 #'
 #' @param template A single character string containing `{{placeholder}}` markers.
 #' @param item A single character string for the stimulus to rate.
@@ -62,7 +66,12 @@
   envir[names(condition_row)] <- lapply(condition_row, ._as_prompt_text)
   if (!is.null(item))
     envir$item <- as.character(item)
-  ellmer::interpolate(template, .envir = list2env(envir, parent = emptyenv()))
+  # glue with ellmer's delimiters, as in ellmer::interpolate(), but with
+  # .trim = FALSE: glue's default would remove the indentation that all
+  # lines after the first share, so the model would not get the prompt as
+  # written
+  as.character(glue::glue(template, .open = "{{", .close = "}}", .trim = FALSE,
+                          .envir = list2env(envir, parent = emptyenv())))
 }
 
 #' Convert a value to the text inserted into a prompt

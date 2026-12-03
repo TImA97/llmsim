@@ -44,7 +44,8 @@ first column is shown on the x axis. Default \code{NULL}: \code{model} plus ever
 setting that was varied, i.e. the factors of your design and
 \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). \code{"model"} averages over all other settings. \code{"item"} (the column
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). \code{"model"} averages over all other settings. \code{"item"} (the column
 \code{item_id}) is accepted but not useful here, because each correlation is
 computed across the items.}
 
@@ -70,7 +71,7 @@ is used for all points. Default \code{NULL} picks evenly spaced hues.}
 between \code{0} and \code{1}. Default \code{0.95}.}
 
 \item{min_n}{Smallest number of items needed to compute a correlation,
-a whole number. Iterations with fewer items are left out of the
+a whole number of at least 3. Iterations with fewer items are left out of the
 average; a group where this holds for every iteration has no point.
 Default \code{3}.}
 

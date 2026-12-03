@@ -506,6 +506,10 @@ results <- llm_simulation(
 
 The `"lmstudio"` provider uses 'ellmer's own LM Studio provider (built on the OpenAI-compatible one); the model must be listed in LM Studio, and `host_url` works with or without the `/v1` path. When using `"openai_compatible"` directly, make sure your `host_url` includes the `/v1` path.
 
+## Citation
+
+If you use llmsim in published work, please cite it: `citation("llmsim")` gives the reference for the version you have installed. llmsim sends the prompts through 'ellmer'; when you report results, consider citing it as well (`citation("ellmer")`). The versions a result was made with are stored in it (`results$metadata$package_version` and `results$metadata$ellmer_version`).
+
 ## References
 
 Martínez, G., Molero, J. D., González, S., Conde, J., Brysbaert, M., & Reviriego, P. (2024). Using large language models to estimate features of multi-word expressions: Concreteness, valence, arousal. *Behavior Research Methods, 57*(1), 5. https://doi.org/10.3758/s13428-024-02515-z

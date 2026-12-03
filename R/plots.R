@@ -150,7 +150,8 @@
 #'   character vector. Default `NULL`: `model` plus every setting that was
 #'   varied, i.e. the factors of your design and `system_prompt` where they
 #'   have more than one value in the data (`temperature` only where it differs,
-#'   e.g. between the runs of a combined result). See Details for how they map
+#'   e.g. between the runs of a combined result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). See Details for how they map
 #'   to colors and panels, e.g. `c("model", "style")` gives one colored line
 #'   per model and one panel per style; `"model"` averages over all other
 #'   settings. With `boot_correlations_result`, the default is the grouping of
@@ -492,14 +493,16 @@ plot_boot_correlations <- function(
 #' @param line_cols The `group_by` columns not used for panels.
 #'
 #' @return A factor; a single level `"all"` when every group has its own
-#'   panel.
+#'   panel. `NA` in a line column is a value of its own, so rows with `NA`
+#'   are not all drawn as one line.
 #'
 #' @noRd
 ._line_groups <- function(df, line_cols) {
   if (length(line_cols) == 0) {
     factor("all")
   } else {
-    interaction(df[line_cols], drop = TRUE, lex.order = TRUE)
+    cols <- lapply(df[line_cols], function(x) addNA(factor(x), ifany = TRUE))
+    interaction(cols, drop = TRUE, lex.order = TRUE)
   }
 }
 
@@ -511,15 +514,22 @@ plot_boot_correlations <- function(
 #' fails on the discrete color scale, and on the x axis the tiles and error
 #' bars, whose widths are given in groups, overlap. Numbers and logical
 #' values become a factor with their values in increasing order; text and
-#' factors are returned unchanged.
+#' factors keep their values. A missing value becomes the group `"NA"`
+#' (last), so it gets a color and a position like any other group and can
+#' be given a color by name (`colors = c(..., "NA" = "gray")`).
 #'
 #' @param x The column, e.g. the `color_by` column.
 #'
-#' @return `x`, as a factor if it was numeric or logical.
+#' @return `x`, as a factor if it was numeric or logical, with `NA` as
+#'   `"NA"`.
 #'
 #' @noRd
 ._as_groups <- function(x) {
-  if (is.numeric(x) || is.logical(x)) factor(x) else x
+  if (is.numeric(x) || is.logical(x)) x <- factor(x)
+  if (!anyNA(x)) return(x)
+  text <- as.character(x)
+  text[is.na(text)] <- "NA"
+  if (is.factor(x)) factor(text, levels = unique(c(levels(x), "NA"))) else text
 }
 
 #' Color scale for the values of color_by in a table
@@ -554,7 +564,7 @@ plot_boot_correlations <- function(
     oob    = scales::oob_keep,
     breaks = if (is.null(y_breaks)) seq(-1, 1, by = 0.2) else y_breaks,
     labels = scales::number_format(accuracy = 0.01),
-    expand = FALSE
+    expand = ggplot2::expansion()
   )
 }
 
@@ -659,8 +669,8 @@ plot_boot_correlations <- function(
 #' * Each point is the average correlation (column `correlation` of
 #'   [evaluate_correlations()]).
 #' * The error bar around a point shows how precisely this average is
-#'   known: its confidence interval based on the standard error (columns
-#'   `ci_lower` to `ci_upper`). It gets shorter with more iterations.
+#'   estimated: its confidence interval based on the standard error (columns
+#'   `ci_lower` to `ci_upper`). It gets narrower with more iterations.
 #' * The gray tile behind a point shows the average confidence interval
 #'   of a single correlation (columns `avg_ci_lower` to `avg_ci_upper`). It
 #'   shows how uncertain the correlation of one iteration is, mainly
@@ -691,7 +701,8 @@ plot_boot_correlations <- function(
 #'   setting that was varied, i.e. the factors of your design and
 #'   `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). `"model"` averages over all other settings. `"item"` (the column
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). `"model"` averages over all other settings. `"item"` (the column
 #'   `item_id`) is accepted but not useful here, because each correlation is
 #'   computed across the items.
 #' @param facet_by Names of `group_by` columns that split the plot into
@@ -712,7 +723,7 @@ plot_boot_correlations <- function(
 #' @param ci_level Confidence level of the error bars and tiles, a number
 #'   between `0` and `1`. Default `0.95`.
 #' @param min_n Smallest number of items needed to compute a correlation,
-#'   a whole number. Iterations with fewer items are left out of the
+#'   a whole number of at least 3. Iterations with fewer items are left out of the
 #'   average; a group where this holds for every iteration has no point.
 #'   Default `3`.
 #' @param tile_fill Color of the tiles. Default `"gray"`.

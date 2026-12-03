@@ -54,7 +54,10 @@ repeated in the new run. \code{NULL} (default) keeps the existing number.}
 \item{response_schema}{Optional description of the answer format, made
 with \code{ellmer::type_object()} (see \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default)
 keeps the existing schema. A different schema gives different columns,
-which are filled with \code{NA} where a run has no such column.}
+which are filled with \code{NA} where a run has no such column. A field that
+keeps its name must keep its kind of value (number, \code{TRUE}/\code{FALSE} or
+text), and so must a factor that keeps its name; otherwise the function
+stops before any call is made.}
 
 \item{value_range}{Optional valid ranges for numeric answers, as a named
 list (see \code{value_range} in \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default) keeps
@@ -70,7 +73,8 @@ are kept only for models that are still in the run.}
 \item{provider, host_url}{Optional service and server address for the new
 run (see \code{\link[=llm_simulation]{llm_simulation()}}). \code{NULL} (default) keeps the existing ones;
 server addresses given per model are kept only for models that are
-still in the run.}
+still in the run. A new \code{provider} without \code{host_url} uses that
+provider's default address, not the stored address of the old one.}
 
 \item{strip_items}{Optional \code{TRUE} or \code{FALSE}: whether the item texts are
 left out of the new run's result (see \code{\link[=remove_items]{remove_items()}}). \code{NULL}

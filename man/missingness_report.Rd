@@ -14,7 +14,8 @@ character vector, e.g. \code{c("model", "system_prompt")}. Default \code{NULL}:
 \code{model} plus every setting that was varied, i.e. the factors of your
 design and \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). \code{"item"} stands for the column \code{item_id}.}
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). \code{"item"} stands for the column \code{item_id}.}
 
 \item{threshold}{Share of missing answers above which a group is
 flagged, a number between \code{0} and \code{1}. Default \code{0.1} (more than 10

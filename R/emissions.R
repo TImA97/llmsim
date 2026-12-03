@@ -18,16 +18,29 @@
 # defaults to `"auto"` (track only when inference is local) while still
 # allowing `"on"` to force tracking regardless.
 
-# Cached availability result, so codecarbon is imported at most once per session.
+#' Cache of the codecarbon availability check
+#'
+#' Holds the result of the check, so codecarbon is imported at most once per
+#' session.
+#'
+#' @format An environment.
+#'
+#' @noRd
 ._emissions_cache <- new.env(parent = emptyenv())
 
-# Resolve the codecarbon tracker class, tolerating version differences.
-# The modern name (codecarbon >= 1.x, incl. 3.x) is `EmissionsTracker`;
-# `CarbonTracker` is kept as a legacy fallback. Attribute access on a Python
-# module *throws* (AttributeError) when the name is absent, so names are
-# probed with tryCatch + `[[` rather than `!is.null(cc$name)` (which would
-# raise and never reach the fallback). Returns NULL if neither name is present.
-# @noRd
+#' Resolve the codecarbon tracker class, tolerating version differences
+#'
+#' The modern name (codecarbon >= 1.x, incl. 3.x) is `EmissionsTracker`;
+#' `CarbonTracker` is kept as a legacy fallback. Attribute access on a Python
+#' module throws (AttributeError) when the name is absent, so names are
+#' probed with `tryCatch()` and `[[` rather than `!is.null(cc$name)`, which
+#' would raise and never reach the fallback.
+#'
+#' @param cc The imported codecarbon Python module.
+#'
+#' @return The tracker class, or `NULL` if neither name is present.
+#'
+#' @noRd
 ._emissions_tracker_class <- function(cc) {
   get_cls <- function(name) tryCatch(cc[[name]], error = function(e) NULL)
   cls <- get_cls("EmissionsTracker")

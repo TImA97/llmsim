@@ -57,3 +57,17 @@ test_that("empty (whitespace-only) braces are rejected", {
     "empty placeholder"
   )
 })
+
+test_that("escaped double braces are no placeholders", {
+  expect_equal(llmsim:::._extract_placeholders("{{{{x}}}} and {{ item }}"), "item")
+  expect_equal(llmsim:::._extract_placeholders("Only {{{{literal}}}} braces"), character(0))
+  # Single braces (e.g. a JSON example) are no placeholders either
+  expect_equal(llmsim:::._extract_placeholders('Answer as {"rating": n} for {{item}}'), "item")
+})
+
+test_that("a prompt with literal double braces is accepted and filled", {
+  d <- llmsim::create_design('Answer as {{{{"rating": n}}}} for {{item}} ({{scale}}).',
+                             items = c("A", "B"), models = "m", system_prompt = "",
+                             factors = list(scale = "1-9"))
+  expect_equal(llmsim::show_prompts(d)[1], 'Answer as {{"rating": n}} for A (1-9).')
+})

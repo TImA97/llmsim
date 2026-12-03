@@ -30,6 +30,7 @@ Imports:
     dplyr,
     ellmer (>= 0.5.0),
     ggplot2 (>= 3.5.0),
+    glue,
     grDevices,
     jsonlite,
     scales,

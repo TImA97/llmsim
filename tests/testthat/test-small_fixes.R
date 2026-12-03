@@ -31,9 +31,23 @@ test_that("with na_rm = FALSE, SE and interval are NA where the summary is NA", 
   expect_false(is.na(a$rating_se[a$model == "gemma3:12b"]))
 })
 
-test_that("aggregate_simulation() gives no warning for a summary other than the mean", {
-  expect_no_warning(suppressMessages(
-    llmsim::aggregate_simulation(example_sim, group_by = "model", fun = median)))
+test_that("aggregate_simulation() warns that the formula interval belongs to the mean", {
+  expect_warning(suppressMessages(
+    llmsim::aggregate_simulation(example_sim, group_by = "model", fun = median)),
+    "formula for the mean.*boot = TRUE")
+  expect_warning(llmsim::aggregate_simulation(example_sim, group_by = "model",
+                                              fun = ~ mean(x > 5)),
+                 "fun = ~mean\\(x > 5\\)")
+  # Not for the mean (also when passed as an object), the bootstrap, or without interval
+  my_mean <- mean
+  expect_no_warning(suppressMessages(llmsim::aggregate_simulation(example_sim, group_by = "model")))
+  expect_no_warning(suppressMessages(llmsim::aggregate_simulation(example_sim, group_by = "model",
+                                                                  fun = my_mean)))
+  expect_no_warning(llmsim::aggregate_simulation(example_sim, group_by = "model", fun = median,
+                                                 boot = TRUE, repetitions = 20, seed = 1,
+                                                 ci_lower_bound = NULL, ci_upper_bound = NULL))
+  expect_no_warning(suppressMessages(llmsim::aggregate_simulation(example_sim, group_by = "model",
+                                                                  fun = median, ci_level = NULL)))
 })
 
 test_that("value-range messages show values just outside a bound exactly", {
@@ -116,4 +130,36 @@ test_that("failure reasons are shortened to one line for the warning", {
   long <- short(strrep("x", 200))
   expect_equal(nchar(long), 160)
   expect_match(long, "\\.\\.\\.$")
+})
+
+test_that("an error without a message is shown as such in the warning", {
+  expect_equal(llmsim:::._short_failure_reason(""), "(no error message)")
+  expect_equal(llmsim:::._short_failure_reason("\nsecond line"), "(no error message)")
+})
+
+test_that("flags must be TRUE or FALSE and the checkpoint folder non-empty", {
+  d <- llmsim::create_design("Rate {{item}}.", items = "a", models = "m", system_prompt = "")
+  schema <- ellmer::type_object(rating = ellmer::type_integer())
+  for (arg in c("strip_items", "show_errors", "verbose")) {
+    args <- list(d, iterations = 1, response_schema = schema)
+    args[[arg]] <- NA
+    expect_error(do.call(llmsim::llm_simulation, args), arg, info = arg)
+  }
+  expect_error(llmsim::checkpoint_options(dir = ""), "dir")
+})
+
+test_that("indentation in the prompt reaches the model as written", {
+  d <- llmsim::create_design("Rate {{item}}:\n    1 = low\n    5 = high",
+                             items = "A", models = "m", system_prompt = "")
+  expect_equal(llmsim::show_prompts(d), "Rate A:\n    1 = low\n    5 = high")
+})
+
+test_that("the double-space warning ignores indentation and line ends", {
+  expect_no_warning(llmsim::create_design(
+    "Rate {{item}}:\n```json\n{\n  \"rating\": 5\n}\n```  \nThanks",
+    items = "A", models = "m", system_prompt = ""))
+  expect_warning(llmsim::create_design("Rate {{example}} this {{item}}", items = "A",
+                                       models = "m", system_prompt = "",
+                                       factors = list(example = c("", "x"))),
+                 "two or more spaces in a row")
 })

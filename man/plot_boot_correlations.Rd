@@ -49,7 +49,8 @@ used with \code{boot_correlations_result}.}
 character vector. Default \code{NULL}: \code{model} plus every setting that was
 varied, i.e. the factors of your design and \code{system_prompt} where they
 have more than one value in the data (\code{temperature} only where it differs,
-e.g. between the runs of a combined result). See Details for how they map
+e.g. between the runs of a combined result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). See Details for how they map
 to colors and panels, e.g. \code{c("model", "style")} gives one colored line
 per model and one panel per style; \code{"model"} averages over all other
 settings. With \code{boot_correlations_result}, the default is the grouping of

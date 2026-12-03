@@ -62,10 +62,12 @@ extrapolation table multiplies the totals by each factor in
 \code{extrapolate}: factor \code{5} shows the expected use of a run with five times
 as many calls, e.g. 50 instead of 10 iterations.
 
-Projected costs are the mean cost of the calls that have a cost, times
-the projected number of calls. Calls without a reported cost therefore
-count as average calls. Tokens, duration and energy are the observed
-totals times the factor.
+Projected costs are computed per model: the mean cost of the model's
+calls that have a cost, times its projected number of calls. A model's
+calls without a reported cost therefore count as its average calls, and
+models without any cost (e.g. local models, which are free) add
+nothing. Tokens, duration and energy are the observed totals times the
+factor.
 }
 \examples{
 cost_summary(example_sim)

@@ -42,8 +42,12 @@ Calling \code{remove_items()} twice does no harm.
 
 \strong{What is removed.} The item vector in the stored settings
 (\code{metadata$call_args$items} becomes \code{NULL}), any copy of the items inside
-the stored function call (\code{metadata$call}), and the \code{failure_response}
-column, because a model's answer can repeat the item text. The number of
+the stored function call (\code{metadata$call}), the \code{failure_response}
+column, because a model's answer can repeat the item text, and the
+answers quoted in \code{failure_reason} (e.g. a value that could not be
+converted to a number). Text fields of your \code{response_schema} are the
+model's answers and are kept; if the model may repeat the item there,
+remove or edit those columns yourself. The number of
 items is kept in \code{metadata$n_items}, so \link[=print.sim_result]{print()} and
 \link[=summary.sim_result]{summary()} can still show it.
 

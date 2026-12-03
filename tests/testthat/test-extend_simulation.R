@@ -489,3 +489,63 @@ test_that("extend_simulation drops per-model settings of removed models and acce
   expect_equal(run2$host_url, "http://other:11434")
   expect_equal(as.character(unique(ext$data$model[ext$data$simulation_id == "simulation_2"])), "m3")
 })
+
+test_that("a new column type stops extend_simulation() before any call", {
+  original <- mock_sim_result()
+  calls <- 0
+  count <- function(chat_handle, prompt, response_schema) {
+    calls <<- calls + 1
+    mock_dispatch_always_ok(list(rating = "high"))(chat_handle, prompt, response_schema)
+  }
+  run_with_mock(count, {
+    expect_error(
+      llmsim::extend_simulation(original, verbose = FALSE,
+                                response_schema = ellmer::type_object(rating = ellmer::type_string())),
+      "rating \\(number before, text now\\)")
+  })
+  expect_equal(calls, 0)
+})
+
+test_that("a numeric factor that becomes text stops extend_simulation() before any call", {
+  design <- llmsim::create_design("Rate {{item}} from 1 to {{n}}.", items = "A",
+                                  models = "m1", system_prompt = "", factors = list(n = c(5, 7)))
+  original <- run_with_mock(mock_dispatch_always_ok(list(rating = 4L)),
+                            llmsim::llm_simulation(design, iterations = 1, verbose = FALSE,
+                                                   response_schema = response_schema))
+  calls <- 0
+  count <- function(chat_handle, prompt, response_schema) {
+    calls <<- calls + 1
+    mock_dispatch_always_ok(list(rating = 4L))(chat_handle, prompt, response_schema)
+  }
+  run_with_mock(count, {
+    expect_error(llmsim::extend_simulation(original, verbose = FALSE,
+                                           factors = list(n = c("five", "seven"))),
+                 "n \\(number before, text now\\)")
+    # Same kind of value: fine
+    expect_no_error(llmsim::extend_simulation(original, verbose = FALSE,
+                                              factors = list(n = c(9, 10))))
+  })
+  expect_equal(calls, 2)
+})
+
+test_that("a new provider does not inherit the old provider's stored address", {
+  original <- mock_sim_result()
+  seen <- NULL
+  record <- function(provider, model, host_url, ...) {
+    seen <<- c(seen, if (is.null(host_url)) "none" else host_url)
+    function(messages) NULL
+  }
+  run_with_mock(mock_dispatch_always_ok(list(rating = 3L)), mock_chat_fn = record, {
+    extended <- llmsim::extend_simulation(original, provider = "openai",
+                                          models = "gpt-4.1-nano", verbose = FALSE)
+  })
+  expect_true(all(seen == "none"))
+  expect_null(extended$metadata$call_args[[2]]$host_url)
+  # An address given with the new provider is used
+  seen <- NULL
+  run_with_mock(mock_dispatch_always_ok(list(rating = 3L)), mock_chat_fn = record, {
+    llmsim::extend_simulation(original, provider = "openai_compatible", models = "x",
+                              host_url = "http://other:8000/v1", verbose = FALSE)
+  })
+  expect_true(all(seen == "http://other:8000/v1"))
+})

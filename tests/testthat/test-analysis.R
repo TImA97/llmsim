@@ -413,8 +413,8 @@ test_that("._render_table truncates long labels with an ellipsis at the cap", {
   lines <- llmsim:::._render_table(df, c("label", "value"))
   lab_field <- substr(lines[3], 3, 32) # label column: width 30, offset 2
   expect_equal(nchar(lab_field), 30)
-  expect_true(grepl("\u2026$", lab_field))
-  expect_equal(substr(lab_field, 1, 29), substr(long_label, 1, 29))
+  expect_true(grepl("\\.\\.\\.$", lab_field))
+  expect_equal(substr(lab_field, 1, 27), substr(long_label, 1, 27))
 })
 
 test_that("._render_table respects custom width bounds", {
@@ -423,7 +423,7 @@ test_that("._render_table respects custom width bounds", {
                                    min_label_width = 5, max_label_width = 10)
   lab_field <- substr(lines[3], 3, 12)
   expect_equal(nchar(lab_field), 10)
-  expect_true(grepl("\u2026$", lab_field))
+  expect_true(grepl("\\.\\.\\.$", lab_field))
 })
 
 test_that("._render_table prints NA values as NA", {
@@ -468,8 +468,8 @@ test_that("print.cost_summary stays aligned with long group labels", {
     # All lines in a table have the same width -> alignment preserved
     expect_true(all(nchar(lines) == nchar(lines[1])))
   }
-  # The long model name is truncated with an ellipsis
-  expect_true(any(grepl("\u2026", out)))
+  # The long model name is cut, with "..." (ASCII, so aligned in any locale)
+  expect_true(any(grepl("meta-llama/Meta-Llama-3.1-7...", out, fixed = TRUE)))
 })
 
 # --- ._clip_ci bounds verification ---
@@ -610,4 +610,35 @@ test_that("group_by = 'item' means item_id in all analysis functions", {
                                  group_by = c("model", "item"))
   ))
   expect_s3_class(llmsim::plot_distribution(res, facet_by = "item"), "ggplot")
+})
+
+test_that("evaluate_correlations() works with yes/no columns and needs min_n of 3", {
+  j <- llmsim::join_criterion(example_sim, example_criterion, key_col = "item_text",
+                              add_cols = "gold_rating")
+  j$data$high <- j$data$rating > 5
+  res <- llmsim::evaluate_correlations(j, "high", "gold_rating", group_by = "model")
+  expect_equal(nrow(res), 3)
+  expect_true(all(is.finite(res$correlation)))
+  expect_error(llmsim::evaluate_correlations(j, "rating", "gold_rating", min_n = 2), "min_n")
+  expect_error(llmsim::boot_correlations(j, "rating", "gold_rating", min_n = 2), "min_n")
+})
+
+test_that("extrapolated costs leave free models out", {
+  s <- example_sim
+  s$data$cost_usd <- ifelse(as.character(s$data$model) == "gemma3:4b", 0.001, NA)
+  cs <- llmsim::cost_summary(s, extrapolate = 2)
+  # 1,600 paid calls at 0.001: 1.60 now, 3.20 at twice the size
+  expect_equal(cs$extrapolation$total_cost_usd, 3.2)
+  # A paid model's calls without a cost count as its average call
+  s$data$cost_usd[which(as.character(s$data$model) == "gemma3:4b")[1:2]] <- NA
+  expect_equal(llmsim::cost_summary(s, extrapolate = 2)$extrapolation$total_cost_usd, 3.2)
+  # No cost at all: NA
+  s$data$cost_usd <- NA_real_
+  expect_true(is.na(llmsim::cost_summary(s, extrapolate = 2)$extrapolation$total_cost_usd))
+})
+
+test_that("small costs and energy amounts are not printed as zero", {
+  expect_equal(llmsim:::._fmt_amount(c(2.1e-5, 0.0336, 0, NA), prefix = "$"),
+               c("$0.000021", "$0.0336", "$0.0000", "NA"))
+  expect_equal(llmsim:::._fmt_amount(0.00042, suffix = "kWh"), "0.00042kWh")
 })

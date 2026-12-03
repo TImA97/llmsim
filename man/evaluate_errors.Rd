@@ -22,7 +22,8 @@ vector. You get one row per combination of their values. Default \code{NULL}:
 \code{model} plus every setting that was varied, i.e. the factors of your
 design and \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). Give e.g. \code{"model"} to pool all other settings, or \code{c("model", "item")} for the errors of each model on each item; \code{"item"} stands for
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). Give e.g. \code{"model"} to pool all other settings, or \code{c("model", "item")} for the errors of each model on each item; \code{"item"} stands for
 the column \code{item_id}.}
 }
 \value{

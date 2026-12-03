@@ -29,7 +29,8 @@ vector. You get one row per combination of their values. Default \code{NULL}:
 \code{model} plus every setting that was varied, i.e. the factors of your
 design and \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). Give e.g. \code{"model"} to average over all other settings, or
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). Give e.g. \code{"model"} to average over all other settings, or
 \code{c("model", "style")} to keep only the factor \code{style} apart. \code{"item"} (the
 column \code{item_id}) is accepted but not useful here, because each
 correlation is computed across the items.}
@@ -38,8 +39,8 @@ correlation is computed across the items.}
 and \code{1}. Default \code{0.95} (95 percent intervals).}
 
 \item{min_n}{Smallest number of items (with both a model and a
-criterion value) needed to compute a correlation, a whole number.
-Default \code{3}.}
+criterion value) needed to compute a correlation, a whole number of at
+least 3 (with two items, every correlation is -1 or 1). Default \code{3}.}
 }
 \value{
 A data frame with one row per \code{group_by} combination and these
@@ -91,7 +92,8 @@ the model's ratings of all items are correlated with the criterion
 ratings of the same items. The correlations of all units that share
 the same \code{group_by} values are then averaged. With the default
 \code{group_by = NULL}, every combination of model and varied settings is
-its own group, so only iterations are averaged. With
+its own group (and every run, when the runs of a combined result differ
+in other settings), so only iterations are averaged. With
 \code{group_by = "model"}, you get one correlation per model, averaged over
 all its system prompts and factor levels.
 

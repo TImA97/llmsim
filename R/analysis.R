@@ -51,9 +51,12 @@
 #' Used when `group_by` is `NULL`. `model` is always included; system
 #' prompt, temperature and design factors only when they hold more than one
 #' value in the data, so that settings held constant add no column.
-#' `simulation_id` is left out: runs of a combined result that differ in a
-#' setting are kept apart by that setting's column, and runs that differ
-#' only in their iterations should be pooled (see `._runs_can_be_pooled()`).
+#' `simulation_id` is added only when the runs of a combined result cannot be
+#' pooled (`._runs_can_be_pooled()`): they then differ in a setting without a
+#' column of its own (prompt, items, schema, provider, server, model
+#' settings), and averaging over them would mix different studies. Runs that
+#' differ only in their iterations, models, system prompts or factor levels
+#' are pooled or kept apart by those columns.
 #'
 #' @param sim_result A sim_result object.
 #'
@@ -65,7 +68,11 @@
   settings <- setdiff(._condition_cols(sim_result), c("model", "simulation_id"))
   is_varied <- vapply(settings, function(col) length(unique(data[[col]])) > 1,
                       logical(1))
-  c(intersect("model", names(data)), settings[is_varied])
+  cols <- c(intersect("model", names(data)), settings[is_varied])
+  if ("simulation_id" %in% names(data) && !._runs_can_be_pooled(sim_result)) {
+    cols <- c(cols, "simulation_id")
+  }
+  cols
 }
 
 #' Resolve the group_by argument of the analysis functions
@@ -186,14 +193,15 @@
 #' ratings of the same items. The correlations of all units that share
 #' the same `group_by` values are then averaged. With the default
 #' `group_by = NULL`, every combination of model and varied settings is
-#' its own group, so only iterations are averaged. With
+#' its own group (and every run, when the runs of a combined result differ
+#' in other settings), so only iterations are averaged. With
 #' `group_by = "model"`, you get one correlation per model, averaged over
 #' all its system prompts and factor levels.
 #'
 #' **Precision of the average (`se`, `ci_lower`, `ci_upper`).** `se` is
 #' the standard error of `correlation`: the standard deviation of the
 #' single correlations divided by the square root of their number. It
-#' shows how precisely the average is known from the iterations you ran
+#' shows how precisely the average is estimated from the iterations you ran
 #' and shrinks as you run more iterations. `ci_lower` and `ci_upper` are a
 #' confidence interval for `correlation`: `correlation` plus or minus a
 #' normal quantile times `se`, kept between `-1` and `1`.
@@ -225,15 +233,16 @@
 #'   `model` plus every setting that was varied, i.e. the factors of your
 #'   design and `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). Give e.g. `"model"` to average over all other settings, or
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). Give e.g. `"model"` to average over all other settings, or
 #'   `c("model", "style")` to keep only the factor `style` apart. `"item"` (the
 #'   column `item_id`) is accepted but not useful here, because each
 #'   correlation is computed across the items.
 #' @param ci_level Confidence level of the intervals, a number between `0`
 #'   and `1`. Default `0.95` (95 percent intervals).
 #' @param min_n Smallest number of items (with both a model and a
-#'   criterion value) needed to compute a correlation, a whole number.
-#'   Default `3`.
+#'   criterion value) needed to compute a correlation, a whole number of at
+#'   least 3 (with two items, every correlation is -1 or 1). Default `3`.
 #'
 #' @return A data frame with one row per `group_by` combination and these
 #'   columns (see Details):
@@ -280,7 +289,7 @@ evaluate_correlations <- function(sim_result,
   group_by <- ._resolve_group_by(group_by, sim_result)
   ._validate_comparison_inputs(sim_result, llm_col, criterion_col, group_by)
   ._check_ci_level(ci_level)
-  checkmate::assertInt(min_n, lower = 1)
+  checkmate::assertInt(min_n, lower = 3)
 
   ## Correlate across items within each iteration of each condition (all
   ## design columns, each run of a combined result, and the group_by
@@ -312,8 +321,9 @@ evaluate_correlations <- function(sim_result,
 
     # Equal values in all items give no correlation; this is reported once
     # for all units after the loop instead of once per unit
+    # as.numeric(): yes/no (logical) columns count as 1/0
     ct <- suppressWarnings(stats::cor.test(
-      llm_vals[complete], crit_vals[complete],
+      as.numeric(llm_vals[complete]), as.numeric(crit_vals[complete]),
       method = "pearson", conf.level = ci_level
     ))
 
@@ -410,7 +420,8 @@ evaluate_correlations <- function(sim_result,
 #'   `model` plus every setting that was varied, i.e. the factors of your
 #'   design and `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). Give e.g. `"model"` to pool all other settings, or `c("model",
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). Give e.g. `"model"` to pool all other settings, or `c("model",
 #'   "item")` for the errors of each model on each item; `"item"` stands for
 #'   the column `item_id`.
 #'
@@ -553,7 +564,8 @@ evaluate_errors <- function(sim_result,
 #'   character vector. Default `NULL`: `model` plus every setting that was
 #'   varied, i.e. the factors of your design and `system_prompt` where they
 #'   have more than one value in the data (`temperature` only where it differs,
-#'   e.g. between the runs of a combined result). Conditions (see Details) are
+#'   e.g. between the runs of a combined result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). Conditions (see Details) are
 #'   always resampled separately, so this matters only for further columns,
 #'   e.g. a column you added yourself. `"item"` stands for the column
 #'   `item_id`.
@@ -918,7 +930,8 @@ boot_means <- function(sim_result,
 #'   `model` plus every setting that was varied, i.e. the factors of your
 #'   design and `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). Give e.g. `"model"` to average the correlations over all other
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). Give e.g. `"model"` to average the correlations over all other
 #'   settings (see Details). `"item"` (the column `item_id`) is accepted but
 #'   not useful here, because each correlation is computed across the items.
 #' @param n_iter The numbers of iterations to simulate, as a vector of
@@ -934,7 +947,8 @@ boot_means <- function(sim_result,
 #' @param boot_means_result Optional output of [boot_means()] to reuse instead of
 #'   resampling again. Default `NULL` (resample here).
 #' @param min_n Smallest number of items needed to compute a correlation,
-#'   a whole number. Repetitions with fewer items (e.g. because of missing
+#'   a whole number of at least 3 (with two items, every correlation is -1
+#'   or 1). Repetitions with fewer items (e.g. because of missing
 #'   ratings or criterion values) give no correlation and are left out of
 #'   the averages. Default `3`.
 #'
@@ -979,7 +993,7 @@ boot_correlations <- function(sim_result,
   checkmate::assertClass(sim_result, "sim_result")
   group_by <- ._resolve_group_by(group_by, sim_result)
   ._check_ci_level(ci_level)
-  checkmate::assertInt(min_n, lower = 1)
+  checkmate::assertInt(min_n, lower = 3)
 
   from_table <- !is.null(boot_means_result)
   if (!from_table) {
@@ -1221,7 +1235,8 @@ boot_correlations <- function(sim_result,
 #'   `model` plus every setting that was varied, i.e. the factors of your
 #'   design and `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). `"item"` stands for the column `item_id`.
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). `"item"` stands for the column `item_id`.
 #' @param threshold Share of missing answers above which a group is
 #'   flagged, a number between `0` and `1`. Default `0.1` (more than 10
 #'   percent missing).

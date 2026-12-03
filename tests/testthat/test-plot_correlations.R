@@ -178,7 +178,7 @@ test_that("plot_correlations respects min_n parameter", {
     joined,
     llm_col = "rating",
     criterion_col = "gold_rating",
-    min_n = 2
+    min_n = 4
   )
   expect_s3_class(p, "gg")
 })

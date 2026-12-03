@@ -66,8 +66,11 @@ is not a reproduction test.
 choices. Use this to test whether your conclusions hold up with new
 answers, optionally with more \code{iterations}.
 
-The re-run is a new, separate run and returns its own result. It does not
-save checkpoints. Only a single run can be re-run; for a combined result
+The re-run is a new, separate run and returns its own result. Like any
+run, it saves checkpoints when you pass \code{checkpoint}
+(see \code{\link[=checkpoint_options]{checkpoint_options()}}); an interrupted re-run continues when you
+call \code{replicate_simulation()} again with the same folder. Only a single
+run can be re-run; for a combined result
 (from \code{\link[=combine_simulations]{combine_simulations()}} or \code{\link[=extend_simulation]{extend_simulation()}}) you get an error.
 A warning is given if the result was made with another version of
 llmsim or ellmer, and, after the re-run, if a model ran on another

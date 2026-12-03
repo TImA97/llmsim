@@ -112,9 +112,9 @@ continue_simulation <- function(checkpoint_dir,
   }
   checkpoint$dir <- checkpoint_dir
   ._stop_on_replaced_args(names(list(...)))
-  checkmate::assertLogical(verbose)
-  checkmate::assertLogical(show_errors)
-  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
+  checkmate::assertFlag(verbose)
+  checkmate::assertFlag(show_errors)
+  checkmate::assertFlag(strip_items, null.ok = TRUE)
 
   # Verify checkpoint file exists
   checkpoint_path <- file.path(checkpoint_dir, "checkpoint.rds")

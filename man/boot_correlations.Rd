@@ -32,7 +32,8 @@ vector. You get one curve per combination of their values. Default \code{NULL}:
 \code{model} plus every setting that was varied, i.e. the factors of your
 design and \code{system_prompt} where they have more than one value in the data
 (\code{temperature} only where it differs, e.g. between the runs of a combined
-result). Give e.g. \code{"model"} to average the correlations over all other
+result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). Give e.g. \code{"model"} to average the correlations over all other
 settings (see Details). \code{"item"} (the column \code{item_id}) is accepted but
 not useful here, because each correlation is computed across the items.}
 
@@ -58,7 +59,8 @@ draws each time).}
 resampling again. Default \code{NULL} (resample here).}
 
 \item{min_n}{Smallest number of items needed to compute a correlation,
-a whole number. Repetitions with fewer items (e.g. because of missing
+a whole number of at least 3 (with two items, every correlation is -1
+or 1). Repetitions with fewer items (e.g. because of missing
 ratings or criterion values) give no correlation and are left out of
 the averages. Default \code{3}.}
 }

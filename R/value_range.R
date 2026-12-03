@@ -2,9 +2,16 @@
 # Value-range checking for numeric schema fields
 # ------------------------------------------------------------------
 
-# Fixed wording of the range-rejection messages. The message builder
-# (._range_problem_text) and the report detectors (._out_of_range_rows)
-# both use these phrases, so the wording lives in one place.
+#' Fixed wording of the range-rejection messages
+#'
+#' The message builder (`._range_problem_text()`) and the report detector
+#' (`._out_of_range_rows()`) both use these phrases, so the wording lives in
+#' one place.
+#'
+#' @format Named character vector with the entries `outside`, `below` and
+#'   `above`.
+#'
+#' @noRd
 ._value_range_phrases <- c(
   outside = "is outside the value range",
   below   = "is below the minimum",

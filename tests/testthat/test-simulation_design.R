@@ -69,3 +69,24 @@ test_that("factors need usable names, at least one level and no NA level", {
   expect_no_error(create_design("Rate {{item}} {{scale_max}} {{ex.v2}}", "a", "m", "",
                                 factors = list(scale_max = c(5, 9), ex.v2 = c("x", "y"))))
 })
+
+test_that("duplicated long system prompts share the label of the first", {
+  lp <- strrep("You are a careful rater. ", 3)
+  expect_warning(d <- llmsim::create_design("Rate {{item}}.", items = "A", models = "m",
+                                            system_prompt = c(first = lp, second = lp)),
+                 "cannot be told apart")
+  local_mocked_bindings(
+    ._create_chat_handle = function(...) list(),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      list(parsed = list(rating = 1L),
+           metadata = list(duration_ms = 1, tokens_in = 1L, tokens_out = 1L,
+                           cost_usd = 0, failure_reason = NA))
+    },
+    .package = "llmsim"
+  )
+  res <- llmsim::llm_simulation(d, iterations = 1, verbose = FALSE,
+                                response_schema = ellmer::type_object(rating = ellmer::type_integer()))
+  expect_equal(levels(res$data$system_prompt), "first")
+  expect_equal(as.character(res$data$system_prompt), c("first", "first"))
+  expect_equal(nrow(res$metadata$factor_mappings$system_prompt), 1)
+})

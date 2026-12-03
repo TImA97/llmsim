@@ -24,7 +24,8 @@ string. This is a field of your \code{response_schema}, e.g. \code{"rating"}.}
 character vector. Default \code{NULL}: \code{model} plus every setting that was
 varied, i.e. the factors of your design and \code{system_prompt} where they
 have more than one value in the data (\code{temperature} only where it differs,
-e.g. between the runs of a combined result). Conditions (see Details) are
+e.g. between the runs of a combined result; \code{simulation_id} where the runs
+differ in other settings, such as the prompt). Conditions (see Details) are
 always resampled separately, so this matters only for further columns,
 e.g. a column you added yourself. \code{"item"} stands for the column
 \code{item_id}.}

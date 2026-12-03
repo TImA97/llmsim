@@ -65,7 +65,10 @@
 #' @param response_schema Optional description of the answer format, made
 #'   with `ellmer::type_object()` (see [llm_simulation()]). `NULL` (default)
 #'   keeps the existing schema. A different schema gives different columns,
-#'   which are filled with `NA` where a run has no such column.
+#'   which are filled with `NA` where a run has no such column. A field that
+#'   keeps its name must keep its kind of value (number, `TRUE`/`FALSE` or
+#'   text), and so must a factor that keeps its name; otherwise the function
+#'   stops before any call is made.
 #' @param value_range Optional valid ranges for numeric answers, as a named
 #'   list (see `value_range` in [llm_simulation()]). `NULL` (default) keeps
 #'   the existing rule: the range of the original run together with any
@@ -78,7 +81,8 @@
 #' @param provider,host_url Optional service and server address for the new
 #'   run (see [llm_simulation()]). `NULL` (default) keeps the existing ones;
 #'   server addresses given per model are kept only for models that are
-#'   still in the run.
+#'   still in the run. A new `provider` without `host_url` uses that
+#'   provider's default address, not the stored address of the old one.
 #' @param strip_items Optional `TRUE` or `FALSE`: whether the item texts are
 #'   left out of the new run's result (see [remove_items()]). `NULL`
 #'   (default) does the same as the existing result: if its items were
@@ -137,7 +141,7 @@ extend_simulation <- function(sim_result,
   checkmate::assertClass(sim_result, "sim_result")
   ._check_options(checkpoint, "checkpoint_options")
   ._stop_on_replaced_args(names(list(...)))
-  checkmate::assertLogical(strip_items, len = 1, null.ok = TRUE)
+  checkmate::assertFlag(strip_items, null.ok = TRUE)
 
   # Call arguments of the most recent run; ._call_args_by_run() gives one
   # argument list per run for single and combined results alike.
@@ -181,6 +185,13 @@ extend_simulation <- function(sim_result,
     }
   }
   if (!is.null(ellmer_params)) call_args$ellmer_params <- ellmer_params
+  # The stored single address belongs to the old provider (often its
+  # default, filled in by llm_simulation()); a new provider would otherwise
+  # send its calls, with its API key, to that address
+  if (!is.null(provider) && is.null(host_url) &&
+      !identical(provider, call_args$provider) && is.null(names(call_args$host_url))) {
+    call_args$host_url <- NULL
+  }
   if (!is.null(provider)) call_args$provider <- provider
   if (!is.null(host_url)) call_args$host_url <- host_url
 
@@ -207,6 +218,9 @@ extend_simulation <- function(sim_result,
 
   # Reconstruct sim_design from the (possibly updated) call arguments
   design <- ._design_from_call_args(call_args)
+  # Columns that change their kind of value could not be combined with the
+  # existing result after the run; stop before any call is made
+  ._check_extend_column_types(sim_result[["data"]], call_args)
 
   host_url <- call_args$host_url
   if (is.null(match.call()$host_url) && !is.null(names(host_url))) {
@@ -243,4 +257,49 @@ extend_simulation <- function(sim_result,
     force_join = TRUE,
     names = base_names
   )
+}
+
+#' Stop when the new run of extend_simulation() would change a column type
+#'
+#' The new run is combined with the existing result after all its calls
+#' have run. A schema field or design factor that keeps its name but changes
+#' its kind of value (number, logical, text) cannot be combined, so this
+#' check runs before any call. Integer and double count as the same kind.
+#'
+#' @param data The data of the existing result.
+#' @param call_args The call arguments of the new run.
+#'
+#' @return `invisible(NULL)`; an error naming the columns otherwise.
+#'
+#' @noRd
+._check_extend_column_types <- function(data, call_args) {
+  kind_of_column <- function(x) {
+    if (is.numeric(x)) "number" else if (is.logical(x)) "TRUE/FALSE" else "text"
+  }
+  new_kind <- list()
+  schema <- call_args$response_schema
+  if (inherits(schema, "ellmer::TypeObject")) {
+    for (field in names(schema@properties)) {
+      new_kind[[field]] <- switch(._schema_r_type(schema@properties[[field]]),
+                                  integer = , double = "number",
+                                  logical = "TRUE/FALSE", "text")
+    }
+  }
+  # Design factors with numbers stay numeric columns, all others become
+  # factors (text), see ._as_design_factors()
+  for (fac in names(call_args$factors)) {
+    new_kind[[fac]] <- if (is.numeric(call_args$factors[[fac]])) "number" else "text"
+  }
+  shared <- intersect(names(new_kind), names(data))
+  old_kind <- vapply(shared, function(col) kind_of_column(data[[col]]), character(1))
+  changed <- shared[old_kind != unlist(new_kind[shared])]
+  if (length(changed) > 0) {
+    stop("The new run would change the kind of value in column(s) ",
+         paste0(changed, " (", old_kind[changed], " before, ",
+                unlist(new_kind[changed]), " now)", collapse = ", "),
+         ", so it could not be combined with the existing result. ",
+         "Give the field or factor a new name, or keep its kind of value.",
+         call. = FALSE)
+  }
+  invisible(NULL)
 }

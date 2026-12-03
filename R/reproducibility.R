@@ -22,8 +22,11 @@
 #' choices. Use this to test whether your conclusions hold up with new
 #' answers, optionally with more `iterations`.
 #'
-#' The re-run is a new, separate run and returns its own result. It does not
-#' save checkpoints. Only a single run can be re-run; for a combined result
+#' The re-run is a new, separate run and returns its own result. Like any
+#' run, it saves checkpoints when you pass `checkpoint`
+#' (see [checkpoint_options()]); an interrupted re-run continues when you
+#' call `replicate_simulation()` again with the same folder. Only a single
+#' run can be re-run; for a combined result
 #' (from [combine_simulations()] or [extend_simulation()]) you get an error.
 #' A warning is given if the result was made with another version of
 #' llmsim or ellmer, and, after the re-run, if a model ran on another
@@ -98,7 +101,7 @@ replicate_simulation <- function(sim_result, iterations = NULL, seeds = "new",
   checkmate::assertClass(sim_result, "sim_result")
   checkmate::assertInt(iterations, lower = 1, null.ok = TRUE)
   checkmate::assertCharacter(items, min.len = 1, null.ok = TRUE)
-  checkmate::assertLogical(verbose, len = 1)
+  checkmate::assertFlag(verbose)
 
   is_combined <- "simulation_id" %in% names(sim_result[["data"]])
   if (is_combined) {

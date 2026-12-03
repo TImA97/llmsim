@@ -182,11 +182,15 @@
 #'   retries: with the same seed a retry would usually give the same answer
 #'   again, and a new seed would break reproducibility.
 #'
-#'   **Tip.** The check does not tell the model anything: state the range
-#'   in the prompt or in the schema description as well (e.g.
-#'   `type_integer("Rating from 1 to 9")`). A message points out bounds
-#'   that appear neither in the prompt (template, factor levels, system
-#'   prompts) nor in the field description (shown with `verbose = TRUE`).
+#'   **Tip.** The range is only checked after the answer arrives; the model
+#'   is not told about it. State the range in the prompt or in the field
+#'   description as well (e.g. `type_integer("Rating from 1 to 9")`).
+#'   With `verbose = TRUE` (default), a message before the first call names
+#'   every bound that appears neither in the prompt (template, factor
+#'   levels, system prompts) nor in the field description; the run goes on.
+#'   This is a plain search for the number: a bound written as a word
+#'   (`"nine"`) is not found, and the number used elsewhere (`"9 words"`)
+#'   counts as stated.
 #'   To check a result you already have, use [apply_value_range()].
 #' @param seeds The random seeds, as a vector of whole numbers with one seed
 #'   per call. Default `NULL`, which draws them for you.
@@ -318,7 +322,7 @@
 #'     computer (Ollama, LM Studio), where switching between models is slow.
 #'   - `"random"`: all calls are shuffled. Recommended for cloud providers.
 #'
-#'   **Why shuffle?** Things can change slowly during a run, e.g. server
+#'   **Why shuffle?** Computational costs can change slowly during a run, e.g. server
 #'   load, rate limits or a provider updating its model. In a fixed order
 #'   such changes can line up with particular conditions and look like an
 #'   effect of the condition. Shuffling spreads them across all conditions.
@@ -514,12 +518,11 @@ llm_simulation <- function(design,
   max_retries         <- retry$max_retries
   backoff_base        <- retry$backoff_base
   backoff_max         <- retry$backoff_max
-  checkmate::assertLogical(verbose, len = 1, .var.name = "verbose")
-  checkmate::assertLogical(show_errors, len = 1, .var.name = "show_errors")
+  checkmate::assertFlag(verbose, .var.name = "verbose")
+  checkmate::assertFlag(show_errors, .var.name = "show_errors")
   checkmate::assertChoice(track_energy, c("auto", "on", "off"),
                           .var.name = "track_energy")
-  checkmate::assertLogical(strip_items, len = 1,
-                           .var.name = "strip_items")
+  checkmate::assertFlag(strip_items, .var.name = "strip_items")
   checkmate::assertChoice(call_order, c("grid", "random_within_model", "random"),
                           .var.name = "call_order")
 
@@ -702,14 +705,27 @@ llm_simulation <- function(design,
   run_order <- ._call_order(tasks, all_seeds, call_order)
   if (resuming) ._check_saved_calls(saved$results, tasks, run_order, checkpoint_dir)
 
-  # Exact model versions where the server reports them (Ollama)
-  endpoints <- ._add_model_info(endpoints)
-  # A resume on another server version or with other model files gives a
-  # warning; the result records the versions of both parts of the run
-  if (resuming && !is.null(saved[["endpoints"]]) && result_count < total_calls) {
-    ._warn_endpoint_changes(._endpoint_table(saved[["endpoints"]]),
-                            ._endpoint_table(endpoints), "Resumed run")
-    endpoints <- ._merge_endpoint_versions(saved[["endpoints"]], endpoints)
+  # Models with calls still to run in this session
+  remaining_models <- tasks$model[run_order][seq_len(total_calls) > result_count]
+
+  if (resuming && !is.null(saved[["endpoints"]]) && result_count >= total_calls) {
+    # Every call is in the checkpoint, so no call runs now: keep the
+    # versions the calls actually ran on
+    endpoints <- saved[["endpoints"]]
+  } else {
+    # Exact model versions where the server reports them (Ollama)
+    endpoints <- ._add_model_info(endpoints)
+    # A resume on another server version or with other model files gives a
+    # warning; the result records the versions of both parts of the run.
+    # Only models with calls left are compared: the others ran entirely on
+    # the earlier versions.
+    if (resuming && !is.null(saved[["endpoints"]])) {
+      running <- unique(as.character(remaining_models))
+      ._warn_endpoint_changes(._endpoint_table(saved[["endpoints"]]),
+                              ._endpoint_table(endpoints[endpoints$model %in% running, , drop = FALSE]),
+                              "Resumed run")
+      endpoints <- ._merge_endpoint_versions(saved[["endpoints"]], endpoints, running)
+    }
   }
   run_versions$endpoints <- endpoints
 
@@ -724,7 +740,6 @@ llm_simulation <- function(design,
   # A model that cannot be used (wrong name, model not installed, server not
   # running) stops the run here, before any call is made and before the
   # energy tracker starts. Only models with calls still to run are checked.
-  remaining_models <- tasks$model[run_order][seq_len(total_calls) > result_count]
   ._check_models_usable(remaining_models, provider = provider,
                         host_url = host_url, ellmer_params = ellmer_params, ...)
 
@@ -1015,6 +1030,8 @@ llm_simulation <- function(design,
 #' @noRd
 ._short_failure_reason <- function(reason) {
   lines <- strsplit(reason, "\n", fixed = FALSE)[[1]]
+  # An error without a message would otherwise give NA here
+  if (length(lines) == 0 || !nzchar(trimws(lines[1]))) return("(no error message)")
   short <- lines[1]
   if (grepl("^HTTP [0-9]{3}", short) && length(lines) > 1) {
     # Drop the bullet symbol ('cli' bullets, or their ASCII forms), keep
@@ -1138,23 +1155,30 @@ llm_simulation <- function(design,
 #' Endpoint table of a resumed run with the versions of both parts
 #'
 #' Where the server version or the model digest of a model changed between
-#' the saved and the resumed part of a run, the field holds both values,
-#' e.g. `"0.12.9, 0.40.16"`.
+#' the saved and the resumed part of a run, the field holds every value the
+#' model's calls ran on, e.g. `"0.12.9, 0.40.16"`; a value is added only
+#' once, however often the run is resumed. Models without calls in the
+#' resumed part keep their saved values.
 #'
 #' @param saved,current Endpoint tables of the saved and the resumed part.
+#' @param models Models with calls in the resumed part.
 #'
 #' @return `current` with merged `server_version` and `model_digest`.
 #'
 #' @noRd
-._merge_endpoint_versions <- function(saved, current) {
+._merge_endpoint_versions <- function(saved, current, models = current$model) {
   if (!is.data.frame(saved)) return(current)
   for (field in intersect(c("server_version", "model_digest"), names(current))) {
     if (!field %in% names(saved)) next
     before <- saved[[field]][match(current$model, saved$model)]
-    both <- !is.na(before) & !is.na(current[[field]]) & before != current[[field]]
-    current[[field]][both] <- paste(before[both], current[[field]][both], sep = ", ")
-    keep <- is.na(current[[field]]) & !is.na(before)
-    current[[field]][keep] <- before[keep]
+    now <- current[[field]]
+    merged <- before
+    for (i in which(current$model %in% models)) {
+      if (is.na(now[i])) next
+      parts <- if (is.na(before[i])) character(0) else strsplit(before[i], ", ", fixed = TRUE)[[1]]
+      merged[i] <- if (now[i] %in% parts) before[i] else paste(c(parts, now[i]), collapse = ", ")
+    }
+    current[[field]] <- merged
   }
   current
 }

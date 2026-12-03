@@ -536,3 +536,22 @@ test_that("slimmed factor IDs refer to the same text across combined runs", {
   expect_equal(nrow(agg), 2)
   expect_equal(agg$rating_n, c(4, 4))
 })
+
+test_that("names given to the inputs become their IDs and stay out of the metadata", {
+  combined <- llmsim::combine_simulations(pilot = example_sim, main = example_sim)
+  expect_equal(sort(unique(as.character(combined$data$simulation_id))), c("main", "pilot"))
+  expect_null(names(combined$metadata$call_args))
+  # The value range is still read per run
+  expect_equal(llmsim:::._recorded_value_range(combined, "rating")$range, c(1, 9))
+  # `names` takes precedence; a list works the same way
+  combined <- llmsim::combine_simulations(list(a = example_sim, b = example_sim),
+                                          names = c("x", "y"))
+  expect_equal(sort(unique(as.character(combined$data$simulation_id))), c("x", "y"))
+})
+
+test_that("columns with different kinds of values are named in the error", {
+  b <- example_sim
+  b$data$rating <- as.character(b$data$rating)
+  expect_error(llmsim::combine_simulations(example_sim, b),
+               "rating: number \\(simulation_1\\), text \\(simulation_2\\)")
+})

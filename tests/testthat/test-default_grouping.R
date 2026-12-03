@@ -121,3 +121,20 @@ test_that("more than 30 panels give a warning", {
   expect_no_warning(llmsim:::._warn_many_panels(data.frame(a = 1:30), "a"))
   expect_no_warning(llmsim:::._warn_many_panels(data.frame(a = 1:40), character(0)))
 })
+
+test_that("runs that differ in a setting without a column are kept apart by default", {
+  b <- example_sim
+  b$metadata$call_args$prompt <- paste("Please", b$metadata$call_args$prompt)
+  b$data$rating <- 10L - b$data$rating
+  combined <- llmsim::combine_simulations(example_sim, b)
+  expect_false(llmsim:::._runs_can_be_pooled(combined))
+  expect_equal(llmsim:::._varied_setting_cols(combined), c("model", "example", "simulation_id"))
+  j <- llmsim::join_criterion(combined, example_criterion, key_col = "item_text",
+                              add_cols = "gold_rating")
+  ec <- llmsim::evaluate_correlations(j, "rating", "gold_rating")
+  expect_true("simulation_id" %in% names(ec))
+  # Runs that differ only in their iterations are still pooled
+  same <- llmsim::combine_simulations(example_sim, example_sim)
+  expect_true(llmsim:::._runs_can_be_pooled(same))
+  expect_equal(llmsim:::._varied_setting_cols(same), c("model", "example"))
+})

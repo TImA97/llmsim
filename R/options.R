@@ -62,7 +62,7 @@
 #'
 #' @export
 checkpoint_options <- function(dir = NULL, interval = 50, cleanup = TRUE) {
-  checkmate::assertString(dir, null.ok = TRUE)
+  checkmate::assertString(dir, min.chars = 1, null.ok = TRUE)
   checkmate::assertInt(interval, lower = 1)
   checkmate::assertFlag(cleanup)
   structure(list(dir = dir, interval = as.integer(interval), cleanup = cleanup),
@@ -75,12 +75,15 @@ checkpoint_options <- function(dir = NULL, interval = 50, cleanup = TRUE) {
 #' often a failed call is tried again and how long to wait in between.
 #'
 #' Only temporary problems are retried: too many requests (rate limits,
-#' HTTP status 429), timeouts, server errors (status 5xx), overloaded
-#' servers and failed connections. Other errors, such as a wrong API key, an
-#' unknown model name or an invalid request, fail at once, because trying
-#' again would not help. The same holds for an account without credit, which
-#' OpenAI also reports with status 429 (error code `insufficient_quota`); it
-#' stops the run (see [llm_simulation()]).
+#' HTTP status 429, except an account without credit, see below), timeouts,
+#' server errors (status 5xx), overloaded servers and failed connections.
+#' Other errors, such as a wrong API key, an unknown model name or an
+#' invalid request, fail at once, because trying again would not help.
+#'
+#' An account without credit is not retried either: HTTP status 402, or
+#' status 429 with the error code `insufficient_quota` (how OpenAI reports
+#' an empty account; a plain 429 is a rate limit). It stops the run, see
+#' [llm_simulation()].
 #'
 #' A call that still fails after all retries is kept as a row with its
 #' error in `failure_reason`. The column `number_of_retries` shows how many

@@ -21,13 +21,25 @@
 #' settings except the model.
 #'
 #' **Standard error and confidence interval.** The standard error (SE)
-#' describes how precisely the group mean is known from the calls you
+#' describes how precisely the group mean is estimated from the calls you
 #' made; it gets smaller with more calls. The confidence interval is a
 #' range around the mean built so that, over many repeated studies, it
 #' contains the true mean in a share of `ci_level` (e.g. 95 percent) of
-#' them. By default both come from the usual formula: SE is the standard
-#' deviation divided by the square root of the number of values, and the
-#' interval is the result of `fun` plus or minus a t quantile times SE.
+#' them. By default both come from the formula for the mean. With `x` the
+#' non-missing values of a column in a group and `n` their number:
+#' - SE = `sd(x) / sqrt(n)`, the standard error of the mean of `x`;
+#' - interval = `fun(x)` plus or minus `qt((1 + ci_level) / 2, n - 1)`
+#'   times SE, i.e. the t interval of a mean, centered on the result of
+#'   `fun`.
+#'
+#' Both always describe the variability of the mean, whatever `fun` is. For
+#' `fun = mean` they are the usual standard error and t interval. For any
+#' other `fun` (median, a share such as `~ mean(x > 5)`, a standard
+#' deviation, quantiles, ...) the precision of that statistic differs from
+#' that of the mean (for a share of yes/no answers, for example, the
+#' correct SE is `sqrt(p * (1 - p) / n)`, not the SE of the ratings), so the
+#' formula values are not its SE and interval, and a warning says so. Use
+#' `boot = TRUE` to get an SE and interval of the statistic itself.
 #'
 #' **Bootstrap.** With `boot = TRUE`, the values of a group are resampled
 #' with replacement `repetitions` times and `fun` is applied to each resample.
@@ -55,16 +67,18 @@
 #'   every setting that was varied, i.e. the factors of your design and
 #'   `system_prompt` where they have more than one value in the data
 #'   (`temperature` only where it differs, e.g. between the runs of a combined
-#'   result). `"item"` stands for the column `item_id`, the position of an item
+#'   result; `simulation_id` where the runs
+#'   differ in other settings, such as the prompt). `"item"` stands for the column `item_id`, the position of an item
 #'   in the `items` of the design (the item texts are in
 #'   `result$metadata$call_args$items`). Examples: `"model"`, `c("model",
 #'   "item")`, `c("model", "style", "item")`. `""` returns the data unchanged,
 #'   one row per call.
 #' @param cols Names of the columns to summarize, as a character vector,
-#'   e.g. `"rating"`. Default `NULL` uses all numeric fields of your
-#'   `response_schema` (columns added by the package, factor columns and
-#'   criterion columns from [join_criterion()] are skipped). Columns that
-#'   are not numeric are dropped with a warning.
+#'   e.g. `"rating"`. Default `NULL` uses all numeric and yes/no (logical)
+#'   fields of your `response_schema` (columns added by the package, factor
+#'   columns and criterion columns from [join_criterion()] are skipped); for
+#'   a yes/no field, the mean is the share of `TRUE`. Other columns are
+#'   dropped with a warning.
 #' @param fun The summary to compute per group. Default `mean`. Give a
 #'   function that takes the group's values, e.g. `median`, `sd` or
 #'   `function(x) mean(x > 3)`. A formula using `x` for the values works as
@@ -105,7 +119,8 @@
 #'   Otherwise a data frame with one row per group: the `group_by`
 #'   columns plus, for each summarized column `col` (e.g. `rating`):
 #'   * `col_agg`: the result of `fun`, e.g. the mean rating;
-#'   * `col_se`: its standard error;
+#'   * `col_se`: its standard error (by the formula for the mean unless
+#'     `boot = TRUE`; see Details);
 #'   * `col_ci_lower`, `col_ci_upper`: the confidence interval;
 #'   * `col_n`: the number of non-missing values in the group.
 #'
@@ -166,6 +181,7 @@ aggregate_simulation <- function(sim_result,
   if (is.null(group_by)) group_by <- c(._varied_setting_cols(sim_result), "item_id")
   group_by <- ._check_aggregate_groups(group_by, sim_result)
   fun <- ._ensure_function(fun)
+  ._warn_formula_ci(fun, fun_label, boot, ci_level)
   content_cols <- ._content_columns(data, sim_result[["metadata"]], cols)
 
   bounds <- ._resolve_ci_bounds(sim_result, content_cols, ci_lower_bound,
@@ -222,8 +238,8 @@ aggregate_simulation <- function(sim_result,
 #' @noRd
 ._check_aggregate_args <- function(na_rm, boot, repetitions, seed, ci_level,
                                    ci_lower_bound, ci_upper_bound) {
-  checkmate::assertLogical(na_rm, len = 1)
-  checkmate::assertLogical(boot, len = 1)
+  checkmate::assertFlag(na_rm)
+  checkmate::assertFlag(boot)
   if (boot) checkmate::assertInt(repetitions, lower = 2)
   checkmate::assertInt(seed, null.ok = TRUE)
 
@@ -242,6 +258,30 @@ aggregate_simulation <- function(sim_result,
       "(no CI to compute). Set ci_level for a numeric value, or set boot = FALSE.",
       call. = FALSE
     )
+  }
+  invisible(NULL)
+}
+
+#' Warn that the formula SE and interval belong to the mean
+#'
+#' The formula (SD divided by the square root of n, interval from a t
+#' quantile) describes the precision of a mean. For another `fun` it does
+#' not, e.g. for the share `mean(x > 5)` it is several times too large.
+#'
+#' @param fun The aggregation function (after `._ensure_function()`).
+#' @param fun_label `fun` as written in the call.
+#' @inheritParams aggregate_simulation
+#'
+#' @return `invisible(NULL)`.
+#'
+#' @noRd
+._warn_formula_ci <- function(fun, fun_label, boot, ci_level) {
+  is_mean <- identical(fun, base::mean) || grepl("^(base::)?mean$", fun_label)
+  if (!boot && !is.null(ci_level) && !is_mean) {
+    warning("aggregate_simulation(): the standard error and confidence interval ",
+            "use the formula for the mean (SD / sqrt(n)), which does not describe ",
+            "the precision of fun = ", fun_label, ". Use boot = TRUE for a ",
+            "standard error and interval of this statistic.", call. = FALSE)
   }
   invisible(NULL)
 }
@@ -272,7 +312,7 @@ aggregate_simulation <- function(sim_result,
 
 #' Columns to summarize in aggregate_simulation()
 #'
-#' Without `cols`: every numeric column that is model output, i.e. not a
+#' Without `cols`: every numeric or logical column that is model output, i.e. not a
 #' column added by the package, not a design factor, not `simulation_id`
 #' and not a criterion column. With `cols`: those columns, leaving out
 #' non-numeric ones with a warning.
@@ -284,7 +324,8 @@ aggregate_simulation <- function(sim_result,
 #'
 #' @noRd
 ._content_columns <- function(data, meta, cols) {
-  is_numeric_col <- function(col) is.numeric(data[[col]])
+  # Yes/no (logical) fields count as 1/0, so the mean is the share of TRUE
+  is_numeric_col <- function(col) is.numeric(data[[col]]) || is.logical(data[[col]])
   if (is.null(cols)) {
     factor_cols <- ._factor_names(meta)
     missing_factors <- setdiff(factor_cols, names(data))
@@ -378,17 +419,18 @@ aggregate_simulation <- function(sim_result,
   for (j in seq_len(n_vals)) {
     cells[[paste0(col, "_agg", suffixes[j])]] <- value_at(j)
     if (is.null(ci_level)) next
-    ci <- if (boot) {
+    ci <- if (!na_rm && anyNA(vals)) {
+      # With missing values kept, the summary is NA, and so are its SE and
+      # interval (instead of computing them from the other values, or from
+      # the resamples that happen to miss the NAs)
+      list(se = NA_real_, ci_lower = NA_real_, ci_upper = NA_real_)
+    } else if (boot) {
       draws <- if (is.null(boot_stats)) {
         ._bootstrap_statistic(vals, fun, na_rm, repetitions)
       } else {
         boot_stats[, j]
       }
       ._compute_boot_ci(draws, ci_level, bounds[1], bounds[2], n_obs = sum(!is.na(vals)))
-    } else if (!na_rm && anyNA(vals)) {
-      # With missing values kept, the summary is NA, and so are its SE and
-      # interval (instead of computing them from the other values)
-      list(se = NA_real_, ci_lower = NA_real_, ci_upper = NA_real_)
     } else {
       ._compute_analytical_ci(value_at(j), vals, ci_level, bounds[1], bounds[2])
     }
@@ -536,13 +578,17 @@ aggregate_simulation <- function(sim_result,
 
 
 #' Check if fun returns multiple values (vector output)
+#'
+#' `fun` is tried on all valid values of each column. The number of values
+#' it returns decides, also when some of them are `NA` or `NaN` (e.g. the
+#' mean of a subset that happens to be empty); an error counts as one value.
 #' @noRd
 ._is_multi_value_fun <- function(fun, data, content_cols, na_rm) {
   for (col in content_cols) {
-    sample_vals <- utils::head(data[[col]][!is.na(data[[col]])], 5)
+    sample_vals <- data[[col]][!is.na(data[[col]])]
     if (length(sample_vals) > 0) {
       out <- tryCatch(._call_fun(sample_vals, fun, na_rm), error = function(e) NA)
-      if (length(out) > 1 && !any(is.na(out))) {
+      if (length(out) > 1) {
         return(list(
           is_multi = TRUE,
           n_values = length(out),

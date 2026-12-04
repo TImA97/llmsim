@@ -388,9 +388,19 @@
         # rows and the run continues.
         status <- attr(row_df, "http_status")
         out_of_credit <- isTRUE(attr(row_df, "out_of_credit"))
+        missing_key <- attr(row_df, "missing_key")
         attr(row_df, "http_status") <- NULL
         attr(row_df, "out_of_credit") <- NULL
+        attr(row_df, "missing_key") <- NULL
         model_name <- as.character(task$model)
+        # Without an API key no call of the model can succeed; 'ellmer'
+        # reports this before any request, so there is no HTTP status
+        if (!is.null(missing_key) && !is.na(missing_key)) {
+          stop("Model \"", model_name, "\" cannot be used: no API key was found ",
+               "(the environment variable ", missing_key, " is not set), so the ",
+               "run was stopped. Set the variable (e.g. in .Renviron) or pass ",
+               "credentials, then continue the run.", call. = FALSE)
+        }
         # An account without credit fails every further call as well, at
         # any point of the run, so the run stops here too.
         if (out_of_credit) {
@@ -493,7 +503,9 @@
 #'   `energy_kwh_share`) and one column per schema field. For a failed
 #'   call, `attr(row, "http_status")` carries the HTTP status and
 #'   `attr(row, "out_of_credit")` whether the account has no credit left
-#'   (`._is_out_of_credit()`), so the run loop can tell configuration and
+#'   (`._is_out_of_credit()`) and `attr(row, "missing_key")` the name of an
+#'   API key variable that was not set (`._missing_key_var()`), so the run
+#'   loop can tell configuration and
 #'   account errors from other failures; the loop removes both, so they
 #'   never become columns.
 #'
@@ -601,6 +613,8 @@
   status <- llm_result$metadata$http_status
   attr(row, "http_status") <- if (is.null(status)) NA_real_ else status
   attr(row, "out_of_credit") <- isTRUE(llm_result$metadata$out_of_credit)
+  key <- llm_result$metadata$missing_key
+  attr(row, "missing_key") <- if (is.null(key)) NA_character_ else key
   row
 }
 

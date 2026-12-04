@@ -54,20 +54,20 @@
       
       Summary statistics (across all items):
         column      mean  med   sd   se       95% CI 
-        rating      3.04 3.00 1.43 0.30 [2.46, 3.63] 
+        rating      3.04 3.00 1.43 0.30 [2.43, 3.66] 
       
       Per-factor breakdowns:
       
         Factor: model (2 levels)
           column      level    mean  med   sd   se       95% CI 
-          rating      model-a  2.82 3.00 1.40 0.42 [1.99, 3.65] 
-          rating      model-b  3.25 3.50 1.48 0.43 [2.41, 4.09] 
+          rating      model-a  2.82 3.00 1.40 0.42 [1.88, 3.76] 
+          rating      model-b  3.25 3.50 1.48 0.43 [2.31, 4.19] 
       
       
         Factor: example (2 levels)
           column      level   mean  med   sd   se       95% CI 
-          rating      none    2.91 3.00 1.45 0.44 [2.05, 3.76] 
-          rating      anchor  3.17 3.00 1.47 0.42 [2.34, 4.00] 
+          rating      none    2.91 3.00 1.45 0.44 [1.94, 3.88] 
+          rating      anchor  3.17 3.00 1.47 0.42 [2.23, 4.10] 
       
       
       Slimmed factors (text that was abbreviated to shorter labels):

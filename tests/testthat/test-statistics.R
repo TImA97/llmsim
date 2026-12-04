@@ -144,3 +144,13 @@ test_that("join_criterion rejects duplicated criterion keys", {
   expect_error(llmsim::join_criterion(res, dup, key_col = "item_text"),
                "duplicated values.*a")
 })
+
+test_that("._ci() uses the t quantile with n - 1 degrees of freedom", {
+  x <- c(0.6, 0.7, 0.8)
+  ci <- llmsim:::._ci(x)
+  half <- stats::qt(0.975, df = 2) * stats::sd(x) / sqrt(3)
+  expect_equal(unname(ci), mean(x) + c(-1, 1) * half)
+  # NA values do not count, fewer than two values give no interval
+  expect_equal(llmsim:::._ci(c(x, NA)), ci)
+  expect_true(all(is.na(llmsim:::._ci(0.5))))
+})

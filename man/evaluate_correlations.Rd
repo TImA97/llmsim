@@ -103,7 +103,8 @@ single correlations divided by the square root of their number. It
 shows how precisely the average is estimated from the iterations you ran
 and shrinks as you run more iterations. \code{ci_lower} and \code{ci_upper} are a
 confidence interval for \code{correlation}: \code{correlation} plus or minus a
-normal quantile times \code{se}, kept between \code{-1} and \code{1}.
+t quantile (with the number of single correlations minus one degrees
+of freedom) times \code{se}, kept between \code{-1} and \code{1}.
 
 \strong{Uncertainty of a single correlation (\code{avg_ci_lower},
 \code{avg_ci_upper}).} Each single correlation also gets its own confidence

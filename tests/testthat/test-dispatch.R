@@ -481,3 +481,38 @@ test_that("an account without credit stops the run at any call", {
   expect_equal(nrow(res$data), 4)
   expect_true(all(is.na(res$data$failure_reason)))
 })
+
+test_that("the variable of a missing API key is recognized", {
+  # ellmer's own message (it skips instead inside tests, so it is built here)
+  e <- simpleError("Can't find env var `OPENAI_API_KEY`.")
+  expect_equal(llmsim:::._missing_key_var(e), "OPENAI_API_KEY")
+  colored <- simpleError("Can't find env var \033[36m`ANTHROPIC_API_KEY`\033[39m.")
+  expect_equal(llmsim:::._missing_key_var(colored), "ANTHROPIC_API_KEY")
+  expect_true(is.na(llmsim:::._missing_key_var(simpleError("HTTP 401 Unauthorized"))))
+  # Not retried
+  expect_false(llmsim:::._is_retryable_condition(e))
+})
+
+test_that("a missing API key stops the run at the first call", {
+  no_key <- list(parsed = NULL,
+                 metadata = list(duration_ms = NA, tokens_in = NA, tokens_out = NA,
+                                 cost_usd = NA, retryable = FALSE, http_status = NA_real_,
+                                 missing_key = "OPENAI_API_KEY",
+                                 failure_reason = "Can't find env var `OPENAI_API_KEY`."))
+  n <- 0L
+  local_mocked_bindings(
+    ._create_chat_handle = function(provider, model, ...) list(model = model),
+    ._dispatch_llm = function(chat_handle, prompt, response_schema) {
+      n <<- n + 1L
+      no_key
+    },
+    .package = "llmsim"
+  )
+  d <- llmsim::create_design("Rate {{item}}.", items = c("a", "b", "c"),
+                             models = "m", system_prompt = "")
+  expect_error(
+    llmsim::llm_simulation(d, iterations = 2, verbose = FALSE,
+                           response_schema = ellmer::type_object(rating = ellmer::type_integer())),
+    "no API key was found \\(the environment variable OPENAI_API_KEY is not set\\)")
+  expect_equal(n, 1L)
+})

@@ -42,8 +42,9 @@ factors. For a combined result, one line per original run.
 
 \strong{Summary statistics.} For each numeric response column (e.g. \code{rating}):
 mean, median (\code{med}), standard deviation (\code{sd}), standard error (\code{se})
-and a 95\% confidence interval (mean +/- 1.96 standard errors), over all
-rows.
+and a 95\% confidence interval (mean plus or minus the t quantile with
+n - 1 degrees of freedom times the standard error, as in
+\code{\link[=aggregate_simulation]{aggregate_simulation()}}), over all rows.
 
 \strong{Per-factor breakdowns.} The same statistics separately for each level
 of \code{model}, \code{temperature}, \code{system_prompt} and your own factors. Columns

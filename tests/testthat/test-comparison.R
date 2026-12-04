@@ -660,10 +660,16 @@ test_that("evaluate_correlations and boot_correlations share their column names"
   expect_equal(names(bt), c("model", "n_iter", "correlation", "se", "ci_lower",
                             "ci_upper", "boot_ci_lower", "boot_ci_upper", "n"))
 
-  # ci_* is correlation +/- z * se (clipped to [-1, 1]) in both functions
-  z <- stats::qnorm(0.975)
-  expect_equal(ev$ci_lower, pmax(ev$correlation - z * ev$se, -1))
-  expect_equal(bt$ci_upper, pmin(bt$correlation + z * bt$se, 1))
+  # ci_* is correlation +/- t quantile * se (clipped to [-1, 1]) in both
+  # functions, with one degree of freedom less than the number of values:
+  # single correlations (one per iteration) in evaluate, repetitions in boot
+  # (with group_by = "model": one per iteration and condition of the model)
+  unit_cols <- c("iteration", llmsim:::._condition_cols(joined))
+  n_cor <- vapply(as.character(ev$model), function(m) {
+    nrow(unique(joined$data[as.character(joined$data$model) == m, unit_cols, drop = FALSE]))
+  }, numeric(1))
+  expect_equal(ev$ci_lower, pmax(ev$correlation - stats::qt(0.975, n_cor - 1) * ev$se, -1))
+  expect_equal(bt$ci_upper, pmin(bt$correlation + stats::qt(0.975, 20 - 1) * bt$se, 1))
   # the bootstrap interval is about single studies, so it is wider than ci_*
   expect_true(all(bt$boot_ci_upper - bt$boot_ci_lower >= bt$ci_upper - bt$ci_lower))
   # n counts the items used per correlation

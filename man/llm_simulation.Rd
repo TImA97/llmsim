@@ -393,9 +393,10 @@ third model does not wait until the first two have run.
 
 Cloud providers (e.g. OpenAI, Anthropic) are not contacted when a chat is
 created, so a missing API key or an unknown model name only shows at the
-first call. If the first call of a model is rejected with HTTP status 401
-(wrong or missing key), 403 (no access) or 404 (unknown model or
-address), the run stops there. Calls made before are saved when a
+first call. If no API key is found (e.g. \code{OPENAI_API_KEY} is not set and
+no \code{credentials} are given), the run stops at that call. If the first
+call of a model is rejected with HTTP status 401 (wrong key), 403 (no
+access) or 404 (unknown model or address), the run stops there too. Calls made before are saved when a
 checkpoint folder is set; after fixing a key, continue with
 \code{\link[=continue_simulation]{continue_simulation()}}. An account without credit (HTTP 402, or HTTP
 429 with the error code \code{insufficient_quota}, as OpenAI reports it) stops

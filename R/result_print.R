@@ -231,10 +231,12 @@ print.sim_result <- function(x, ...) {
     } else {
       m <- mean(x, na.rm = TRUE)
       s <- ._se(x)
-      z <- stats::qnorm(0.975)
+      # t quantile, as in aggregate_simulation(); NA with fewer than two values
+      n <- sum(!is.na(x))
+      q <- if (n >= 2) stats::qt(0.975, df = n - 1) else NA_real_
       c(mean = m, median = stats::median(x, na.rm = TRUE),
         sd = stats::sd(x, na.rm = TRUE), se = s,
-        ci_lower = m - z * s, ci_upper = m + z * s)
+        ci_lower = m - q * s, ci_upper = m + q * s)
     }
   })
 
@@ -382,8 +384,9 @@ print.sim_result <- function(x, ...) {
 #'
 #' **Summary statistics.** For each numeric response column (e.g. `rating`):
 #' mean, median (`med`), standard deviation (`sd`), standard error (`se`)
-#' and a 95% confidence interval (mean +/- 1.96 standard errors), over all
-#' rows.
+#' and a 95% confidence interval (mean plus or minus the t quantile with
+#' n - 1 degrees of freedom times the standard error, as in
+#' [aggregate_simulation()]), over all rows.
 #'
 #' **Per-factor breakdowns.** The same statistics separately for each level
 #' of `model`, `temperature`, `system_prompt` and your own factors. Columns

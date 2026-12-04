@@ -1,12 +1,25 @@
-#' Confidence interval helper
+#' Confidence interval of a mean
 #'
-#' Computes mean ± z*SE confidence intervals.
+#' The mean of `x` plus or minus a t quantile with n - 1 degrees of freedom
+#' times its standard error (n = number of non-missing values), as in
+#' `aggregate_simulation()`. The SE is estimated from the same few values
+#' (e.g. one correlation per iteration), so a normal quantile would give
+#' intervals that are too narrow when n is small.
+#'
+#' @param x Numeric vector.
+#' @param p Confidence level.
+#' @param which `"both"`, `"lower"` or `"upper"`.
+#'
+#' @return Named numeric vector (`lower`, `upper`), or one of them; `NA`
+#'   with fewer than two values.
+#'
 #' @noRd
 ._ci <- function(x, p = .95, which = "both") {
   m <- mean(x, na.rm = TRUE)
   s <- ._se(x)
-  z <- stats::qnorm(p + (1 - p) / 2)
-  r <- c(lower = m - z * s, upper = m + z * s)
+  n <- sum(!is.na(x))
+  q <- if (n >= 2) stats::qt(p + (1 - p) / 2, df = n - 1) else NA_real_
+  r <- c(lower = m - q * s, upper = m + q * s)
   if (which == "both") {
     r
   } else if (which == "lower") {
@@ -204,7 +217,8 @@
 #' shows how precisely the average is estimated from the iterations you ran
 #' and shrinks as you run more iterations. `ci_lower` and `ci_upper` are a
 #' confidence interval for `correlation`: `correlation` plus or minus a
-#' normal quantile times `se`, kept between `-1` and `1`.
+#' t quantile (with the number of single correlations minus one degrees
+#' of freedom) times `se`, kept between `-1` and `1`.
 #'
 #' **Uncertainty of a single correlation (`avg_ci_lower`,
 #' `avg_ci_upper`).** Each single correlation also gets its own confidence
@@ -882,8 +896,9 @@ boot_means <- function(sim_result,
 #' * `se`, `ci_lower` and `ci_upper` describe how precisely the bootstrap
 #'   has determined `correlation`: `se` is the standard deviation of the
 #'   per-repetition values divided by the square root of `repetitions`, and
-#'   `ci_lower`/`ci_upper` are `correlation` plus or minus a normal quantile
-#'   times `se`, kept between `-1` and `1`. They get smaller with more
+#'   `ci_lower`/`ci_upper` are `correlation` plus or minus a t quantile
+#'   (`repetitions` minus one degrees of freedom) times `se`, kept between
+#'   `-1` and `1`. They get smaller with more
 #'   `repetitions` and are not the uncertainty of a study; use them only to
 #'   check that `repetitions` is large enough for a smooth curve.
 #'

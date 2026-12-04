@@ -141,8 +141,9 @@ answers, not the choice of items. It does not get narrower with more
 \item \code{se}, \code{ci_lower} and \code{ci_upper} describe how precisely the bootstrap
 has determined \code{correlation}: \code{se} is the standard deviation of the
 per-repetition values divided by the square root of \code{repetitions}, and
-\code{ci_lower}/\code{ci_upper} are \code{correlation} plus or minus a normal quantile
-times \code{se}, kept between \code{-1} and \code{1}. They get smaller with more
+\code{ci_lower}/\code{ci_upper} are \code{correlation} plus or minus a t quantile
+(\code{repetitions} minus one degrees of freedom) times \code{se}, kept between
+\code{-1} and \code{1}. They get smaller with more
 \code{repetitions} and are not the uncertainty of a study; use them only to
 check that \code{repetitions} is large enough for a smooth curve.
 }

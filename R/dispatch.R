@@ -547,7 +547,8 @@
         failure_response  = ._last_response_text(chat_handle),
         retryable     = ._is_retryable_condition(e),
         http_status   = if (inherits(e, "httr2_http") && is.numeric(e$status)) e$status else NA_real_,
-        out_of_credit = ._is_out_of_credit(e)
+        out_of_credit = ._is_out_of_credit(e),
+        missing_key   = ._missing_key_var(e)
       )
     )
   })
@@ -612,6 +613,27 @@
     return(TRUE)
   }
   ._is_retryable_error(conditionMessage(e))
+}
+
+#' Name of the API key variable that 'ellmer' could not find
+#'
+#' Without credentials, 'ellmer' looks the key up in an environment
+#' variable (e.g. `OPENAI_API_KEY`) when a request is made and stops with
+#' "Can't find env var ..." before any HTTP request, so the error has no
+#' HTTP status (unlike a wrong key, which gives 401).
+#'
+#' @param e A condition object.
+#'
+#' @return The variable name, or `NA` for any other error.
+#'
+#' @noRd
+._missing_key_var <- function(e) {
+  # Without color codes, so the text can be matched
+  msg <- gsub("\033\\[[0-9;]*m", "", conditionMessage(e))
+  if (!grepl("^Can.t find env var", msg)) return(NA_character_)
+  rest <- sub("^Can.t find env var", "", msg)
+  var <- regmatches(rest, regexpr("[A-Z][A-Z0-9_]*", rest))
+  if (length(var) == 1) var else "(unknown)"
 }
 
 #' Whether an HTTP error says that the account has no credit left

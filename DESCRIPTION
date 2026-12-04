@@ -8,10 +8,11 @@ Description: Run reproducible simulation studies with large language models
     factors, models and system prompts, and every combination is sent to a
     local or commercial model (e.g. through 'Ollama' or 'OpenAI') via
     'ellmer' with structured output, per-call seeds, retries and resumable
-    checkpoints. Results keep the full provenance of a run and can be
-    compared with a criterion, such as human ratings or known true values,
-    through correlations, error metrics and resampling curves that show how
-    many repetitions a study needs. Optional energy tracking uses the
+    checkpoints. Each result stores the metadata of its run (settings,
+    seeds, model and software versions), and results can be compared with a
+    criterion, such as human ratings or known true values, through
+    correlations, error metrics and resampling curves that show how many
+    repetitions a study needs. Optional energy tracking uses the
     'Python' package 'codecarbon'.
 License: MIT + file LICENSE
 URL: https://github.com/TImA97/llmsim

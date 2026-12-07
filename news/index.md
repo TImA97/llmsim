@@ -11,6 +11,8 @@
   items, models, system prompts and experimental factors. It warns about
   factors the prompt does not use, duplicated entries and repeated
   spaces in the filled prompts.
+- Prompts are sent exactly as written, including line breaks and
+  indentation; `{{{{x}}}}` gives a literal `{{x}}` in the prompt.
 - [`show_prompts()`](https://tima97.github.io/llmsim/reference/show_prompts.md),
   [`expand_design()`](https://tima97.github.io/llmsim/reference/expand_design.md)
   and

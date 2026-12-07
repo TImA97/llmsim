@@ -45,6 +45,7 @@
 <h3 id="designing-a-study-0-1-0">Designing a study<a class="anchor" aria-label="anchor" href="#designing-a-study-0-1-0"></a></h3>
 <ul><li>
 <code><a href="../reference/create_design.html">create_design()</a></code> crosses a prompt template with <code>{{placeholder}}</code> markers, stimulus items, models, system prompts and experimental factors. It warns about factors the prompt does not use, duplicated entries and repeated spaces in the filled prompts.</li>
+<li>Prompts are sent exactly as written, including line breaks and indentation; <code>{{{{x}}}}</code> gives a literal <code>{{x}}</code> in the prompt.</li>
 <li>
 <code><a href="../reference/show_prompts.html">show_prompts()</a></code>, <code><a href="../reference/expand_design.html">expand_design()</a></code> and <code><a href="../reference/write_design_csv.html">write_design_csv()</a></code> show the filled prompts and the full design before anything is run.</li>
 </ul></div>

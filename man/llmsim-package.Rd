@@ -85,6 +85,7 @@ the checkpoint, and such arguments are dropped with a warning.
 Useful links:
 \itemize{
   \item \url{https://github.com/TImA97/llmsim}
+  \item \url{https://tima97.github.io/llmsim/}
   \item Report bugs at \url{https://github.com/TImA97/llmsim/issues}
 }
 

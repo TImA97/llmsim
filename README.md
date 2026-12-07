@@ -161,9 +161,9 @@ Factors are a named list of vectors. The name of each element is the placeholder
 factors <- list(
   example = c(
     no_example   = "",
-    lower_anchor = "Examples of a low rating are grain and dull. ",
-    upper_anchor = "Examples of a high rating are gun and thrill. ",
-    both_anchors = "Examples of a low rating are grain and dull, of a high rating gun and thrill. "
+    lower_anchor = "Examples of a low rating are pedophile and AIDS. ",
+    upper_anchor = "Examples of a high rating are vacation and fantastic. ",
+    both_anchors = "Examples of a low rating are pedophile and AIDS, of a high rating vacation and fantastic. "
   ),
   scale_wording = c("1-9", "0-100")
 )
@@ -449,9 +449,9 @@ prompt <- paste0(
 factors <- list(
   example = c(
     no_example = "",
-    lower_anchor = "Examples of words that would get a rating of 1 are grain, dull, and rest. ",
-    upper_anchor = "Examples of words that would get a rating of 9 are gun, lover, and thrill. ",
-    both_anchors = "Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill. "
+    lower_anchor = "Examples of words that would get a rating of 1 are pedophile, AIDS, and wreck. ",
+    upper_anchor = "Examples of words that would get a rating of 9 are vacation, fantastic, and laugh. ",
+    both_anchors = "Examples of words that would get a rating of 1 are pedophile, AIDS, and wreck. Examples of words that would get a rating of 9 are vacation, fantastic, and laugh. "
   )
 )
 

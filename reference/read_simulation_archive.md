@@ -39,7 +39,7 @@ reading; open the archive with any archive program to see them.
 archive_file <- file.path(tempdir(), "my_study.tar.gz")
 archive_simulation(example_sim, archive_file)
 loaded <- read_simulation_archive(archive_file)
-#> Warning: Result was created with llmsim 0.1.0 and ellmer 0.5.0; installed are llmsim 0.1.0 and ellmer 0.5.2. Results of new calls may differ.
+#> Warning: Result was created with llmsim 0.1.0 and ellmer 0.5.0; installed are llmsim 0.1.1 and ellmer 0.5.2. Results of new calls may differ.
 loaded
 #> sim_result object
 #>   Number of conditions : 240

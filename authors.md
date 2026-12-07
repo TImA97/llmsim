@@ -12,13 +12,13 @@ Source:
 Angelike T (2026). *llmsim: Simulation Studies with Large Language
 Models*.
 [doi:10.32614/CRAN.package.llmsim](https://doi.org/10.32614/CRAN.package.llmsim).
-R package version 0.1.0, <https://CRAN.R-project.org/package=llmsim>.
+R package version 0.1.1, <https://CRAN.R-project.org/package=llmsim>.
 
     @Manual{,
       title = {{llmsim}: Simulation Studies with Large Language Models},
       author = {Tim Angelike},
       year = {2026},
-      note = {R package version 0.1.0},
+      note = {R package version 0.1.1},
       url = {https://CRAN.R-project.org/package=llmsim},
       doi = {10.32614/CRAN.package.llmsim},
     }

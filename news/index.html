@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">llmsim</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,10 +39,10 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.1.0" id="llmsim-010">llmsim 0.1.0<a class="anchor" aria-label="anchor" href="#llmsim-010"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.1.1" id="llmsim-011">llmsim 0.1.1<a class="anchor" aria-label="anchor" href="#llmsim-011"></a></h2>
 <ul><li>Initial CRAN submission.</li>
 </ul><div class="section level3">
-<h3 id="designing-a-study-0-1-0">Designing a study<a class="anchor" aria-label="anchor" href="#designing-a-study-0-1-0"></a></h3>
+<h3 id="designing-a-study-0-1-1">Designing a study<a class="anchor" aria-label="anchor" href="#designing-a-study-0-1-1"></a></h3>
 <ul><li>
 <code><a href="../reference/create_design.html">create_design()</a></code> crosses a prompt template with <code>{{placeholder}}</code> markers, stimulus items, models, system prompts and experimental factors. It warns about factors the prompt does not use, duplicated entries and repeated spaces in the filled prompts.</li>
 <li>Prompts are sent exactly as written, including line breaks and indentation; <code>{{{{x}}}}</code> gives a literal <code>{{x}}</code> in the prompt.</li>
@@ -50,7 +50,7 @@
 <code><a href="../reference/show_prompts.html">show_prompts()</a></code>, <code><a href="../reference/expand_design.html">expand_design()</a></code> and <code><a href="../reference/write_design_csv.html">write_design_csv()</a></code> show the filled prompts and the full design before anything is run.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="running-a-study-0-1-0">Running a study<a class="anchor" aria-label="anchor" href="#running-a-study-0-1-0"></a></h3>
+<h3 id="running-a-study-0-1-1">Running a study<a class="anchor" aria-label="anchor" href="#running-a-study-0-1-1"></a></h3>
 <ul><li>
 <code><a href="../reference/llm_simulation.html">llm_simulation()</a></code> sends every combination of the design to a local or commercial model through ‘ellmer’ (e.g. ‘Ollama’, ‘LM Studio’, ‘OpenAI’, ‘Anthropic’) and returns a <code>sim_result</code> with one row per call.
 <ul><li>Structured answers via <code>response_schema</code>; every field becomes a column of its declared type, and <code>value_range</code> rejects numeric answers outside a valid range.</li>
@@ -65,7 +65,7 @@
 <code><a href="../reference/archive_simulation.html">archive_simulation()</a></code> and <code><a href="../reference/read_simulation_archive.html">read_simulation_archive()</a></code> store a result with everything needed to repeat it: arguments, seeds, prompt, schema, server and model versions, and session information.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="analyzing-a-study-0-1-0">Analyzing a study<a class="anchor" aria-label="anchor" href="#analyzing-a-study-0-1-0"></a></h3>
+<h3 id="analyzing-a-study-0-1-1">Analyzing a study<a class="anchor" aria-label="anchor" href="#analyzing-a-study-0-1-1"></a></h3>
 <ul><li>The analysis functions and the correlation plots group by the model and every setting that was varied (design factors and system prompts with more than one value), unless <code>group_by</code> says otherwise.</li>
 <li>
 <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="../reference/cost_summary.html">cost_summary()</a></code> give an overview of a result: failed calls, answers per model and factor level, tokens, costs and energy.</li>

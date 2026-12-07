@@ -1,6 +1,6 @@
 Package: llmsim
 Title: Simulation Studies with Large Language Models
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: 
     person("Tim", "Angelike", , "tim.angelike@uni-marburg.de", role = c("aut", "cre", "cph"))
 Description: Run reproducible simulation studies with large language

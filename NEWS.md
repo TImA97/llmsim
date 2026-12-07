@@ -1,4 +1,4 @@
-# llmsim 0.1.0
+# llmsim 0.1.1
 
 * Initial CRAN submission.
 

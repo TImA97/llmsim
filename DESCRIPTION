@@ -3,12 +3,12 @@ Title: Simulation Studies with Large Language Models
 Version: 0.1.0
 Authors@R: 
     person("Tim", "Angelike", , "tim.angelike@uni-marburg.de", role = c("aut", "cre", "cph"))
-Description: Run reproducible simulation studies with large language models
-    (LLMs). A design crosses a prompt template, stimulus items, experimental
+Description: Run reproducible simulation studies with large language
+    models. A design crosses a prompt template, stimulus items, experimental
     factors, models and system prompts, and every combination is sent to a
     local or commercial model (e.g. through 'Ollama' or 'OpenAI') via
-    'ellmer' with structured output, per-call seeds, retries and resumable
-    checkpoints. Each result stores the metadata of its run (settings,
+    'ellmer' with structured output, per-call seeds, retries and
+    checkpoints for resuming interrupted runs. Each result stores the metadata of its run (settings,
     seeds, model and software versions), and results can be compared with a
     criterion, such as human ratings or known true values, through
     correlations, error metrics and resampling curves that show how many

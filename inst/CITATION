@@ -17,7 +17,6 @@ bibentry(
   year    = "2026",
   howpublished = "PsyArXiv",
   doi     = "10.31234/osf.io/xphm9_v2",
-  url     = "https://osf.io/preprints/psyarxiv/xphm9_v2",
   textVersion = paste(
     "Angelike, T., & Heck, D. (2026).",
     "Evaluating ratings from large language models: A simulation-based workflow.",

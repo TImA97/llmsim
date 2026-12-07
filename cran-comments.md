@@ -4,12 +4,31 @@
 
 * This is a new release.
 
+The note lists, besides the new submission, one DOI that does not resolve
+yet:
+
+```
+Found the following (possibly) invalid DOIs:
+  DOI: 10.32614/CRAN.package.llmsim
+    From: inst/CITATION
+    Status: 404
+```
+
+This is the DOI that CRAN assigns to the package; it is registered only
+once the package is published on CRAN, so it cannot resolve before
+acceptance. The same holds for the CRAN address
+<https://CRAN.R-project.org/package=llmsim> in the same citation entry,
+should it be reported.
+
 Checked with `R CMD check --as-cran` on:
 
 * local Ubuntu, R 4.6.2
-* win-builder, R-devel (TODO: run `devtools::check_win_devel()`)
-* macOS builder, R-release (TODO: run `devtools::check_mac_release()`)
-* GitHub Actions: Ubuntu, Windows, macOS (TODO: once the repository is public)
+* local Ubuntu 26.04, R 4.5.2 (including the PDF manual)
+* win-builder (Windows Server 2022), R-devel (2026-11-17 r90926 ucrt):
+  1 note, as above
+* macOS builder (macOS 26.6, arm64), R 4.6.1 Patched: OK
+* GitHub Actions: Ubuntu (R release and oldrel-1), macOS (R release),
+  Windows (R release)
 
 ## Examples and vignettes
 

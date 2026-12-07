@@ -8,6 +8,8 @@
   stimulus items, models, system prompts and experimental factors. It warns
   about factors the prompt does not use, duplicated entries and repeated
   spaces in the filled prompts.
+* Prompts are sent exactly as written, including line breaks and
+  indentation; `{{{{x}}}}` gives a literal `{{x}}` in the prompt.
 * `show_prompts()`, `expand_design()` and `write_design_csv()` show the
   filled prompts and the full design before anything is run.
 
@@ -39,9 +41,9 @@
 
 ## Analyzing a study
 
-* The analysis functions and the correlation plots group by the model and every setting
-  that was varied (design factors and system prompts with more than one
-  value), unless `group_by` says otherwise.
+* The analysis functions and the correlation plots group by the model and
+  every setting that was varied (design factors and system prompts with more
+  than one value), unless `group_by` says otherwise.
 * `print()`, `summary()` and `cost_summary()` give an overview of a result:
   failed calls, answers per model and factor level, tokens, costs and energy.
 * `aggregate_simulation()` summarizes the answers per group (mean or any other

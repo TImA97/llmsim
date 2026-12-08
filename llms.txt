@@ -13,11 +13,11 @@ any LLM backend via [`ellmer`](https://ellmer.tidyverse.org).
 **Requires R \>= 4.1.0** (the package uses the native pipe `|>` and
 function shorthand `\(...\)` syntax introduced in R 4.1).
 
-Install the released version from CRAN:
+Install the released version from CRAN (once accepted):
 
 ``` r
 
-install.packages("llmsim")
+# install.packages("llmsim")
 ```
 
 Or the development version from GitHub (`build_vignettes = TRUE` also

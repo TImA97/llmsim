@@ -177,7 +177,7 @@ head(means)
 #> 5 gemma3:4b no_example                         1      1          1       5
 #> 6 gemma3:4b no_example                         1      1          1       6
 #>   boot_mean
-#> 1         2
+#> 1         3
 #> 2         3
 #> 3         7
 #> 4         3

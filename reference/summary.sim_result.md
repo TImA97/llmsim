@@ -88,12 +88,12 @@ model) to use in further analyses.
 summary(example_sim)
 #> Summary of simulation
 #> ---------------------
-#>   Package   : llmsim 0.1.0; ellmer 0.5.0
+#>   Package   : llmsim 0.1.1; ellmer 0.5.0
 #>   R         : R version 4.6.2 (2026-10-29)
 #>   Server    : ollama 0.40.16: all 3 models
-#>   Run       : 2026-12-02 09:58:26 to 2026-12-02 10:26:45
-#>   Duration  : 1699.9 seconds
-#>   Energy    : 0.0922 kWh
+#>   Run       : 2026-12-09 17:24:20 to 2026-12-09 17:52:29
+#>   Duration  : 1689.2 seconds
+#>   Energy    : 0.0933 kWh
 #>   Items     : 20
 #>   Iterations: 20
 #>   Models    : gemma3:4b, gemma3:12b, llama3.1:8b
@@ -103,7 +103,6 @@ summary(example_sim)
 #> Missingness report:
 #>        model      example   n n_na n_out_of_range na_rate flagged
 #>  llama3.1:8b   no_example 400    1              1   0.002   FALSE
-#>  llama3.1:8b lower_anchor 400    1              1   0.002   FALSE
 #>  llama3.1:8b both_anchors 400    1              1   0.002   FALSE
 #>    gemma3:4b   no_example 400    0              0   0.000   FALSE
 #>    gemma3:4b lower_anchor 400    0              0   0.000   FALSE
@@ -113,29 +112,30 @@ summary(example_sim)
 #>   gemma3:12b lower_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b upper_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b both_anchors 400    0              0   0.000   FALSE
+#>  llama3.1:8b lower_anchor 400    0              0   0.000   FALSE
 #>  llama3.1:8b upper_anchor 400    0              0   0.000   FALSE
 #> 
-#> Values outside value_range: 3 of 4800 calls (0.1%)
+#> Values outside value_range: 2 of 4800 calls (0.0%)
 #> 
 #> Summary statistics (across all items):
 #>   column      mean  med   sd   se       95% CI 
-#>   rating      5.02 5.00 2.02 0.03 [4.96, 5.07] 
+#>   rating      5.03 5.00 2.00 0.03 [4.97, 5.08] 
 #> 
 #> Per-factor breakdowns:
 #> 
 #>   Factor: model (3 levels)
 #>     column      level        mean  med   sd   se       95% CI 
-#>     rating      gemma3:4b    4.59 4.00 2.09 0.05 [4.49, 4.69] 
-#>     rating      gemma3:12b   4.85 5.00 1.96 0.05 [4.75, 4.95] 
-#>     rating      llama3.1:8b  5.61 6.00 1.88 0.05 [5.52, 5.70] 
+#>     rating      gemma3:4b    4.53 3.00 2.06 0.05 [4.43, 4.63] 
+#>     rating      gemma3:12b   4.92 5.00 1.98 0.05 [4.83, 5.02] 
+#>     rating      llama3.1:8b  5.63 6.00 1.80 0.05 [5.54, 5.72] 
 #> 
 #> 
 #>   Factor: example (4 levels)
 #>     column      level         mean  med   sd   se       95% CI 
 #>     rating      no_example    5.21 6.00 2.04 0.06 [5.10, 5.33] 
-#>     rating      lower_anchor  5.19 6.00 2.06 0.06 [5.07, 5.30] 
-#>     rating      upper_anchor  4.76 5.00 1.97 0.06 [4.65, 4.87] 
-#>     rating      both_anchors  4.90 5.00 2.00 0.06 [4.79, 5.02] 
+#>     rating      lower_anchor  5.30 6.00 1.86 0.05 [5.20, 5.41] 
+#>     rating      upper_anchor  4.51 4.00 2.10 0.06 [4.39, 4.62] 
+#>     rating      both_anchors  5.09 6.00 1.92 0.06 [4.98, 5.19] 
 #> 
 #> 
 #> Slimmed factors (text that was abbreviated to shorter labels):
@@ -144,12 +144,12 @@ summary(example_sim)
 summary(example_sim, remove_outliers = TRUE, n_sd = 3)
 #> Summary of simulation
 #> ---------------------
-#>   Package   : llmsim 0.1.0; ellmer 0.5.0
+#>   Package   : llmsim 0.1.1; ellmer 0.5.0
 #>   R         : R version 4.6.2 (2026-10-29)
 #>   Server    : ollama 0.40.16: all 3 models
-#>   Run       : 2026-12-02 09:58:26 to 2026-12-02 10:26:45
-#>   Duration  : 1699.9 seconds
-#>   Energy    : 0.0922 kWh
+#>   Run       : 2026-12-09 17:24:20 to 2026-12-09 17:52:29
+#>   Duration  : 1689.2 seconds
+#>   Energy    : 0.0933 kWh
 #>   Items     : 20
 #>   Iterations: 20
 #>   Models    : gemma3:4b, gemma3:12b, llama3.1:8b
@@ -159,7 +159,6 @@ summary(example_sim, remove_outliers = TRUE, n_sd = 3)
 #> Missingness report:
 #>        model      example   n n_na n_out_of_range na_rate flagged
 #>  llama3.1:8b   no_example 400    1              1   0.002   FALSE
-#>  llama3.1:8b lower_anchor 400    1              1   0.002   FALSE
 #>  llama3.1:8b both_anchors 400    1              1   0.002   FALSE
 #>    gemma3:4b   no_example 400    0              0   0.000   FALSE
 #>    gemma3:4b lower_anchor 400    0              0   0.000   FALSE
@@ -169,29 +168,30 @@ summary(example_sim, remove_outliers = TRUE, n_sd = 3)
 #>   gemma3:12b lower_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b upper_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b both_anchors 400    0              0   0.000   FALSE
+#>  llama3.1:8b lower_anchor 400    0              0   0.000   FALSE
 #>  llama3.1:8b upper_anchor 400    0              0   0.000   FALSE
 #> 
-#> Values outside value_range: 3 of 4800 calls (0.1%)
+#> Values outside value_range: 2 of 4800 calls (0.0%)
 #> 
 #> Summary statistics (across all items):
 #>   column      mean  med   sd   se       95% CI 
-#>   rating      5.02 5.00 2.02 0.03 [4.96, 5.07] 
+#>   rating      5.03 5.00 2.00 0.03 [4.97, 5.08] 
 #> 
 #> Per-factor breakdowns:
 #> 
 #>   Factor: model (3 levels)
 #>     column      level        mean  med   sd   se       95% CI 
-#>     rating      gemma3:4b    4.59 4.00 2.09 0.05 [4.49, 4.69] 
-#>     rating      gemma3:12b   4.85 5.00 1.96 0.05 [4.75, 4.95] 
-#>     rating      llama3.1:8b  5.61 6.00 1.88 0.05 [5.52, 5.70] 
+#>     rating      gemma3:4b    4.53 3.00 2.06 0.05 [4.43, 4.63] 
+#>     rating      gemma3:12b   4.92 5.00 1.98 0.05 [4.83, 5.02] 
+#>     rating      llama3.1:8b  5.63 6.00 1.80 0.05 [5.54, 5.72] 
 #> 
 #> 
 #>   Factor: example (4 levels)
 #>     column      level         mean  med   sd   se       95% CI 
 #>     rating      no_example    5.21 6.00 2.04 0.06 [5.10, 5.33] 
-#>     rating      lower_anchor  5.19 6.00 2.06 0.06 [5.07, 5.30] 
-#>     rating      upper_anchor  4.76 5.00 1.97 0.06 [4.65, 4.87] 
-#>     rating      both_anchors  4.90 5.00 2.00 0.06 [4.79, 5.02] 
+#>     rating      lower_anchor  5.30 6.00 1.86 0.05 [5.20, 5.41] 
+#>     rating      upper_anchor  4.51 4.00 2.10 0.06 [4.39, 4.62] 
+#>     rating      both_anchors  5.09 6.00 1.92 0.06 [4.98, 5.19] 
 #> 
 #> 
 #> Slimmed factors (text that was abbreviated to shorter labels):

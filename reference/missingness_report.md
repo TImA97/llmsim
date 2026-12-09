@@ -78,22 +78,22 @@ these are the fields of your `response_schema`.
 missingness_report(example_sim)
 #>          model      example   n n_na n_out_of_range na_rate flagged
 #> 1  llama3.1:8b   no_example 400    1              1  0.0025   FALSE
-#> 2  llama3.1:8b lower_anchor 400    1              1  0.0025   FALSE
-#> 3  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
-#> 4    gemma3:4b   no_example 400    0              0  0.0000   FALSE
-#> 5    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
-#> 6    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
-#> 7    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
-#> 8   gemma3:12b   no_example 400    0              0  0.0000   FALSE
-#> 9   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
-#> 10  gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
-#> 11  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 2  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
+#> 3    gemma3:4b   no_example 400    0              0  0.0000   FALSE
+#> 4    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
+#> 5    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
+#> 6    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
+#> 7   gemma3:12b   no_example 400    0              0  0.0000   FALSE
+#> 8   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
+#> 9   gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
+#> 10  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 11 llama3.1:8b lower_anchor 400    0              0  0.0000   FALSE
 #> 12 llama3.1:8b upper_anchor 400    0              0  0.0000   FALSE
 
 # Per model only, flagging models with more than 1% missing answers
 missingness_report(example_sim, group_by = "model", threshold = 0.01)
-#>         model    n n_na n_out_of_range  na_rate flagged
-#> 1 llama3.1:8b 1600    3              3 0.001875   FALSE
-#> 2   gemma3:4b 1600    0              0 0.000000   FALSE
-#> 3  gemma3:12b 1600    0              0 0.000000   FALSE
+#>         model    n n_na n_out_of_range na_rate flagged
+#> 1 llama3.1:8b 1600    2              2 0.00125   FALSE
+#> 2   gemma3:4b 1600    0              0 0.00000   FALSE
+#> 3  gemma3:12b 1600    0              0 0.00000   FALSE
 ```

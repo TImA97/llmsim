@@ -207,44 +207,44 @@ differences, <code><a href="plot_correlations.html">plot_correlations()</a></cod
 <span class="r-in"><span><span class="co"># One average correlation per model and level of the factor `example`</span></span></span>
 <span class="r-in"><span><span class="co"># (the default: model and every varied setting)</span></span></span>
 <span class="r-in"><span><span class="fu">evaluate_correlations</span><span class="op">(</span><span class="va">joined</span>, llm_col <span class="op">=</span> <span class="st">"rating"</span>, criterion_col <span class="op">=</span> <span class="st">"gold_rating"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>          model      example correlation           se  ci_lower  ci_upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    gemma3:4b   no_example   0.8945528 0.0016910254 0.8910134 0.8980921</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    gemma3:4b lower_anchor   0.9233871 0.0009935638 0.9213075 0.9254666</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    gemma3:4b upper_anchor   0.8573551 0.0073669954 0.8419358 0.8727744</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    gemma3:4b both_anchors   0.8860846 0.0037249813 0.8782881 0.8938811</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5   gemma3:12b   no_example   0.8528291 0.0044795756 0.8434532 0.8622049</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6   gemma3:12b lower_anchor   0.9223769 0.0046328229 0.9126803 0.9320735</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7   gemma3:12b upper_anchor   0.9045288 0.0026092239 0.8990676 0.9099900</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8   gemma3:12b both_anchors   0.9141466 0.0028238360 0.9082362 0.9200570</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9  llama3.1:8b   no_example   0.7526460 0.0178505367 0.7152844 0.7900076</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10 llama3.1:8b lower_anchor   0.7106130 0.0203472607 0.6680256 0.7532003</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11 llama3.1:8b upper_anchor   0.7324645 0.0224303567 0.6855172 0.7794117</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12 llama3.1:8b both_anchors   0.6783881 0.0255568097 0.6248970 0.7318791</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>          model      example correlation          se  ci_lower  ci_upper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    gemma3:4b   no_example   0.8945528 0.001691025 0.8910134 0.8980921</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    gemma3:4b lower_anchor   0.8590241 0.002432732 0.8539323 0.8641158</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    gemma3:4b upper_anchor   0.9159391 0.003664473 0.9082693 0.9236089</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    gemma3:4b both_anchors   0.8768454 0.003186200 0.8701766 0.8835142</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5   gemma3:12b   no_example   0.8528291 0.004479576 0.8434532 0.8622049</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6   gemma3:12b lower_anchor   0.8952970 0.005288684 0.8842277 0.9063663</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7   gemma3:12b upper_anchor   0.9190705 0.002091487 0.9146930 0.9234481</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8   gemma3:12b both_anchors   0.8946862 0.005305094 0.8835825 0.9057898</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9  llama3.1:8b   no_example   0.7526460 0.017850537 0.7152844 0.7900076</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10 llama3.1:8b lower_anchor   0.7060760 0.029364182 0.6446161 0.7675360</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11 llama3.1:8b upper_anchor   0.7882464 0.023060965 0.7399792 0.8365135</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12 llama3.1:8b both_anchors   0.7160811 0.022922762 0.6681032 0.7640590</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    avg_ci_lower avg_ci_upper  n</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1     0.7483088    0.9578792 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2     0.8131553    0.9696770 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3     0.6699559    0.9422099 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4     0.7300927    0.9543470 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2     0.6720931    0.9430402 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     0.7965188    0.9666209 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4     0.7100066    0.9505111 20</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 5     0.6595742    0.9403826 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6     0.8114910    0.9692176 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7     0.7705763    0.9619740 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8     0.7922756    0.9659040 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6     0.7507058    0.9581234 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7     0.8033711    0.9679170 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8     0.7493775    0.9578714 20</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 9     0.4713237    0.8957433 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10    0.3990588    0.8761359 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11    0.4397574    0.8858705 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12    0.3482254    0.8602203 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10    0.3999020    0.8724114 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11    0.5420314    0.9108616 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12    0.4105924    0.8784081 20</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># One average correlation per model, averaged over the factor levels</span></span></span>
 <span class="r-in"><span><span class="fu">evaluate_correlations</span><span class="op">(</span><span class="va">joined</span>, llm_col <span class="op">=</span> <span class="st">"rating"</span>, criterion_col <span class="op">=</span> <span class="st">"gold_rating"</span>,</span></span>
 <span class="r-in"><span>                     group_by <span class="op">=</span> <span class="st">"model"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         model correlation          se  ci_lower  ci_upper avg_ci_lower</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   gemma3:4b   0.8903449 0.003367694 0.8836417 0.8970481    0.7403782</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  gemma3:12b   0.8984703 0.003560963 0.8913824 0.9055583    0.7584793</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 llama3.1:8b   0.7185279 0.011098193 0.6964375 0.7406183    0.4145913</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   gemma3:4b   0.8865903 0.002752683 0.8811113 0.8920694    0.7317318</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  gemma3:12b   0.8904707 0.003470698 0.8835624 0.8973789    0.7407572</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 llama3.1:8b   0.7407624 0.012161006 0.7165565 0.7649683    0.4559624</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   avg_ci_upper  n</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    0.9560283 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    0.9593695 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    0.8794925 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    0.9545129 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    0.9560736 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    0.8893561 20</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

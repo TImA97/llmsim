@@ -75,12 +75,12 @@ for the `n_out_of_range` column.
 ``` r
 # The example run used c(1, 9); reject the scale ends as well
 res <- apply_value_range(example_sim, list(rating = c(2, 8)))
-#> apply_value_range(): 151 values are outside the value range; set to NA, with the original value recorded in failure_reason.
+#> apply_value_range(): 114 values are outside the value range; set to NA, with the original value recorded in failure_reason.
 missingness_report(res, group_by = "model")
-#>         model    n n_na n_out_of_range na_rate flagged
-#> 1   gemma3:4b 1600   74             74 0.04625   FALSE
-#> 2  gemma3:12b 1600   50             50 0.03125   FALSE
-#> 3 llama3.1:8b 1600   30             30 0.01875   FALSE
+#>         model    n n_na n_out_of_range  na_rate flagged
+#> 1   gemma3:4b 1600   50             50 0.031250   FALSE
+#> 2  gemma3:12b 1600   47             47 0.029375   FALSE
+#> 3 llama3.1:8b 1600   19             19 0.011875   FALSE
 res$metadata$value_range
 #> $rating
 #> [1] 2 8

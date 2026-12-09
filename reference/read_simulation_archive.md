@@ -39,7 +39,7 @@ reading; open the archive with any archive program to see them.
 archive_file <- file.path(tempdir(), "my_study.tar.gz")
 archive_simulation(example_sim, archive_file)
 loaded <- read_simulation_archive(archive_file)
-#> Warning: Result was created with llmsim 0.1.0 and ellmer 0.5.0; installed are llmsim 0.1.1 and ellmer 0.5.2. Results of new calls may differ.
+#> Warning: Result was created with llmsim 0.1.1 and ellmer 0.5.0; installed are llmsim 0.1.1 and ellmer 0.5.2. Results of new calls may differ.
 loaded
 #> sim_result object
 #>   Number of conditions : 240
@@ -50,10 +50,10 @@ loaded
 #>   Factors:
 #>     example: 4 levels: no_example, lower_anchor, upper_anchor, both_anchors
 #>   Iterations           : 20
-#>   Total failed calls   : 3 of 4800 (0.1%); see failure_reason, failure_response
-#>     outside value_range: 3 of these 3
-#>   Duration             : 1699.9 seconds
-#>   Energy               : 0.0922 kWh
+#>   Total failed calls   : 2 of 4800 (0.0%); see failure_reason, failure_response
+#>     outside value_range: 2 of these 2
+#>   Duration             : 1689.2 seconds
+#>   Energy               : 0.0933 kWh
 
 if (FALSE) { # \dontrun{
 # Repeat the run with the same seeds (needs the models of the run)

@@ -82,7 +82,7 @@ open the archive with any archive program to see them.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">archive_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"my_study.tar.gz"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="archive_simulation.html">archive_simulation</a></span><span class="op">(</span><span class="va">example_sim</span>, <span class="va">archive_file</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">loaded</span> <span class="op">&lt;-</span> <span class="fu">read_simulation_archive</span><span class="op">(</span><span class="va">archive_file</span><span class="op">)</span></span></span>
-<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Result was created with llmsim 0.1.0 and ellmer 0.5.0; installed are llmsim 0.1.1 and ellmer 0.5.2. Results of new calls may differ.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Result was created with llmsim 0.1.1 and ellmer 0.5.0; installed are llmsim 0.1.1 and ellmer 0.5.2. Results of new calls may differ.</span>
 <span class="r-in"><span><span class="va">loaded</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> sim_result object</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Number of conditions : 240</span>
@@ -93,10 +93,10 @@ open the archive with any archive program to see them.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Factors:</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     example: 4 levels: no_example, lower_anchor, upper_anchor, both_anchors</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Iterations           : 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Total failed calls   : 3 of 4800 (0.1%); see failure_reason, failure_response</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     outside value_range: 3 of these 3</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Duration             : 1699.9 seconds</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   Energy               : 0.0922 kWh</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Total failed calls   : 2 of 4800 (0.0%); see failure_reason, failure_response</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     outside value_range: 2 of these 2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Duration             : 1689.2 seconds</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Energy               : 0.0933 kWh</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
 <span class="r-in"><span><span class="co"># Repeat the run with the same seeds (needs the models of the run)</span></span></span>

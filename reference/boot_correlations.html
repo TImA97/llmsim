@@ -268,79 +268,79 @@ same order; see <code><a href="boot_means.html">boot_means()</a></code>.</p>
 <span class="r-in"><span><span class="fu">boot_correlations</span><span class="op">(</span><span class="va">joined</span>, llm_col <span class="op">=</span> <span class="st">"rating"</span>, criterion_col <span class="op">=</span> <span class="st">"gold_rating"</span>,</span></span>
 <span class="r-in"><span>                  n_iter <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">20</span><span class="op">)</span>, repetitions <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>          model      example n_iter correlation           se  ci_lower  ci_upper</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1    gemma3:4b   no_example      1   0.8940629 0.0017679061 0.8903626 0.8977632</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2    gemma3:4b   no_example      5   0.8974614 0.0008813706 0.8956166 0.8993061</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3    gemma3:4b   no_example     20   0.8996068 0.0003889683 0.8987927 0.9004209</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4    gemma3:4b lower_anchor      1   0.9239568 0.0009064643 0.9220596 0.9258541</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5    gemma3:4b lower_anchor      5   0.9254682 0.0004300942 0.9245680 0.9263684</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6    gemma3:4b lower_anchor     20   0.9261114 0.0002912725 0.9255017 0.9267210</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7    gemma3:4b upper_anchor      1   0.8611973 0.0060376557 0.8485603 0.8738342</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8    gemma3:4b upper_anchor      5   0.8717170 0.0028392411 0.8657744 0.8776596</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9    gemma3:4b upper_anchor     20   0.8789211 0.0013886614 0.8760146 0.8818276</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10   gemma3:4b both_anchors      1   0.8848218 0.0034636003 0.8775724 0.8920712</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11   gemma3:4b both_anchors      5   0.8942010 0.0011786458 0.8917340 0.8966679</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12   gemma3:4b both_anchors     20   0.9004899 0.0009134179 0.8985781 0.9024017</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13  gemma3:12b   no_example      1   0.8498738 0.0024846961 0.8446732 0.8550743</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14  gemma3:12b   no_example      5   0.8651369 0.0017998309 0.8613698 0.8689040</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15  gemma3:12b   no_example     20   0.8704391 0.0008221336 0.8687183 0.8721598</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16  gemma3:12b lower_anchor      1   0.9293895 0.0029472940 0.9232207 0.9355583</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17  gemma3:12b lower_anchor      5   0.9362756 0.0014214830 0.9333004 0.9392508</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18  gemma3:12b lower_anchor     20   0.9379070 0.0007034124 0.9364347 0.9393793</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19  gemma3:12b upper_anchor      1   0.9042659 0.0042606634 0.8953483 0.9131836</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20  gemma3:12b upper_anchor      5   0.9175161 0.0017068108 0.9139437 0.9210885</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21  gemma3:12b upper_anchor     20   0.9168624 0.0007098818 0.9153766 0.9183482</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22  gemma3:12b both_anchors      1   0.9184993 0.0020488120 0.9142110 0.9227875</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23  gemma3:12b both_anchors      5   0.9236035 0.0011388072 0.9212199 0.9259870</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24  gemma3:12b both_anchors     20   0.9248742 0.0006004518 0.9236174 0.9261310</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 25 llama3.1:8b   no_example      1   0.7737210 0.0185361962 0.7349243 0.8125177</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 26 llama3.1:8b   no_example      5   0.8823184 0.0087492399 0.8640061 0.9006308</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 27 llama3.1:8b   no_example     20   0.8960204 0.0041358924 0.8873639 0.9046769</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 28 llama3.1:8b lower_anchor      1   0.7168706 0.0240637978 0.6665045 0.7672367</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 29 llama3.1:8b lower_anchor      5   0.8661595 0.0162470893 0.8321539 0.9001650</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 30 llama3.1:8b lower_anchor     20   0.9032806 0.0054330625 0.8919090 0.9146521</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 31 llama3.1:8b upper_anchor      1   0.7253626 0.0192859268 0.6849967 0.7657285</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 32 llama3.1:8b upper_anchor      5   0.8553601 0.0066583976 0.8414239 0.8692962</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 33 llama3.1:8b upper_anchor     20   0.8822768 0.0047663009 0.8723008 0.8922528</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 34 llama3.1:8b both_anchors      1   0.6679233 0.0240152448 0.6176589 0.7181878</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 35 llama3.1:8b both_anchors      5   0.8238430 0.0100620907 0.8027828 0.8449032</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 36 llama3.1:8b both_anchors     20   0.8653046 0.0045862407 0.8557054 0.8749037</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    gemma3:4b   no_example      1   0.8946328 0.0019763456 0.8904962 0.8987693</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2    gemma3:4b   no_example      5   0.8990723 0.0006598294 0.8976913 0.9004534</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3    gemma3:4b   no_example     20   0.8998070 0.0004446138 0.8988764 0.9007376</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4    gemma3:4b lower_anchor      1   0.8578746 0.0028860394 0.8518340 0.8639151</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5    gemma3:4b lower_anchor      5   0.8685115 0.0010989094 0.8662115 0.8708115</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6    gemma3:4b lower_anchor     20   0.8700210 0.0005038320 0.8689664 0.8710755</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7    gemma3:4b upper_anchor      1   0.9220289 0.0032055028 0.9153197 0.9287381</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8    gemma3:4b upper_anchor      5   0.9260195 0.0011688360 0.9235731 0.9284659</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9    gemma3:4b upper_anchor     20   0.9241247 0.0006083903 0.9228513 0.9253981</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10   gemma3:4b both_anchors      1   0.8762110 0.0031790740 0.8695571 0.8828649</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11   gemma3:4b both_anchors      5   0.8813049 0.0014106824 0.8783523 0.8842575</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12   gemma3:4b both_anchors     20   0.8835332 0.0005442186 0.8823942 0.8846723</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13  gemma3:12b   no_example      1   0.8531574 0.0034460097 0.8459449 0.8603700</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14  gemma3:12b   no_example      5   0.8647977 0.0014536633 0.8617551 0.8678402</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15  gemma3:12b   no_example     20   0.8705556 0.0006588567 0.8691766 0.8719346</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16  gemma3:12b lower_anchor      1   0.8968654 0.0052941258 0.8857847 0.9079461</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17  gemma3:12b lower_anchor      5   0.9082269 0.0020231734 0.9039923 0.9124614</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18  gemma3:12b lower_anchor     20   0.9089937 0.0009755332 0.9069519 0.9110355</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19  gemma3:12b upper_anchor      1   0.9186161 0.0020998118 0.9142211 0.9230111</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20  gemma3:12b upper_anchor      5   0.9245933 0.0011296163 0.9222290 0.9269576</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21  gemma3:12b upper_anchor     20   0.9264341 0.0004231093 0.9255485 0.9273197</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22  gemma3:12b both_anchors      1   0.8896141 0.0051409919 0.8788539 0.9003744</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23  gemma3:12b both_anchors      5   0.9115204 0.0021257868 0.9070710 0.9159697</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24  gemma3:12b both_anchors     20   0.9179820 0.0011180467 0.9156419 0.9203221</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25 llama3.1:8b   no_example      1   0.7361329 0.0223551397 0.6893430 0.7829227</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26 llama3.1:8b   no_example      5   0.8618712 0.0063262338 0.8486303 0.8751122</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27 llama3.1:8b   no_example     20   0.8935643 0.0051514223 0.8827822 0.9043463</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28 llama3.1:8b lower_anchor      1   0.6872163 0.0217858241 0.6416181 0.7328146</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29 llama3.1:8b lower_anchor      5   0.8657790 0.0080685354 0.8488914 0.8826667</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30 llama3.1:8b lower_anchor     20   0.9056397 0.0048939147 0.8953966 0.9158828</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31 llama3.1:8b upper_anchor      1   0.7966130 0.0152492804 0.7646959 0.8285301</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32 llama3.1:8b upper_anchor      5   0.8967066 0.0052039753 0.8858146 0.9075987</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33 llama3.1:8b upper_anchor     20   0.9287525 0.0023637452 0.9238051 0.9336999</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34 llama3.1:8b both_anchors      1   0.6822467 0.0170728983 0.6465127 0.7179807</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35 llama3.1:8b both_anchors      5   0.8511466 0.0093649325 0.8315455 0.8707476</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36 llama3.1:8b both_anchors     20   0.8965752 0.0046733381 0.8867938 0.9063566</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    boot_ci_lower boot_ci_upper  n</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.8759901     0.9030856 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      0.8902915     0.9047201 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3      0.8967899     0.9023434 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4      0.9190941     0.9321114 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 5      0.9230731     0.9297037 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 6      0.9235340     0.9281266 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 7      0.8017272     0.9023746 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 8      0.8521083     0.8926971 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 9      0.8697834     0.8886523 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 10     0.8643503     0.9161885 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 11     0.8868077     0.9025313 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 12     0.8937267     0.9075382 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 13     0.8298892     0.8652888 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 14     0.8460812     0.8738050 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 15     0.8631966     0.8762886 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 16     0.9059716     0.9465646 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 17     0.9240065     0.9488491 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 18     0.9330721     0.9440951 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 19     0.8817812     0.9390612 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 20     0.9051621     0.9319816 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 21     0.9119309     0.9222458 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 22     0.8996105     0.9332586 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 23     0.9169728     0.9342786 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 24     0.9199438     0.9293941 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 25     0.6279309     0.8893589 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 26     0.8078997     0.9360913 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 27     0.8662102     0.9193961 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 28     0.5206558     0.8426305 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 29     0.7052586     0.9458837 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 30     0.8503635     0.9410012 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 31     0.5749945     0.8590081 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 32     0.8154007     0.9117867 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 33     0.8342423     0.9142152 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 34     0.4042292     0.7834186 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 35     0.7411737     0.8941329 20</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 36     0.8278583     0.8976879 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.8749266     0.9060050 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      0.8942661     0.9040415 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3      0.8953307     0.9018694 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4      0.8375649     0.8784438 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5      0.8603321     0.8772725 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6      0.8677006     0.8750362 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7      0.8872508     0.9370966 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8      0.9158141     0.9337697 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9      0.9194090     0.9291671 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10     0.8529143     0.8956117 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 11     0.8701135     0.8930058 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12     0.8782531     0.8871043 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 13     0.8277837     0.8812912 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 14     0.8552902     0.8765030 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 15     0.8650088     0.8751909 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 16     0.8455841     0.9223733 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 17     0.8903406     0.9218942 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 18     0.9007182     0.9149352 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19     0.9015670     0.9325549 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 20     0.9159538     0.9335694 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 21     0.9230656     0.9291058 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 22     0.8519742     0.9256322 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 23     0.8946386     0.9256301 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 24     0.9092443     0.9269725 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 25     0.5173058     0.8640725 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26     0.8176329     0.9165269 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 27     0.8472781     0.9242015 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 28     0.4882920     0.8078981 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 29     0.7997573     0.9236647 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 30     0.8632612     0.9378613 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31     0.6706290     0.8929730 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 32     0.8518726     0.9323421 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 33     0.9083339     0.9448069 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 34     0.5252271     0.7677315 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 35     0.7670960     0.9143518 20</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 36     0.8604048     0.9291827 20</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

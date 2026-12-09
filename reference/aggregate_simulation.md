@@ -230,34 +230,34 @@ head(aggregate_simulation(example_sim))
 head(aggregate_simulation(example_sim, group_by = "item"))
 #> aggregate_simulation(): confidence intervals are kept within the value range of the run (rating: 1 to 9). Set ci_lower_bound and ci_upper_bound to other numbers, or to NULL for no limit.
 #>   item_id rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1       1      240   2.070833 0.07009107        1.932758        2.208909
-#> 2       2      240   4.062500 0.10480627        3.856038        4.268962
-#> 3       3      240   6.700000 0.04581510        6.609747        6.790253
-#> 4       4      239   5.523013 0.09502437        5.335816        5.710209
-#> 5       5      240   5.625000 0.07401727        5.479190        5.770810
-#> 6       6      240   4.133333 0.06571850        4.003872        4.262795
+#> 1       1      240   2.391667 0.08194627        2.230237        2.553096
+#> 2       2      240   3.937500 0.09703255        3.746352        4.128648
+#> 3       3      240   6.850000 0.03701747        6.777078        6.922922
+#> 4       4      240   5.079167 0.11027225        4.861937        5.296396
+#> 5       5      240   5.308333 0.09082599        5.129412        5.487255
+#> 6       6      240   4.283333 0.07288790        4.139749        4.426918
 
 # Mean rating per model; the CI stays within the value range of the
 # run (1 to 9). NULL removes the limits.
 aggregate_simulation(example_sim, group_by = "model")
 #> aggregate_simulation(): confidence intervals are kept within the value range of the run (rating: 1 to 9). Set ci_lower_bound and ci_upper_bound to other numbers, or to NULL for no limit.
 #>         model rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1   gemma3:4b     1600   4.588750 0.05226049        4.486244        4.691256
-#> 2  gemma3:12b     1600   4.849375 0.04901588        4.753233        4.945517
-#> 3 llama3.1:8b     1597   5.608641 0.04692512        5.516600        5.700683
+#> 1   gemma3:4b     1600    4.52750 0.05147447        4.426535        4.628465
+#> 2  gemma3:12b     1600    4.92375 0.04957093        4.826519        5.020981
+#> 3 llama3.1:8b     1598    5.62766 0.04509414        5.539210        5.716110
 aggregate_simulation(example_sim, group_by = "model",
                      ci_lower_bound = NULL, ci_upper_bound = NULL)
 #>         model rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1   gemma3:4b     1600   4.588750 0.05226049        4.486244        4.691256
-#> 2  gemma3:12b     1600   4.849375 0.04901588        4.753233        4.945517
-#> 3 llama3.1:8b     1597   5.608641 0.04692512        5.516600        5.700683
+#> 1   gemma3:4b     1600    4.52750 0.05147447        4.426535        4.628465
+#> 2  gemma3:12b     1600    4.92375 0.04957093        4.826519        5.020981
+#> 3 llama3.1:8b     1598    5.62766 0.04509414        5.539210        5.716110
 
 # Share of ratings above 5, as a one-sided formula (data is x; NAs are
 # removed before the call), with SE and CI from the bootstrap
 aggregate_simulation(example_sim, group_by = "model", fun = ~ mean(x > 5),
                      boot = TRUE, repetitions = 200)
 #>         model rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1   gemma3:4b     1600  0.4843750 0.01259382       0.4543594       0.5037656
-#> 2  gemma3:12b     1600  0.4706250 0.01216933       0.4437187       0.4919219
-#> 3 llama3.1:8b     1597  0.5416406 0.01198529       0.5196306       0.5624296
+#> 1   gemma3:4b     1600  0.4575000 0.01269864       0.4293594       0.4818906
+#> 2  gemma3:12b     1600  0.4862500 0.01235401       0.4587344       0.5075000
+#> 3 llama3.1:8b     1598  0.5550688 0.01156819       0.5300219       0.5751095
 ```

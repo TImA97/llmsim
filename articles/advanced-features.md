@@ -382,12 +382,12 @@ you decided on later:
 
 # The example run already used c(1, 9); a stricter range rejects more answers
 stricter <- apply_value_range(results, list(rating = c(2, 8)))
-#> apply_value_range(): 151 values are outside the value range; set to NA, with the original value recorded in failure_reason.
+#> apply_value_range(): 114 values are outside the value range; set to NA, with the original value recorded in failure_reason.
 missingness_report(stricter, group_by = "model")   # column n_out_of_range
-#>         model    n n_na n_out_of_range na_rate flagged
-#> 1   gemma3:4b 1600   74             74 0.04625   FALSE
-#> 2  gemma3:12b 1600   50             50 0.03125   FALSE
-#> 3 llama3.1:8b 1600   30             30 0.01875   FALSE
+#>         model    n n_na n_out_of_range  na_rate flagged
+#> 1   gemma3:4b 1600   50             50 0.031250   FALSE
+#> 2  gemma3:12b 1600   47             47 0.029375   FALSE
+#> 3 llama3.1:8b 1600   19             19 0.011875   FALSE
 ```
 
 [`apply_value_range()`](https://tima97.github.io/llmsim/reference/apply_value_range.md)
@@ -593,7 +593,7 @@ archive_simulation(results, path = archive_file)
 
 # Reload it later or on another machine
 loaded <- read_simulation_archive(archive_file)
-#> Warning: Result was created with llmsim 0.1.0 and ellmer 0.5.0; installed are llmsim 0.1.1 and
+#> Warning: Result was created with llmsim 0.1.1 and ellmer 0.5.0; installed are llmsim 0.1.1 and
 #> ellmer 0.5.2. Results of new calls may differ.
 loaded
 #> sim_result object
@@ -605,10 +605,10 @@ loaded
 #>   Factors:
 #>     example: 4 levels: no_example, lower_anchor, upper_anchor, both_anchors
 #>   Iterations           : 20
-#>   Total failed calls   : 3 of 4800 (0.1%); see failure_reason, failure_response
-#>     outside value_range: 3 of these 3
-#>   Duration             : 1699.9 seconds
-#>   Energy               : 0.0922 kWh
+#>   Total failed calls   : 2 of 4800 (0.0%); see failure_reason, failure_response
+#>     outside value_range: 2 of these 2
+#>   Duration             : 1689.2 seconds
+#>   Energy               : 0.0933 kWh
 ```
 
 The archive contains: - The full `sim_result` object (as `.rds`) - Call
@@ -710,85 +710,85 @@ cost_summary(results)
 #> Cost summary
 #>   group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b               1,600            0     16,048      14,400          NA         NA     0.0214kWh     399.0s      0.2s
-#>   gemma3:12b              1,600            0     16,048      26,639          NA         NA     0.0478kWh     632.8s      0.4s
-#>   llama3.1:8b             1,600            0      3,848      15,330          NA         NA     0.0229kWh     386.9s      0.2s
-#>   Total                   4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b               1,600            0     16,088      14,400          NA         NA     0.0220kWh     403.2s      0.3s
+#>   gemma3:12b              1,600            0     16,088      27,774          NA         NA     0.0486kWh     633.1s      0.4s
+#>   llama3.1:8b             1,600            0      3,850      15,476          NA         NA     0.0227kWh     385.1s      0.2s
+#>   Total                   4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   2x                      9,600            0     71,888     112,738          NA         NA     0.1843kWh    2837.4s      0.3s
-#>   5x                     24,000            0    179,720     281,845          NA         NA     0.4608kWh    7093.4s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
+#>   2x                      9,600            0     72,052     115,300          NA         NA     0.1866kWh    2842.8s      0.3s
+#>   5x                     24,000            0    180,130     288,250          NA         NA     0.4664kWh    7107.1s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 
 # Group by model and experimental factor
 cost_summary(results, group_by = c("model", "example"))
 #> Cost summary
 #>   group                       n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b / no_example          400            0      3,632       3,600          NA         NA     0.0054kWh     103.6s      0.3s
-#>   gemma3:4b / lower_anchor        400            0      4,012       3,600          NA         NA     0.0052kWh      97.4s      0.2s
-#>   gemma3:4b / upper_anchor        400            0      4,012       3,600          NA         NA     0.0053kWh      98.2s      0.2s
-#>   gemma3:4b / both_anchors        400            0      4,392       3,600          NA         NA     0.0055kWh      99.7s      0.2s
-#>   gemma3:12b / no_example         400            0      3,632       6,657          NA         NA     0.0127kWh     174.2s      0.4s
-#>   gemma3:12b / lower_anchor       400            0      4,012       6,880          NA         NA     0.0120kWh     157.1s      0.4s
-#>   gemma3:12b / upper_anchor       400            0      4,012       6,202          NA         NA     0.0112kWh     146.6s      0.4s
-#>   gemma3:12b / both_anchors       400            0      4,392       6,900          NA         NA     0.0119kWh     155.0s      0.4s
-#>   llama3.1:8b / no_example        400            0        984       3,708          NA         NA     0.0058kWh      99.5s      0.2s
-#>   llama3.1:8b / lower_anchor      400            0        955       3,801          NA         NA     0.0057kWh      95.8s      0.2s
-#>   llama3.1:8b / upper_anchor      400            0        945       3,974          NA         NA     0.0057kWh      96.4s      0.2s
-#>   llama3.1:8b / both_anchors      400            0        964       3,847          NA         NA     0.0056kWh      95.3s      0.2s
-#>   Total                         4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b / no_example          400            0      3,632       3,600          NA         NA     0.0055kWh     102.5s      0.3s
+#>   gemma3:4b / lower_anchor        400            0      4,032       3,600          NA         NA     0.0054kWh      99.4s      0.2s
+#>   gemma3:4b / upper_anchor        400            0      4,012       3,600          NA         NA     0.0055kWh     100.2s      0.3s
+#>   gemma3:4b / both_anchors        400            0      4,412       3,600          NA         NA     0.0055kWh     101.1s      0.3s
+#>   gemma3:12b / no_example         400            0      3,632       6,657          NA         NA     0.0121kWh     155.4s      0.4s
+#>   gemma3:12b / lower_anchor       400            0      4,032       7,253          NA         NA     0.0126kWh     163.4s      0.4s
+#>   gemma3:12b / upper_anchor       400            0      4,012       6,511          NA         NA     0.0114kWh     150.9s      0.4s
+#>   gemma3:12b / both_anchors       400            0      4,412       7,353          NA         NA     0.0125kWh     163.3s      0.4s
+#>   llama3.1:8b / no_example        400            0        984       3,708          NA         NA     0.0057kWh      95.7s      0.2s
+#>   llama3.1:8b / lower_anchor      400            0        956       4,046          NA         NA     0.0057kWh      96.5s      0.2s
+#>   llama3.1:8b / upper_anchor      400            0        945       3,792          NA         NA     0.0056kWh      95.9s      0.2s
+#>   llama3.1:8b / both_anchors      400            0        965       3,930          NA         NA     0.0058kWh      96.9s      0.2s
+#>   Total                         4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   2x                      9,600            0     71,888     112,738          NA         NA     0.1843kWh    2837.4s      0.3s
-#>   5x                     24,000            0    179,720     281,845          NA         NA     0.4608kWh    7093.4s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
+#>   2x                      9,600            0     72,052     115,300          NA         NA     0.1866kWh    2842.8s      0.3s
+#>   5x                     24,000            0    180,130     288,250          NA         NA     0.4664kWh    7107.1s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 
 # Custom extrapolation factors
 cost_summary(results, extrapolate = c(3, 10, 20))
 #> Cost summary
 #>   group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b               1,600            0     16,048      14,400          NA         NA     0.0214kWh     399.0s      0.2s
-#>   gemma3:12b              1,600            0     16,048      26,639          NA         NA     0.0478kWh     632.8s      0.4s
-#>   llama3.1:8b             1,600            0      3,848      15,330          NA         NA     0.0229kWh     386.9s      0.2s
-#>   Total                   4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b               1,600            0     16,088      14,400          NA         NA     0.0220kWh     403.2s      0.3s
+#>   gemma3:12b              1,600            0     16,088      27,774          NA         NA     0.0486kWh     633.1s      0.4s
+#>   llama3.1:8b             1,600            0      3,850      15,476          NA         NA     0.0227kWh     385.1s      0.2s
+#>   Total                   4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   3x                     14,400            0    107,832     169,107          NA         NA     0.2765kWh    4256.1s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
-#>   20x                    96,000            0    718,880   1,127,380          NA         NA     1.8432kWh   28373.7s      0.3s
+#>   3x                     14,400            0    108,078     172,950          NA         NA     0.2798kWh    4264.2s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
+#>   20x                    96,000            0    720,520   1,153,000          NA         NA     1.8656kWh   28428.2s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 
 # Skip extrapolation
 cost_summary(results, extrapolate = NULL)
 #> Cost summary
 #>   group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b               1,600            0     16,048      14,400          NA         NA     0.0214kWh     399.0s      0.2s
-#>   gemma3:12b              1,600            0     16,048      26,639          NA         NA     0.0478kWh     632.8s      0.4s
-#>   llama3.1:8b             1,600            0      3,848      15,330          NA         NA     0.0229kWh     386.9s      0.2s
-#>   Total                   4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b               1,600            0     16,088      14,400          NA         NA     0.0220kWh     403.2s      0.3s
+#>   gemma3:12b              1,600            0     16,088      27,774          NA         NA     0.0486kWh     633.1s      0.4s
+#>   llama3.1:8b             1,600            0      3,850      15,476          NA         NA     0.0227kWh     385.1s      0.2s
+#>   Total                   4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 ```
 
 The output includes: - Per-group call counts, token usage
@@ -825,12 +825,12 @@ by
 
 head(results$metadata$energy_blocks)
 #>   block     model first_call last_call n_calls  seconds   energy_kwh
-#> 1     1 gemma3:4b          1        50      50 21.55019 0.0009310695
-#> 2     2 gemma3:4b         51       100      50 13.92010 0.0006422946
-#> 3     3 gemma3:4b        101       150      50 12.91254 0.0006096704
-#> 4     4 gemma3:4b        151       200      50 13.66446 0.0006364598
-#> 5     5 gemma3:4b        201       250      50 13.67655 0.0006381566
-#> 6     6 gemma3:4b        251       300      50 13.59177 0.0006296080
+#> 1     1 gemma3:4b          1        50      50 15.95941 0.0007420252
+#> 2     2 gemma3:4b         51       100      50 13.83091 0.0006625178
+#> 3     3 gemma3:4b        101       150      50 14.01455 0.0006681571
+#> 4     4 gemma3:4b        151       200      50 13.74028 0.0006570951
+#> 5     5 gemma3:4b        201       250      50 15.12846 0.0007188563
+#> 6     6 gemma3:4b        251       300      50 13.92563 0.0006828239
 ```
 
 How energy is measured: codecarbon needs about 1.5 seconds to measure a
@@ -932,11 +932,11 @@ results$metadata$factor_mappings
 #> 2 lower_anchor
 #> 3 upper_anchor
 #> 4 both_anchors
-#>                                                                                                                                                   level
-#> 1                                                                                                                                                      
-#> 2                                                                            Examples of words that would get a rating of 1 are grain, dull, and rest. 
-#> 3                                                                           Examples of words that would get a rating of 9 are gun, lover, and thrill. 
-#> 4 Examples of words that would get a rating of 1 are grain, dull, and rest. Examples of words that would get a rating of 9 are gun, lover, and thrill.
+#>                                                                                                                                                                level
+#> 1                                                                                                                                                                   
+#> 2                                                                                    Examples of words that would get a rating of 1 are pedophile, AIDS, and wreck. 
+#> 3                                                                                Examples of words that would get a rating of 9 are vacation, fantastic, and laugh. 
+#> 4 Examples of words that would get a rating of 1 are pedophile, AIDS, and wreck. Examples of words that would get a rating of 9 are vacation, fantastic, and laugh.
 ```
 
 ## Provider Configuration

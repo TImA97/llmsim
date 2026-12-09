@@ -111,12 +111,12 @@ during the run; <code><a href="missingness_report.html">missingness_report()</a>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># The example run used c(1, 9); reject the scale ends as well</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">apply_value_range</span><span class="op">(</span><span class="va">example_sim</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>rating <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">8</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> apply_value_range(): 151 values are outside the value range; set to NA, with the original value recorded in failure_reason.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> apply_value_range(): 114 values are outside the value range; set to NA, with the original value recorded in failure_reason.</span>
 <span class="r-in"><span><span class="fu"><a href="missingness_report.html">missingness_report</a></span><span class="op">(</span><span class="va">res</span>, group_by <span class="op">=</span> <span class="st">"model"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         model    n n_na n_out_of_range na_rate flagged</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1   gemma3:4b 1600   74             74 0.04625   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2  gemma3:12b 1600   50             50 0.03125   FALSE</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3 llama3.1:8b 1600   30             30 0.01875   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         model    n n_na n_out_of_range  na_rate flagged</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1   gemma3:4b 1600   50             50 0.031250   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  gemma3:12b 1600   47             47 0.029375   FALSE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3 llama3.1:8b 1600   19             19 0.011875   FALSE</span>
 <span class="r-in"><span><span class="va">res</span><span class="op">$</span><span class="va">metadata</span><span class="op">$</span><span class="va">value_range</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $rating</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2 8</span>

@@ -54,11 +54,11 @@ joined <- join_criterion(example_sim, example_criterion,
 evaluate_correlations(joined, llm_col = "rating",
                      criterion_col = "gold_rating", group_by = "model")
 #>         model correlation          se  ci_lower  ci_upper avg_ci_lower
-#> 1   gemma3:4b   0.8903449 0.003367694 0.8836417 0.8970481    0.7403782
-#> 2  gemma3:12b   0.8984703 0.003560963 0.8913824 0.9055583    0.7584793
-#> 3 llama3.1:8b   0.7185279 0.011098193 0.6964375 0.7406183    0.4145913
+#> 1   gemma3:4b   0.8865903 0.002752683 0.8811113 0.8920694    0.7317318
+#> 2  gemma3:12b   0.8904707 0.003470698 0.8835624 0.8973789    0.7407572
+#> 3 llama3.1:8b   0.7407624 0.012161006 0.7165565 0.7649683    0.4559624
 #>   avg_ci_upper  n
-#> 1    0.9560283 20
-#> 2    0.9593695 20
-#> 3    0.8794925 20
+#> 1    0.9545129 20
+#> 2    0.9560736 20
+#> 3    0.8893561 20
 ```

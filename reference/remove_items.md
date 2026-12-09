@@ -87,8 +87,8 @@ res                                # still prints and analyzes
 #>   Factors:
 #>     example: 4 levels: no_example, lower_anchor, upper_anchor, both_anchors
 #>   Iterations           : 20
-#>   Total failed calls   : 3 of 4800 (0.1%); see failure_reason, failure_response
-#>     outside value_range: 3 of these 3
-#>   Duration             : 1699.9 seconds
-#>   Energy               : 0.0922 kWh
+#>   Total failed calls   : 2 of 4800 (0.0%); see failure_reason, failure_response
+#>     outside value_range: 2 of these 2
+#>   Duration             : 1689.2 seconds
+#>   Energy               : 0.0933 kWh
 ```

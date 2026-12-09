@@ -308,19 +308,19 @@ print(results)
 #>   Factors:
 #>     example: 4 levels: no_example, lower_anchor, upper_anchor, both_anchors
 #>   Iterations           : 20
-#>   Total failed calls   : 3 of 4800 (0.1%); see failure_reason, failure_response
-#>     outside value_range: 3 of these 3
-#>   Duration             : 1699.9 seconds
-#>   Energy               : 0.0922 kWh
+#>   Total failed calls   : 2 of 4800 (0.0%); see failure_reason, failure_response
+#>     outside value_range: 2 of these 2
+#>   Duration             : 1689.2 seconds
+#>   Energy               : 0.0933 kWh
 summary(results)
 #> Summary of simulation
 #> ---------------------
-#>   Package   : llmsim 0.1.0; ellmer 0.5.0
+#>   Package   : llmsim 0.1.1; ellmer 0.5.0
 #>   R         : R version 4.6.2 (2026-10-29)
 #>   Server    : ollama 0.40.16: all 3 models
-#>   Run       : 2026-12-02 09:58:26 to 2026-12-02 10:26:45
-#>   Duration  : 1699.9 seconds
-#>   Energy    : 0.0922 kWh
+#>   Run       : 2026-12-09 17:24:20 to 2026-12-09 17:52:29
+#>   Duration  : 1689.2 seconds
+#>   Energy    : 0.0933 kWh
 #>   Items     : 20
 #>   Iterations: 20
 #>   Models    : gemma3:4b, gemma3:12b, llama3.1:8b
@@ -330,7 +330,6 @@ summary(results)
 #> Missingness report:
 #>        model      example   n n_na n_out_of_range na_rate flagged
 #>  llama3.1:8b   no_example 400    1              1   0.002   FALSE
-#>  llama3.1:8b lower_anchor 400    1              1   0.002   FALSE
 #>  llama3.1:8b both_anchors 400    1              1   0.002   FALSE
 #>    gemma3:4b   no_example 400    0              0   0.000   FALSE
 #>    gemma3:4b lower_anchor 400    0              0   0.000   FALSE
@@ -340,29 +339,30 @@ summary(results)
 #>   gemma3:12b lower_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b upper_anchor 400    0              0   0.000   FALSE
 #>   gemma3:12b both_anchors 400    0              0   0.000   FALSE
+#>  llama3.1:8b lower_anchor 400    0              0   0.000   FALSE
 #>  llama3.1:8b upper_anchor 400    0              0   0.000   FALSE
 #> 
-#> Values outside value_range: 3 of 4800 calls (0.1%)
+#> Values outside value_range: 2 of 4800 calls (0.0%)
 #> 
 #> Summary statistics (across all items):
 #>   column      mean  med   sd   se       95% CI 
-#>   rating      5.02 5.00 2.02 0.03 [4.96, 5.07] 
+#>   rating      5.03 5.00 2.00 0.03 [4.97, 5.08] 
 #> 
 #> Per-factor breakdowns:
 #> 
 #>   Factor: model (3 levels)
 #>     column      level        mean  med   sd   se       95% CI 
-#>     rating      gemma3:4b    4.59 4.00 2.09 0.05 [4.49, 4.69] 
-#>     rating      gemma3:12b   4.85 5.00 1.96 0.05 [4.75, 4.95] 
-#>     rating      llama3.1:8b  5.61 6.00 1.88 0.05 [5.52, 5.70] 
+#>     rating      gemma3:4b    4.53 3.00 2.06 0.05 [4.43, 4.63] 
+#>     rating      gemma3:12b   4.92 5.00 1.98 0.05 [4.83, 5.02] 
+#>     rating      llama3.1:8b  5.63 6.00 1.80 0.05 [5.54, 5.72] 
 #> 
 #> 
 #>   Factor: example (4 levels)
 #>     column      level         mean  med   sd   se       95% CI 
 #>     rating      no_example    5.21 6.00 2.04 0.06 [5.10, 5.33] 
-#>     rating      lower_anchor  5.19 6.00 2.06 0.06 [5.07, 5.30] 
-#>     rating      upper_anchor  4.76 5.00 1.97 0.06 [4.65, 4.87] 
-#>     rating      both_anchors  4.90 5.00 2.00 0.06 [4.79, 5.02] 
+#>     rating      lower_anchor  5.30 6.00 1.86 0.05 [5.20, 5.41] 
+#>     rating      upper_anchor  4.51 4.00 2.10 0.06 [4.39, 4.62] 
+#>     rating      both_anchors  5.09 6.00 1.92 0.06 [4.98, 5.19] 
 #> 
 #> 
 #> Slimmed factors (text that was abbreviated to shorter labels):
@@ -401,28 +401,21 @@ table(results$data$failure_reason, useNA = "ifany")
 #> 
 #> Field 'rating': -5 is outside the value range 1 to 9 
 #>                                                    1 
-#> Field 'rating': -8 is outside the value range 1 to 9 
-#>                                                    1 
 #> Field 'rating': -9 is outside the value range 1 to 9 
 #>                                                    1 
 #>                                                 <NA> 
-#>                                                 4797
+#>                                                 4798
 
 # What did the model actually answer when its response could not be used?
 failed <- results$data[!is.na(results$data$failure_reason), ]
 head(failed[, c("model", "failure_reason", "failure_response")])
-#>            model                                       failure_reason
-#> 3455 llama3.1:8b Field 'rating': -9 is outside the value range 1 to 9
-#> 3680 llama3.1:8b Field 'rating': -8 is outside the value range 1 to 9
-#> 4632 llama3.1:8b Field 'rating': -5 is outside the value range 1 to 9
-#>                             failure_response
-#> 3455            {\n\n"rating"\n\n   :-9\n\n}
-#> 3680 {\n\n   \t                "rating" :-8}
-#> 4632                  {\n\n"rating" :-5\n\n}
+#>            model                                       failure_reason             failure_response
+#> 3455 llama3.1:8b Field 'rating': -9 is outside the value range 1 to 9 {\n\n"rating"\n\n   :-9\n\n}
+#> 4632 llama3.1:8b Field 'rating': -5 is outside the value range 1 to 9       {\n\n"rating" :-5\n\n}
 ```
 
 In the example run, no call failed for technical reasons, but
-`llama3.1:8b` answered three times with a negative number (e.g. `-9`).
+`llama3.1:8b` answered twice with a negative number (`-5` and `-9`).
 `value_range` rejected these answers: their `rating` is `NA`,
 `failure_reason` gives the value, and `failure_response` shows the
 model’s answer as it arrived.
@@ -447,68 +440,68 @@ cost_summary(results)
 #> Cost summary
 #>   group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b               1,600            0     16,048      14,400          NA         NA     0.0214kWh     399.0s      0.2s
-#>   gemma3:12b              1,600            0     16,048      26,639          NA         NA     0.0478kWh     632.8s      0.4s
-#>   llama3.1:8b             1,600            0      3,848      15,330          NA         NA     0.0229kWh     386.9s      0.2s
-#>   Total                   4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b               1,600            0     16,088      14,400          NA         NA     0.0220kWh     403.2s      0.3s
+#>   gemma3:12b              1,600            0     16,088      27,774          NA         NA     0.0486kWh     633.1s      0.4s
+#>   llama3.1:8b             1,600            0      3,850      15,476          NA         NA     0.0227kWh     385.1s      0.2s
+#>   Total                   4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   2x                      9,600            0     71,888     112,738          NA         NA     0.1843kWh    2837.4s      0.3s
-#>   5x                     24,000            0    179,720     281,845          NA         NA     0.4608kWh    7093.4s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
+#>   2x                      9,600            0     72,052     115,300          NA         NA     0.1866kWh    2842.8s      0.3s
+#>   5x                     24,000            0    180,130     288,250          NA         NA     0.4664kWh    7107.1s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 cost_summary(results, group_by = c("model", "example"))
 #> Cost summary
 #>   group                       n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b / no_example          400            0      3,632       3,600          NA         NA     0.0054kWh     103.6s      0.3s
-#>   gemma3:4b / lower_anchor        400            0      4,012       3,600          NA         NA     0.0052kWh      97.4s      0.2s
-#>   gemma3:4b / upper_anchor        400            0      4,012       3,600          NA         NA     0.0053kWh      98.2s      0.2s
-#>   gemma3:4b / both_anchors        400            0      4,392       3,600          NA         NA     0.0055kWh      99.7s      0.2s
-#>   gemma3:12b / no_example         400            0      3,632       6,657          NA         NA     0.0127kWh     174.2s      0.4s
-#>   gemma3:12b / lower_anchor       400            0      4,012       6,880          NA         NA     0.0120kWh     157.1s      0.4s
-#>   gemma3:12b / upper_anchor       400            0      4,012       6,202          NA         NA     0.0112kWh     146.6s      0.4s
-#>   gemma3:12b / both_anchors       400            0      4,392       6,900          NA         NA     0.0119kWh     155.0s      0.4s
-#>   llama3.1:8b / no_example        400            0        984       3,708          NA         NA     0.0058kWh      99.5s      0.2s
-#>   llama3.1:8b / lower_anchor      400            0        955       3,801          NA         NA     0.0057kWh      95.8s      0.2s
-#>   llama3.1:8b / upper_anchor      400            0        945       3,974          NA         NA     0.0057kWh      96.4s      0.2s
-#>   llama3.1:8b / both_anchors      400            0        964       3,847          NA         NA     0.0056kWh      95.3s      0.2s
-#>   Total                         4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b / no_example          400            0      3,632       3,600          NA         NA     0.0055kWh     102.5s      0.3s
+#>   gemma3:4b / lower_anchor        400            0      4,032       3,600          NA         NA     0.0054kWh      99.4s      0.2s
+#>   gemma3:4b / upper_anchor        400            0      4,012       3,600          NA         NA     0.0055kWh     100.2s      0.3s
+#>   gemma3:4b / both_anchors        400            0      4,412       3,600          NA         NA     0.0055kWh     101.1s      0.3s
+#>   gemma3:12b / no_example         400            0      3,632       6,657          NA         NA     0.0121kWh     155.4s      0.4s
+#>   gemma3:12b / lower_anchor       400            0      4,032       7,253          NA         NA     0.0126kWh     163.4s      0.4s
+#>   gemma3:12b / upper_anchor       400            0      4,012       6,511          NA         NA     0.0114kWh     150.9s      0.4s
+#>   gemma3:12b / both_anchors       400            0      4,412       7,353          NA         NA     0.0125kWh     163.3s      0.4s
+#>   llama3.1:8b / no_example        400            0        984       3,708          NA         NA     0.0057kWh      95.7s      0.2s
+#>   llama3.1:8b / lower_anchor      400            0        956       4,046          NA         NA     0.0057kWh      96.5s      0.2s
+#>   llama3.1:8b / upper_anchor      400            0        945       3,792          NA         NA     0.0056kWh      95.9s      0.2s
+#>   llama3.1:8b / both_anchors      400            0        965       3,930          NA         NA     0.0058kWh      96.9s      0.2s
+#>   Total                         4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   2x                      9,600            0     71,888     112,738          NA         NA     0.1843kWh    2837.4s      0.3s
-#>   5x                     24,000            0    179,720     281,845          NA         NA     0.4608kWh    7093.4s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
+#>   2x                      9,600            0     72,052     115,300          NA         NA     0.1866kWh    2842.8s      0.3s
+#>   5x                     24,000            0    180,130     288,250          NA         NA     0.4664kWh    7107.1s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 cost_summary(results, extrapolate = c(3, 10, 20))
 #> Cost summary
 #>   group                 n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   gemma3:4b               1,600            0     16,048      14,400          NA         NA     0.0214kWh     399.0s      0.2s
-#>   gemma3:12b              1,600            0     16,048      26,639          NA         NA     0.0478kWh     632.8s      0.4s
-#>   llama3.1:8b             1,600            0      3,848      15,330          NA         NA     0.0229kWh     386.9s      0.2s
-#>   Total                   4,800            0     35,944      56,369          NA         NA     0.0922kWh    1418.7s      0.3s
+#>   gemma3:4b               1,600            0     16,088      14,400          NA         NA     0.0220kWh     403.2s      0.3s
+#>   gemma3:12b              1,600            0     16,088      27,774          NA         NA     0.0486kWh     633.1s      0.4s
+#>   llama3.1:8b             1,600            0      3,850      15,476          NA         NA     0.0227kWh     385.1s      0.2s
+#>   Total                   4,800            0     36,026      57,650          NA         NA     0.0933kWh    1421.4s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
 #> Extrapolated costs (Total x factor)
 #>   factor                n_calls  n_with_cost  tokens_in  tokens_out  total_cost  mean_cost  total_energy  total_dur  mean_dur
 #> -----------------------------------------------------------------------------------------------------------------------------
-#>   3x                     14,400            0    107,832     169,107          NA         NA     0.2765kWh    4256.1s      0.3s
-#>   10x                    48,000            0    359,440     563,690          NA         NA     0.9216kWh   14186.9s      0.3s
-#>   20x                    96,000            0    718,880   1,127,380          NA         NA     1.8432kWh   28373.7s      0.3s
+#>   3x                     14,400            0    108,078     172,950          NA         NA     0.2798kWh    4264.2s      0.3s
+#>   10x                    48,000            0    360,260     576,500          NA         NA     0.9328kWh   14214.1s      0.3s
+#>   20x                    96,000            0    720,520   1,153,000          NA         NA     1.8656kWh   28428.2s      0.3s
 #> -----------------------------------------------------------------------------------------------------------------------------
 #> 
-#> Wall-clock time: 1699.9 seconds
+#> Wall-clock time: 1689.2 seconds
 ```
 
 ## Aggregate Results
@@ -526,43 +519,43 @@ confidence interval, and the count of non-missing observations.
 aggregate_simulation(results, group_by = "item")
 #> aggregate_simulation(): confidence intervals are kept within the value range of the run (rating: 1 to 9). Set ci_lower_bound and ci_upper_bound to other numbers, or to NULL for no limit.
 #>    item_id rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1        1      240   2.070833 0.07009107        1.932758        2.208909
-#> 2        2      240   4.062500 0.10480627        3.856038        4.268962
-#> 3        3      240   6.700000 0.04581510        6.609747        6.790253
-#> 4        4      239   5.523013 0.09502437        5.335816        5.710209
-#> 5        5      240   5.625000 0.07401727        5.479190        5.770810
-#> 6        6      240   4.133333 0.06571850        4.003872        4.262795
-#> 7        7      240   6.800000 0.04306914        6.715156        6.884844
-#> 8        8      240   2.450000 0.10491745        2.243319        2.656681
-#> 9        9      240   3.604167 0.06903850        3.468165        3.740168
-#> 10      10      240   2.870833 0.06508709        2.742616        2.999051
-#> 11      11      240   6.770833 0.05761349        6.657338        6.884328
-#> 12      12      239   5.322176 0.06968166        5.184904        5.459447
-#> 13      13      239   5.343096 0.06759077        5.209944        5.476249
-#> 14      14      240   3.329167 0.06999151        3.191288        3.467046
-#> 15      15      240   6.520833 0.04758752        6.427089        6.614578
-#> 16      16      240   3.154167 0.07530688        3.005817        3.302517
-#> 17      17      240   7.225000 0.02764905        7.170533        7.279467
-#> 18      18      240   6.941667 0.04030552        6.862267        7.021066
-#> 19      19      240   7.858333 0.02743807        7.804282        7.912385
-#> 20      20      240   4.004167 0.07267981        3.860992        4.147341
+#> 1        1      240   2.391667 0.08194627        2.230237        2.553096
+#> 2        2      240   3.937500 0.09703255        3.746352        4.128648
+#> 3        3      240   6.850000 0.03701747        6.777078        6.922922
+#> 4        4      240   5.079167 0.11027225        4.861937        5.296396
+#> 5        5      240   5.308333 0.09082599        5.129412        5.487255
+#> 6        6      240   4.283333 0.07288790        4.139749        4.426918
+#> 7        7      240   6.883333 0.03843462        6.807619        6.959047
+#> 8        8      240   2.687500 0.09806020        2.494327        2.880673
+#> 9        9      240   3.541667 0.07440880        3.395086        3.688247
+#> 10      10      240   3.008333 0.06986530        2.870703        3.145964
+#> 11      11      240   6.850000 0.04771633        6.756002        6.943998
+#> 12      12      239   5.071130 0.06519773        4.942691        5.199568
+#> 13      13      239   5.577406 0.05723214        5.464660        5.690152
+#> 14      14      240   3.250000 0.06535495        3.121255        3.378745
+#> 15      15      240   6.429167 0.04589035        6.338765        6.519568
+#> 16      16      240   3.237500 0.07249567        3.094688        3.380312
+#> 17      17      240   7.262500 0.03081373        7.201799        7.323201
+#> 18      18      240   6.962500 0.03509861        6.893358        7.031642
+#> 19      19      240   7.925000 0.02155480        7.882538        7.967462
+#> 20      20      240   3.987500 0.07976632        3.830365        4.144635
 
 # Group by model and the example factor
 aggregate_simulation(results, group_by = c("model", "example"))
 #> aggregate_simulation(): confidence intervals are kept within the value range of the run (rating: 1 to 9). Set ci_lower_bound and ci_upper_bound to other numbers, or to NULL for no limit.
 #>          model      example rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
 #> 1    gemma3:4b   no_example      400   4.690000 0.10817349        4.477339        4.902661
-#> 2    gemma3:4b lower_anchor      400   4.922500 0.10998398        4.706279        5.138721
-#> 3    gemma3:4b upper_anchor      400   4.262500 0.09516631        4.075410        4.449590
-#> 4    gemma3:4b both_anchors      400   4.480000 0.10161108        4.280240        4.679760
+#> 2    gemma3:4b lower_anchor      400   4.825000 0.09411739        4.639972        5.010028
+#> 3    gemma3:4b upper_anchor      400   3.867500 0.10235257        3.666282        4.068718
+#> 4    gemma3:4b both_anchors      400   4.727500 0.09978980        4.531321        4.923679
 #> 5   gemma3:12b   no_example      400   5.157500 0.09652734        4.967734        5.347266
-#> 6   gemma3:12b lower_anchor      400   5.022500 0.10071167        4.824508        5.220492
-#> 7   gemma3:12b upper_anchor      400   4.547500 0.09442802        4.361861        4.733139
-#> 8   gemma3:12b both_anchors      400   4.670000 0.09753992        4.478244        4.861756
+#> 6   gemma3:12b lower_anchor      400   5.187500 0.09415691        5.002394        5.372606
+#> 7   gemma3:12b upper_anchor      400   4.547500 0.10948437        4.332262        4.762738
+#> 8   gemma3:12b both_anchors      400   4.802500 0.09229046        4.621064        4.983936
 #> 9  llama3.1:8b   no_example      399   5.786967 0.09284460        5.604440        5.969495
-#> 10 llama3.1:8b lower_anchor      399   5.614035 0.09404644        5.429145        5.798925
-#> 11 llama3.1:8b upper_anchor      400   5.467500 0.09602297        5.278726        5.656274
-#> 12 llama3.1:8b both_anchors      399   5.566416 0.09206465        5.385422        5.747410
+#> 10 llama3.1:8b lower_anchor      400   5.892500 0.08265555        5.730005        6.054995
+#> 11 llama3.1:8b upper_anchor      400   5.102500 0.09301405        4.919641        5.285359
+#> 12 llama3.1:8b both_anchors      399   5.729323 0.08681141        5.558657        5.899990
 
 # The median, with SE and CI from the bootstrap
 aggregate_simulation(results, group_by = "item", fun = median, boot = TRUE)
@@ -571,48 +564,48 @@ aggregate_simulation(results, group_by = "item", fun = median, boot = TRUE)
 #> 1        1      240          2 0.00000000               2               2
 #> 2        2      240          3 0.00000000               3               3
 #> 3        3      240          7 0.00000000               7               7
-#> 4        4      239          6 0.00000000               6               6
-#> 5        5      240          6 0.00000000               6               6
-#> 6        6      240          4 0.03869751               4               4
+#> 4        4      240          6 0.37102784               5               6
+#> 5        5      240          6 0.08035831               6               6
+#> 6        6      240          4 0.35461740               4               5
 #> 7        7      240          7 0.00000000               7               7
-#> 8        8      240          2 0.00000000               2               2
-#> 9        9      240          4 0.34931078               3               4
-#> 10      10      240          3 0.16470315               2               3
+#> 8        8      240          3 0.46446257               2               3
+#> 9        9      240          3 0.45417758               3               4
+#> 10      10      240          3 0.00000000               3               3
 #> 11      11      240          7 0.00000000               7               7
-#> 12      12      239          6 0.48538088               5               6
-#> 13      13      239          5 0.48993779               5               6
+#> 12      12      239          5 0.13659304               5               5
+#> 13      13      239          6 0.00000000               6               6
 #> 14      14      240          3 0.00000000               3               3
-#> 15      15      240          6 0.06692891               6               6
+#> 15      15      240          6 0.00000000               6               6
 #> 16      16      240          3 0.00000000               3               3
 #> 17      17      240          7 0.00000000               7               7
 #> 18      18      240          7 0.00000000               7               7
 #> 19      19      240          8 0.00000000               8               8
-#> 20      20      240          4 0.00000000               4               4
+#> 20      20      240          4 0.05905495               4               4
 
 # CI without limits
 aggregate_simulation(results, group_by = "item", ci_lower_bound = NULL,
                      ci_upper_bound = NULL)
 #>    item_id rating_n rating_agg  rating_se rating_ci_lower rating_ci_upper
-#> 1        1      240   2.070833 0.07009107        1.932758        2.208909
-#> 2        2      240   4.062500 0.10480627        3.856038        4.268962
-#> 3        3      240   6.700000 0.04581510        6.609747        6.790253
-#> 4        4      239   5.523013 0.09502437        5.335816        5.710209
-#> 5        5      240   5.625000 0.07401727        5.479190        5.770810
-#> 6        6      240   4.133333 0.06571850        4.003872        4.262795
-#> 7        7      240   6.800000 0.04306914        6.715156        6.884844
-#> 8        8      240   2.450000 0.10491745        2.243319        2.656681
-#> 9        9      240   3.604167 0.06903850        3.468165        3.740168
-#> 10      10      240   2.870833 0.06508709        2.742616        2.999051
-#> 11      11      240   6.770833 0.05761349        6.657338        6.884328
-#> 12      12      239   5.322176 0.06968166        5.184904        5.459447
-#> 13      13      239   5.343096 0.06759077        5.209944        5.476249
-#> 14      14      240   3.329167 0.06999151        3.191288        3.467046
-#> 15      15      240   6.520833 0.04758752        6.427089        6.614578
-#> 16      16      240   3.154167 0.07530688        3.005817        3.302517
-#> 17      17      240   7.225000 0.02764905        7.170533        7.279467
-#> 18      18      240   6.941667 0.04030552        6.862267        7.021066
-#> 19      19      240   7.858333 0.02743807        7.804282        7.912385
-#> 20      20      240   4.004167 0.07267981        3.860992        4.147341
+#> 1        1      240   2.391667 0.08194627        2.230237        2.553096
+#> 2        2      240   3.937500 0.09703255        3.746352        4.128648
+#> 3        3      240   6.850000 0.03701747        6.777078        6.922922
+#> 4        4      240   5.079167 0.11027225        4.861937        5.296396
+#> 5        5      240   5.308333 0.09082599        5.129412        5.487255
+#> 6        6      240   4.283333 0.07288790        4.139749        4.426918
+#> 7        7      240   6.883333 0.03843462        6.807619        6.959047
+#> 8        8      240   2.687500 0.09806020        2.494327        2.880673
+#> 9        9      240   3.541667 0.07440880        3.395086        3.688247
+#> 10      10      240   3.008333 0.06986530        2.870703        3.145964
+#> 11      11      240   6.850000 0.04771633        6.756002        6.943998
+#> 12      12      239   5.071130 0.06519773        4.942691        5.199568
+#> 13      13      239   5.577406 0.05723214        5.464660        5.690152
+#> 14      14      240   3.250000 0.06535495        3.121255        3.378745
+#> 15      15      240   6.429167 0.04589035        6.338765        6.519568
+#> 16      16      240   3.237500 0.07249567        3.094688        3.380312
+#> 17      17      240   7.262500 0.03081373        7.201799        7.323201
+#> 18      18      240   6.962500 0.03509861        6.893358        7.031642
+#> 19      19      240   7.925000 0.02155480        7.882538        7.967462
+#> 20      20      240   3.987500 0.07976632        3.830365        4.144635
 ```
 
 For a scalar statistic this returns one row per group with `rating_agg`,
@@ -695,19 +688,19 @@ correlations <- evaluate_correlations(
 )
 
 correlations
-#>          model      example correlation           se  ci_lower  ci_upper avg_ci_lower avg_ci_upper
-#> 1    gemma3:4b   no_example   0.8945528 0.0016910254 0.8910134 0.8980921    0.7483088    0.9578792
-#> 2    gemma3:4b lower_anchor   0.9233871 0.0009935638 0.9213075 0.9254666    0.8131553    0.9696770
-#> 3    gemma3:4b upper_anchor   0.8573551 0.0073669954 0.8419358 0.8727744    0.6699559    0.9422099
-#> 4    gemma3:4b both_anchors   0.8860846 0.0037249813 0.8782881 0.8938811    0.7300927    0.9543470
-#> 5   gemma3:12b   no_example   0.8528291 0.0044795756 0.8434532 0.8622049    0.6595742    0.9403826
-#> 6   gemma3:12b lower_anchor   0.9223769 0.0046328229 0.9126803 0.9320735    0.8114910    0.9692176
-#> 7   gemma3:12b upper_anchor   0.9045288 0.0026092239 0.8990676 0.9099900    0.7705763    0.9619740
-#> 8   gemma3:12b both_anchors   0.9141466 0.0028238360 0.9082362 0.9200570    0.7922756    0.9659040
-#> 9  llama3.1:8b   no_example   0.7526460 0.0178505367 0.7152844 0.7900076    0.4713237    0.8957433
-#> 10 llama3.1:8b lower_anchor   0.7106130 0.0203472607 0.6680256 0.7532003    0.3990588    0.8761359
-#> 11 llama3.1:8b upper_anchor   0.7324645 0.0224303567 0.6855172 0.7794117    0.4397574    0.8858705
-#> 12 llama3.1:8b both_anchors   0.6783881 0.0255568097 0.6248970 0.7318791    0.3482254    0.8602203
+#>          model      example correlation          se  ci_lower  ci_upper avg_ci_lower avg_ci_upper
+#> 1    gemma3:4b   no_example   0.8945528 0.001691025 0.8910134 0.8980921    0.7483088    0.9578792
+#> 2    gemma3:4b lower_anchor   0.8590241 0.002432732 0.8539323 0.8641158    0.6720931    0.9430402
+#> 3    gemma3:4b upper_anchor   0.9159391 0.003664473 0.9082693 0.9236089    0.7965188    0.9666209
+#> 4    gemma3:4b both_anchors   0.8768454 0.003186200 0.8701766 0.8835142    0.7100066    0.9505111
+#> 5   gemma3:12b   no_example   0.8528291 0.004479576 0.8434532 0.8622049    0.6595742    0.9403826
+#> 6   gemma3:12b lower_anchor   0.8952970 0.005288684 0.8842277 0.9063663    0.7507058    0.9581234
+#> 7   gemma3:12b upper_anchor   0.9190705 0.002091487 0.9146930 0.9234481    0.8033711    0.9679170
+#> 8   gemma3:12b both_anchors   0.8946862 0.005305094 0.8835825 0.9057898    0.7493775    0.9578714
+#> 9  llama3.1:8b   no_example   0.7526460 0.017850537 0.7152844 0.7900076    0.4713237    0.8957433
+#> 10 llama3.1:8b lower_anchor   0.7060760 0.029364182 0.6446161 0.7675360    0.3999020    0.8724114
+#> 11 llama3.1:8b upper_anchor   0.7882464 0.023060965 0.7399792 0.8365135    0.5420314    0.9108616
+#> 12 llama3.1:8b both_anchors   0.7160811 0.022922762 0.6681032 0.7640590    0.4105924    0.8784081
 #>     n
 #> 1  20
 #> 2  20
@@ -733,7 +726,7 @@ would be), and the number of items (`n`). A correlation needs at least
 iterations with fewer, e.g. because of many missing answers, are left
 out of the average. In the example run, single answers of the two Gemma
 models correlate highly with the criterion (about .85 to .9), those of
-`llama3.1:8b` clearly less (about .7).
+`llama3.1:8b` clearly less (about .7 to .8).
 
 ## Compute Errors
 
@@ -755,17 +748,17 @@ errors <- evaluate_errors(
 errors
 #>          model      example      mae      rmse   n
 #> 1    gemma3:4b   no_example 0.812500 1.0136567 400
-#> 2    gemma3:4b lower_anchor 0.787500 1.0062306 400
-#> 3    gemma3:4b upper_anchor 0.755000 1.0074721 400
-#> 4    gemma3:4b both_anchors 0.747500 0.9473648 400
+#> 2    gemma3:4b lower_anchor 0.832500 1.0452272 400
+#> 3    gemma3:4b upper_anchor 0.832500 1.0161201 400
+#> 4    gemma3:4b both_anchors 0.780000 1.0000000 400
 #> 5   gemma3:12b   no_example 0.930000 1.2379418 400
-#> 6   gemma3:12b lower_anchor 0.755000 0.9746794 400
-#> 7   gemma3:12b upper_anchor 0.650000 0.8185353 400
-#> 8   gemma3:12b both_anchors 0.655000 0.8261356 400
+#> 6   gemma3:12b lower_anchor 0.892500 1.1213831 400
+#> 7   gemma3:12b upper_anchor 0.740000 0.9069179 400
+#> 8   gemma3:12b both_anchors 0.692500 0.9041571 400
 #> 9  llama3.1:8b   no_example 1.512531 1.8770144 399
-#> 10 llama3.1:8b lower_anchor 1.426065 1.8195541 399
-#> 11 llama3.1:8b upper_anchor 1.357500 1.6963195 400
-#> 12 llama3.1:8b both_anchors 1.463659 1.8394180 399
+#> 10 llama3.1:8b lower_anchor 1.562500 1.9672316 400
+#> 11 llama3.1:8b upper_anchor 1.070000 1.3592277 400
+#> 12 llama3.1:8b both_anchors 1.451128 1.8475751 399
 ```
 
 ## Bootstrap Stability Analysis
@@ -806,17 +799,17 @@ agg_results <- boot_correlations(
 # One model and one condition, for all numbers of iterations
 agg_results[agg_results$model == "llama3.1:8b" & agg_results$example == "no_example", ]
 #>          model    example n_iter correlation          se  ci_lower  ci_upper boot_ci_lower
-#> 41 llama3.1:8b no_example      1   0.7579033 0.008202300 0.7416281 0.7741784     0.5467360
-#> 42 llama3.1:8b no_example      2   0.8319917 0.005057624 0.8219562 0.8420271     0.7182102
-#> 43 llama3.1:8b no_example      5   0.8666624 0.003280144 0.8601539 0.8731709     0.8068746
-#> 44 llama3.1:8b no_example     10   0.8931385 0.002198537 0.8887761 0.8975009     0.8530231
-#> 45 llama3.1:8b no_example     20   0.8992071 0.001839976 0.8955561 0.9028580     0.8607630
+#> 41 llama3.1:8b no_example      1   0.7457333 0.008549606 0.7287691 0.7626976     0.5662767
+#> 42 llama3.1:8b no_example      2   0.8160670 0.006553953 0.8030626 0.8290715     0.6569357
+#> 43 llama3.1:8b no_example      5   0.8660942 0.003610616 0.8589299 0.8732584     0.7868392
+#> 44 llama3.1:8b no_example     10   0.8922144 0.002292302 0.8876660 0.8967628     0.8432835
+#> 45 llama3.1:8b no_example     20   0.8990279 0.001516982 0.8960179 0.9020379     0.8666368
 #>    boot_ci_upper  n
-#> 41     0.8765509 20
-#> 42     0.9165980 20
-#> 43     0.9276824 20
-#> 44     0.9288788 20
-#> 45     0.9309526 20
+#> 41     0.8738524 20
+#> 42     0.9172461 20
+#> 43     0.9274460 20
+#> 44     0.9321364 20
+#> 45     0.9264086 20
 ```
 
 For `llama3.1:8b`, single answers correlate only moderately with the
@@ -988,30 +981,30 @@ returned incomplete schema fields.
 missingness_report(joined)
 #>          model      example   n n_na n_out_of_range na_rate flagged
 #> 1  llama3.1:8b   no_example 400    1              1  0.0025   FALSE
-#> 2  llama3.1:8b lower_anchor 400    1              1  0.0025   FALSE
-#> 3  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
-#> 4    gemma3:4b   no_example 400    0              0  0.0000   FALSE
-#> 5    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
-#> 6    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
-#> 7    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
-#> 8   gemma3:12b   no_example 400    0              0  0.0000   FALSE
-#> 9   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
-#> 10  gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
-#> 11  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 2  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
+#> 3    gemma3:4b   no_example 400    0              0  0.0000   FALSE
+#> 4    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
+#> 5    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
+#> 6    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
+#> 7   gemma3:12b   no_example 400    0              0  0.0000   FALSE
+#> 8   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
+#> 9   gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
+#> 10  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 11 llama3.1:8b lower_anchor 400    0              0  0.0000   FALSE
 #> 12 llama3.1:8b upper_anchor 400    0              0  0.0000   FALSE
 missingness_report(joined, group_by = c("model", "example"), threshold = 0.05)
 #>          model      example   n n_na n_out_of_range na_rate flagged
 #> 1  llama3.1:8b   no_example 400    1              1  0.0025   FALSE
-#> 2  llama3.1:8b lower_anchor 400    1              1  0.0025   FALSE
-#> 3  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
-#> 4    gemma3:4b   no_example 400    0              0  0.0000   FALSE
-#> 5    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
-#> 6    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
-#> 7    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
-#> 8   gemma3:12b   no_example 400    0              0  0.0000   FALSE
-#> 9   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
-#> 10  gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
-#> 11  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 2  llama3.1:8b both_anchors 400    1              1  0.0025   FALSE
+#> 3    gemma3:4b   no_example 400    0              0  0.0000   FALSE
+#> 4    gemma3:4b lower_anchor 400    0              0  0.0000   FALSE
+#> 5    gemma3:4b upper_anchor 400    0              0  0.0000   FALSE
+#> 6    gemma3:4b both_anchors 400    0              0  0.0000   FALSE
+#> 7   gemma3:12b   no_example 400    0              0  0.0000   FALSE
+#> 8   gemma3:12b lower_anchor 400    0              0  0.0000   FALSE
+#> 9   gemma3:12b upper_anchor 400    0              0  0.0000   FALSE
+#> 10  gemma3:12b both_anchors 400    0              0  0.0000   FALSE
+#> 11 llama3.1:8b lower_anchor 400    0              0  0.0000   FALSE
 #> 12 llama3.1:8b upper_anchor 400    0              0  0.0000   FALSE
 ```
 

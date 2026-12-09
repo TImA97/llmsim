@@ -97,15 +97,15 @@ joined <- join_criterion(example_sim, example_criterion,
 evaluate_errors(joined, llm_col = "rating", criterion_col = "gold_rating")
 #>          model      example      mae      rmse   n
 #> 1    gemma3:4b   no_example 0.812500 1.0136567 400
-#> 2    gemma3:4b lower_anchor 0.787500 1.0062306 400
-#> 3    gemma3:4b upper_anchor 0.755000 1.0074721 400
-#> 4    gemma3:4b both_anchors 0.747500 0.9473648 400
+#> 2    gemma3:4b lower_anchor 0.832500 1.0452272 400
+#> 3    gemma3:4b upper_anchor 0.832500 1.0161201 400
+#> 4    gemma3:4b both_anchors 0.780000 1.0000000 400
 #> 5   gemma3:12b   no_example 0.930000 1.2379418 400
-#> 6   gemma3:12b lower_anchor 0.755000 0.9746794 400
-#> 7   gemma3:12b upper_anchor 0.650000 0.8185353 400
-#> 8   gemma3:12b both_anchors 0.655000 0.8261356 400
+#> 6   gemma3:12b lower_anchor 0.892500 1.1213831 400
+#> 7   gemma3:12b upper_anchor 0.740000 0.9069179 400
+#> 8   gemma3:12b both_anchors 0.692500 0.9041571 400
 #> 9  llama3.1:8b   no_example 1.512531 1.8770144 399
-#> 10 llama3.1:8b lower_anchor 1.426065 1.8195541 399
-#> 11 llama3.1:8b upper_anchor 1.357500 1.6963195 400
-#> 12 llama3.1:8b both_anchors 1.463659 1.8394180 399
+#> 10 llama3.1:8b lower_anchor 1.562500 1.9672316 400
+#> 11 llama3.1:8b upper_anchor 1.070000 1.3592277 400
+#> 12 llama3.1:8b both_anchors 1.451128 1.8475751 399
 ```

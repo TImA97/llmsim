@@ -1,3 +1,16 @@
+## Resubmission
+
+This is a resubmission. I withdrew the first submission (version 0.1.0,
+submitted on 2026-12-07) before it was reviewed, because the example
+study contained an error. In this version I have:
+
+* Corrected the rating examples in the example prompt (vignettes, README
+  and `data-raw/example_llm_sim_data.R`): the prompt asks for valence
+  ratings, but the examples were taken from an arousal scale.
+* Regenerated the example data `example_sim` with the corrected prompt and
+  updated its documentation and the vignette text that describes it.
+* Increased the version number to 0.1.1.
+
 ## R CMD check results
 
 0 errors | 0 warnings | 1 note
@@ -22,9 +35,8 @@ should it be reported.
 
 Checked with `R CMD check --as-cran` on:
 
-* local Ubuntu, R 4.6.2
-* local Ubuntu 26.04, R 4.5.2 (including the PDF manual)
-* win-builder (Windows Server 2022), R-devel (2026-11-17 r90926 ucrt):
+* local Ubuntu 24.04, R 4.6.2 (including the PDF manual)
+* win-builder (Windows Server 2022), R-devel (2026-12-09 r91045 ucrt):
   1 note, as above
 * macOS builder (macOS 26.6, arm64), R 4.6.1 Patched: OK
 * GitHub Actions: Ubuntu (R release and oldrel-1), macOS (R release),

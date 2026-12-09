@@ -212,7 +212,7 @@ failed <- results$data[!is.na(results$data$failure_reason), ]
 head(failed[, c("model", "failure_reason", "failure_response")])
 ```
 
-In the example run, no call failed for technical reasons, but `llama3.1:8b` answered three times with a negative number (e.g. `-9`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `failure_response` shows the model's answer as it arrived.
+In the example run, no call failed for technical reasons, but `llama3.1:8b` answered twice with a negative number (`-5` and `-9`). `value_range` rejected these answers: their `rating` is `NA`, `failure_reason` gives the value, and `failure_response` shows the model's answer as it arrived.
 
 To see failures while the run is going, set `show_errors = TRUE`. A short pilot run (a few items, `iterations = 1`) is the quickest way to catch such problems before starting the full simulation.
 
@@ -299,7 +299,7 @@ correlations <- evaluate_correlations(
 correlations
 ```
 
-Each row shows, for one combination of model and `example` level, the mean correlation (`correlation`), its standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`), the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`; it shows how precise one study with one answer per item would be), and the number of items (`n`). A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .85 to .9), those of `llama3.1:8b` clearly less (about .7).
+Each row shows, for one combination of model and `example` level, the mean correlation (`correlation`), its standard error (`se`) and confidence interval (`ci_lower`, `ci_upper`), the averaged confidence interval of a single iteration's correlation (`avg_ci_lower`, `avg_ci_upper`; it shows how precise one study with one answer per item would be), and the number of items (`n`). A correlation needs at least `min_n` items with both a rating and a criterion value (default `3`); iterations with fewer, e.g. because of many missing answers, are left out of the average. In the example run, single answers of the two Gemma models correlate highly with the criterion (about .85 to .9), those of `llama3.1:8b` clearly less (about .7 to .8).
 
 ## Compute Errors
 
